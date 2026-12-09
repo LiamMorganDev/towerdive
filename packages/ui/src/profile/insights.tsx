@@ -10,11 +10,13 @@ import { games, pct, record } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { type TimeBucket, timeOfDay } from '../lib/time-of-day.ts'
 import { cn } from '../lib/utils.ts'
+import { Columns, SectionHead } from './insight-parts.tsx'
+import { ChampionsRoles, PatchDrift, WinConditions } from './insights-more.tsx'
 import { ProvingGames } from './win-levers.tsx'
 
 /**
- * Insights sections beyond win levers (SPEC §3.1): lane matchups full width, then side split beside habits & form.
- * With no games, one panel explains what fills in.
+ * Insights sections beyond win levers (SPEC §3.1), in order: win conditions, lane matchups, champions & roles,
+ * side split beside patch drift, habits & form. With no games, one panel explains what fills in.
  */
 export function InsightSections({
   insights,
@@ -29,8 +31,8 @@ export function InsightSections({
     return (
       <Panel title="Insights">
         <p className="p-4 text-fg-sub">
-          Insights read your own games for patterns: side, lane matchups, streaks and sessions. Play a few games and
-          they fill in here.
+          Insights read your own games for patterns: what your wins look like, roles and champions, lane matchups, side,
+          streaks, sessions and patches. Play a few games and they fill in here.
         </p>
       </Panel>
     )
@@ -42,18 +44,17 @@ export function InsightSections({
   )
   return (
     <>
+      <WinConditions conditions={insights.winConditions} notice={notice} />
       <LaneMatchups matchups={insights.matchups} matches={matches} asOf={asOf} notice={notice} />
+      <ChampionsRoles insights={insights} matches={matches} asOf={asOf} notice={notice} />
       <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-5">
         <SideSplit insights={insights} notice={notice} />
-        <HabitsForm insights={insights} matches={matches} notice={notice} />
+        <PatchDrift patches={insights.patches} matches={matches} asOf={asOf} notice={notice} />
       </div>
+      <HabitsForm insights={insights} matches={matches} notice={notice} />
     </>
   )
 }
-
-const SectionHead = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <h3 className={cn('px-4 pt-2.5 label-caps text-11 text-fg-faint', className)}>{children}</h3>
-)
 
 function LaneMatchups({
   matchups,
@@ -226,34 +227,5 @@ function Stat({ value, label, className }: { value: string; label: string; class
       <span className="block font-label text-20 font-bold">{value}</span>
       <span className="text-11 text-fg-faint">{label}</span>
     </div>
-  )
-}
-
-/** Win rate per bucket as columns to scale (0–100%), labels and sample size underneath. */
-function Columns({ cols }: { cols: (GameRecord & { key: string; label: string; sub?: string })[] }) {
-  return (
-    <ul className="flex gap-3 px-4 pt-3 pb-2.5">
-      {cols.map((c) => {
-        const low = isLowSample(c.games)
-        return (
-          <li key={c.key} className="flex flex-1 flex-col items-center gap-1 text-center">
-            <span className="flex h-[108px] w-full flex-col items-center justify-end gap-1">
-              <span className={cn('font-label text-14 font-bold', low && 'text-fg-faint')}>{pct(c.wins, c.games)}</span>
-              <span
-                aria-hidden="true"
-                className="w-full max-w-12 rounded-t-[3px] bg-fg-sub"
-                style={{ height: `${(c.wins / c.games) * 80}%` }}
-              />
-            </span>
-            <span className="text-12 text-fg-faint">
-              {c.label}
-              <br />
-              {c.sub ? <span className="text-11">{`${c.sub} · ${games(c.games)}`}</span> : games(c.games)}
-            </span>
-            {low && <LowSampleTag short />}
-          </li>
-        )
-      })}
-    </ul>
   )
 }

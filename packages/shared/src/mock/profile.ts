@@ -9,6 +9,7 @@ import type {
   MatchSummary,
   Profile,
   Role,
+  StatLine,
   Team,
   WinLever,
 } from '../profile.ts'
@@ -235,6 +236,31 @@ const tally = (ms: MatchSummary[]): GameRecord => ({
   wins: ms.filter((m) => m.result === 'WIN').length,
 })
 
+const PATCH_MS = 14 * 24 * 3600_000
+/** Synthetic patch: two-week windows counting back from 16.24 at AS_OF. */
+const patchOf = (m: MatchSummary) => `16.${24 - Math.ceil((Date.parse(AS_OF) - Date.parse(m.playedAt)) / PATCH_MS) + 1}`
+const total = (ms: MatchSummary[], f: (m: MatchSummary) => number) => ms.reduce((a, m) => a + f(m), 0)
+const kdaOf = (ms: MatchSummary[]) =>
+  (total(ms, (m) => m.kills) + total(ms, (m) => m.assists)) /
+  Math.max(
+    total(ms, (m) => m.deaths),
+    1,
+  )
+
+function statLine(ms: MatchSummary[]): StatLine {
+  const n = ms.length || 1
+  const minutes = total(ms, (m) => m.durationSec) / 60
+  const known = ms.filter((m) => m.teamFirstDragon !== null)
+  return {
+    games: ms.length,
+    deaths: total(ms, (m) => m.deaths) / n,
+    kda: kdaOf(ms),
+    csPerMin: minutes ? total(ms, (m) => m.cs) / minutes : 0,
+    minutes: minutes / n,
+    firstDragon: { known: known.length, taken: known.filter((m) => m.teamFirstDragon).length },
+  }
+}
+
 /** Same rules as @towerdive/db insights() (can't import it here), over newest-first synthetic matches. */
 function buildInsights(matches: MatchSummary[]): Insights {
   const rate = (r: GameRecord) => r.wins / r.games
@@ -277,6 +303,26 @@ function buildInsights(matches: MatchSummary[]): Insights {
         .map((game) => ({ game, ...tally(matches.filter((m) => Math.min(m.sessionGame, 4) === game)) }))
         .filter((b) => b.games > 0),
     },
+    winConditions: {
+      wins: statLine(matches.filter((m) => m.result === 'WIN')),
+      losses: statLine(matches.filter((m) => m.result === 'LOSS')),
+    },
+    roles: ORDER.flatMap((role) => {
+      const ms = matches.filter((m) => m.role === role)
+      const champions = [...Map.groupBy(ms, (m) => m.championId)]
+        .map(([championId, cs]) => ({
+          championId,
+          championName: cs[0]?.championName ?? championId,
+          ...tally(cs),
+          matchIds: cs.map((m) => m.id),
+        }))
+        .sort((a, b) => b.games - a.games || b.wins - a.wins || a.championName.localeCompare(b.championName))
+      return ms.length ? [{ role, ...tally(ms), matchIds: ms.map((m) => m.id), champions }] : []
+    }),
+    // Patch minors are all two digits here, so a plain string sort is numeric.
+    patches: [...Map.groupBy(matches, patchOf)]
+      .map(([patch, ms]) => ({ patch, ...tally(ms), kda: kdaOf(ms), matchIds: ms.map((m) => m.id) }))
+      .sort((a, b) => b.patch.localeCompare(a.patch)),
   }
 }
 

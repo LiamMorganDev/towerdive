@@ -2,9 +2,6 @@ import { Panel } from '../components/panel.tsx'
 
 /** Insights sections not built yet (SPEC §3.1); each leaves this list when it goes live. */
 const PENDING = [
-  ['Win conditions', 'What your wins have in common'],
-  ['Champions & roles', 'Where your games actually go'],
-  ['Patch drift', 'How each patch moved you'],
   ['Season card', 'Your season, one screen'],
   ['Playstyle', 'How you play compared to your rank'],
 ] as const

@@ -97,6 +97,9 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | Side split (Insights) | Player's own games: win rate on blue vs red side (`participant.team` + `winning_team`). Post-game only; no score, rating or comparison with other players. OK |
 | Lane matchups (Insights) | Player's own record vs lane opponent champions faced 3+ times (opponent = same role, other team, post-game). Champions, not players; no rating or ranking of anyone. OK |
 | Habits & form (Insights) | Player's own results only: current/longest streaks, win rate by game number in a session, and by local time of day (bucketed in the viewer's browser from stored start times). Post-game only; no live-session data, no score. OK |
+| Win conditions (Insights) | Player's own games only: average deaths, KDA, CS/min, game length and first-drake share in their wins vs their losses. Post-game only; plain averages, no score, rating or comparison with other players. OK |
+| Champions & roles (Insights) | Player's own last 100 stored games, all Summoner's Rift queues: games and win rate per role and per champion within a role. Their own record, not a tier list or ranking of champions or players. OK |
+| Patch drift (Insights) | Player's own games grouped by `matches.patch`: games, win rate and KDA per patch. Post-game only; no score, rating or comparison with other players. OK |
 | Scraped data | PoC/private deploy only; never in the production-key application (SPEC §2) |
 | Personal data (UK GDPR) | Store derived rows only; other players' names are kept only as part of the match they played; deletion = delete `profiles` row + that puuid's participant rows |
 
