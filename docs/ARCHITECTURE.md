@@ -4,7 +4,7 @@
 
 | Area | Choice |
 |---|---|
-| Repo | pnpm + Turborepo monorepo, public GitHub repo `facecheck` |
+| Repo | pnpm + Turborepo monorepo, public GitHub repo `towerdive` |
 | Runtime / tooling | Node 26, pnpm, Biome (lint + format), Vitest, TypeScript strict, Vite (Rolldown), React Compiler on |
 | Desktop | Tauri 2 (Rust shell: LCU client, tray, deep links, updater, overlay window) + React 19 UI, Windows only |
 | Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional) |
@@ -47,7 +47,7 @@ web ─────────────────────RPC───�
 
 | Table | Purpose |
 |---|---|
-| `users`, `oauth_accounts` | facecheck accounts (Discord/Google) |
+| `users`, `oauth_accounts` | towerdive accounts (Discord/Google) |
 | `user_settings` | jsonb settings synced across app + site |
 | `user_riot_links` | auto-linked via desktop LCU |
 | `favourites`, `follows` | saved/followed players |
@@ -62,6 +62,6 @@ Insights and Encounters are queries/materialized views over `match_participants`
 
 ## Desktop ↔ server
 
-- Sign-in: system browser → OAuth → `facecheck://auth?token=…` deep link → Windows Credential Manager.
+- Sign-in: system browser → OAuth → `towerdive://auth?token=…` deep link → Windows Credential Manager.
 - After each game (LCU `EndOfGame`), desktop calls `POST /desktop/refresh` with the client's puuid; api enqueues a refresh and auto-links the puuid to the user.
 - All Riot API calls are server-side; the desktop never holds a Riot key.

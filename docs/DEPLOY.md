@@ -15,9 +15,9 @@
 
 ## Server
 
-- Own Hetzner VPS (isolated from client sites), Docker Compose under `/opt/facecheck`.
-- TLS via nginx-proxy-manager at `facecheck.mayzr.online` (web) and `api.facecheck.mayzr.online` (api), Cloudflare in front.
-- Containers: `facecheck-api`, `facecheck-worker`, `facecheck-web`, `facecheck-db` (Postgres 17), `facecheck-redis` (Redis 7, `noeviction`, AOF, password), `facecheck-umami` (+ its db, `analytics` profile).
+- Own Hetzner VPS (isolated from client sites), Docker Compose under `/opt/towerdive`.
+- TLS via nginx-proxy-manager at `towerdive.mayzr.online` (web) and `api.towerdive.mayzr.online` (api), Cloudflare in front.
+- Containers: `towerdive-api`, `towerdive-worker`, `towerdive-web`, `towerdive-db` (Postgres 17), `towerdive-redis` (Redis 7, `noeviction`, AOF, password), `towerdive-umami` (+ its db, `analytics` profile).
 - Drizzle migrations run before the new api container goes live; failure = no deploy.
 - PoC: deploy is private/unlisted (no public links, `noindex`) while scraper adapters are active.
 
