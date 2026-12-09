@@ -5,21 +5,81 @@
 
 /* ─── Fonts (self-hosted, SIL OFL; fetched from Google Fonts) ─── */
 @font-face {
-  font-family: "Onest";
+  font-family: "Barlow";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400;
   font-display: swap;
-  src: url("./fonts/onest-latin-ext.woff2") format("woff2");
+  src: url("./fonts/barlow-400-latin-ext.woff2") format("woff2");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Onest";
+  font-family: "Barlow";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400;
   font-display: swap;
-  src: url("./fonts/onest-latin.woff2") format("woff2");
+  src: url("./fonts/barlow-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-700-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-700-latin.woff2") format("woff2");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -132,8 +192,35 @@
   --color-accent: var(--fc-accent);
   --color-accent-ink: var(--fc-accent-ink);
   --radius-fc: var(--fc-radius);
-  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
-  --font-label: "Barlow Condensed", "Onest", ui-sans-serif, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+}
+
+/*
+ * ─── Type scale ───
+ * One token per size in use (text-10 … text-40). Wide screens (≥1600px) step every size up ~7%
+ * (body 14 → 15px) so 1920×1080 doesn't read small; phones and the 1200px desktop window are unchanged.
+ */
+:root {
+  --fs: 1;
+}
+@media (min-width: 1600px) {
+  :root {
+    --fs: 1.07;
+  }
+}
+@theme {
+  --text-10: calc(10px * var(--fs));
+  --text-11: calc(11px * var(--fs));
+  --text-12: calc(12px * var(--fs));
+  --text-13: calc(13px * var(--fs));
+  --text-14: calc(14px * var(--fs));
+  --text-16: calc(16px * var(--fs));
+  --text-20: calc(20px * var(--fs));
+  --text-22: calc(22px * var(--fs));
+  --text-24: calc(24px * var(--fs));
+  --text-30: calc(30px * var(--fs));
+  --text-40: calc(40px * var(--fs));
 }
 
 @utility seam {
@@ -153,7 +240,7 @@
   font-family: var(--font-label);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
 }
 
 @layer base {
@@ -165,7 +252,7 @@
     background: var(--color-ground);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--text-14);
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
     caret-color: var(--color-accent);

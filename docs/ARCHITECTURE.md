@@ -42,7 +42,9 @@ League client ──LCU──▶ desktop ──RPC──▶ api ──▶ Postgr
 web ─────────────────────RPC──────┘                         └──▶ BuildSource adapters (PoC: u.gg, op.gg)
 ```
 
-- `BuildSource` interface: `fetch(champion, role, patch) → BuildCandidate[]`. Aggregator merges candidates per champion/role/patch with per-source weights into `merged_builds`. The Riot crawler (public launch) is another `BuildSource`.
+- `BuildSource` interface (`packages/shared/src/builds.ts`): `fetchChampion(championKey) → BuildCandidate[]`, one candidate per role, each carrying the source's own patch (sources lag differently, see [BUILD_SOURCES.md](BUILD_SOURCES.md)). `apps/worker/src/builds/merge.ts` merges candidates per champion/role: source weight = √games (halved if that source is on an older patch than the newest one), option score = weighted mean pick share, top 6 per block; result upserted into `merged_builds`. The Riot crawler (public launch) is another `BuildSource`.
+- Builds queue: own BullMQ queue `builds` (limiter: 1 champion / 2 s). Scheduler `builds-all` runs every 4 h (u.gg CDN cache) → fans out one `builds:champion` job per Data Dragon champion. One source failing still saves the rest; all failing retries (3×, exponential).
+- API: `GET /builds/:championKey` → `{ builds: MergedBuild[] }`, newest patch per role (empty until the worker has run). The web server calls it at `API_URL`.
 - Riot fetch: worker pulls match ids, fetches match + timeline, derives participant rows, discards raw JSON.
 
 ## Core tables (sketch)
@@ -56,8 +58,8 @@ web ─────────────────────RPC───�
 | `riot_accounts` | puuid, Riot ID, platform, rank snapshot, last refreshed |
 | `matches` | match id, platform, queue, patch, start, duration, winning side |
 | `match_participants` | per player per match: champion, role, side, win, KDA, CS, gold, damage, vision, items, runes, spells, @10 values, objectives, lane opponent |
-| `build_candidates` | raw adapter output (source, champion, role, patch, payload, fetched_at) |
-| `merged_builds`, `tier_entries`, `matchups` | aggregated outputs per patch |
+| `merged_builds` | PK champion_key + role + patch; `data` jsonb = `mergedBuildSchema` (built). Keeps only the newest 2 patches per champion + role (current + previous); older rows are deleted on every save |
+| `tier_entries`, `matchups` | aggregated outputs per patch |
 | `static_versions` | Data Dragon version / patch map |
 
 Insights and Encounters are queries/materialized views over `match_participants`.

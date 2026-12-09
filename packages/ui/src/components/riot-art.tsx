@@ -9,7 +9,7 @@ const CDRAGON_EMBLEM =
   'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem'
 
 /** Riot art with a text fallback when the CDN fails, so a missing image never leaves a hole. */
-function Art({
+export function Art({
   src,
   fallback,
   size,
@@ -34,7 +34,7 @@ function Art({
       {failed ? (
         <span
           aria-hidden="true"
-          className="grid size-full place-items-center border-dashed label-caps text-[11px] text-fg-sub seam"
+          className="grid size-full place-items-center border-dashed label-caps text-11 text-fg-sub seam"
         >
           {fallback}
         </span>

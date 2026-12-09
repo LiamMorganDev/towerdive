@@ -6,3 +6,5 @@ export function createDb(url: string) {
   return drizzle(postgres(url), { schema })
 }
 export type Db = ReturnType<typeof createDb>
+export { latestMergedBuilds, upsertMergedBuild } from './builds.ts'
+export { mergedBuilds } from './schema.ts'

@@ -25,10 +25,10 @@ export function Panel({
       className={cn('overflow-hidden rounded-fc bg-raised seam', className)}
     >
       <div className="flex min-h-11 items-center justify-between gap-4 bg-raised-2 px-4 seam-b">
-        <h2 id={id} className="label-caps text-[13px] text-fg">
+        <h2 id={id} className="label-caps text-13 text-fg">
           {title}
         </h2>
-        {aside && <div className="text-right text-[12px] text-fg-faint">{aside}</div>}
+        {aside && <div className="text-right text-12 text-fg-faint">{aside}</div>}
       </div>
       {children}
     </section>

@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChampionsChampionRouteImport } from './routes/champions.$champion'
 import { Route as ProfilePlatformRiotIdRouteImport } from './routes/profile.$platform.$riotId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChampionsChampionRoute = ChampionsChampionRouteImport.update({
+  id: '/champions/$champion',
+  path: '/champions/$champion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfilePlatformRiotIdRoute = ProfilePlatformRiotIdRouteImport.update({
@@ -25,27 +31,31 @@ const ProfilePlatformRiotIdRoute = ProfilePlatformRiotIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/profile/$platform/$riotId'
+  fullPaths: '/' | '/champions/$champion' | '/profile/$platform/$riotId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/profile/$platform/$riotId'
-  id: '__root__' | '/' | '/profile/$platform/$riotId'
+  to: '/' | '/champions/$champion' | '/profile/$platform/$riotId'
+  id: '__root__' | '/' | '/champions/$champion' | '/profile/$platform/$riotId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChampionsChampionRoute: typeof ChampionsChampionRoute
   ProfilePlatformRiotIdRoute: typeof ProfilePlatformRiotIdRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/champions/$champion': {
+      id: '/champions/$champion'
+      path: '/champions/$champion'
+      fullPath: '/champions/$champion'
+      preLoaderRoute: typeof ChampionsChampionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/$platform/$riotId': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ChampionsChampionRoute: ChampionsChampionRoute,
   ProfilePlatformRiotIdRoute: ProfilePlatformRiotIdRoute,
 }
 export const routeTree = rootRouteImport

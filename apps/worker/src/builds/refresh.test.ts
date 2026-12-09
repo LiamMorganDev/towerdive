@@ -1,0 +1,52 @@
+import type { BuildCandidate, BuildSource, MergedBuild } from '@towerdive/shared'
+import { expect, test } from 'vitest'
+import { refreshChampionBuilds } from './refresh.ts'
+
+const cand = (source: BuildCandidate['source'], role: BuildCandidate['role']): BuildCandidate => ({
+  source,
+  championKey: 266,
+  role,
+  patch: '16.24',
+  games: 10,
+  wins: 5,
+  runes: [],
+  spells: [],
+  starterItems: [],
+  coreItems: [],
+  boots: [],
+  situationalItems: [],
+  skillOrder: [],
+})
+const ok = (id: BuildSource['id'], roles: BuildCandidate['role'][]): BuildSource => ({
+  id,
+  fetchChampion: async () => roles.map((r) => cand(id, r)),
+})
+const broken = (id: BuildSource['id']): BuildSource => ({
+  id,
+  fetchChampion: async () => {
+    throw new Error('403')
+  },
+})
+
+test('merges per role across sources and saves each role once', async () => {
+  const saved: MergedBuild[] = []
+  const r = await refreshChampionBuilds(266, async (b) => void saved.push(b), [
+    ok('ugg', ['TOP', 'JUNGLE']),
+    ok('opgg', ['TOP']),
+  ])
+  expect(r).toEqual({ roles: 2, failed: [] })
+  expect(saved.find((b) => b.role === 'TOP')?.sources).toHaveLength(2)
+})
+
+test('one source down still saves the other', async () => {
+  const saved: MergedBuild[] = []
+  const r = await refreshChampionBuilds(266, async (b) => void saved.push(b), [broken('ugg'), ok('opgg', ['TOP'])])
+  expect(saved).toHaveLength(1)
+  expect(r.failed[0]).toMatch(/^ugg: .*403/)
+})
+
+test('all sources down throws so the job retries', async () => {
+  await expect(refreshChampionBuilds(266, async () => {}, [broken('ugg'), broken('opgg')])).rejects.toThrow(
+    /all build sources failed/,
+  )
+})

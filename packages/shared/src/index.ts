@@ -6,5 +6,6 @@ export const healthSchema = z.object({
 })
 export type Health = z.infer<typeof healthSchema>
 
+export * from './builds.ts'
 export { type MockProfileVariant, mockAccount, mockMatchDetail, mockProfile } from './mock/profile.ts'
 export * from './profile.ts'

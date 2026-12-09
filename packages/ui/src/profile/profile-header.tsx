@@ -25,17 +25,17 @@ export function ProfileHeader({
     <section aria-label="Player" className={cn(shell, 'bg-cover')} style={shellStyle}>
       <div className="relative shrink-0 self-start">
         <ProfileIcon iconId={profile.profileIconId} className="size-16! md:size-22!" />
-        <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[3px] bg-ground px-1.5 py-0.5 text-[11px] leading-none font-semibold seam">
+        <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[3px] bg-ground px-1.5 py-0.5 text-11 leading-none font-semibold seam">
           {profile.level}
         </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="min-w-0">
-          <h1 className="font-label text-[30px] leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-[40px]">
+          <h1 className="font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">
             {profile.riotId.gameName}
             <span className="font-semibold text-fg-faint"> #{profile.riotId.tagLine}</span>
           </h1>
-          <p className="mt-1.5 text-[13px] text-fg-sub">
+          <p className="mt-1.5 text-13 text-fg-sub">
             {platformLabel[profile.platform]}
             {profile.mainRole && ` · Mostly ${roleLabel[profile.mainRole]}`}
             {profile.synthetic && <span className="text-fg-faint"> · Synthetic demo data</span>}
@@ -47,7 +47,7 @@ export function ProfileHeader({
             {updating ? 'Updating' : 'Update'}
           </Button>
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
-          <span className="text-[12px] text-fg-faint" aria-live="polite">
+          <span className="text-12 text-fg-faint" aria-live="polite">
             {updating ? 'Fetching your latest games…' : `Updated ${ago(profile.refreshedAt, profile.asOf)}`}
           </span>
         </div>
@@ -74,7 +74,7 @@ export function ProfileHeaderBlank({ name, tag }: { name?: string | undefined; t
     <section aria-label="Player" className={shell}>
       <span className="size-16 shrink-0 rounded-fc bg-raised seam md:size-22" />
       {name && (
-        <h1 className="min-w-0 self-center font-label text-[30px] leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-[40px]">
+        <h1 className="min-w-0 self-center font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">
           {name}
           <span className="font-semibold text-fg-faint"> #{tag}</span>
         </h1>

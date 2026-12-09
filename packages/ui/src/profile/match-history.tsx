@@ -12,7 +12,7 @@ import { Items, MatchDetailView } from './match-detail.tsx'
 
 const PAGE = 20
 
-const th = 'py-2 pr-3 text-left label-caps text-[11px] font-semibold text-fg-faint first:pl-4 last:pr-4'
+const th = 'py-2 pr-3 text-left label-caps text-11 font-semibold text-fg-faint first:pl-4 last:pr-4'
 const td = 'py-2.5 pr-3 align-middle seam-t first:pl-4 last:pr-4'
 
 export type LoadMatchDetail = (match: MatchSummary) => Promise<MatchDetail>
@@ -121,7 +121,7 @@ function Row({
             <ChampionIcon championId={m.championId} name={m.championName} />
             <span className="min-w-0 leading-tight">
               <span className="block truncate">{m.championName}</span>
-              <span className="block text-[12px] text-fg-faint">{roleLabel[m.role]}</span>
+              <span className="block text-12 text-fg-faint">{roleLabel[m.role]}</span>
             </span>
           </span>
         </td>
@@ -129,21 +129,21 @@ function Row({
           <span className="block font-semibold whitespace-nowrap">
             {m.kills} / {m.deaths} / {m.assists}
           </span>
-          <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-fg-faint">
+          <span className="flex items-center gap-1.5 text-12 whitespace-nowrap text-fg-faint">
             {ratio}
             <Placement n={m.placement} />
           </span>
         </td>
         <td className={`${td} leading-tight max-sm:hidden`}>
           <span className="block">{m.cs}</span>
-          <span className="block text-[12px] text-fg-faint">{(m.cs / min).toFixed(1)}/min</span>
+          <span className="block text-12 text-fg-faint">{(m.cs / min).toFixed(1)}/min</span>
         </td>
         <td className={`${td} max-xl:hidden`}>
           <Items items={m.items} size={24} />
         </td>
         <td className={`${td} text-right leading-tight`}>
           <span className="block">{duration(m.durationSec)}</span>
-          <span className="block text-[12px] whitespace-nowrap text-fg-faint">{ago(m.playedAt, asOf)}</span>
+          <span className="block text-12 whitespace-nowrap text-fg-faint">{ago(m.playedAt, asOf)}</span>
         </td>
         <td className={`${td} w-9 max-sm:pr-2`}>
           {loadDetail && (
@@ -170,7 +170,7 @@ function Row({
         <tr id={detailId}>
           <td colSpan={7} className="bg-raised-2 p-0 seam-t">
             {failed ? (
-              <p className="p-4 text-[13px] text-fg-sub">
+              <p className="p-4 text-13 text-fg-sub">
                 Couldn't load this match.{' '}
                 <button
                   type="button"

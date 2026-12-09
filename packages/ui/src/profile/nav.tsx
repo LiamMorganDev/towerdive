@@ -16,11 +16,11 @@ const SECTIONS = [
 const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuItem =
   'flex cursor-pointer items-center gap-3 rounded-[4px] px-3 py-2 text-fg outline-none data-[disabled]:cursor-default data-[disabled]:text-fg-faint data-[highlighted]:bg-seam [&_svg]:size-4 [&_svg]:text-fg-faint'
-const menuLabel = 'px-3 pt-2 pb-1 label-caps text-[11px] text-fg-faint'
+const menuLabel = 'px-3 pt-2 pb-1 label-caps text-11 text-fg-faint'
 
 function Wordmark() {
   return (
-    <span className="font-label text-[22px] leading-none font-bold text-accent">
+    <span className="font-label text-22 leading-none font-bold text-accent">
       td<span className="sr-only"> towerdive</span>
     </span>
   )
@@ -42,10 +42,10 @@ export function TopNav({
           {SECTIONS.map((s) => (
             <span
               key={s.id}
-              className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-[13px] text-fg-faint"
+              className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-13 text-fg-faint"
             >
               {s.label}
-              <span className="rounded-[3px] bg-seam px-1 text-[10px] leading-[15px] text-fg-sub">Soon</span>
+              <span className="rounded-[3px] bg-seam px-1 text-10 leading-[15px] text-fg-sub">Soon</span>
             </span>
           ))}
         </nav>
@@ -84,7 +84,7 @@ function AccountMenu({
         ) : (
           <User className="size-5" aria-hidden="true" />
         )}
-        <span className="max-w-32 truncate text-[13px] max-md:hidden">{account.displayName}</span>
+        <span className="max-w-32 truncate text-13 max-md:hidden">{account.displayName}</span>
         <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -93,8 +93,8 @@ function AccountMenu({
             <DropdownMenu.Item className={menuItem} onSelect={() => account.linked && open(account.linked)}>
               <ProfileIcon iconId={account.linked.profileIconId} size={24} className="rounded-full!" />
               <span className="min-w-0">
-                <span className="block text-[13px] font-semibold">My profile</span>
-                <span className="block truncate text-[12px] text-fg-faint">
+                <span className="block text-13 font-semibold">My profile</span>
+                <span className="block truncate text-12 text-fg-faint">
                   {account.linked.riotId.gameName}#{account.linked.riotId.tagLine}
                 </span>
               </span>
@@ -103,7 +103,7 @@ function AccountMenu({
           <DropdownMenu.Separator className="my-1 seam-t" />
           <DropdownMenu.Label className={menuLabel}>Favourites</DropdownMenu.Label>
           {account.favourites.length === 0 ? (
-            <p className="px-3 pb-2 text-[12px] text-fg-faint">Star a profile to pin it here.</p>
+            <p className="px-3 pb-2 text-12 text-fg-faint">Star a profile to pin it here.</p>
           ) : (
             account.favourites.map((f) => (
               <DropdownMenu.Item
@@ -112,7 +112,7 @@ function AccountMenu({
                 onSelect={() => open(f)}
               >
                 <ProfileIcon iconId={f.profileIconId} size={24} className="rounded-full!" />
-                <span className="truncate text-[13px]">
+                <span className="truncate text-13">
                   {f.riotId.gameName}
                   <span className="text-fg-faint">#{f.riotId.tagLine}</span>
                 </span>
@@ -123,7 +123,7 @@ function AccountMenu({
           <DropdownMenu.Item disabled className={menuItem}>
             <Settings aria-hidden="true" />
             Settings
-            <span className="ml-auto label-caps text-[10px]">Soon</span>
+            <span className="ml-auto label-caps text-10">Soon</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -146,7 +146,7 @@ function SectionsMenu() {
           {SECTIONS.map((s) => (
             <DropdownMenu.Item key={s.id} disabled className={menuItem}>
               {s.label}
-              <span className="ml-auto label-caps text-[10px]">Soon</span>
+              <span className="ml-auto label-caps text-10">Soon</span>
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>

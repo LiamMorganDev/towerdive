@@ -27,7 +27,7 @@ export function MatchDetailView({
     <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {me && (
         <div className="flex flex-col gap-3">
-          <h3 className="label-caps text-[12px] text-fg-faint">Your game</h3>
+          <h3 className="label-caps text-12 text-fg-faint">Your game</h3>
           <dl className="grid grid-cols-5 overflow-hidden rounded-fc bg-raised seam">
             <Stat label="Damage" value={k(me.damage)} />
             <Stat label="Gold" value={k(me.gold)} />
@@ -42,9 +42,9 @@ export function MatchDetailView({
         </div>
       )}
       <div className="flex flex-col gap-3">
-        <h3 className="label-caps text-[12px] text-fg-faint">Against your own games</h3>
+        <h3 className="label-caps text-12 text-fg-faint">Against your own games</h3>
         {insights.length === 0 ? (
-          <p className="text-[13px] text-fg-faint">Play a few more games and this compares them to your usual.</p>
+          <p className="text-13 text-fg-faint">Play a few more games and this compares them to your usual.</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {insights.map((i) => (
@@ -65,7 +65,7 @@ export function MatchDetailView({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-2 py-2 seam-r last:border-r-0 sm:px-3">
-      <dt className="truncate text-[11px] text-fg-faint">{label}</dt>
+      <dt className="truncate text-11 text-fg-faint">{label}</dt>
       <dd className="font-semibold">{value}</dd>
     </div>
   )
@@ -74,7 +74,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function InsightLine({ insight }: { insight: MatchInsight }) {
   const Icon = insight.tone === 'up' ? TrendingUp : insight.tone === 'down' ? TrendingDown : Minus
   return (
-    <li className="flex items-start gap-2 text-[13px] text-fg-sub">
+    <li className="flex items-start gap-2 text-13 text-fg-sub">
       <Icon
         aria-label={
           insight.tone === 'up' ? 'Better than usual' : insight.tone === 'down' ? 'Worse than usual' : 'About usual'
@@ -109,7 +109,7 @@ function Team({ team, won, players }: { team: 'BLUE' | 'RED'; won: boolean; play
     .filter((p) => p.team === team)
     .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
   return (
-    <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-[13px] seam">
+    <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam">
       <colgroup>
         <col className="w-12" />
         <col />
@@ -124,18 +124,15 @@ function Team({ team, won, players }: { team: 'BLUE' | 'RED'; won: boolean; play
         <tr className="bg-raised-2">
           <th scope="col" colSpan={2} className="truncate py-2 pl-3 text-left">
             <ResultMark result={won ? 'WIN' : 'LOSS'} withLabel />
-            <span className="ml-2 label-caps text-[11px] text-fg-faint">{team === 'BLUE' ? 'Blue' : 'Red'} side</span>
+            <span className="ml-2 label-caps text-11 text-fg-faint">{team === 'BLUE' ? 'Blue' : 'Red'} side</span>
           </th>
-          <th scope="col" className="py-2 pr-3 text-right label-caps text-[11px] font-semibold text-fg-faint">
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint">
             KDA
           </th>
-          <th scope="col" className="py-2 pr-3 text-right label-caps text-[11px] font-semibold text-fg-faint">
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint">
             Dmg
           </th>
-          <th
-            scope="col"
-            className="py-2 pr-3 text-left label-caps text-[11px] font-semibold text-fg-faint max-sm:hidden"
-          >
+          <th scope="col" className="py-2 pr-3 text-left label-caps text-11 font-semibold text-fg-faint max-sm:hidden">
             Items
           </th>
         </tr>

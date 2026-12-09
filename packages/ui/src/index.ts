@@ -1,3 +1,4 @@
+export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { LowSampleTag } from './components/low-sample.tsx'
 export { Panel } from './components/panel.tsx'

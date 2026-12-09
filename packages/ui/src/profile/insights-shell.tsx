@@ -23,7 +23,7 @@ export function InsightsShell() {
         {SECTIONS.map(([title, what]) => (
           <li key={title} className="px-4 py-3 seam-t">
             <h3 className="font-semibold text-fg">{title}</h3>
-            <p className="text-[13px] text-fg-faint">{what}</p>
+            <p className="text-13 text-fg-faint">{what}</p>
           </li>
         ))}
       </ul>
