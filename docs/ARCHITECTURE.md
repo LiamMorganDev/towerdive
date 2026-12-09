@@ -65,7 +65,7 @@ web ─────────────────────RPC───�
 | `tier_entries`, `matchups` | aggregated outputs per patch |
 | `static_versions` | Data Dragon version / patch map |
 
-Insights and Encounters are queries/materialized views over `match_participants`.
+Insights and Encounters are queries/materialized views over `match_participants`. Win levers (first Insight live) are computed on read in `getProfile` → `winLevers` (`packages/db/src/levers.ts`, pure) from the last 100 stored games: deaths ≤ 4, team first dragon, blue side, most-played champion, off main role, game 4+ in a session, games over 30 min, and the worst lane opponent faced 3+ times. Remakes don't count; a lever covering no games or every game is dropped; under 10 games the UI tags it "Low sample". Placement isn't a lever (its score includes a win bonus).
 
 ## Desktop ↔ server
 

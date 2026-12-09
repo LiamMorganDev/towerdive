@@ -83,7 +83,7 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | 10-player detail | op.gg list (has puuids) | u.gg `match` → Riot match-v5 | op.gg ships it in the list for free |
 | First dragon | op.gg / Riot | u.gg when only one team took any; else null | u.gg only has dragon counts |
 | Placement (1–10, MVP) | **towerdive's own score** from the 10 players' stats | — | op.gg `op_score_rank` / u.gg scores are theirs; never copied |
-| Session game, main role | computed from merged matches | — | derived |
+| Session game, main role, win levers | computed from stored matches on read | — | derived ([ARCHITECTURE.md](ARCHITECTURE.md#core-tables-sketch)) |
 
 ## Riot policy check (SPEC §5)
 
@@ -93,6 +93,7 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | Match history + 10-player post-game stats | Post-game only. OK |
 | Placement 1st–10th / MVP | Own post-game score; **verify** it isn't read as an alternative ranking system (already an open §5 item). Not op.gg/u.gg's proprietary score |
 | Season champion pool, main role | Aggregates of public post-game data. OK |
+| Win levers (Insights) | The player's own post-game rows only (deaths, first dragon, side, champion, role, session, duration, lane opponent); a win rate per subset, no score, rating or comparison with other players. Not an alternative ranking. OK |
 | Scraped data | PoC/private deploy only; never in the production-key application (SPEC §2) |
 | Personal data (UK GDPR) | Store derived rows only; other players' names are kept only as part of the match they played; deletion = delete `profiles` row + that puuid's participant rows |
 

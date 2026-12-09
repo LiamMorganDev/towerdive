@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchSummary, Platform, Profile, RiotId, Role } from '@towerdive/shared'
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
+import { type LeverGame, winLevers } from './levers.ts'
 import { matches, matchParticipants, riotAccounts } from './schema.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
@@ -116,7 +117,7 @@ export function toProfile(
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
   const sessionGame = sessionGames(mine.map((r) => r.m))
-  const summaries: MatchSummary[] = mine.map(({ m, p }) => {
+  const games: LeverGame[] = mine.map(({ m, p }) => {
     const opp = byMatch.get(m.id)?.find((x) => x.team !== p.team && x.role === p.role)
     return {
       id: m.id,
@@ -131,14 +132,19 @@ export function toProfile(
       cs: p.cs,
       durationSec: m.durationSec,
       playedAt: m.startedAt.toISOString(),
-      laneOpponentId: opp?.championId ?? p.championId,
+      laneOpponentId: opp?.championId ?? null,
       laneOpponentName: opp?.championName ?? '?',
       teamFirstDragon: m.firstDragon === null ? null : m.firstDragon === p.team,
       items: p.items,
       placement: p.placement,
       sessionGame: sessionGame.get(m.id) ?? 1,
+      side: p.team,
     }
   })
+  const summaries: MatchSummary[] = games.map(({ side: _, laneOpponentId, ...g }) => ({
+    ...g,
+    laneOpponentId: laneOpponentId ?? g.championId,
+  }))
   return {
     puuid: account.puuid,
     riotId: { gameName: account.gameName, tagLine: account.tagLine },
@@ -148,8 +154,7 @@ export function toProfile(
     mainRole: mainRole(summaries),
     rank: account.rank ?? null,
     championPool: account.championPool,
-    // shortcut: Insights levers aren't computed from real games yet; the panel shows its empty state.
-    levers: [],
+    levers: winLevers(games),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),
