@@ -1,0 +1,112 @@
+# facecheck — Product Spec (v1 / PoC)
+
+> Codename: **facecheck**. A League of Legends–only stats platform: a Windows desktop app + a website, backed by one self-hosted server.
+> Status: spec agreed 2026-12-09 (grilling session). This file is the source of truth; change it in the same commit as any behaviour it describes.
+
+## 1. Goals
+
+- Fast, ad-free, non-bloated alternative to Blitz / op.gg / u.gg / xdx.gg / deeplol.
+- Profiles, match history, live-game scouting, one-click rune/build/item-set import, tier lists and matchups.
+- Carry over the best of BlitzBlock (personal Insights, Encounters, champ-select scout, debrief, LCU automations, region themes).
+- Modern, bleeding-edge stack on both the app and the site.
+
+### Non-goals (v1)
+
+- AI insights / coaching (deferred to v2; server-side Claude, cached per match / champion+patch).
+- Monetisation (v1 is free, no ads; premium tier considered after traction).
+- macOS desktop build (Tauri makes it a later CI matrix entry).
+- Riot Sign-On (needs a production key; revisit after it).
+- Strong SEO (site is SSR-capable but not SEO-driven).
+
+## 2. Phases
+
+| Phase | Build data source | Deploy | Riot key |
+|---|---|---|---|
+| **PoC** | Scraped from competitors (u.gg + op.gg first) via `BuildSource` adapters, amalgamated | Private / unlisted only | Personal API key |
+| **Public launch** | Own match-v5 crawler (high-elo ladders → matches → aggregates) replaces scrapers | Public | Production key |
+
+Hard rules for the PoC scrapers:
+1. Live only behind the `BuildSource` adapter interface (one adapter per site), so the crawler swaps in as one more adapter.
+2. Run only on a private/unlisted deploy.
+3. Must be fully replaced by the Riot crawler **before** any public launch or production-key application. Scraped data never appears in the key application.
+4. Start with 2 sources (u.gg, op.gg); add Blitz / xdx.gg / deeplol only after merging works.
+
+Known risk (accepted): competitor ToS forbid scraping and UK database right protects compiled data; the repo is public, so scraper code is visible.
+
+## 3. Features (v1)
+
+### 3.1 Website + desktop (shared UI)
+
+| Feature | Notes |
+|---|---|
+| Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, top champs, recent form. |
+| Match history | Paged list + match detail (items, runes, KDA, CS, damage, gold, vision). |
+| Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
+| Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
+| Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |
+| Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks), patch drift, season card, playstyle radar. Computed server-side. |
+| Encounters (from BlitzBlock) | Players met more than once: with/against records, last seen. Only from post-game data (no masked champ-select names). |
+| Live game | Spectator-v5 lookup of a player's current game; both teams' public profiles/ranks/champ stats. |
+| Accounts | Discord / Google OAuth. Settings, favourites, followed players. |
+| Themes | 16 Runeterra region themes + optional auto-match to hovered/locked champion (from BlitzBlock). |
+
+### 3.2 Desktop-only
+
+| Feature | Notes |
+|---|---|
+| LCU connection | Reads `lockfile`, HTTPS to 127.0.0.1 with loopback-scoped cert bypass. |
+| Rune / item-set / summoner-spell import | One click, or auto on lock-in. |
+| LCU automations | Auto-accept, auto-requeue, auto-hover per role, auto-mute app in game. |
+| Champ-select scout | Your personal record vs each enemy champion pick. |
+| Post-game debrief | Finished match vs your top Insights win/loss levers. Triggers a server refresh of your matches. |
+| Live mini-HUD | Overlay window; content subject to the Riot policy gate (§5). |
+| Account auto-link | Desktop silently links the League client's current account to the signed-in facecheck account (no Riot sign-in, no verification flow). |
+| Sign-in | System browser OAuth → `facecheck://` deep link; token in Windows Credential Manager. |
+| Auto-update | Tauri signed updater from GitHub Releases. |
+
+## 4. Accounts & identity
+
+- Login: Discord or Google OAuth only. No Riot login, no RSO in v1.
+- A facecheck user may be auto-linked to one or more Riot accounts **only** via the desktop app's LCU session. Web never asks users to verify a Riot account.
+- Profiles are public Riot data; anyone can view any profile without an account.
+
+## 5. Riot policy gate
+
+Every feature is checked against [Riot General Policies](https://developer.riotgames.com/policies/general) before it ships; disallowed features are **cut or reshaped, not shipped**. Known constraints:
+
+- No MMR/ELO calculators, no alternative ranking systems.
+- No game-session info the player couldn't see themselves; no enemy cooldown / ultimate / summoner-spell timers.
+- Champ select: non-party ally names are masked in ranked; never de-anonymise them.
+- A free tier is required; must show "facecheck isn't endorsed by Riot Games…" disclaimer on site and app.
+- LCU is unsupported for third parties: register the product and list every LCU endpoint used in the key application.
+- Since 2026-10-06 Riot blocks unapproved memory access; facecheck uses only official API + LCU HTTP, never memory reading.
+
+| Feature | Status |
+|---|---|
+| Mini-HUD objective timers + CS diff | **Verify** before shipping |
+| Champ-select scout (enemy champion picks only) | Expected OK |
+| Encounters in champ select | Not allowed (masked names) — post-game only |
+| Rune/item import, auto-accept/requeue/hover | Expected OK; list endpoints in application |
+| Product name "facecheck" | Generic slang, no Riot IP |
+
+## 6. Data
+
+- **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5 (+ timeline at ingest), spectator-v5, champion-mastery-v4. Data Dragon / CommunityDragon for static assets.
+- **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need (incl. timeline-derived values: CS/gold @10, first dragon/tower, lane opponent) and discards the raw payload. Adding a new metric later means re-fetching affected matches.
+- **Refresh:** on profile view (rate-limited per profile), and pushed by the desktop app after each game.
+- Rate limiting: per-region token buckets in the worker; all Riot calls go through BullMQ.
+
+## 7. Success criteria (PoC done)
+
+1. Search any Riot ID in any region → profile + history renders on web and desktop.
+2. Champion page shows amalgamated u.gg + op.gg build; desktop imports it into the client in one click.
+3. Tier list + matchup pages render per role/patch.
+4. Insights + Encounters render for a profile with ≥ 20 stored matches.
+5. Desktop: auto-accept, requeue, hover, scout, debrief work against a live client.
+6. Release flow: push to `release` → CI green → server redeploys; desktop version bump → GitHub Release → existing install auto-updates.
+
+## 8. Open items
+
+- Riot policy check on mini-HUD timers (§5).
+- Apply for Riot **personal** API key now; production key at public launch.
+- v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
