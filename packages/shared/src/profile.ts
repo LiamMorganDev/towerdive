@@ -126,7 +126,7 @@ export const accountRefSchema = z.object({
 })
 export type AccountRef = z.infer<typeof accountRefSchema>
 
-/** The signed-in facecheck account (Discord/Google OAuth; never a Riot sign-in). */
+/** The signed-in towerdive account (Discord/Google OAuth; never a Riot sign-in). */
 export const accountSchema = z.object({
   displayName: z.string(),
   /** The League account auto-linked from the desktop client, if any. */
@@ -147,7 +147,7 @@ export const profileSchema = z.object({
   championPool: z.array(championPoolEntrySchema),
   levers: z.array(winLeverSchema),
   matches: z.array(matchSummarySchema),
-  /** When facecheck last refreshed this player from Riot. */
+  /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),
   /** Server time the response was built; relative times are measured from it. */
   asOf: z.iso.datetime(),

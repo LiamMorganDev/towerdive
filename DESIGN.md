@@ -1,5 +1,5 @@
 ---
-name: facecheck
+name: towerdive
 description: A conventional League of Legends stats platform in Catppuccin Mocha, shared by the website and the Windows desktop app.
 colors:
   ground: "#11111b"
@@ -124,13 +124,13 @@ components:
     height: "48px"
 ---
 
-# Design System: facecheck
+# Design System: towerdive
 
 ## Overview
 
 **Creative North Star: "The Familiar Scoreboard"**
 
-facecheck looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
+towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
 
 The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.
 
@@ -248,7 +248,7 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
 - **Riot ID search:** raised fill, seam border, 6px corner, 36px high, 16px search icon inset left, placeholder "Riot ID, e.g. Name#EUW". Hover border seam-strong, focus border mauve (no ring). Invalid: loss border plus a small message panel below that says what is missing.
 
 ### Navigation
-- **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "fc" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
+- **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "td" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
 - **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam.
 
 ### Match row (signature)

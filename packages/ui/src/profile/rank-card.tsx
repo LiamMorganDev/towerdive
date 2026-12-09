@@ -1,4 +1,4 @@
-import type { Rank } from '@facecheck/shared'
+import type { Rank } from '@towerdive/shared'
 import { ShieldQuestion } from 'lucide-react'
 import { Panel } from '../components/panel.tsx'
 import { RankEmblem } from '../components/riot-art.tsx'

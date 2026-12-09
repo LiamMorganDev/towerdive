@@ -1,4 +1,4 @@
-import type { Rank } from '@facecheck/shared'
+import type { Rank } from '@towerdive/shared'
 import { useState } from 'react'
 import { cn } from '../lib/utils.ts'
 

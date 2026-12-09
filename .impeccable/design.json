@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-09T00:00:00Z",
-  "title": "Design System: facecheck",
+  "title": "Design System: towerdive",
   "extensions": {
     "colorMeta": {
       "ground": {
@@ -226,7 +226,7 @@
   ],
   "narrative": {
     "northStar": "The Familiar Scoreboard",
-    "overview": "facecheck looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.\n\nThe palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the \"Low sample\" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.\n\nThe density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation \"Earth at Night\" world; there is no glow, no map motif and no texture in the default theme.",
+    "overview": "towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.\n\nThe palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the \"Low sample\" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.\n\nThe density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation \"Earth at Night\" world; there is no glow, no map motif and no texture in the default theme.",
     "keyCharacteristics": [
       "Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.",
       "Catppuccin Mocha palette, flat tonal layering, zero shadows.",

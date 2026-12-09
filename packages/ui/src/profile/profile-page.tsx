@@ -1,4 +1,4 @@
-import type { Account, Profile, RiotId } from '@facecheck/shared'
+import type { Account, Profile, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
@@ -24,14 +24,14 @@ export type ProfilePageProps = {
   updating?: boolean | undefined
   onRetry?: (() => void) | undefined
   loadDetail?: LoadMatchDetail | undefined
-  /** Signed-in facecheck account; null when signed out. */
+  /** Signed-in towerdive account; null when signed out. */
   account?: Account | null | undefined
   isFavourite?: boolean | undefined
   onToggleFavourite?: (() => void) | undefined
 }
 
 const DISCLAIMER =
-  "facecheck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 
 export function ProfilePage({
   state,

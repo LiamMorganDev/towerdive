@@ -68,7 +68,7 @@ jobs:
           args: --config src-tauri/tauri.release.conf.json
           commitish: ${{ github.event.workflow_run.head_sha }}
           tagName: ${{ needs.version.outputs.tag }}
-          releaseName: facecheck desktop ${{ needs.version.outputs.tag }}
+          releaseName: towerdive desktop ${{ needs.version.outputs.tag }}
           releaseBody: See the commit log for changes.
           releaseDraft: false
           includeUpdaterJson: true

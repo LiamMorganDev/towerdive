@@ -1,4 +1,4 @@
-import type { Rank, Role } from '@facecheck/shared'
+import type { Rank, Role } from '@towerdive/shared'
 
 export const roleLabel: Record<Role, string> = {
   TOP: 'Top',

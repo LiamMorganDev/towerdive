@@ -1,4 +1,4 @@
-import type { MatchDetail, MatchParticipant, MatchSummary } from '@facecheck/shared'
+import type { MatchDetail, MatchParticipant, MatchSummary } from '@towerdive/shared'
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'

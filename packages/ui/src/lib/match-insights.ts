@@ -1,4 +1,4 @@
-import type { MatchSummary } from '@facecheck/shared'
+import type { MatchSummary } from '@towerdive/shared'
 import { record } from './format.ts'
 
 export type MatchInsight = { tone: 'up' | 'down' | 'flat'; text: string }

@@ -14,11 +14,11 @@ Decided in docs/ARCHITECTURE.md: pnpm + Turborepo monorepo; desktop Tauri 2 + Re
 
 ## Users
 
-Ranked solo-queue League of Legends players, roughly Gold to Diamond, who want to climb. They use facecheck around every game: before queueing (profile, builds), in champ select (rune/item import, scout vs enemy picks), in game (light overlay), and after the game (debrief, insights). They care more about their own patterns than about pro meta.
+Ranked solo-queue League of Legends players, roughly Gold to Diamond, who want to climb. They use towerdive around every game: before queueing (profile, builds), in champ select (rune/item import, scout vs enemy picks), in game (light overlay), and after the game (debrief, insights). They care more about their own patterns than about pro meta.
 
 ## Product Purpose
 
-A League of Legends–only stats platform: profiles, match history, live-game scouting, one-click rune/build/item-set import, tier lists and matchups, plus personal Insights and Encounters about the player's own games. Success: players replace Blitz/op.gg/u.gg with facecheck and keep it running every session because it's lighter and tells them something about themselves the others don't.
+A League of Legends–only stats platform: profiles, match history, live-game scouting, one-click rune/build/item-set import, tier lists and matchups, plus personal Insights and Encounters about the player's own games. Success: players replace Blitz/op.gg/u.gg with towerdive and keep it running every session because it's lighter and tells them something about themselves the others don't.
 
 ## Positioning
 
@@ -35,14 +35,14 @@ The clean one: no ads, no Overwolf, tiny and fast. The reason to stay is persona
 
 - See docs/SPEC.md for v1 features and the PoC vs public-launch phases.
 - Riot policy gate (SPEC §5): no MMR calculators, no info the player couldn't see in game, no enemy cooldown/ult timers, masked champ-select names stay masked. Must show "isn't endorsed by Riot Games" disclaimer on site and app.
-- Name "facecheck" is generic slang; product must not use Riot trademarks or item/plant names in its branding.
+- Name "towerdive" is generic slang; product must not use Riot trademarks or item/plant names in its branding.
 - Riot static assets (champion, item, rune icons via Data Dragon / CommunityDragon) may be used for the data itself.
 - Windows only for desktop v1. Free, no ads in v1.
 - Accounts: Discord/Google OAuth only; never a Riot sign-in.
 
 ## Brand Commitments
 
-- Name: facecheck.
+- Name: towerdive.
 - Voice: gamer-native and a little cheeky ("you facechecked a 0/5 Darius, 3 games running"), playful in empty states and debriefs, plain and exact in data and errors. Never toxic, never mocks a player's rank or skill.
 - Default colour theme follows the Dracula / Catppuccin family (soft dark ground with a violet cast, pastel accents); region themes are alternatives to it.
 - 16 Runeterra region themes with optional auto-match to the hovered/locked champion are a committed feature carried over from BlitzBlock.

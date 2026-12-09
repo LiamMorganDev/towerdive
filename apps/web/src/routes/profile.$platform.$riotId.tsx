@@ -1,5 +1,5 @@
-import { type DemoState, demoStates, ProfilePage, useDemoProfile } from '@facecheck/ui'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { type DemoState, demoStates, ProfilePage, useDemoProfile } from '@towerdive/ui'
 
 /** "Name-TAG" in the URL; the tag is everything after the last dash. */
 function parseSlug(slug: string) {
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/profile/$platform/$riotId')({
   }),
   head: ({ params }) => {
     const id = parseSlug(params.riotId)
-    return { meta: [{ title: id ? `${id.gameName}#${id.tagLine} · facecheck` : 'facecheck' }] }
+    return { meta: [{ title: id ? `${id.gameName}#${id.tagLine} · towerdive` : 'towerdive' }] }
   },
   component: ProfileRoute,
 })

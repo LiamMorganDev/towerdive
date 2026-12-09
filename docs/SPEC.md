@@ -1,6 +1,6 @@
-# facecheck — Product Spec (v1 / PoC)
+# towerdive — Product Spec (v1 / PoC)
 
-> Codename: **facecheck**. A League of Legends–only stats platform: a Windows desktop app + a website, backed by one self-hosted server.
+> Codename: **towerdive**. A League of Legends–only stats platform: a Windows desktop app + a website, backed by one self-hosted server.
 > Status: spec agreed 2026-12-09 (grilling session). This file is the source of truth; change it in the same commit as any behaviour it describes.
 
 ## 1. Goals
@@ -67,14 +67,14 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Champ-select scout | Your personal record vs each enemy champion pick. |
 | Post-game debrief | Finished match vs your top Insights win/loss levers. Triggers a server refresh of your matches. |
 | Live mini-HUD | Overlay window; content subject to the Riot policy gate (§5). |
-| Account auto-link | Desktop silently links the League client's current account to the signed-in facecheck account (no Riot sign-in, no verification flow). |
-| Sign-in | System browser OAuth → `facecheck://` deep link; token in Windows Credential Manager. |
+| Account auto-link | Desktop silently links the League client's current account to the signed-in towerdive account (no Riot sign-in, no verification flow). |
+| Sign-in | System browser OAuth → `towerdive://` deep link; token in Windows Credential Manager. |
 | Auto-update | Tauri signed updater from GitHub Releases. |
 
 ## 4. Accounts & identity
 
 - Login: Discord or Google OAuth only. No Riot login, no RSO in v1.
-- A facecheck user may be auto-linked to one or more Riot accounts **only** via the desktop app's LCU session. Web never asks users to verify a Riot account.
+- A towerdive user may be auto-linked to one or more Riot accounts **only** via the desktop app's LCU session. Web never asks users to verify a Riot account.
 - Profiles are public Riot data; anyone can view any profile without an account.
 
 ## 5. Riot policy gate
@@ -84,9 +84,9 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - No MMR/ELO calculators, no alternative ranking systems.
 - No game-session info the player couldn't see themselves; no enemy cooldown / ultimate / summoner-spell timers.
 - Champ select: non-party ally names are masked in ranked; never de-anonymise them.
-- A free tier is required; must show "facecheck isn't endorsed by Riot Games…" disclaimer on site and app.
+- A free tier is required; must show "towerdive isn't endorsed by Riot Games…" disclaimer on site and app.
 - LCU is unsupported for third parties: register the product and list every LCU endpoint used in the key application.
-- Since 2026-10-06 Riot blocks unapproved memory access; facecheck uses only official API + LCU HTTP, never memory reading.
+- Since 2026-10-06 Riot blocks unapproved memory access; towerdive uses only official API + LCU HTTP, never memory reading.
 
 | Feature | Status |
 |---|---|
@@ -95,7 +95,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Encounters in champ select | Not allowed (masked names) — post-game only |
 | Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |
 | Rune/item import, auto-accept/requeue/hover | Expected OK; list endpoints in application |
-| Product name "facecheck" | Generic slang, no Riot IP |
+| Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |
 
 ## 6. Data
 

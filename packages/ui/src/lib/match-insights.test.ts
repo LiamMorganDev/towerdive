@@ -1,4 +1,4 @@
-import { mockProfile } from '@facecheck/shared'
+import { mockProfile } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { matchInsights } from './match-insights.ts'
 

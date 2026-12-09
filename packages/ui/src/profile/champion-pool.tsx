@@ -1,4 +1,4 @@
-import type { ChampionPoolEntry } from '@facecheck/shared'
+import type { ChampionPoolEntry } from '@towerdive/shared'
 import { useState } from 'react'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'

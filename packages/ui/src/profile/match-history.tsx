@@ -1,4 +1,4 @@
-import type { MatchDetail, MatchSummary } from '@facecheck/shared'
+import type { MatchDetail, MatchSummary } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../components/button.tsx'

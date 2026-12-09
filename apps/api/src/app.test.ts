@@ -1,4 +1,4 @@
-import { healthSchema } from '@facecheck/shared'
+import { healthSchema } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { app } from './app.ts'
 

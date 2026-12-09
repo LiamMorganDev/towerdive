@@ -1,4 +1,4 @@
-import type { RiotId } from '@facecheck/shared'
+import type { RiotId } from '@towerdive/shared'
 import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import { cn } from '../lib/utils.ts'

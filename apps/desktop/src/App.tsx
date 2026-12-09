@@ -1,4 +1,4 @@
-import { type DemoState, demoStates, ProfilePage, useDemoProfile } from '@facecheck/ui'
+import { type DemoState, demoStates, ProfilePage, useDemoProfile } from '@towerdive/ui'
 
 // ?state= previews the profile's states on synthetic data (loading, error, empty, thin, long).
 const param = new URLSearchParams(window.location.search).get('state')

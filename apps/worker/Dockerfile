@@ -8,7 +8,7 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY packages/riot/package.json packages/riot/
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter @facecheck/worker...
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter @towerdive/worker...
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY packages/db packages/db

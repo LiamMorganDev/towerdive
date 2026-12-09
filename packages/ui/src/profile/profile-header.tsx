@@ -1,4 +1,4 @@
-import type { Profile } from '@facecheck/shared'
+import type { Profile } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'

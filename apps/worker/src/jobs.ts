@@ -1,6 +1,6 @@
 import type { Job } from 'bullmq'
 
-export const QUEUE = 'facecheck'
+export const QUEUE = 'towerdive'
 
 // Placeholder processor: proves the worker boots and consumes jobs.
 export async function processJob(job: Job): Promise<{ ok: true; name: string }> {

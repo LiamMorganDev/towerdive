@@ -1,5 +1,5 @@
 {
-  "name": "@facecheck/worker",
+  "name": "@towerdive/worker",
   "private": true,
   "type": "module",
   "scripts": {

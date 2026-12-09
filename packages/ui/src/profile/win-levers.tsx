@@ -1,4 +1,4 @@
-import type { MatchSummary, WinLever } from '@facecheck/shared'
+import type { MatchSummary, WinLever } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { useState } from 'react'

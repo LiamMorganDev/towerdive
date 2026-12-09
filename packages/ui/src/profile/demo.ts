@@ -1,4 +1,4 @@
-import { type AccountRef, mockAccount, mockMatchDetail, mockProfile, type RiotId } from '@facecheck/shared'
+import { type AccountRef, mockAccount, mockMatchDetail, mockProfile, type RiotId } from '@towerdive/shared'
 import { useState } from 'react'
 import type { ProfilePageProps } from './profile-page.tsx'
 

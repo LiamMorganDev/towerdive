@@ -1,5 +1,5 @@
 {
-  "name": "@facecheck/ui",
+  "name": "@towerdive/ui",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@facecheck/shared": "workspace:*",
+    "@towerdive/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.89.0",

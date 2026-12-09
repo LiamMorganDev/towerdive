@@ -1,4 +1,4 @@
-import type { MatchSummary } from '@facecheck/shared'
+import type { MatchSummary } from '@towerdive/shared'
 import { cn } from '../lib/utils.ts'
 
 const text = { WIN: 'Win', LOSS: 'Loss', REMAKE: 'Remake' } as const

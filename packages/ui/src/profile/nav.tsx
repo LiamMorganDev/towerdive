@@ -1,4 +1,4 @@
-import type { Account, AccountRef, RiotId } from '@facecheck/shared'
+import type { Account, AccountRef, RiotId } from '@towerdive/shared'
 import { ChevronDown, LogIn, Menu, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Button } from '../components/button.tsx'
@@ -21,7 +21,7 @@ const menuLabel = 'px-3 pt-2 pb-1 label-caps text-[11px] text-fg-faint'
 function Wordmark() {
   return (
     <span className="font-label text-[22px] leading-none font-bold text-accent">
-      fc<span className="sr-only"> facecheck</span>
+      td<span className="sr-only"> towerdive</span>
     </span>
   )
 }
