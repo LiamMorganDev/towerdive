@@ -1,7 +1,11 @@
 import type { MatchSummary, Team, WinLever } from '@towerdive/shared'
 
-/** One of the player's games as the lever maths sees it: the summary plus side, and the real lane opponent (null = unknown). */
-export type LeverGame = Omit<MatchSummary, 'laneOpponentId'> & { side: Team; laneOpponentId: string | null }
+/** One of the player's games as the lever maths sees it: the summary plus side, patch (e.g. "16.24"), and the real lane opponent (null = unknown). */
+export type LeverGame = Omit<MatchSummary, 'laneOpponentId'> & {
+  side: Team
+  patch: string
+  laneOpponentId: string | null
+}
 
 /** A matchup lever needs at least this many games against the same champion. */
 const MIN_MATCHUP = 3

@@ -51,7 +51,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
 | Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |
-| Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks, time of day), patch drift, season card, playstyle radar. Computed server-side, except time of day (bucketed in the viewer's browser for their timezone). Live: win levers, side split, lane matchups, habits & form. |
+| Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks, time of day), patch drift, season card, playstyle radar. Computed server-side, except time of day (bucketed in the viewer's browser for their timezone). Live: win levers, win conditions, side split, champions & roles, lane matchups, habits & form, patch drift. |
 | Encounters (from BlitzBlock) | Players met more than once: with/against records, last seen. Only from post-game data (no masked champ-select names). |
 | Live game | Spectator-v5 lookup of a player's current game; both teams' public profiles/ranks/champ stats. |
 | Accounts | Discord / Google OAuth. Settings, favourites, followed players. |

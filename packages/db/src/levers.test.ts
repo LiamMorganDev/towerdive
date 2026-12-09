@@ -23,6 +23,7 @@ function game(o: Partial<LeverGame> = {}): LeverGame {
     placement: 3,
     sessionGame: 1,
     side: 'BLUE',
+    patch: '16.24',
     ...o,
   }
 }

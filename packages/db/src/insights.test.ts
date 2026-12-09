@@ -26,11 +26,14 @@ function game(o: Partial<LeverGame> = {}): LeverGame {
     placement: 3,
     sessionGame: 1,
     side: 'BLUE',
+    patch: '16.24',
     ...o,
   }
 }
 const vs = (id: string, results: ('WIN' | 'LOSS')[]) =>
   results.map((result) => game({ laneOpponentId: id, laneOpponentName: id, result }))
+
+const zeroLine = { games: 0, deaths: 0, kda: 0, csPerMin: 0, minutes: 0, firstDragon: { known: 0, taken: 0 } }
 
 describe('insights', () => {
   test('no games (or only remakes) → empty sections', () => {
@@ -39,6 +42,9 @@ describe('insights', () => {
       sides: { blue: { games: 0, wins: 0 }, red: { games: 0, wins: 0 } },
       matchups: { best: [], worst: [] },
       form: { recent: [], streak: null, longestWin: 0, longestLoss: 0, bySessionGame: [] },
+      winConditions: { wins: zeroLine, losses: zeroLine },
+      roles: [],
+      patches: [],
     }
     expect(insights([])).toEqual(empty)
     expect(insights([game({ result: 'REMAKE' })])).toEqual(empty)
@@ -113,6 +119,81 @@ describe('insights', () => {
       { game: 1, games: 2, wins: 1 },
       { game: 2, games: 1, wins: 1 },
       { game: 4, games: 3, wins: 1 },
+    ])
+  })
+
+  test('win conditions average wins vs losses, with first dragon known/taken', () => {
+    const s = insights([
+      game({ kills: 10, assists: 5, deaths: 1, cs: 300, durationSec: 1200, teamFirstDragon: true }),
+      game({ kills: 6, assists: 4, deaths: 3, cs: 100, durationSec: 1800, teamFirstDragon: null }),
+      game({ result: 'LOSS', kills: 1, assists: 2, deaths: 7, cs: 150, durationSec: 1800, teamFirstDragon: false }),
+      game({ result: 'LOSS', kills: 2, assists: 1, deaths: 5, cs: 90, durationSec: 1200, teamFirstDragon: true }),
+      game({ result: 'REMAKE', deaths: 99 }),
+    ]).winConditions
+    expect(s.wins).toEqual({
+      games: 2,
+      deaths: 2,
+      kda: 25 / 4,
+      csPerMin: 400 / 50,
+      minutes: 25,
+      firstDragon: { known: 1, taken: 1 },
+    })
+    expect(s.losses).toEqual({
+      games: 2,
+      deaths: 6,
+      kda: 6 / 12,
+      csPerMin: 240 / 50,
+      minutes: 25,
+      firstDragon: { known: 2, taken: 1 },
+    })
+  })
+
+  test('KDA with zero deaths divides by 1; no losses → zeros, never NaN', () => {
+    const s = insights([game({ kills: 4, assists: 6, deaths: 0 })])
+    expect(s.winConditions.wins.kda).toBe(10)
+    expect(s.winConditions.losses).toEqual(zeroLine)
+  })
+
+  test('roles in role order with champions by games, wins, name; same champ in two roles counts in each', () => {
+    const s = insights([
+      game({ id: 'u', role: 'UTILITY', championId: 'Lulu', championName: 'Lulu' }),
+      game({ id: 't', role: 'TOP', championId: 'Ahri', championName: 'Ahri', result: 'LOSS' }),
+      game({ id: 'z', role: 'MIDDLE', championId: 'Zed', championName: 'Zed' }),
+      game({ id: 'a', role: 'MIDDLE', championId: 'Ahri', championName: 'Ahri', result: 'LOSS' }),
+      game({ id: 'y', role: 'MIDDLE', championId: 'Yone', championName: 'Yone' }),
+      game({ id: 'o1', role: 'MIDDLE', championId: 'Orianna', championName: 'Orianna' }),
+      game({ id: 'o2', role: 'MIDDLE', championId: 'Orianna', championName: 'Orianna' }),
+      game({ id: 'rm', role: 'MIDDLE', championId: 'Orianna', championName: 'Orianna', result: 'REMAKE' }),
+    ]).roles
+    expect(s.map((r) => [r.role, r.games, r.wins])).toEqual([
+      ['TOP', 1, 0],
+      ['MIDDLE', 5, 4],
+      ['UTILITY', 1, 1],
+    ])
+    expect(s[1]?.champions.map((c) => [c.championName, c.games, c.wins])).toEqual([
+      ['Orianna', 2, 2],
+      ['Yone', 1, 1],
+      ['Zed', 1, 1],
+      ['Ahri', 1, 0],
+    ])
+    expect(s[0]?.champions).toEqual([{ championId: 'Ahri', championName: 'Ahri', games: 1, wins: 0, matchIds: ['t'] }])
+    // Newest first; the remake is left out everywhere.
+    expect(s[1]?.matchIds).toEqual(['z', 'a', 'y', 'o1', 'o2'])
+    expect(s[1]?.champions[0]?.matchIds).toEqual(['o1', 'o2'])
+  })
+
+  test('patches newest first by number (16.10 > 16.9), KDA over the patch totals', () => {
+    const s = insights([
+      game({ id: 'p1', patch: '16.9', kills: 2, assists: 2, deaths: 2 }),
+      game({ id: 'p2', patch: '16.10', kills: 6, assists: 0, deaths: 0, result: 'LOSS' }),
+      game({ id: 'p3', patch: '16.9', kills: 4, assists: 2, deaths: 2 }),
+      game({ id: 'p4', patch: '15.24', kills: 1, assists: 1, deaths: 1 }),
+      game({ id: 'p5', patch: '16.10', result: 'REMAKE' }),
+    ]).patches
+    expect(s).toEqual([
+      { patch: '16.10', games: 1, wins: 0, kda: 6, matchIds: ['p2'] },
+      { patch: '16.9', games: 2, wins: 2, kda: 10 / 4, matchIds: ['p1', 'p3'] },
+      { patch: '15.24', games: 1, wins: 1, kda: 2, matchIds: ['p4'] },
     ])
   })
 })

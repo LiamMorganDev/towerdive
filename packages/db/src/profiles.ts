@@ -140,9 +140,10 @@ export function toProfile(
       placement: p.placement,
       sessionGame: sessionGame.get(m.id) ?? 1,
       side: p.team,
+      patch: m.patch,
     }
   })
-  const summaries: MatchSummary[] = games.map(({ side: _, laneOpponentId, ...g }) => ({
+  const summaries: MatchSummary[] = games.map(({ side: _, patch: __, laneOpponentId, ...g }) => ({
     ...g,
     laneOpponentId: laneOpponentId ?? g.championId,
   }))

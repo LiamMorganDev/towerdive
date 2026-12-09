@@ -166,6 +166,20 @@ export const matchupSchema = recordSchema.extend({
 })
 export type Matchup = z.infer<typeof matchupSchema>
 
+/** Averages over a set of games. KDA = (kills+assists)/max(deaths,1) over the set's totals; csPerMin = total cs / total minutes. */
+const statLineSchema = z.object({
+  games: z.number().int().min(0),
+  /** Mean deaths per game. */
+  deaths: z.number().min(0),
+  kda: z.number().min(0),
+  csPerMin: z.number().min(0),
+  /** Mean game length in minutes. */
+  minutes: z.number().min(0),
+  /** Games where the first dragon is known (u.gg-only games don't say) and how many your team took. */
+  firstDragon: z.object({ known: z.number().int().min(0), taken: z.number().int().min(0) }),
+})
+export type StatLine = z.infer<typeof statLineSchema>
+
 /**
  * Insights sections beyond win levers (SPEC §3.1), from the player's own post-game rows (remakes excluded).
  * Structured facts, not prose, so the future player summary line (SPEC §8) can be generated from them.
@@ -186,6 +200,19 @@ export const insightsSchema = z.object({
     /** Win rate by position in a session: game 1, 2, 3, then 4 = 4th game or later. */
     bySessionGame: z.array(recordSchema.extend({ game: z.number().int().min(1).max(4) })),
   }),
+  winConditions: z.object({ wins: statLineSchema, losses: statLineSchema }),
+  /** Roles in Role Order (TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY), only roles played; champions within a role by games desc, then wins desc, then name. */
+  roles: z.array(
+    recordSchema.extend({
+      role: roleSchema,
+      matchIds: z.array(z.string()),
+      champions: z.array(
+        recordSchema.extend({ championId: championIdSchema, championName: z.string(), matchIds: z.array(z.string()) }),
+      ),
+    }),
+  ),
+  /** Patches newest first (compare numerically: 16.10 > 16.9). KDA over the patch's totals as above. */
+  patches: z.array(recordSchema.extend({ patch: z.string(), kda: z.number().min(0), matchIds: z.array(z.string()) })),
 })
 export type Insights = z.infer<typeof insightsSchema>
 

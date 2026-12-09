@@ -88,19 +88,25 @@ export function ProvingGames({
   games: n,
   wins,
   asOf,
+  heading,
+  className,
 }: {
   proving: MatchSummary[]
   games: number
   wins: number
   asOf: string
+  /** Prefix for the header line, e.g. "Patch 16.23". */
+  heading?: string
+  className?: string
 }) {
   const [all, setAll] = useState(false)
   const losses = n - wins
   const shown = all ? proving : proving.slice(0, PREVIEW)
   return (
-    <div className="bg-raised-2 px-4 pt-1 pb-2 seam-t">
+    <div className={cn('bg-raised-2 px-4 pt-1 pb-2 seam-t', className)}>
       <div className="flex items-baseline justify-between gap-3 py-1.5 text-12 text-fg-faint">
         <span className="label-caps">
+          {heading && `${heading} · `}
           {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(n)}
         </span>
         <span>

@@ -1,4 +1,4 @@
-import type { GameRecord, Insights, Matchup } from '@towerdive/shared'
+import type { GameRecord, Insights, Matchup, Role, StatLine } from '@towerdive/shared'
 import type { LeverGame } from './levers.ts'
 
 /** A matchup needs at least this many games against the same champion (same bar as the matchup lever). */
@@ -23,7 +23,73 @@ export function insights(all: LeverGame[]): Insights {
     sides: { blue: record(games.filter((g) => g.side === 'BLUE')), red: record(games.filter((g) => g.side === 'RED')) },
     matchups: matchups(games),
     form: form(games),
+    winConditions: {
+      wins: statLine(games.filter((g) => g.result === 'WIN')),
+      losses: statLine(games.filter((g) => g.result === 'LOSS')),
+    },
+    roles: roles(games),
+    patches: patches(games),
   }
+}
+
+const ROLE_ORDER: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+const sum = (gs: LeverGame[], f: (g: LeverGame) => number) => gs.reduce((a, g) => a + f(g), 0)
+/** (kills + assists) / max(deaths, 1) over the set's totals. */
+const kda = (gs: LeverGame[]) =>
+  (sum(gs, (g) => g.kills) + sum(gs, (g) => g.assists)) /
+  Math.max(
+    sum(gs, (g) => g.deaths),
+    1,
+  )
+
+function statLine(gs: LeverGame[]): StatLine {
+  const n = gs.length || 1 // empty set → all zeros, not NaN
+  const minutes = sum(gs, (g) => g.durationSec) / 60
+  const known = gs.filter((g) => g.teamFirstDragon !== null)
+  return {
+    games: gs.length,
+    deaths: sum(gs, (g) => g.deaths) / n,
+    kda: kda(gs),
+    csPerMin: minutes ? sum(gs, (g) => g.cs) / minutes : 0,
+    minutes: minutes / n,
+    firstDragon: { known: known.length, taken: known.filter((g) => g.teamFirstDragon).length },
+  }
+}
+
+const byPlayed = (a: { games: number; wins: number }, b: { games: number; wins: number }) =>
+  b.games - a.games || b.wins - a.wins
+
+function roles(games: LeverGame[]): Insights['roles'] {
+  const byRole = Map.groupBy(games, (g) => g.role)
+  return ROLE_ORDER.flatMap((role) => {
+    const gs = byRole.get(role)
+    if (!gs) return []
+    const champions = [...Map.groupBy(gs, (g) => g.championId)]
+      .map(([championId, cs]) => ({
+        championId,
+        championName: cs[0]?.championName ?? championId,
+        ...record(cs),
+        matchIds: cs.map((g) => g.id),
+      }))
+      .sort((a, b) => byPlayed(a, b) || a.championName.localeCompare(b.championName))
+    return [{ role, ...record(gs), matchIds: gs.map((g) => g.id), champions }]
+  })
+}
+
+/** Dotted patch numbers compared part by part, so 16.10 > 16.9. */
+const comparePatch = (a: string, b: string) => {
+  const [pa, pb] = [a, b].map((p) => p.split('.').map(Number))
+  for (let i = 0; i < Math.max(pa?.length ?? 0, pb?.length ?? 0); i++) {
+    const d = (pa?.[i] ?? 0) - (pb?.[i] ?? 0)
+    if (d) return d
+  }
+  return 0
+}
+
+function patches(games: LeverGame[]): Insights['patches'] {
+  return [...Map.groupBy(games, (g) => g.patch)]
+    .map(([patch, gs]) => ({ patch, ...record(gs), kda: kda(gs), matchIds: gs.map((g) => g.id) }))
+    .sort((a, b) => comparePatch(b.patch, a.patch))
 }
 
 function matchups(games: LeverGame[]): Insights['matchups'] {

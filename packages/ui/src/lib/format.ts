@@ -4,7 +4,7 @@ export const roleLabel: Record<Role, string> = {
   TOP: 'Top',
   JUNGLE: 'Jungle',
   MIDDLE: 'Mid',
-  BOTTOM: 'Bot',
+  BOTTOM: 'Bottom',
   UTILITY: 'Support',
 }
 
