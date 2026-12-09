@@ -1,5 +1,5 @@
 import type { MatchSummary } from '@towerdive/shared'
-import { record } from './format.ts'
+import { pct, record } from './format.ts'
 
 export type MatchInsight = { tone: 'up' | 'down' | 'flat'; text: string }
 
@@ -47,7 +47,28 @@ export function matchInsights(m: MatchSummary, window: MatchSummary[]): MatchIns
       text: `You're ${record(w, vs.length - w)} in your other games vs ${m.laneOpponentName}`,
     })
   }
-  if (m.sessionGame >= 4)
-    out.push({ tone: 'down', text: `Game ${m.sessionGame} of that session; late games run colder` })
+  // Only when this player's own late-session games actually win less, and toned by this game's result.
+  const decided = others.filter((x) => x.result !== 'REMAKE')
+  const late = decided.filter((x) => x.sessionGame >= 4)
+  const early = decided.filter((x) => x.sessionGame < 4)
+  const wins = (ms: MatchSummary[]) => ms.filter((x) => x.result === 'WIN').length
+  if (
+    m.sessionGame >= 4 &&
+    m.result !== 'REMAKE' &&
+    late.length >= 3 &&
+    early.length >= 3 &&
+    wins(late) / late.length < wins(early) / early.length
+  )
+    out.push(
+      m.result === 'WIN'
+        ? {
+            tone: 'up',
+            text: `Won game ${m.sessionGame} of a session, where you usually win ${pct(wins(late), late.length)}`,
+          }
+        : {
+            tone: 'down',
+            text: `Game ${m.sessionGame} of that session; you win ${pct(wins(late), late.length)} that deep vs ${pct(wins(early), early.length)} earlier`,
+          },
+    )
   return out
 }
