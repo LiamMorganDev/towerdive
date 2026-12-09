@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ProfilePlatformRiotIdRouteImport } from './routes/profile.$platform.$riotId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfilePlatformRiotIdRoute = ProfilePlatformRiotIdRouteImport.update({
+  id: '/profile/$platform/$riotId',
+  path: '/profile/$platform/$riotId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/profile/$platform/$riotId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/profile/$platform/$riotId'
+  id: '__root__' | '/' | '/profile/$platform/$riotId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ProfilePlatformRiotIdRoute: typeof ProfilePlatformRiotIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/$platform/$riotId': {
+      id: '/profile/$platform/$riotId'
+      path: '/profile/$platform/$riotId'
+      fullPath: '/profile/$platform/$riotId'
+      preLoaderRoute: typeof ProfilePlatformRiotIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProfilePlatformRiotIdRoute: ProfilePlatformRiotIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

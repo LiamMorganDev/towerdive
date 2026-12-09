@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "title": "Design System: facecheck",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Crust Ground",
+        "canonical": "#11111b",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Base Raised",
+        "canonical": "#1e1e2e",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "raised-2": {
+        "role": "neutral",
+        "displayName": "Mantle Raised",
+        "canonical": "#181825",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "seam": {
+        "role": "neutral",
+        "displayName": "Surface0 Seam",
+        "canonical": "#313244",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "seam-strong": {
+        "role": "neutral",
+        "displayName": "Surface1 Seam Strong",
+        "canonical": "#45475a",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "fg": {
+        "role": "neutral",
+        "displayName": "Mocha Text",
+        "canonical": "#cdd6f4",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#a6adc8", "#cdd6f4"]
+      },
+      "fg-sub": {
+        "role": "neutral",
+        "displayName": "Subtext0",
+        "canonical": "#a6adc8",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#a6adc8", "#cdd6f4"]
+      },
+      "fg-faint": {
+        "role": "neutral",
+        "displayName": "Overlay2",
+        "canonical": "#9399b2",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Mocha Mauve",
+        "canonical": "#cba6f7",
+        "tonalRamp": ["#362f47", "#5b4d73", "#816a9f", "#a688cb", "#cba6f7", "#d8bcf9", "#e5d3fb", "#f2e9fd"]
+      },
+      "accent-ink": {
+        "role": "neutral",
+        "displayName": "Crust Ink",
+        "canonical": "#11111b",
+        "tonalRamp": ["#11111b", "#181825", "#1e1e2e", "#313244", "#45475a", "#585b70", "#9399b2", "#cdd6f4"]
+      },
+      "win": {
+        "role": "secondary",
+        "displayName": "Mocha Blue (win)",
+        "canonical": "#89b4fa",
+        "tonalRamp": ["#293248", "#415274", "#5973a1", "#7193cd", "#89b4fa", "#a7c7fb", "#c4dafd", "#e2ecfe"]
+      },
+      "loss": {
+        "role": "secondary",
+        "displayName": "Mocha Pink-Red (loss)",
+        "canonical": "#f38ba8",
+        "tonalRamp": ["#3e2937", "#6b4253", "#995a70", "#c6738c", "#f38ba8", "#f6a8be", "#f9c5d4", "#fce2e9"]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Mocha Yellow",
+        "canonical": "#f9e2af",
+        "tonalRamp": ["#3f3b39", "#6e6556", "#9c8e74", "#cbb891", "#f9e2af", "#fbe9c3", "#fcf1d7", "#fef8eb"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Profile Riot ID only; 30px on phone, 40px from md." },
+      "headline": { "displayName": "Headline", "purpose": "Rank name, big lever figure, error headings." },
+      "title": {
+        "displayName": "Title (condensed caps)",
+        "purpose": "Panel titles, buttons, tabs, navbar sections, result labels."
+      },
+      "body": { "displayName": "Body", "purpose": "All reading text and table values, tabular numerals." },
+      "body-sm": { "displayName": "Body small", "purpose": "Meta lines under values, panel asides, footer (12-13px)." },
+      "label": {
+        "displayName": "Label (condensed caps)",
+        "purpose": "Table headers, menu group labels, MVP chip, Low sample and Soon tags (10-11px)."
+      }
+    },
+    "shadows": [],
+    "seams": [
+      {
+        "name": "seam",
+        "value": "var(--seam) solid var(--color-seam)",
+        "purpose": "Every rule and border. --seam is 1px at 1x, 0.8px at 1.25dppx, 0.667px at 1.5dppx, 0.5px at 2dppx, 0.334px at 3dppx: one device pixel."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--color-accent); outline-offset: 2px",
+        "purpose": "Global :focus-visible on every interactive element. Inputs instead shift border to accent."
+      }
+    ],
+    "motion": [
+      { "name": "colour-state", "value": "150ms", "purpose": "Colour transitions on buttons, tabs, rows." },
+      { "name": "menu-fade", "value": "fc-fade-in 150ms ease-out", "purpose": "Dropdown menus opening." },
+      {
+        "name": "expand",
+        "value": "fc-expand 200ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Collapsible lever rows opening."
+      },
+      { "name": "collapse", "value": "fc-collapse 180ms ease-out", "purpose": "Collapsible lever rows closing." },
+      { "name": "chevron", "value": "transform 200ms", "purpose": "Chevron rotation on expand toggles." },
+      {
+        "name": "skeleton",
+        "value": "fc-skeleton 1.6s ease-in-out infinite",
+        "purpose": "Loading placeholders pulse to 55% opacity."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation-duration: 0s; transition-duration: 0s",
+        "purpose": "All motion off under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "390px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "desktop-app", "value": "1200px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "max", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "One main action per area, e.g. Update on the profile header.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Update</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--fc-radius, 6px); font-family: 'Barlow Condensed', 'Onest', sans-serif; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; border: none; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms; } .ds-btn:focus-visible { outline: 2px solid var(--fc-accent, #cba6f7); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.5; pointer-events: none; } .ds-btn-primary { background: var(--fc-accent, #cba6f7); color: var(--fc-accent-ink, #11111b); } .ds-btn-primary:hover { background: color-mix(in oklab, var(--fc-accent, #cba6f7) 85%, transparent); } .ds-btn-primary:active { background: color-mix(in oklab, var(--fc-accent, #cba6f7) 75%, transparent); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions: Favourite, Sign in, Try again.",
+      "html": "<button class=\"ds-btn-o\">Favourite</button>",
+      "css": ".ds-btn-o { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--fc-radius, 6px); background: var(--fc-ground, #11111b); color: var(--fc-fg, #cdd6f4); border: var(--seam, 1px) solid var(--fc-seam, #313244); font-family: 'Barlow Condensed', 'Onest', sans-serif; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; cursor: pointer; transition: color 150ms, border-color 150ms, background-color 150ms; } .ds-btn-o:hover { border-color: var(--fc-accent, #cba6f7); color: var(--fc-accent, #cba6f7); } .ds-btn-o:active { background: var(--fc-raised, #1e1e2e); } .ds-btn-o:focus-visible { outline: 2px solid var(--fc-accent, #cba6f7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet full-width rows such as Show 20 more.",
+      "html": "<button class=\"ds-btn-g\">Show 20 more</button>",
+      "css": ".ds-btn-g { height: 36px; padding: 0 16px; border: none; border-radius: var(--fc-radius, 6px); background: transparent; color: var(--fc-fg-sub, #a6adc8); font-family: 'Barlow Condensed', 'Onest', sans-serif; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-btn-g:hover { background: var(--fc-raised, #1e1e2e); color: var(--fc-fg, #cdd6f4); } .ds-btn-g:active { background: var(--fc-seam, #313244); } .ds-btn-g:focus-visible { outline: 2px solid var(--fc-accent, #cba6f7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Riot ID Search",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Navbar search; parses Name#TAG and says what is missing.",
+      "html": "<label class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input type=\"search\" placeholder=\"Riot ID, e.g. Name#EUW\" aria-label=\"Search a Riot ID\"></label>",
+      "css": ".ds-search { position: relative; display: block; width: 320px; max-width: 100%; } .ds-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--fc-fg-faint, #9399b2); pointer-events: none; } .ds-search input { width: 100%; height: 36px; padding: 0 12px 0 36px; border-radius: var(--fc-radius, 6px); background: var(--fc-raised, #1e1e2e); color: var(--fc-fg, #cdd6f4); border: var(--seam, 1px) solid var(--fc-seam, #313244); font: 14px 'Onest', sans-serif; } .ds-search input::placeholder { color: var(--fc-fg-faint, #9399b2); } .ds-search input:hover { border-color: var(--fc-seam-strong, #45475a); } .ds-search input:focus { border-color: var(--fc-accent, #cba6f7); outline: none; } .ds-search input[aria-invalid=true] { border-color: var(--fc-loss, #f38ba8); }"
+    },
+    {
+      "name": "Top Navbar",
+      "kind": "nav",
+      "refersTo": "nav-top",
+      "description": "Global sticky bar on every page: wordmark, sections (Soon), search, account menu.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-nav-mark\">fc</span><nav class=\"ds-nav-sections\"><span>Champions <i>Soon</i></span><span>Tier list <i>Soon</i></span><span>Live game <i>Soon</i></span></nav><span class=\"ds-nav-search\">Riot ID, e.g. Name#EUW</span><span class=\"ds-nav-acct\">Account</span></header>",
+      "css": ".ds-nav { position: sticky; top: 0; display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 40px; background: var(--fc-ground, #11111b); border-bottom: var(--seam, 1px) solid var(--fc-seam, #313244); } .ds-nav-mark { font: 700 22px/1 'Barlow Condensed', sans-serif; color: var(--fc-accent, #cba6f7); } .ds-nav-sections { display: flex; gap: 4px; } .ds-nav-sections span { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font: 600 13px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.12em; color: var(--fc-fg-faint, #9399b2); } .ds-nav-sections i { font-style: normal; font-size: 9px; line-height: 14px; padding: 0 4px; border-radius: 3px; background: var(--fc-seam, #313244); color: var(--fc-fg-sub, #a6adc8); } .ds-nav-search { margin-left: auto; flex: 0 1 384px; height: 36px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--fc-radius, 6px); background: var(--fc-raised, #1e1e2e); border: var(--seam, 1px) solid var(--fc-seam, #313244); color: var(--fc-fg-faint, #9399b2); font: 14px 'Onest', sans-serif; } .ds-nav-acct { height: 40px; display: flex; align-items: center; padding: 0 8px; border-radius: var(--fc-radius, 6px); color: var(--fc-fg-sub, #a6adc8); font: 13px 'Onest', sans-serif; } .ds-nav-acct:hover { background: var(--fc-raised, #1e1e2e); }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "The one container: raised surface, seam border, titled mantle header row.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-panel-h\"><h2>Champions</h2><span>This season</span></div><p class=\"ds-panel-b\">Your season pool builds up here game by game.</p></section>",
+      "css": ".ds-panel { width: 340px; max-width: 100%; overflow: hidden; border-radius: var(--fc-radius, 6px); background: var(--fc-raised, #1e1e2e); border: var(--seam, 1px) solid var(--fc-seam, #313244); color: var(--fc-fg, #cdd6f4); } .ds-panel-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 0 16px; background: var(--fc-raised-2, #181825); border-bottom: var(--seam, 1px) solid var(--fc-seam, #313244); } .ds-panel-h h2 { margin: 0; font: 600 13px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.12em; } .ds-panel-h span { font: 12px 'Onest', sans-serif; color: var(--fc-fg-faint, #9399b2); } .ds-panel-b { margin: 0; padding: 16px; font: 14px/1.45 'Onest', sans-serif; color: var(--fc-fg-sub, #a6adc8); }"
+    },
+    {
+      "name": "Result Mark",
+      "kind": "custom",
+      "description": "Win = blue round mark, loss = red diamond; the word is always present.",
+      "html": "<span class=\"ds-res ds-res-win\"><i></i>Win</span> <span class=\"ds-res ds-res-loss\"><i></i>Loss</span>",
+      "css": ".ds-res { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; font: 700 13px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.12em; } .ds-res i { display: inline-block; background: currentColor; } .ds-res-win { color: var(--fc-win, #89b4fa); } .ds-res-win i { width: 8px; height: 8px; border-radius: 9999px; } .ds-res-loss { color: var(--fc-loss, #f38ba8); } .ds-res-loss i { width: 7px; height: 7px; transform: rotate(45deg); }"
+    },
+    {
+      "name": "Placement and MVP Chips",
+      "kind": "chip",
+      "refersTo": "chip-mvp",
+      "description": "Per-game performance placement; 1st is MVP in yellow, 2nd-10th neutral.",
+      "html": "<span class=\"ds-chip ds-chip-mvp\">MVP</span> <span class=\"ds-chip ds-chip-n\">4th</span>",
+      "css": ".ds-chip { display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 11px; line-height: 16px; } .ds-chip-mvp { background: color-mix(in oklab, var(--fc-warn, #f9e2af) 15%, transparent); color: var(--fc-warn, #f9e2af); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; } .ds-chip-n { background: var(--fc-seam, #313244); color: var(--fc-fg-sub, #a6adc8); font-family: 'Onest', sans-serif; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Low Sample Tag",
+      "kind": "chip",
+      "refersTo": "tag-low-sample",
+      "description": "Beside any stat backed by fewer than 10 games; sample size stays as plain text next to it.",
+      "html": "<span class=\"ds-count\">6 games</span> <span class=\"ds-low\">Low sample</span>",
+      "css": ".ds-count { font: 12px 'Onest', sans-serif; color: var(--fc-fg-faint, #9399b2); font-variant-numeric: tabular-nums; } .ds-low { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 3px; background: color-mix(in oklab, var(--fc-warn, #f9e2af) 12%, transparent); color: var(--fc-warn, #f9e2af); font: 600 10px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.12em; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Profile tabs Overview / Champions (below lg) / Insights; active is mauve with a 2px underline.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-selected=\"true\">Overview</button><button class=\"ds-tab\">Insights</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 24px; border-bottom: var(--seam, 1px) solid var(--fc-seam, #313244); } .ds-tab { position: relative; height: 48px; margin-bottom: -1px; padding: 0; border: none; background: none; cursor: pointer; font: 600 13px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.12em; color: var(--fc-fg-faint, #9399b2); transition: color 150ms; } .ds-tab:hover { color: var(--fc-fg-sub, #a6adc8); } .ds-tab[aria-selected=true] { color: var(--fc-accent, #cba6f7); } .ds-tab[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--fc-accent, #cba6f7); } .ds-tab:focus-visible { outline: 2px solid var(--fc-accent, #cba6f7); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Familiar Scoreboard",
+    "overview": "facecheck looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.\n\nThe palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the \"Low sample\" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.\n\nThe density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation \"Earth at Night\" world; there is no glow, no map motif and no texture in the default theme.",
+    "keyCharacteristics": [
+      "Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.",
+      "Catppuccin Mocha palette, flat tonal layering, zero shadows.",
+      "One-device-pixel seams on every rule and border.",
+      "Win/loss carried by shape first (round vs diamond), colour second.",
+      "Condensed caps for labels and figures, Onest for reading text, tabular numerals everywhere.",
+      "Mobile-first: every surface works at 390px with no horizontal page scroll."
+    ],
+    "rules": [
+      {
+        "name": "The Theme Slot Rule",
+        "body": "Colours live in `--fc-*` variables inside a `[data-theme]` block; components only ever use the semantic names above. Region themes (SPEC §3.1) will redefine the whole set, including `--fc-radius` and `--fc-texture`. The texture slot stays `none` in Mocha and no component may depend on it being set.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Job Rule",
+        "body": "Each pastel means one thing. Mauve is action and focus, blue is win, pink-red is loss, yellow is MVP or caution. Never use win blue for a link or mauve for a result.",
+        "section": "colors"
+      },
+      {
+        "name": "The Shape-First Rule",
+        "body": "Win/loss is never colour alone. A win is a round 8px mark, a loss a 7px square rotated 45° (a diamond), a remake a 2px dash, and the word (\"Win\", \"Loss\") is always present, visibly or as screen-reader text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on the body and never switched off. Every KDA, CS, LP, percentage and duration aligns in its column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Condensed caps are for naming and counting (labels, titles, big figures); Onest is for reading. Never set a sentence in condensed caps and never set a panel title in Onest.",
+        "section": "typography"
+      },
+      {
+        "name": "The Role Order Rule",
+        "body": "Roles always appear in the order Top, Jungle, Mid, Bottom, Support: in filters, scoreboards, role breakdowns and any role list.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hero History Rule",
+        "body": "Match history is the largest thing on a profile at every width. Nothing sits above it on a phone except the header, tabs and the rank card.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Device Pixel Rule",
+        "body": "Every seam is exactly one physical pixel. The `--seam` width is 1px at 1x and shrinks to 0.8 / 0.667 / 0.5 / 0.334 CSS px at 1.25 / 1.5 / 2 / 3 dppx. Use the seam utilities for all rules and borders; a hard-coded `1px` border is a bug.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No-Lift Rule",
+        "body": "No `box-shadow`, no `drop-shadow`, no glow, no blur. Menus float on a seam border and a raised fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build at 390px first and verify every change at 390, 1200x800 and 1440, with no horizontal page scroll.",
+      "**Do** style new surfaces like the reference apps (op.gg, u.gg, Blitz, xdx.gg, deeplol): familiar structure, cleaner finish.",
+      "**Do** pair every win/loss colour with its shape: blue round mark for a win, red diamond for a loss, plus the word.",
+      "**Do** draw every border and rule with the seam utilities (one device pixel).",
+      "**Do** keep figures tabular and set big figures in Barlow Condensed 700.",
+      "**Do** order roles Top, Jungle, Mid, Bottom, Support everywhere.",
+      "**Do** keep the global sticky top navbar on every page: wordmark, Champions / Tier list / Live game, Riot ID search, account menu (own profile, favourites, settings).",
+      "**Do** keep match history the hero of a profile, with rank and champions in a sticky lg+ sidebar; on phone show rank then history, and give champions their own tab.",
+      "**Do** show the MVP/placement chip on every match row and let rows expand in place to detail and insights.",
+      "**Do** state sample size as plain text (\"12 games\") and add the \"Low sample\" tag under 10 games.",
+      "**Do** put new colours in the `[data-theme]` block as `--fc-*` variables so region themes can replace them."
+    ],
+    "donts": [
+      "**Don't** add drop shadows, glows, blurs or lift effects.",
+      "**Don't** add a constellation, star-map or lit-map motif; that direction was rejected.",
+      "**Don't** set `--fc-texture` in the default theme or make any layout depend on it.",
+      "**Don't** show win/loss, blue/red side or better/worse with colour alone.",
+      "**Don't** use a hard-coded `1px` border for a seam.",
+      "**Don't** use proportional numerals in data.",
+      "**Don't** put win levers on the Overview tab; they live in Insights.",
+      "**Don't** hide sample size behind an icon or tooltip only."
+    ]
+  }
+}

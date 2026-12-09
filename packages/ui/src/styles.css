@@ -3,18 +3,222 @@
 /* Scan this package's components from any app that imports these styles. */
 @source "./";
 
-/* Base tokens. Region themes override these (docs/SPEC.md §3.1 Themes). */
-@theme {
-  --color-background: oklch(0.16 0.01 260);
-  --color-foreground: oklch(0.96 0 0);
-  --color-muted: oklch(0.24 0.01 260);
-  --color-border: oklch(0.3 0.01 260);
-  --color-ring: oklch(0.75 0.12 85);
-  --color-primary: oklch(0.78 0.13 85);
-  --color-primary-foreground: oklch(0.18 0.02 85);
+/* ─── Fonts (self-hosted, SIL OFL; fetched from Google Fonts) ─── */
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/onest-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/onest-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-700-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-700-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+/*
+ * ─── Theme layer ───
+ * A theme is a [data-theme] block that sets every --fc-* var below. Region themes (SPEC §3.1) restyle
+ * more than colour: --fc-texture is a surface texture slot (header backdrop), --fc-radius the corner language.
+ * Only the default (Catppuccin Mocha, "mocha") ships now.
+ */
+:root,
+[data-theme="mocha"] {
+  color-scheme: dark;
+  --fc-ground: #11111b; /* crust: page ground */
+  --fc-raised: #1e1e2e; /* base: panels, inputs */
+  --fc-raised-2: #181825; /* mantle: panel headers, nested rows */
+  --fc-seam: #313244; /* surface0: every rule */
+  --fc-seam-strong: #45475a; /* surface1: control borders, skeletons */
+  --fc-fg: #cdd6f4;
+  --fc-fg-sub: #a6adc8;
+  --fc-fg-faint: #9399b2; /* overlay2: ≥4.5:1 on panels and win/loss tints */
+  --fc-warn: #f9e2af; /* yellow: low-sample tag */
+  /* Win/loss (and blue/red side). Always paired with a round / diamond mark. */
+  --fc-win: #89b4fa;
+  --fc-loss: #f38ba8;
+  --fc-accent: #cba6f7; /* nav, selection, focus, primary action */
+  --fc-accent-ink: #11111b;
+  --fc-texture: none; /* default theme: plain; region themes may set an image */
+  --fc-radius: 6px;
+}
+
+/* One device pixel for every seam, whatever the display scale. */
+:root {
+  --seam: 1px;
+}
+@media (min-resolution: 1.25dppx) {
+  :root {
+    --seam: 0.8px;
+  }
+}
+@media (min-resolution: 1.5dppx) {
+  :root {
+    --seam: 0.667px;
+  }
+}
+@media (min-resolution: 2dppx) {
+  :root {
+    --seam: 0.5px;
+  }
+}
+@media (min-resolution: 3dppx) {
+  :root {
+    --seam: 0.334px;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--fc-ground);
+  --color-raised: var(--fc-raised);
+  --color-raised-2: var(--fc-raised-2);
+  --color-seam: var(--fc-seam);
+  --color-seam-strong: var(--fc-seam-strong);
+  --color-fg: var(--fc-fg);
+  --color-fg-sub: var(--fc-fg-sub);
+  --color-fg-faint: var(--fc-fg-faint);
+  --color-warn: var(--fc-warn);
+  --color-win: var(--fc-win);
+  --color-loss: var(--fc-loss);
+  --color-accent: var(--fc-accent);
+  --color-accent-ink: var(--fc-accent-ink);
+  --radius-fc: var(--fc-radius);
+  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Barlow Condensed", "Onest", ui-sans-serif, sans-serif;
+}
+
+@utility seam {
+  border: var(--seam) solid var(--color-seam);
+}
+@utility seam-t {
+  border-top: var(--seam) solid var(--color-seam);
+}
+@utility seam-b {
+  border-bottom: var(--seam) solid var(--color-seam);
+}
+@utility seam-r {
+  border-right: var(--seam) solid var(--color-seam);
+}
+/* Condensed caps: labels, figures, headings. */
+@utility label-caps {
+  font-family: var(--font-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-ground);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    caret-color: var(--color-accent);
+    accent-color: var(--color-accent);
+    scrollbar-color: var(--color-seam-strong) var(--color-ground);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+    color: var(--color-fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+}
+
+@keyframes fc-fade-in {
+  from {
+    opacity: 0.25;
+  }
+}
+@keyframes fc-expand {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+  }
+}
+@keyframes fc-collapse {
+  from {
+    height: var(--radix-collapsible-content-height);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes fc-skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
 }

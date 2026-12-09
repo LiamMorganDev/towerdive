@@ -1,0 +1,283 @@
+---
+name: facecheck
+description: A conventional League of Legends stats platform in Catppuccin Mocha, shared by the website and the Windows desktop app.
+colors:
+  ground: "#11111b"
+  raised: "#1e1e2e"
+  raised-2: "#181825"
+  seam: "#313244"
+  seam-strong: "#45475a"
+  fg: "#cdd6f4"
+  fg-sub: "#a6adc8"
+  fg-faint: "#9399b2"
+  accent: "#cba6f7"
+  accent-ink: "#11111b"
+  win: "#89b4fa"
+  loss: "#f38ba8"
+  warn: "#f9e2af"
+typography:
+  display:
+    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontSize: "40px"
+    fontWeight: 700
+    lineHeight: 0.95
+  headline:
+    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontSize: "24px"
+    fontWeight: 700
+    lineHeight: 1.25
+  title:
+    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    letterSpacing: "0.12em"
+  body:
+    fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.45
+    fontFeature: "tnum"
+  body-sm:
+    fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    fontFeature: "tnum"
+  label:
+    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
+    letterSpacing: "0.12em"
+rounded:
+  xs: "3px"
+  sm: "4px"
+  fc: "6px"
+  full: "9999px"
+spacing:
+  gutter-phone: "16px"
+  gutter-wide: "40px"
+  gap: "16px"
+  gap-lg: "20px"
+  row: "10px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.fc}"
+    padding: "0 16px"
+    height: "36px"
+  button-outline:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.fg}"
+    typography: "{typography.title}"
+    rounded: "{rounded.fc}"
+    padding: "0 16px"
+    height: "36px"
+  button-outline-hover:
+    textColor: "{colors.accent}"
+  button-ghost:
+    textColor: "{colors.fg-sub}"
+    typography: "{typography.title}"
+    rounded: "{rounded.fc}"
+    height: "36px"
+  button-ghost-hover:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.fg}"
+  panel:
+    backgroundColor: "{colors.raised}"
+    rounded: "{rounded.fc}"
+  panel-header:
+    backgroundColor: "{colors.raised-2}"
+    textColor: "{colors.fg}"
+    typography: "{typography.title}"
+    padding: "0 16px"
+    height: "44px"
+  input-search:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.fg}"
+    typography: "{typography.body}"
+    rounded: "{rounded.fc}"
+    padding: "0 12px 0 36px"
+    height: "36px"
+  chip-mvp:
+    textColor: "{colors.warn}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xs}"
+    padding: "0 4px"
+  chip-placement:
+    backgroundColor: "{colors.seam}"
+    textColor: "{colors.fg-sub}"
+    rounded: "{rounded.xs}"
+    padding: "0 4px"
+  tag-low-sample:
+    textColor: "{colors.warn}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xs}"
+    padding: "0 6px"
+    height: "18px"
+  nav-top:
+    backgroundColor: "{colors.ground}"
+    height: "56px"
+  tab-active:
+    textColor: "{colors.accent}"
+    typography: "{typography.title}"
+    height: "48px"
+---
+
+# Design System: facecheck
+
+## Overview
+
+**Creative North Star: "The Familiar Scoreboard"**
+
+facecheck looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
+
+The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.
+
+The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme.
+
+**Key Characteristics:**
+- Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.
+- Catppuccin Mocha palette, flat tonal layering, zero shadows.
+- One-device-pixel seams on every rule and border.
+- Win/loss carried by shape first (round vs diamond), colour second.
+- Condensed caps for labels and figures, Onest for reading text, tabular numerals everywhere.
+- Mobile-first: every surface works at 390px with no horizontal page scroll.
+
+## Colors
+
+Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and seams, three text tones, and four pastels that each have exactly one job.
+
+### Primary
+- **Mocha Mauve** (accent): primary buttons, the active tab and its 2px underline, the wordmark, "Show all" links, text selection (35% mix), caret, and the 2px focus outline. On a filled button, text is **Crust Ink** (accent-ink).
+
+### Secondary
+- **Mocha Blue** (win): win marks, win labels, the 6% win-row tint in match history, and "better than usual" trend icons. Also stands for blue side.
+- **Mocha Pink-Red** (loss): loss marks, loss labels, the 6% loss-row tint, "worse than usual" trend icons, and input error text and borders. Also stands for red side.
+
+### Tertiary
+- **Mocha Yellow** (warn): the MVP chip, the "Low sample" tag (12% tint background), the low-sample notice strip (8% tint), and the filled favourite star.
+
+### Neutral
+- **Crust Ground** (ground): the page, the sticky navbar, outline-button fill.
+- **Base Raised** (raised): panels, inputs, menus, stat grids and scoreboards.
+- **Mantle Raised** (raised-2): panel header rows, expanded match detail, nested lever rows, image wells, row hover.
+- **Surface0 Seam** (seam): every rule and border, plus neutral placement chips and skeletons.
+- **Surface1 Seam Strong** (seam-strong): hovered input border and scrollbar thumb.
+- **Mocha Text** (fg): primary text.
+- **Subtext0** (fg-sub): secondary values, body copy in empty states.
+- **Overlay2** (fg-faint): meta lines, table headers, placeholders, disabled items. Chosen over darker overlays because it holds 4.5:1 on panels and on the win/loss row tints.
+
+### Named Rules
+**The Theme Slot Rule.** Colours live in `--fc-*` variables inside a `[data-theme]` block; components only ever use the semantic names above. Region themes (SPEC §3.1) will redefine the whole set, including `--fc-radius` and `--fc-texture`. The texture slot stays `none` in Mocha and no component may depend on it being set.
+
+**The One Job Rule.** Each pastel means one thing. Mauve is action and focus, blue is win, pink-red is loss, yellow is MVP or caution. Never use win blue for a link or mauve for a result.
+
+**The Shape-First Rule.** Win/loss is never colour alone. A win is a round 8px mark, a loss a 7px square rotated 45° (a diamond), a remake a 2px dash, and the word ("Win", "Loss") is always present, visibly or as screen-reader text.
+
+## Typography
+
+**Display Font:** Barlow Condensed 600/700 (with Onest, ui-sans-serif)
+**Body Font:** Onest 400–700 variable (with ui-sans-serif, system-ui)
+
+**Character:** The condensed caps read like a game client's scoreboard and pack long Riot IDs and big figures into narrow columns; Onest is a plain, open grotesque that stays legible at 12px. Both are self-hosted woff2 (SIL OFL), latin and latin-ext subsets.
+
+### Hierarchy
+- **Display** (Barlow Condensed 700, 30px phone / 40px md+, line-height 0.95): the profile's Riot ID only, with the tag in 600 and fg-faint. Wraps anywhere so long names never overflow.
+- **Headline** (Barlow Condensed 700, 24px, line-height 1.25): rank name, the big lever figure, error-state headings. Mixed case.
+- **Title** (Barlow Condensed 600, 13px, uppercase, 0.12em): panel titles, buttons, tabs, navbar sections, result labels (700).
+- **Body** (Onest 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
+- **Body small** (Onest 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
+- **Label** (Barlow Condensed 600, 10–11px, uppercase, 0.12em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags.
+
+### Named Rules
+**The Tabular Rule.** `font-variant-numeric: tabular-nums` is set on the body and never switched off. Every KDA, CS, LP, percentage and duration aligns in its column.
+
+**The Two Voices Rule.** Condensed caps are for naming and counting (labels, titles, big figures); Onest is for reading. Never set a sentence in condensed caps and never set a panel title in Onest.
+
+## Layout
+
+**Mobile-first is mandatory.** Every UI change must work fully at a 390px phone, the desktop app's 1200x800 window and a 1440px browser, with no horizontal page scroll at any of them. Build the phone layout first and add columns upward.
+
+- **Frame:** content max width 1440px, centred. Side gutters 16px on phone, 40px from md (768px). Vertical section padding 16px phone, 24px md+.
+- **Breakpoints:** Tailwind defaults: sm 640, md 768, lg 1024, xl 1280. lg is the structural switch.
+- **Site structure (SPEC §3.0):** a global sticky top navbar (56px, ground fill, bottom seam) sits on every page: wordmark left, the Champions / Tier list / Live game sections (marked "Soon" until they exist), the Riot ID search, and the account menu on the right (own profile, favourites, settings). Below lg the sections fold into a menu button beside the account menu; the search fills the remaining width.
+- **Profile:** header (icon with level, Riot ID, region and main role, Update and Favourite), then tabs Overview / Insights, plus a Champions tab below lg only.
+  - **lg+:** a two-column grid, sidebar `minmax(300px, 340px)` and main `minmax(0, 1fr)`, gap 20px. The sidebar (Ranked Solo/Duo card, then the season champion list) is sticky at 72px from the top, under the navbar. Match history fills the main column and is the hero.
+  - **Below lg:** one column: rank card, then match history. Champions move to their own tab. Win levers live in the Insights tab at every width.
+- **Tables shed columns, not width:** the match history drops CS below sm and Items below xl; on phone the result word becomes screen-reader text and only the mark shows. The scoreboard hides items below sm. Cells use `min-w-0` and truncation so nothing pushes the page wider.
+- **Rhythm:** panels stack with 16px gaps (20px at lg+). Panel header rows are 44px min; list rows pad 10px vertically and 16px horizontally.
+
+### Named Rules
+**The Role Order Rule.** Roles always appear in the order Top, Jungle, Mid, Bottom, Support: in filters, scoreboards, role breakdowns and any role list.
+
+**The Hero History Rule.** Match history is the largest thing on a profile at every width. Nothing sits above it on a phone except the header, tabs and the rank card.
+
+## Elevation & Depth
+
+Flat. There are no drop shadows anywhere, including menus and popovers. Depth is tonal: crust ground under base panels, mantle for headers and nested content, each edge drawn with a one-device-pixel surface0 seam. State shows as a tonal step (hover to raised or raised-2, highlighted menu item to seam), never as lift.
+
+### Named Rules
+**The One Device Pixel Rule.** Every seam is exactly one physical pixel. The `--seam` width is 1px at 1x and shrinks to 0.8 / 0.667 / 0.5 / 0.334 CSS px at 1.25 / 1.5 / 2 / 3 dppx. Use the seam utilities for all rules and borders; a hard-coded `1px` border is a bug.
+
+**The No-Lift Rule.** No `box-shadow`, no `drop-shadow`, no glow, no blur. Menus float on a seam border and a raised fill.
+
+## Shapes
+
+Gently rounded and consistent. The theme corner (`--fc-radius`, 6px) goes on panels, buttons, inputs, menus, the profile icon and nested stat grids; region themes may change it in one place. Smaller pieces step down: 4px for champion icons and menu items, 3px for chips, tags, item icons and skeletons. Fully round only for account avatars and the rank emblem well. The loss diamond and win circle are the only decorative geometry. Champion art is scaled 110% inside its frame to crop Riot's baked-in border; a failed image becomes a dashed-seam box with the champion's initials so a CDN miss never leaves a hole.
+
+## Components
+
+### Buttons
+Compact, caps-labelled, no lift.
+- **Shape:** theme corner (6px). Heights 32 (sm), 36 (default), 40 (lg); icon buttons 36 square; icons 16px.
+- **Primary:** mauve fill, crust ink text; hover 85% mauve, active 75%. One per area (Update on the profile header).
+- **Outline:** ground fill with a seam border; hover turns border and text mauve. Used for Favourite, Sign in, Try again.
+- **Ghost:** fg-sub text, no fill; hover raised fill and fg text. Used for full-width "Show more" rows.
+- **States:** 150ms colour transitions; disabled at 50% opacity; focus is the global 2px mauve outline at 2px offset.
+
+### Chips and Tags
+- **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Onest 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
+- **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 10px, 18px high. Shown next to any stat backed by fewer than 10 games.
+- **Soon tag:** fg-sub on seam, 9–10px, for sections and settings that do not exist yet.
+
+### Cards / Containers (Panel)
+The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44px header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
+
+### Inputs / Fields
+- **Riot ID search:** raised fill, seam border, 6px corner, 36px high, 16px search icon inset left, placeholder "Riot ID, e.g. Name#EUW". Hover border seam-strong, focus border mauve (no ring). Invalid: loss border plus a small message panel below that says what is missing.
+
+### Navigation
+- **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "fc" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
+- **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam.
+
+### Match row (signature)
+A table row tinted 6% win blue or loss pink-red (10% on hover) with: result mark and word; champion icon (28px) with name and role; K / D / A in semibold over the KDA ratio and the placement chip; CS over CS/min; items (24px, trinket set apart); duration over time ago; and a chevron toggle. Clicking anywhere on the row expands it in place to a mantle detail block: the player's stat grid (damage, gold, vision, kill share, CS/min) and items, "Against your own games" insight lines with trend arrows, and a two-team 10-player scoreboard with placement chips, the player's row tinted 8% mauve. Twenty rows per page with a ghost "Show N more" row.
+
+### Win lever row (signature)
+A collapsible list row in the Insights tab: label and sample line on the left, the big figure (headline 24px, win rate or W–L) on the right, chevron last. Expanding (200ms ease-out-expo, 180ms close) shows the proving games as compact result-mark rows in mantle.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** build at 390px first and verify every change at 390, 1200x800 and 1440, with no horizontal page scroll.
+- **Do** style new surfaces like the reference apps (op.gg, u.gg, Blitz, xdx.gg, deeplol): familiar structure, cleaner finish.
+- **Do** pair every win/loss colour with its shape: blue round mark for a win, red diamond for a loss, plus the word.
+- **Do** draw every border and rule with the seam utilities (one device pixel).
+- **Do** keep figures tabular and set big figures in Barlow Condensed 700.
+- **Do** order roles Top, Jungle, Mid, Bottom, Support everywhere.
+- **Do** keep the global sticky top navbar on every page: wordmark, Champions / Tier list / Live game, Riot ID search, account menu (own profile, favourites, settings).
+- **Do** keep match history the hero of a profile, with rank and champions in a sticky lg+ sidebar; on phone show rank then history, and give champions their own tab.
+- **Do** show the MVP/placement chip on every match row and let rows expand in place to detail and insights.
+- **Do** state sample size as plain text ("12 games") and add the "Low sample" tag under 10 games.
+- **Do** put new colours in the `[data-theme]` block as `--fc-*` variables so region themes can replace them.
+
+### Don't:
+- **Don't** add drop shadows, glows, blurs or lift effects.
+- **Don't** add a constellation, star-map or lit-map motif; that direction was rejected.
+- **Don't** set `--fc-texture` in the default theme or make any layout depend on it.
+- **Don't** show win/loss, blue/red side or better/worse with colour alone.
+- **Don't** use a hard-coded `1px` border for a seam.
+- **Don't** use proportional numerals in data.
+- **Don't** put win levers on the Overview tab; they live in Insights.
+- **Don't** hide sample size behind an icon or tooltip only.

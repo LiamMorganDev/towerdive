@@ -35,12 +35,19 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 
 ## 3. Features (v1)
 
+### 3.0 Site structure (web + desktop)
+
+- **Global top navbar** on every page, above page content, always available: wordmark, section links (**Champions**, **Tier list**, **Live game**), Riot ID **search**, and an **account menu** on the right (own linked profile, **favourite accounts** for quick access to friends' profiles, settings). Below `lg` the section links fold into a menu.
+- **Champions → champion page**: recommended builds and runes, win rates per patch and per role, builds/runes per role. **Tier list**: win rates per champion per role.
+- **Profile layout** (op.gg-style): header (icon + level, Riot ID, Update, Favourite), tabs Overview / Insights. Overview at `lg`+: sidebar (Ranked Solo/Duo card, season champion list) beside **match history, the hero**. Below `lg`: rank card, then match history; champions get their own tab. Win levers live in the Insights tab.
+- Every UI is fully mobile compatible (phone 390 px) as well as desktop 1440 and the desktop app window.
+
 ### 3.1 Website + desktop (shared UI)
 
 | Feature | Notes |
 |---|---|
-| Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, top champs, recent form. |
-| Match history | Paged list + match detail (items, runes, KDA, CS, damage, gold, vision). |
+| Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, season champion list, recent form. Favourite toggle (signed in). Stats under 10 games carry a "Low sample" tag. |
+| Match history | Paged list; each row expands in place to match detail (your stats + items, how the game compares to your own recent games, 10-player scoreboard with KDA/damage/items; runes later). Every player gets a per-game performance placement 1st–10th (1st = **MVP**), computed server-side from post-game stats. |
 | Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
 | Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |
@@ -86,6 +93,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Mini-HUD objective timers + CS diff | **Verify** before shipping |
 | Champ-select scout (enemy champion picks only) | Expected OK |
 | Encounters in champ select | Not allowed (masked names) — post-game only |
+| Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |
 | Rune/item import, auto-accept/requeue/hover | Expected OK; list endpoints in application |
 | Product name "facecheck" | Generic slang, no Riot IP |
 

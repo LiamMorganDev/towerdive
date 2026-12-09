@@ -1,0 +1,159 @@
+import type { Account, Profile, RiotId } from '@facecheck/shared'
+import { CloudOff } from 'lucide-react'
+import { Tabs } from 'radix-ui'
+import type { ReactNode } from 'react'
+import { Button } from '../components/button.tsx'
+import { cn } from '../lib/utils.ts'
+import { ChampionPool } from './champion-pool.tsx'
+import { InsightsShell } from './insights-shell.tsx'
+import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
+import { TopNav } from './nav.tsx'
+import { ProfileHeader, ProfileHeaderBlank, ProfileHeaderSkeleton } from './profile-header.tsx'
+import { RankCard } from './rank-card.tsx'
+import { PanelSkeleton, WinLevers } from './win-levers.tsx'
+
+export type ProfileState =
+  | { status: 'loading' }
+  | { status: 'error'; riotId?: RiotId; message: string }
+  | { status: 'ready'; profile: Profile }
+
+export type ProfilePageProps = {
+  state: ProfileState
+  onSearch?: ((id: RiotId) => void) | undefined
+  onUpdate?: (() => void) | undefined
+  updating?: boolean | undefined
+  onRetry?: (() => void) | undefined
+  loadDetail?: LoadMatchDetail | undefined
+  /** Signed-in facecheck account; null when signed out. */
+  account?: Account | null | undefined
+  isFavourite?: boolean | undefined
+  onToggleFavourite?: (() => void) | undefined
+}
+
+const DISCLAIMER =
+  "facecheck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+
+export function ProfilePage({
+  state,
+  onSearch,
+  onUpdate,
+  updating,
+  onRetry,
+  loadDetail,
+  account,
+  isFavourite,
+  onToggleFavourite,
+}: ProfilePageProps) {
+  return (
+    <div className="min-h-dvh">
+      <TopNav account={account} onOpenProfile={onSearch} />
+      <main className="mx-auto min-w-0 max-w-[1440px]">
+        {state.status === 'loading' && <ProfileHeaderSkeleton />}
+        {state.status === 'error' && <ProfileHeaderBlank name={state.riotId?.gameName} tag={state.riotId?.tagLine} />}
+        {state.status === 'ready' && (
+          <ProfileHeader
+            profile={state.profile}
+            onUpdate={onUpdate}
+            updating={updating}
+            favourite={account && onToggleFavourite ? { on: !!isFavourite, onToggle: onToggleFavourite } : undefined}
+          />
+        )}
+
+        <Tabs.Root defaultValue="overview">
+          <div className="flex items-center gap-6 px-4 seam-b md:px-10">
+            <Tabs.List aria-label="Profile sections" className="flex gap-6">
+              <Tab value="overview">Overview</Tab>
+              <Tab value="champions" className="lg:hidden">
+                Champions
+              </Tab>
+              <Tab value="insights">Insights</Tab>
+            </Tabs.List>
+          </div>
+          <Tabs.Content value="overview" className="focus-visible:outline-none">
+            {state.status === 'loading' && (
+              <Body
+                rank={<PanelSkeleton title="Ranked Solo/Duo" rows={1} />}
+                main={<PanelSkeleton title="Match history" rows={8} />}
+                pool={<PanelSkeleton title="Champions" rows={5} />}
+              />
+            )}
+            {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
+            {state.status === 'ready' && (
+              <Body
+                rank={<RankCard rank={state.profile.rank} />}
+                main={
+                  <MatchHistory matches={state.profile.matches} asOf={state.profile.asOf} loadDetail={loadDetail} />
+                }
+                pool={<ChampionPool pool={state.profile.championPool} />}
+              />
+            )}
+          </Tabs.Content>
+          <Tabs.Content value="champions" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6 lg:hidden">
+            {state.status === 'loading' && <PanelSkeleton title="Champions" rows={6} />}
+            {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
+            {state.status === 'ready' && <ChampionPool pool={state.profile.championPool} />}
+          </Tabs.Content>
+          <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
+            <div className="flex max-w-4xl flex-col gap-4 md:gap-5">
+              {state.status === 'loading' && <PanelSkeleton title="Win levers" rows={4} />}
+              {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
+              {state.status === 'ready' && (
+                <WinLevers levers={state.profile.levers} matches={state.profile.matches} asOf={state.profile.asOf} />
+              )}
+              <InsightsShell />
+            </div>
+          </Tabs.Content>
+        </Tabs.Root>
+
+        <footer className="mt-4 px-4 py-6 text-[12px] text-fg-faint seam-t md:px-10">
+          <p className="max-w-[90ch]">{DISCLAIMER}</p>
+        </footer>
+      </main>
+    </div>
+  )
+}
+
+function Tab({ value, className, children }: { value: string; className?: string; children: ReactNode }) {
+  return (
+    <Tabs.Trigger
+      value={value}
+      className={cn(
+        className,
+        'relative -mb-px h-12 label-caps text-[13px] text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent',
+      )}
+    >
+      {children}
+    </Tabs.Trigger>
+  )
+}
+
+/**
+ * Sidebar (rank, champions) beside the match history, op.gg-style. Below lg the page reads rank, then history;
+ * champions move to their own tab.
+ */
+function Body({ rank, main, pool }: { rank: ReactNode; main: ReactNode; pool: ReactNode }) {
+  return (
+    <div className="grid items-start gap-4 px-4 py-4 md:px-10 md:py-6 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] lg:gap-5">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-[4.5rem] lg:gap-5">
+        {rank}
+        <div className="max-lg:hidden">{pool}</div>
+      </div>
+      <div className="min-w-0">{main}</div>
+    </div>
+  )
+}
+
+function ErrorPanel({ message, onRetry }: { message: string; onRetry?: (() => void) | undefined }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 px-4 py-10 md:px-10">
+      <CloudOff aria-hidden="true" className="size-6 text-fg-faint" />
+      <h2 className="font-label text-[24px] leading-tight font-bold">Couldn't load this profile</h2>
+      <p className="max-w-[60ch] text-fg-sub">{message}</p>
+      {onRetry && (
+        <Button variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  )
+}

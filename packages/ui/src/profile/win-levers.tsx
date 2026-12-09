@@ -1,0 +1,141 @@
+import type { MatchSummary, WinLever } from '@facecheck/shared'
+import { ChevronDown } from 'lucide-react'
+import { Collapsible } from 'radix-ui'
+import { useState } from 'react'
+import { LowSampleTag } from '../components/low-sample.tsx'
+import { Panel } from '../components/panel.tsx'
+import { ResultMark } from '../components/result-mark.tsx'
+import { ChampionIcon } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
+import { ago, games, pct, record } from '../lib/format.ts'
+import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
+import { cn } from '../lib/utils.ts'
+
+const PREVIEW = 6
+
+export function WinLevers({ levers, matches, asOf }: { levers: WinLever[]; matches: MatchSummary[]; asOf: string }) {
+  const byId = new Map(matches.map((m) => [m.id, m]))
+  const overall = matches.filter((m) => m.result === 'WIN').length
+  return (
+    <Panel
+      id="levers-h"
+      title="Win levers"
+      aside={matches.length > 0 && `Last ${games(matches.length)} · ${pct(overall, matches.length)} overall`}
+    >
+      {levers.length === 0 ? (
+        <p className="p-4 text-fg-sub">
+          No levers yet. They show up once about {LOW_SAMPLE} games back them, so go queue a few.
+        </p>
+      ) : (
+        <>
+          {matches.length < LOW_SAMPLE && (
+            <p className="bg-warn/8 px-4 py-2.5 text-[13px] text-fg-sub seam-b">
+              Only {games(matches.length)} in, so every lever here is a guess for now.
+            </p>
+          )}
+          <ul>
+            {levers.map((l) => (
+              <LeverRow key={l.id} lever={l} proving={l.matchIds.flatMap((id) => byId.get(id) ?? [])} asOf={asOf} />
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  )
+}
+
+function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSummary[]; asOf: string }) {
+  const [all, setAll] = useState(false)
+  const low = isLowSample(lever.games)
+  const losses = lever.games - lever.wins
+  const shown = all ? proving : proving.slice(0, PREVIEW)
+  return (
+    <Collapsible.Root asChild>
+      <li className="group/lever seam-b last:border-b-0">
+        <Collapsible.Trigger className="grid w-full grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-x-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-raised-2">
+          <span className="min-w-0">
+            <span className="block font-semibold text-fg">{lever.label}</span>
+            {low ? (
+              <span className="flex items-center gap-2 text-[13px] text-fg-faint">
+                {games(lever.games)} <LowSampleTag />
+              </span>
+            ) : (
+              <span className="block text-[13px] text-fg-faint">
+                {games(lever.games)} · {lever.note}
+              </span>
+            )}
+          </span>
+          <span className="text-right leading-tight">
+            <span className={cn('block font-label text-[24px] font-bold', low ? 'text-fg-sub' : 'text-fg')}>
+              {lever.display === 'record' ? record(lever.wins, losses) : pct(lever.wins, lever.games)}
+            </span>
+            <span className="block text-[11px] text-fg-faint">{lever.display === 'record' ? 'W–L' : 'win rate'}</span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 text-fg-faint transition-transform duration-200 group-data-[state=open]/lever:rotate-180"
+          />
+        </Collapsible.Trigger>
+        <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-[fc-collapse_180ms_ease-out] data-[state=open]:animate-[fc-expand_200ms_cubic-bezier(0.16,1,0.3,1)]">
+          <div className="bg-raised-2 px-4 pt-1 pb-2 seam-t">
+            <div className="flex items-baseline justify-between gap-3 py-1.5 text-[12px] text-fg-faint">
+              <span className="label-caps">
+                {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(lever.games)}
+              </span>
+              <span>
+                {lever.wins}W {losses}L
+              </span>
+            </div>
+            <ul>
+              {shown.map((m) => (
+                <li
+                  key={m.id}
+                  className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-[13px] seam-t"
+                >
+                  <ResultMark result={m.result} withLabel />
+                  <ChampionIcon championId={m.championId} name={m.championName} size={24} />
+                  <span className="truncate">
+                    {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
+                  </span>
+                  <span className="text-fg-sub">
+                    {m.kills}/{m.deaths}/{m.assists}
+                    <span className="ml-3 text-fg-faint max-sm:hidden">{ago(m.playedAt, asOf)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {proving.length > PREVIEW && (
+              <button
+                type="button"
+                onClick={() => setAll(!all)}
+                className="py-1.5 label-caps text-[12px] text-accent hover:text-fg"
+              >
+                {all ? 'Show fewer' : `Show all ${proving.length}`}
+              </button>
+            )}
+          </div>
+        </Collapsible.Content>
+      </li>
+    </Collapsible.Root>
+  )
+}
+
+export function PanelSkeleton({ title, rows }: { title: string; rows: number }) {
+  return (
+    <Panel title={title} busy>
+      <ul>
+        {Array.from({ length: rows }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+          <li key={i} className="flex items-center gap-4 px-4 py-3.5 seam-b last:border-b-0">
+            <Skeleton className="size-7" />
+            <span className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-3.5 w-2/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </span>
+            <Skeleton className="h-6 w-12" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}

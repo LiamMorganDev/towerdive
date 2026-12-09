@@ -26,7 +26,7 @@ apps/
 packages/
   shared/     Zod schemas + inferred types (single source for api, web, desktop)
   db/         Drizzle schema + migrations
-  ui/         shared React components + themes
+  ui/         shared React components + themes (design system: DESIGN.md)
   riot/       typed Riot API client + region routing + rate limiter
 ```
 

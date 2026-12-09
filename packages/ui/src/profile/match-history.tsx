@@ -1,0 +1,194 @@
+import type { MatchDetail, MatchSummary } from '@facecheck/shared'
+import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '../components/button.tsx'
+import { Panel } from '../components/panel.tsx'
+import { Placement } from '../components/placement.tsx'
+import { ResultMark } from '../components/result-mark.tsx'
+import { ChampionIcon } from '../components/riot-art.tsx'
+import { ago, duration, games, roleLabel } from '../lib/format.ts'
+import { cn } from '../lib/utils.ts'
+import { Items, MatchDetailView } from './match-detail.tsx'
+
+const PAGE = 20
+
+const th = 'py-2 pr-3 text-left label-caps text-[11px] font-semibold text-fg-faint first:pl-4 last:pr-4'
+const td = 'py-2.5 pr-3 align-middle seam-t first:pl-4 last:pr-4'
+
+export type LoadMatchDetail = (match: MatchSummary) => Promise<MatchDetail>
+
+export function MatchHistory({
+  matches,
+  asOf,
+  loadDetail,
+}: {
+  matches: MatchSummary[]
+  asOf: string
+  loadDetail?: LoadMatchDetail | undefined
+}) {
+  const [count, setCount] = useState(PAGE)
+  const shown = matches.slice(0, count)
+  return (
+    <Panel id="history-h" title="Match history" aside={matches.length > 0 && games(matches.length)}>
+      {matches.length === 0 ? (
+        <p className="p-4 text-fg-sub">No games on record yet. Play one, hit Update, and it lands here.</p>
+      ) : (
+        <>
+          <table className="w-full border-collapse">
+            <thead className="max-sm:sr-only">
+              <tr>
+                <th scope="col" className={th}>
+                  Result
+                </th>
+                <th scope="col" className={th}>
+                  Champion
+                </th>
+                <th scope="col" className={`${th} w-[7.5rem] max-sm:w-auto`}>
+                  KDA
+                </th>
+                <th scope="col" className={`${th} w-[5.5rem] max-sm:hidden`}>
+                  CS
+                </th>
+                <th scope="col" className={`${th} w-[13.5rem] max-xl:hidden`}>
+                  Items
+                </th>
+                <th scope="col" className={`${th} text-right`}>
+                  Game
+                </th>
+                <th scope="col" className={`${th} w-9`}>
+                  <span className="sr-only">Details</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <Row key={m.id} m={m} asOf={asOf} window={matches} loadDetail={loadDetail} />
+              ))}
+            </tbody>
+          </table>
+          {count < matches.length && (
+            <Button variant="ghost" className="w-full rounded-none seam-t" onClick={() => setCount(count + PAGE)}>
+              Show {Math.min(PAGE, matches.length - count)} more
+            </Button>
+          )}
+        </>
+      )}
+    </Panel>
+  )
+}
+
+function Row({
+  m,
+  asOf,
+  window,
+  loadDetail,
+}: {
+  m: MatchSummary
+  asOf: string
+  window: MatchSummary[]
+  loadDetail?: LoadMatchDetail | undefined
+}) {
+  const [open, setOpen] = useState(false)
+  const [detail, setDetail] = useState<MatchDetail | null>(null)
+  const [failed, setFailed] = useState(false)
+  const toggle = () => {
+    if (!loadDetail) return
+    setOpen(!open)
+    if (!open && !detail) {
+      setFailed(false)
+      loadDetail(m).then(setDetail, () => setFailed(true))
+    }
+  }
+  const min = m.durationSec / 60
+  const detailId = `match-${m.id}`
+  const ratio = m.deaths === 0 ? 'Perfect' : `${((m.kills + m.assists) / m.deaths).toFixed(1)} KDA`
+  return (
+    <>
+      <tr
+        onClick={toggle}
+        className={cn(
+          'transition-colors duration-150',
+          loadDetail && 'cursor-pointer',
+          m.result === 'WIN' && 'bg-win/6 hover:bg-win/10',
+          m.result === 'LOSS' && 'bg-loss/6 hover:bg-loss/10',
+        )}
+      >
+        <td className={`${td} w-[84px] max-sm:w-8 max-sm:pr-0`}>
+          <ResultMark result={m.result} withLabel labelClassName="max-sm:sr-only" />
+        </td>
+        <td className={td}>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ChampionIcon championId={m.championId} name={m.championName} />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate">{m.championName}</span>
+              <span className="block text-[12px] text-fg-faint">{roleLabel[m.role]}</span>
+            </span>
+          </span>
+        </td>
+        <td className={`${td} leading-tight`}>
+          <span className="block font-semibold whitespace-nowrap">
+            {m.kills} / {m.deaths} / {m.assists}
+          </span>
+          <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-fg-faint">
+            {ratio}
+            <Placement n={m.placement} />
+          </span>
+        </td>
+        <td className={`${td} leading-tight max-sm:hidden`}>
+          <span className="block">{m.cs}</span>
+          <span className="block text-[12px] text-fg-faint">{(m.cs / min).toFixed(1)}/min</span>
+        </td>
+        <td className={`${td} max-xl:hidden`}>
+          <Items items={m.items} size={24} />
+        </td>
+        <td className={`${td} text-right leading-tight`}>
+          <span className="block">{duration(m.durationSec)}</span>
+          <span className="block text-[12px] whitespace-nowrap text-fg-faint">{ago(m.playedAt, asOf)}</span>
+        </td>
+        <td className={`${td} w-9 max-sm:pr-2`}>
+          {loadDetail && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailId}
+              aria-label={`${open ? 'Hide' : 'Show'} details: ${m.championName}, ${m.result.toLowerCase()}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggle()
+              }}
+              className="grid size-7 place-items-center rounded-fc text-fg-faint hover:bg-raised-2 hover:text-fg"
+            >
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('size-4 transition-transform duration-200', open && 'rotate-180')}
+              />
+            </button>
+          )}
+        </td>
+      </tr>
+      {open && (
+        <tr id={detailId}>
+          <td colSpan={7} className="bg-raised-2 p-0 seam-t">
+            {failed ? (
+              <p className="p-4 text-[13px] text-fg-sub">
+                Couldn't load this match.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFailed(false)
+                    loadDetail?.(m).then(setDetail, () => setFailed(true))
+                  }}
+                  className="text-accent underline"
+                >
+                  Try again
+                </button>
+              </p>
+            ) : (
+              <MatchDetailView match={m} detail={detail} window={window} />
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}

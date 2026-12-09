@@ -1,0 +1,157 @@
+import { z } from 'zod'
+
+export const platformSchema = z.enum(['EUW1', 'EUN1', 'NA1', 'KR', 'BR1', 'LA1', 'LA2', 'OC1', 'TR1', 'RU', 'JP1'])
+export type Platform = z.infer<typeof platformSchema>
+
+export const roleSchema = z.enum(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'])
+export type Role = z.infer<typeof roleSchema>
+
+export const tierSchema = z.enum([
+  'IRON',
+  'BRONZE',
+  'SILVER',
+  'GOLD',
+  'PLATINUM',
+  'EMERALD',
+  'DIAMOND',
+  'MASTER',
+  'GRANDMASTER',
+  'CHALLENGER',
+])
+
+export const riotIdSchema = z.object({
+  gameName: z.string().min(3).max(16),
+  tagLine: z.string().min(3).max(5),
+})
+export type RiotId = z.infer<typeof riotIdSchema>
+
+export const rankSchema = z.object({
+  queue: z.literal('RANKED_SOLO_5x5'),
+  tier: tierSchema,
+  /** null for Master and above. */
+  division: z.enum(['I', 'II', 'III', 'IV']).nullable(),
+  lp: z.number().int().min(0),
+  wins: z.number().int().min(0),
+  losses: z.number().int().min(0),
+})
+export type Rank = z.infer<typeof rankSchema>
+
+/** Data Dragon champion id, e.g. "Ahri", "MonkeyKing". */
+const championIdSchema = z.string().min(1)
+
+export const matchSummarySchema = z.object({
+  id: z.string(),
+  championId: championIdSchema,
+  championName: z.string(),
+  role: roleSchema,
+  result: z.enum(['WIN', 'LOSS', 'REMAKE']),
+  kills: z.number().int().min(0),
+  deaths: z.number().int().min(0),
+  assists: z.number().int().min(0),
+  cs: z.number().int().min(0),
+  durationSec: z.number().int().positive(),
+  playedAt: z.iso.datetime(),
+  laneOpponentId: championIdSchema,
+  laneOpponentName: z.string(),
+  teamFirstDragon: z.boolean(),
+  /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
+  items: z.array(z.number().int().min(0)).length(7),
+  /** Performance rank among all 10 players, computed server-side from the match (1 = MVP). */
+  placement: z.number().int().min(1).max(10),
+  /** 1-based position of this game in the player's session that day. */
+  sessionGame: z.number().int().positive(),
+})
+export type MatchSummary = z.infer<typeof matchSummarySchema>
+
+const teamSchema = z.enum(['BLUE', 'RED'])
+
+export const matchParticipantSchema = z.object({
+  gameName: z.string(),
+  tagLine: z.string(),
+  championId: championIdSchema,
+  championName: z.string(),
+  team: teamSchema,
+  role: roleSchema,
+  kills: z.number().int().min(0),
+  deaths: z.number().int().min(0),
+  assists: z.number().int().min(0),
+  cs: z.number().int().min(0),
+  damage: z.number().int().min(0),
+  gold: z.number().int().min(0),
+  visionScore: z.number().int().min(0),
+  /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
+  items: z.array(z.number().int().min(0)).length(7),
+  placement: z.number().int().min(1).max(10),
+  isPlayer: z.boolean(),
+})
+export type MatchParticipant = z.infer<typeof matchParticipantSchema>
+
+/** Full post-game detail for one match, fetched when a history row is opened. */
+export const matchDetailSchema = z.object({
+  id: z.string(),
+  winningTeam: teamSchema,
+  durationSec: z.number().int().positive(),
+  participants: z.array(matchParticipantSchema).length(10),
+})
+export type MatchDetail = z.infer<typeof matchDetailSchema>
+
+export const championPoolEntrySchema = z.object({
+  championId: championIdSchema,
+  championName: z.string(),
+  role: roleSchema,
+  games: z.number().int().positive(),
+  wins: z.number().int().min(0),
+})
+export type ChampionPoolEntry = z.infer<typeof championPoolEntrySchema>
+
+/** A pattern that moves the player's win rate, with the games that prove it. */
+export const winLeverSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  /** Short, player-facing reading of the lever. */
+  note: z.string(),
+  games: z.number().int().min(0),
+  wins: z.number().int().min(0),
+  /** "rate" shows a win %, "record" shows W–L (matchups). */
+  display: z.enum(['rate', 'record']),
+  matchIds: z.array(z.string()),
+})
+export type WinLever = z.infer<typeof winLeverSchema>
+
+/** A Riot account reference: enough to link to and show a profile. */
+export const accountRefSchema = z.object({
+  riotId: riotIdSchema,
+  platform: platformSchema,
+  profileIconId: z.number().int().min(0),
+})
+export type AccountRef = z.infer<typeof accountRefSchema>
+
+/** The signed-in facecheck account (Discord/Google OAuth; never a Riot sign-in). */
+export const accountSchema = z.object({
+  displayName: z.string(),
+  /** The League account auto-linked from the desktop client, if any. */
+  linked: accountRefSchema.nullable(),
+  favourites: z.array(accountRefSchema),
+})
+export type Account = z.infer<typeof accountSchema>
+
+export const profileSchema = z.object({
+  puuid: z.string(),
+  riotId: riotIdSchema,
+  platform: platformSchema,
+  level: z.number().int().min(1),
+  /** Data Dragon profile icon id. */
+  profileIconId: z.number().int().min(0),
+  mainRole: roleSchema.nullable(),
+  rank: rankSchema.nullable(),
+  championPool: z.array(championPoolEntrySchema),
+  levers: z.array(winLeverSchema),
+  matches: z.array(matchSummarySchema),
+  /** When facecheck last refreshed this player from Riot. */
+  refreshedAt: z.iso.datetime(),
+  /** Server time the response was built; relative times are measured from it. */
+  asOf: z.iso.datetime(),
+  /** True for generated demo data; the UI labels it. */
+  synthetic: z.boolean(),
+})
+export type Profile = z.infer<typeof profileSchema>

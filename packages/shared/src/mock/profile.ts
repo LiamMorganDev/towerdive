@@ -1,0 +1,442 @@
+// SYNTHETIC demo data for UI work. Not real players or real games.
+import type {
+  Account,
+  ChampionPoolEntry,
+  MatchDetail,
+  MatchParticipant,
+  MatchSummary,
+  Profile,
+  Role,
+  WinLever,
+} from '../profile.ts'
+
+export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
+
+const AS_OF = '2026-12-09T10:40:00.000Z'
+
+// Season pool: 263 games, 142 wins (matches the rank record below).
+const POOL: ChampionPoolEntry[] = [
+  ['Ahri', 'Ahri', 'MIDDLE', 84, 47],
+  ['Orianna', 'Orianna', 'MIDDLE', 41, 23],
+  ['Syndra', 'Syndra', 'MIDDLE', 22, 11],
+  ['Akali', 'Akali', 'MIDDLE', 18, 10],
+  ['Viktor', 'Viktor', 'MIDDLE', 14, 8],
+  ['Sylas', 'Sylas', 'MIDDLE', 14, 9],
+  ['Hwei', 'Hwei', 'MIDDLE', 9, 4],
+  ['Taliyah', 'Taliyah', 'MIDDLE', 6, 2],
+  ['Azir', 'Azir', 'MIDDLE', 3, 1],
+  ['Lux', 'Lux', 'UTILITY', 12, 7],
+  ['Karma', 'Karma', 'UTILITY', 5, 3],
+  ['Gragas', 'Gragas', 'TOP', 11, 6],
+  ['Jayce', 'Jayce', 'TOP', 4, 2],
+  ['Ezreal', 'Ezreal', 'BOTTOM', 8, 3],
+  ['Jhin', 'Jhin', 'BOTTOM', 3, 2],
+  ['Lillia', 'Lillia', 'JUNGLE', 7, 4],
+  ['Nidalee', 'Nidalee', 'JUNGLE', 2, 0],
+].map(([championId, championName, role, games, wins]) => ({
+  championId: championId as string,
+  championName: championName as string,
+  role: role as Role,
+  games: games as number,
+  wins: wins as number,
+}))
+
+const MID_OPPONENTS: [string, string, number][] = [
+  ['Yasuo', 'Yasuo', 11],
+  ['Yone', 'Yone', 10],
+  ['Zed', 'Zed', 9],
+  ['Sylas', 'Sylas', 9],
+  ['Akali', 'Akali', 8],
+  ['LeBlanc', 'LeBlanc', 7],
+  ['Viktor', 'Viktor', 7],
+  ['Orianna', 'Orianna', 6],
+  ['Hwei', 'Hwei', 6],
+  ['Annie', 'Annie', 5],
+  ['Galio', 'Galio', 5],
+  ['Vex', 'Vex', 4],
+]
+const OFFROLE_OPPONENTS: Record<Exclude<Role, 'MIDDLE'>, [string, string]> = {
+  TOP: ['Darius', 'Darius'],
+  JUNGLE: ['LeeSin', 'Lee Sin'],
+  BOTTOM: ['Kaisa', "Kai'Sa"],
+  UTILITY: ['Thresh', 'Thresh'],
+}
+
+/** mulberry32: small seeded PRNG so the fixture is stable across runs and SSR/CSR. */
+function rng(seed: number) {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function pickWeighted<T>(rand: () => number, items: T[], weight: (t: T) => number): T {
+  const total = items.reduce((s, t) => s + weight(t), 0)
+  let r = rand() * total
+  for (const t of items) {
+    r -= weight(t)
+    if (r <= 0) return t
+  }
+  return items[items.length - 1] as T
+}
+
+function buildMatches(count: number, seed: number): MatchSummary[] {
+  const rand = rng(seed)
+  const matches: MatchSummary[] = []
+  let t = Date.parse(AS_OF) - 2 * 3600_000
+  let sessionLeft = 0
+  let sessionGames: MatchSummary[] = []
+  const flush = () => {
+    // sessionGame counts from the session's first (oldest) game.
+    sessionGames.reverse().forEach((m, i) => {
+      m.sessionGame = i + 1
+    })
+    sessionGames = []
+  }
+  for (let i = 0; i < count; i++) {
+    if (sessionLeft === 0) {
+      flush()
+      sessionLeft = 2 + Math.floor(rand() * 5)
+      if (i > 0) t -= (18 + rand() * 30) * 3600_000
+    }
+    sessionLeft--
+    const champ = pickWeighted(rand, POOL, (c) => c.games)
+    const [opponentId, opponentName] =
+      champ.role === 'MIDDLE' ? pickWeighted(rand, MID_OPPONENTS, (o) => o[2]) : OFFROLE_OPPONENTS[champ.role]
+    const durationSec = Math.round((21 + rand() * 16) * 60)
+    const deaths = Math.floor(rand() * rand() * 11)
+    const teamFirstDragon = rand() < 0.5
+    const m: MatchSummary = {
+      id: `EUW1_${7_412_000_000 - i * 7919}`,
+      championId: champ.championId,
+      championName: champ.championName,
+      role: champ.role,
+      result: 'LOSS',
+      kills: 0,
+      deaths,
+      assists: 0,
+      cs: Math.round((durationSec / 60) * (6 + rand() * 2.6)),
+      durationSec,
+      playedAt: new Date(t).toISOString(),
+      laneOpponentId: opponentId,
+      laneOpponentName: opponentName,
+      teamFirstDragon,
+      sessionGame: 1,
+      placement: 10,
+      items: buildFor(champ.role, 'BLUE', durationSec / 60),
+    }
+    sessionGames.push(m)
+    matches.push(m)
+    t -= durationSec * 1000 + (4 + rand() * 10) * 60_000
+  }
+  flush()
+  // Outcomes lean on the levers so the synthetic data shows real-looking patterns.
+  for (const m of matches) {
+    let p = 0.52 + (m.deaths <= 4 ? 0.16 : -0.14) + (m.teamFirstDragon ? 0.08 : -0.06)
+    if (m.sessionGame >= 4) p -= 0.18
+    if (m.laneOpponentId === 'Yasuo') p -= 0.3
+    m.result = rand() < Math.min(0.92, Math.max(0.08, p)) ? 'WIN' : 'LOSS'
+    const win = m.result === 'WIN'
+    m.kills = Math.floor(rand() * (win ? 13 : 8)) + (win ? 2 : 0)
+    m.assists = Math.floor(rand() * (win ? 14 : 9)) + 1
+    // Synthetic stand-in for the server's performance score: KDA plus a win bonus.
+    m.placement = placementFor(perfScore(m.kills, m.deaths, m.assists, win))
+  }
+  return matches
+}
+
+/** Synthetic stand-in for the server's performance score: KDA plus a win bonus. */
+function perfScore(k: number, d: number, a: number, win: boolean) {
+  return (k + a) / Math.max(1, d) + (win ? 3 : 0)
+}
+function placementFor(score: number) {
+  return Math.min(10, 1 + Math.floor(9 * Math.exp(-score / 8)))
+}
+
+function lever(
+  id: string,
+  label: string,
+  [lifts, drags]: [string, string],
+  matches: MatchSummary[],
+  test: (m: MatchSummary) => boolean,
+  display: WinLever['display'] = 'rate',
+): WinLever {
+  const proving = matches.filter(test)
+  const wins = proving.filter((m) => m.result === 'WIN').length
+  const overall = matches.filter((m) => m.result === 'WIN').length / matches.length
+  return {
+    id,
+    label,
+    note: wins / proving.length >= overall ? lifts : drags,
+    display,
+    games: proving.length,
+    wins,
+    matchIds: proving.map((m) => m.id),
+  }
+}
+
+function buildLevers(matches: MatchSummary[]): WinLever[] {
+  if (matches.length === 0) return []
+  return [
+    lever(
+      'deaths-le-4',
+      'Deaths ≤ 4',
+      ['You win when you stay alive', 'Staying alive isn’t enough'],
+      matches,
+      (m) => m.deaths <= 4,
+    ),
+    lever(
+      'first-dragon',
+      'Your team takes first dragon',
+      ['Early drakes convert for you', 'Drakes don’t convert yet'],
+      matches,
+      (m) => m.teamFirstDragon,
+    ),
+    lever(
+      'on-ahri',
+      'On Ahri',
+      ['Your comfort pick carries', 'Comfort pick, not your best one'],
+      matches,
+      (m) => m.championId === 'Ahri',
+    ),
+    lever(
+      'session-4-plus',
+      'Game 4+ in a session',
+      ['You warm up late', 'Late in a session you slip'],
+      matches,
+      (m) => m.sessionGame >= 4,
+    ),
+    lever(
+      'vs-yasuo',
+      'vs Yasuo',
+      ['You’ve got his number', 'You keep facechecking this one'],
+      matches,
+      (m) => m.laneOpponentId === 'Yasuo',
+      'record',
+    ),
+  ]
+    .filter((l) => l.games > 0)
+    .sort((a, b) => b.games - a.games)
+}
+
+/** Synthetic profile fixtures for the profile UI's states. */
+export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
+  const base = {
+    puuid: `synthetic-${variant}`,
+    platform: 'EUW1' as const,
+    refreshedAt: '2026-12-09T10:28:00.000Z',
+    asOf: AS_OF,
+    synthetic: true,
+  }
+  if (variant === 'empty') {
+    return {
+      ...base,
+      riotId: { gameName: 'FreshLaner', tagLine: 'EUW' },
+      level: 9,
+      profileIconId: 29,
+      mainRole: null,
+      rank: null,
+      championPool: [],
+      levers: [],
+      matches: [],
+    }
+  }
+  if (variant === 'thin') {
+    const matches = buildMatches(7, 99)
+    const pool = new Map<string, ChampionPoolEntry>()
+    for (const m of matches) {
+      const e = pool.get(m.championId) ?? {
+        championId: m.championId,
+        championName: m.championName,
+        role: m.role,
+        games: 0,
+        wins: 0,
+      }
+      e.games++
+      if (m.result === 'WIN') e.wins++
+      pool.set(m.championId, e)
+    }
+    return {
+      ...base,
+      riotId: { gameName: 'SecondAccount', tagLine: 'EUW' },
+      level: 31,
+      profileIconId: 588,
+      mainRole: 'MIDDLE',
+      rank: null,
+      championPool: [...pool.values()].sort((a, b) => b.games - a.games),
+      levers: buildLevers(matches),
+      matches,
+    }
+  }
+  const matches = buildMatches(80, 412)
+  return {
+    ...base,
+    riotId:
+      variant === 'long'
+        ? { gameName: 'WWWWWWWWWWWWWWWW', tagLine: 'WWWWW' }
+        : { gameName: 'Nightlane', tagLine: 'EUW' },
+    level: 412,
+    profileIconId: 4568,
+    mainRole: 'MIDDLE',
+    rank: { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 },
+    championPool: POOL,
+    levers: buildLevers(matches),
+    matches,
+  }
+}
+
+const NAMES = [
+  ['Duskward', 'EUW'],
+  ['tiltproof', '0001'],
+  ['Lanternjaw', 'EUW'],
+  ['quietcarry', 'WEST'],
+  ['NoFlashNoProb', 'EUW'],
+  ['Mossbank', '2210'],
+  ['paperplanes', 'EUW'],
+  ['WardHoarder', 'EUW'],
+  ['saltflats', 'GG1'],
+  ['Brightmoor', 'EUW'],
+  ['halfstack', 'EUW'],
+  ['Kettleblack', '777'],
+] as const
+
+const ROSTER: Record<Role, [string, string][]> = {
+  TOP: [
+    ['Darius', 'Darius'],
+    ['Ornn', 'Ornn'],
+    ['Jax', 'Jax'],
+    ['Fiora', 'Fiora'],
+  ],
+  JUNGLE: [
+    ['LeeSin', 'Lee Sin'],
+    ['Viego', 'Viego'],
+    ['Vi', 'Vi'],
+    ['Graves', 'Graves'],
+  ],
+  MIDDLE: [
+    ['Yone', 'Yone'],
+    ['Zed', 'Zed'],
+    ['Vex', 'Vex'],
+    ['Galio', 'Galio'],
+  ],
+  BOTTOM: [
+    ['Kaisa', "Kai'Sa"],
+    ['Jinx', 'Jinx'],
+    ['Caitlyn', 'Caitlyn'],
+    ['Ezreal', 'Ezreal'],
+  ],
+  UTILITY: [
+    ['Thresh', 'Thresh'],
+    ['Nautilus', 'Nautilus'],
+    ['Lulu', 'Lulu'],
+    ['Braum', 'Braum'],
+  ],
+}
+// Data Dragon 14.24 item ids per role and side: six slots then trinket.
+const RED_BUILDS: Record<Role, number[]> = {
+  TOP: [3078, 3047, 6610, 3065, 3742, 0, 3340],
+  JUNGLE: [6676, 3142, 3111, 6694, 3033, 0, 3364],
+  MIDDLE: [6653, 3020, 3165, 3102, 3100, 0, 3340],
+  BOTTOM: [6672, 3006, 3046, 3031, 3033, 0, 3363],
+  UTILITY: [3504, 3222, 3109, 2065, 0, 0, 3364],
+}
+const BUILDS: Record<Role, number[]> = {
+  TOP: [3071, 3053, 3047, 3075, 6333, 3742, 3340],
+  JUNGLE: [6692, 3071, 3111, 3156, 6694, 3814, 3364],
+  MIDDLE: [6655, 3020, 4645, 3089, 3157, 3135, 3340],
+  BOTTOM: [3031, 3006, 3094, 3036, 3072, 3026, 3363],
+  UTILITY: [3190, 3117, 3107, 3050, 0, 0, 3364],
+}
+const ORDER: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+
+/** Finished items by game length: about one per 6.5 minutes. */
+function buildFor(role: Role, team: 'BLUE' | 'RED', min: number): number[] {
+  const done = Math.min(6, Math.floor(min / 6.5))
+  return (team === 'BLUE' ? BUILDS : RED_BUILDS)[role].map((id, i) => (i < 6 && i >= done ? 0 : id))
+}
+
+/** Synthetic post-game detail for a summary from mockProfile; deterministic per match id. */
+export function mockAccount(): Account {
+  return {
+    displayName: 'Nightlane',
+    linked: { riotId: { gameName: 'Nightlane', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 4568 },
+    favourites: [
+      { riotId: { gameName: 'Duskward', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 5367 },
+      { riotId: { gameName: 'paperplanes', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 4655 },
+      { riotId: { gameName: 'quietcarry', tagLine: 'WEST' }, platform: 'EUW1', profileIconId: 3478 },
+    ],
+  }
+}
+
+export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string; tagLine: string }): MatchDetail {
+  const rand = rng(Number(m.id.replace(/\D/g, '').slice(-6)))
+  const playerWon = m.result === 'WIN'
+  const min = m.durationSec / 60
+  const players: MatchParticipant[] = []
+  // Nine distinct names per game: shuffle once, take in order.
+  const names = NAMES.map((n) => ({ n, r: rand() }))
+    .sort((a, b) => a.r - b.r)
+    .map((x) => x.n)
+  let nameIdx = 0
+  for (const team of ['BLUE', 'RED'] as const) {
+    for (const role of ORDER) {
+      const isPlayer = team === 'BLUE' && role === m.role
+      const won = (team === 'BLUE') === playerWon
+      const [championId, championName] = isPlayer
+        ? [m.championId, m.championName]
+        : team === 'RED' && role === m.role
+          ? [m.laneOpponentId, m.laneOpponentName]
+          : (ROSTER[role][Math.floor(rand() * 4)] as [string, string])
+      const [gameName, tagLine] = isPlayer
+        ? [playerName.gameName, playerName.tagLine]
+        : (names[nameIdx++] as readonly [string, string])
+      const support = role === 'UTILITY'
+      const kills = isPlayer ? m.kills : Math.floor(rand() * (won ? 11 : 7) * (support ? 0.3 : 1))
+      const deaths = isPlayer ? m.deaths : Math.floor(rand() * (won ? 6 : 9))
+      const assists = isPlayer ? m.assists : Math.floor(rand() * (support ? 18 : 11)) + 1
+      players.push({
+        gameName,
+        tagLine,
+        championId,
+        championName,
+        team,
+        role,
+        kills,
+        deaths,
+        assists,
+        cs: isPlayer ? m.cs : Math.round(min * (support ? 1.2 : role === 'JUNGLE' ? 5.8 : 6.5 + rand() * 2)),
+        damage: Math.round((support ? 7000 : 14000 + kills * 1500 + rand() * 9000) * (min / 28)),
+        gold: Math.round(min * (support ? 270 : 390 + kills * 12)),
+        visionScore: Math.round(min * (support ? 2.4 : role === 'JUNGLE' ? 1.3 : 0.8) + rand() * 6),
+        items: isPlayer ? m.items : buildFor(role, team, min),
+        placement: m.placement,
+        isPlayer,
+      })
+    }
+  }
+  // The player's kills + assists can't exceed their team's kills: top up a teammate's kills if needed.
+  const me = players.find((p) => p.isPlayer)
+  const mates = players.filter((p) => p.team === 'BLUE' && !p.isPlayer)
+  if (me && mates[0]) {
+    const teamKills = me.kills + mates.reduce((s, p) => s + p.kills, 0)
+    const short = me.kills + me.assists - teamKills
+    if (short > 0) mates[0].kills += short
+  }
+  // Rank everyone but the player by score, then fit them around the player's known placement.
+  const winner = playerWon ? 'BLUE' : 'RED'
+  const others = players
+    .filter((p) => !p.isPlayer)
+    .sort(
+      (a, b) =>
+        perfScore(b.kills, b.deaths, b.assists, b.team === winner) -
+        perfScore(a.kills, a.deaths, a.assists, a.team === winner),
+    )
+  const slots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((n) => n !== m.placement)
+  others.forEach((p, i) => {
+    p.placement = slots[i] as number
+  })
+  return { id: m.id, winningTeam: winner, durationSec: m.durationSec, participants: players }
+}
