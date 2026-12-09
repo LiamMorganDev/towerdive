@@ -93,7 +93,7 @@ describe.skipIf(!url)('profiles store', () => {
       teamFirstDragon: false,
       result: 'WIN',
     })
-    expect(p?.mainRole).toBe('MIDDLE')
+    expect(p?.summary?.parts[0]).toMatchObject({ kind: 'role', roles: ['MIDDLE'] })
     expect((await storedMatches(db, 'OC1', ID)).map((s) => s.id).sort()).toEqual(['TEST_2', 'TEST_3', 'TEST_opgg:a'])
     const d = await getMatchDetail(db, 'OC1', ID, 'TEST_2')
     expect(d?.participants.filter((x) => x.isPlayer)).toHaveLength(1)
