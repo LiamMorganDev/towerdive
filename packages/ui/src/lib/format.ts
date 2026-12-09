@@ -40,7 +40,7 @@ export function ago(iso: string, asOf: string): string {
   return `${Math.round(h / 24)}d ago`
 }
 
-export function rankName(rank: Rank): string {
+export function rankName(rank: Pick<Rank, 'tier' | 'division'>): string {
   const tier = rank.tier.charAt(0) + rank.tier.slice(1).toLowerCase()
   return rank.division ? `${tier} ${rank.division}` : tier
 }
@@ -68,3 +68,8 @@ export const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
 
 /** Always Top, Jungle, Mid, Bottom, Support (DESIGN.md Role Order Rule). */
 export const ROLE_ORDER: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+
+/** "14 Nov", in UTC so the server render and the browser agree. */
+export function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+}

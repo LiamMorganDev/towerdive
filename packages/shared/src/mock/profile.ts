@@ -7,14 +7,19 @@ import type {
   MatchDetail,
   MatchParticipant,
   MatchSummary,
+  PastRank,
   Profile,
+  Rank,
+  RankSnapshot,
   Role,
+  SeasonCard,
   StatLine,
   Summary,
   SummaryPart,
   Team,
   WinLever,
 } from '../profile.ts'
+import { tierSchema } from '../profile.ts'
 
 export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
 
@@ -386,6 +391,36 @@ function buildSummary(insights: Insights, championPool: ChampionPoolEntry[]): Su
   }
 }
 
+/** Same ladder maths as @towerdive/db ladderPoints() (can't import it here). */
+function ladder(r: PastRank): number {
+  const tier = tierSchema.options.indexOf(r.tier)
+  const master = tierSchema.options.indexOf('MASTER')
+  return tier >= master
+    ? master * 400 + r.lp
+    : tier * 400 + ['IV', 'III', 'II', 'I'].indexOf(r.division ?? 'IV') * 100 + r.lp
+}
+
+/** Same rules as @towerdive/db seasonCard(), over oldest-first synthetic snapshots of one season. */
+function buildSeason(rank: Rank | null, rows: RankSnapshot[], lastSeason: PastRank | null): SeasonCard {
+  const start = rows[0] ?? null
+  const peak = rows.reduce<RankSnapshot | null>((p, r) => (!p || ladder(r) > ladder(p) ? r : p), null)
+  return {
+    snapshots: rows.length,
+    start,
+    peak,
+    lpChange: rank && start && rows.length >= 2 ? ladder(rank) - ladder(start) : null,
+    lastSeason,
+  }
+}
+
+/** Nightlane's season since towerdive started tracking: Emerald IV in mid-November, a peak at Emerald I, now II. */
+const SNAPSHOTS: RankSnapshot[] = [
+  { tier: 'EMERALD', division: 'IV', lp: 20, wins: 118, losses: 104, at: '2026-11-14T19:12:00.000Z' },
+  { tier: 'EMERALD', division: 'III', lp: 55, wins: 127, losses: 108, at: '2026-11-21T21:40:00.000Z' },
+  { tier: 'EMERALD', division: 'I', lp: 31, wins: 138, losses: 113, at: '2026-12-02T20:05:00.000Z' },
+  { tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121, at: '2026-12-09T09:58:00.000Z' },
+]
+
 /** Synthetic profile fixtures for the profile UI's states. */
 export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const base = {
@@ -406,6 +441,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       levers: [],
       insights: buildInsights([]),
       summary: null,
+      season: buildSeason(null, [], null),
       matches: [],
     }
   }
@@ -426,21 +462,25 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     }
     const championPool = [...pool.values()].sort((a, b) => b.games - a.games)
     const insights = buildInsights(matches)
+    // Placements just done: one snapshot, so the season card has no peak or movement yet.
+    const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'SILVER', division: 'I', lp: 12, wins: 4, losses: 3 }
     return {
       ...base,
       riotId: { gameName: 'SecondAccount', tagLine: 'EUW' },
       level: 31,
       profileIconId: 588,
-      rank: null,
+      rank,
       championPool,
       levers: buildLevers(matches),
       insights,
       summary: buildSummary(insights, championPool),
+      season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
       matches,
     }
   }
   const matches = buildMatches(80, 412)
   const insights = buildInsights(matches)
+  const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 }
   return {
     ...base,
     riotId:
@@ -449,11 +489,12 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
         : { gameName: 'Nightlane', tagLine: 'EUW' },
     level: 412,
     profileIconId: 4568,
-    rank: { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 },
+    rank,
     championPool: POOL,
     levers: buildLevers(matches),
     insights,
     summary: buildSummary(insights, POOL),
+    season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
     matches,
   }
 }

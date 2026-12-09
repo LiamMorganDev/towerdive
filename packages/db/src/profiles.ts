@@ -3,7 +3,8 @@ import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
-import { matches, matchParticipants, riotAccounts } from './schema.ts'
+import { matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
+import { type SnapshotRow, seasonCard } from './season.ts'
 import { summaryLine } from './summary.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
@@ -74,10 +75,33 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
       await tx.delete(matchParticipants).where(eq(matchParticipants.matchId, m.row.id))
       await tx.insert(matchParticipants).values(m.participants.map((p) => ({ ...p, matchId: m.row.id })))
     }
+    const [{ season } = { season: null }] = await tx
+      .select({ season: sql<number | null>`max(${matches.season})` })
+      .from(matches)
+    // Season card: a rank snapshot only when the rank or record changed (or a new season began).
+    if (a.rank && season !== null) {
+      const { queue: _, ...r } = a.rank
+      const [last] = await tx
+        .select()
+        .from(rankHistory)
+        .where(eq(rankHistory.puuid, a.puuid))
+        .orderBy(desc(rankHistory.takenAt))
+        .limit(1)
+      const same =
+        last &&
+        last.season === season &&
+        last.tier === r.tier &&
+        last.division === r.division &&
+        last.lp === r.lp &&
+        last.wins === r.wins &&
+        last.losses === r.losses
+      if (!same) await tx.insert(rankHistory).values({ puuid: a.puuid, season, takenAt: a.refreshedAt, ...r })
+    }
     // Retention: current + previous season across the whole table (participants cascade).
-    await tx
-      .delete(matches)
-      .where(lt(matches.season, sql`(select max(${matches.season}) from ${matches}) - ${KEEP_SEASONS - 1}`))
+    if (season !== null) {
+      await tx.delete(matches).where(lt(matches.season, season - (KEEP_SEASONS - 1)))
+      await tx.delete(rankHistory).where(lt(rankHistory.season, season - (KEEP_SEASONS - 1)))
+    }
   })
 }
 
@@ -107,7 +131,8 @@ export async function getProfile(
           ),
         )
     : []
-  return toProfile(account, mine, everyone, now)
+  const history = await db.select().from(rankHistory).where(eq(rankHistory.puuid, account.puuid))
+  return toProfile(account, mine, everyone, now, history)
 }
 
 /** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
@@ -116,6 +141,7 @@ export function toProfile(
   mine: { m: MatchRow; p: ParticipantRow }[],
   everyone: ParticipantRow[],
   now: Date,
+  history: SnapshotRow[] = [],
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
   const sessionGame = sessionGames(mine.map((r) => r.m))
@@ -160,6 +186,7 @@ export function toProfile(
     levers: winLevers(games),
     insights: stats,
     summary: summaryLine(stats, account.championPool),
+    season: seasonCard(account.rank ?? null, history, account.lastSeasonRank ?? null),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),

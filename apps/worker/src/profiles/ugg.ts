@@ -3,6 +3,7 @@
 import {
   type ChampionStatCandidate,
   type MatchCandidate,
+  type PastRank,
   type Platform,
   type ProfileCandidate,
   type ProfileSource,
@@ -33,6 +34,7 @@ const VARS = '$regionId: String!, $riotUserName: String!, $riotTagLine: String!'
 const PROFILE_QUERY = `query Profile(${VARS}, $seasonId: Int!) {
   info: profileInitSimple(${ARGS}) { playerInfo { iconId summonerLevel riotUserName riotTagLine } }
   ranks: fetchProfileRanks(${ARGS}, seasonId: $seasonId) { rankScores { queueType tier rank lp wins losses lastUpdatedAt } }
+  history: getHistoricRanks(${ARGS}) { season queueId tier rank lp }
   matches: fetchPlayerMatchSummaries(${ARGS}, seasonIds: [$seasonId], page: 1) { matchSummaries { matchId matchCreationTime matchDuration version queueType } }
   ${Object.entries(ROLE_ALIAS)
     .map(
@@ -52,6 +54,8 @@ export type UggProfile = {
       rankScores: { queueType: string; tier: string; rank: string; lp: number; wins: number; losses: number }[]
     } | null
     matches: { matchSummaries: Summary[] } | null
+    /** Final rank per past season (u.gg season id, 25 = 2025); lp can be null on very old seasons. */
+    history?: { season: number; queueId: number; tier: string; rank: string; lp: number | null }[] | null
   } & Record<
     keyof typeof ROLE_ALIAS,
     { basicChampionPerformances: { championId: number; totalMatches: number; wins: number }[] }[]
@@ -138,6 +142,7 @@ export function parseUggProfile(
   profile: UggProfile,
   summaries: Summary[],
   details: UggMatches,
+  seasonId: number,
 ): ProfileCandidate | null {
   const info = profile.data.info?.playerInfo
   if (!info) return null
@@ -152,6 +157,18 @@ export function parseUggProfile(
           lp: solo.lp,
           wins: solo.wins,
           losses: solo.losses,
+        }
+      : null
+  // Last season's final Solo/Duo rank; missing = unranked then. u.gg says "I" for apex tiers, which have none.
+  const last = profile.data.history?.find((h) => h.season === seasonId - 1 && h.queueId === 420)
+  const lastTier = last?.tier.toUpperCase()
+  const lastSeasonRank: PastRank | null | undefined = !profile.data.history
+    ? undefined
+    : last && lastTier
+      ? {
+          tier: lastTier as PastRank['tier'],
+          division: APEX.has(lastTier) ? null : (last.rank as PastRank['division']),
+          lp: last.lp ?? 0,
         }
       : null
   const championPool: ChampionStatCandidate[] = Object.entries(ROLE_ALIAS).flatMap(([alias, role]) =>
@@ -170,6 +187,7 @@ export function parseUggProfile(
     level: info.summonerLevel || null,
     profileIconId: info.iconId,
     rank,
+    lastSeasonRank,
     championPool,
     matches,
   })
@@ -188,7 +206,8 @@ export function createUgg(post: Http = http, now = () => new Date()): ProfileSou
           console.warn('u.gg renewal failed:', e),
         )
       }
-      const profile = (await gql(PROFILE_QUERY, { ...who, seasonId: uggSeason(now()) })) as UggProfile
+      const seasonId = uggSeason(now())
+      const profile = (await gql(PROFILE_QUERY, { ...who, seasonId })) as UggProfile
       if (!profile.data.info) {
         if (profile.errors?.some((e) => e.message === 'player_info_not_found')) return null
         throw new Error(`u.gg profile: ${JSON.stringify(profile.errors)}`)
@@ -201,7 +220,7 @@ export function createUgg(post: Http = http, now = () => new Date()): ProfileSou
             who,
           )) as UggMatches)
         : { data: {} }
-      return parseUggProfile(platform, profile, todo, details)
+      return parseUggProfile(platform, profile, todo, details, seasonId)
     },
   }
 }

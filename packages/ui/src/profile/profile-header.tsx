@@ -60,7 +60,7 @@ export function ProfileHeader({
 
 const Key = ({ children }: { children: ReactNode }) => <b className="font-semibold text-fg">{children}</b>
 
-/** The header's factual summary (SPEC §3.1), from `profile.summary`'s parts. Key facts in fg; the streak carries win/loss colour with a shape. */
+/** The header's factual summary (SPEC §3.1), from `profile.summary`'s parts. Key facts in fg; the streak carries win/loss colour with a shape. Each clause stays whole: the line only breaks between clauses. */
 function SummaryLine({ summary }: { summary: Summary }) {
   if (!summary) return <span className="text-fg-faint">No games stored yet</span>
   const thin = summary.parts[0]?.kind === 'role' && summary.parts[0].style === 'thin'
@@ -71,7 +71,7 @@ function SummaryLine({ summary }: { summary: Summary }) {
         if (p.kind === 'role') {
           const [a, b] = p.roles.map((r) => roleLabel[r])
           return (
-            <span key={p.kind}>
+            <span key={p.kind} className="whitespace-nowrap">
               {p.style === 'main' && <Key>{a} main</Key>}
               {p.style === 'mostly' && (
                 <>
@@ -115,14 +115,17 @@ function SummaryLine({ summary }: { summary: Summary }) {
         }
         return (
           <span key={p.kind}>
-            {sep}best on{' '}
-            <ChampionIcon
-              championId={p.championId}
-              name={p.championName}
-              size={18}
-              className="mr-1 rounded-[3px] align-[-4px]"
-            />
-            <Key>{p.championName}</Key>
+            {sep}
+            <span className="whitespace-nowrap">
+              best on{' '}
+              <ChampionIcon
+                championId={p.championId}
+                name={p.championName}
+                size={18}
+                className="mr-1 rounded-[3px] align-[-4px]"
+              />
+              <Key>{p.championName}</Key>
+            </span>
           </span>
         )
       })}

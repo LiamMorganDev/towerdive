@@ -11,6 +11,7 @@ import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
 import { TopNav } from './nav.tsx'
 import { ProfileHeader, ProfileHeaderBlank, ProfileHeaderSkeleton } from './profile-header.tsx'
 import { RankCard } from './rank-card.tsx'
+import { SeasonCard } from './season-card.tsx'
 import { PanelSkeleton, WinLevers } from './win-levers.tsx'
 
 export type ProfileState =
@@ -100,6 +101,7 @@ export function ProfilePage({
               {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
               {state.status === 'ready' && (
                 <>
+                  <SeasonCard rank={state.profile.rank} season={state.profile.season} />
                   <WinLevers levers={state.profile.levers} matches={state.profile.matches} asOf={state.profile.asOf} />
                   <InsightSections
                     insights={state.profile.insights}

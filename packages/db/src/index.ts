@@ -17,4 +17,5 @@ export {
   storedMatches,
   toProfile,
 } from './profiles.ts'
-export { matches, matchParticipants, mergedBuilds, riotAccounts } from './schema.ts'
+export { matches, matchParticipants, mergedBuilds, rankHistory, riotAccounts } from './schema.ts'
+export { ladderPoints, seasonCard } from './season.ts'
