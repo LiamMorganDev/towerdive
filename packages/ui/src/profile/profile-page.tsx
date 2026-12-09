@@ -105,7 +105,7 @@ export function ProfilePage({
           </Tabs.Content>
         </Tabs.Root>
 
-        <footer className="mt-4 px-4 py-6 text-[12px] text-fg-faint seam-t md:px-10">
+        <footer className="mt-4 px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
           <p className="max-w-[90ch]">{DISCLAIMER}</p>
         </footer>
       </main>
@@ -119,7 +119,7 @@ function Tab({ value, className, children }: { value: string; className?: string
       value={value}
       className={cn(
         className,
-        'relative -mb-px h-12 label-caps text-[13px] text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent',
+        'relative -mb-px h-12 label-caps text-13 text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent',
       )}
     >
       {children}
@@ -147,7 +147,7 @@ function ErrorPanel({ message, onRetry }: { message: string; onRetry?: (() => vo
   return (
     <div role="alert" className="flex flex-col items-start gap-3 px-4 py-10 md:px-10">
       <CloudOff aria-hidden="true" className="size-6 text-fg-faint" />
-      <h2 className="font-label text-[24px] leading-tight font-bold">Couldn't load this profile</h2>
+      <h2 className="font-label text-24 leading-tight font-bold">Couldn't load this profile</h2>
       <p className="max-w-[60ch] text-fg-sub">{message}</p>
       {onRetry && (
         <Button variant="outline" onClick={onRetry}>

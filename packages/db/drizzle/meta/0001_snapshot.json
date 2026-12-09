@@ -1,0 +1,71 @@
+{
+  "id": "5ff42324-e7b4-4423-af9b-3066bf1b1569",
+  "prevId": "482da8e3-6403-4f9d-86a4-f07e2b1dabb9",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.merged_builds": {
+      "name": "merged_builds",
+      "schema": "",
+      "columns": {
+        "champion_key": {
+          "name": "champion_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "patch": {
+          "name": "patch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "merged_builds_champion_key_role_patch_pk": {
+          "name": "merged_builds_champion_key_role_patch_pk",
+          "columns": [
+            "champion_key",
+            "role",
+            "patch"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

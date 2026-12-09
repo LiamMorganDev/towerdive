@@ -29,7 +29,7 @@ export function WinLevers({ levers, matches, asOf }: { levers: WinLever[]; match
       ) : (
         <>
           {matches.length < LOW_SAMPLE && (
-            <p className="bg-warn/8 px-4 py-2.5 text-[13px] text-fg-sub seam-b">
+            <p className="bg-warn/8 px-4 py-2.5 text-13 text-fg-sub seam-b">
               Only {games(matches.length)} in, so every lever here is a guess for now.
             </p>
           )}
@@ -56,20 +56,20 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
           <span className="min-w-0">
             <span className="block font-semibold text-fg">{lever.label}</span>
             {low ? (
-              <span className="flex items-center gap-2 text-[13px] text-fg-faint">
+              <span className="flex items-center gap-2 text-13 text-fg-faint">
                 {games(lever.games)} <LowSampleTag />
               </span>
             ) : (
-              <span className="block text-[13px] text-fg-faint">
+              <span className="block text-13 text-fg-faint">
                 {games(lever.games)} · {lever.note}
               </span>
             )}
           </span>
           <span className="text-right leading-tight">
-            <span className={cn('block font-label text-[24px] font-bold', low ? 'text-fg-sub' : 'text-fg')}>
+            <span className={cn('block font-label text-24 font-bold', low ? 'text-fg-sub' : 'text-fg')}>
               {lever.display === 'record' ? record(lever.wins, losses) : pct(lever.wins, lever.games)}
             </span>
-            <span className="block text-[11px] text-fg-faint">{lever.display === 'record' ? 'W–L' : 'win rate'}</span>
+            <span className="block text-11 text-fg-faint">{lever.display === 'record' ? 'W–L' : 'win rate'}</span>
           </span>
           <ChevronDown
             aria-hidden="true"
@@ -78,7 +78,7 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
         </Collapsible.Trigger>
         <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-[fc-collapse_180ms_ease-out] data-[state=open]:animate-[fc-expand_200ms_cubic-bezier(0.16,1,0.3,1)]">
           <div className="bg-raised-2 px-4 pt-1 pb-2 seam-t">
-            <div className="flex items-baseline justify-between gap-3 py-1.5 text-[12px] text-fg-faint">
+            <div className="flex items-baseline justify-between gap-3 py-1.5 text-12 text-fg-faint">
               <span className="label-caps">
                 {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(lever.games)}
               </span>
@@ -90,7 +90,7 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
               {shown.map((m) => (
                 <li
                   key={m.id}
-                  className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-[13px] seam-t"
+                  className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-13 seam-t"
                 >
                   <ResultMark result={m.result} withLabel />
                   <ChampionIcon championId={m.championId} name={m.championName} size={24} />
@@ -108,7 +108,7 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
               <button
                 type="button"
                 onClick={() => setAll(!all)}
-                className="py-1.5 label-caps text-[12px] text-accent hover:text-fg"
+                className="py-1.5 label-caps text-12 text-accent hover:text-fg"
               >
                 {all ? 'Show fewer' : `Show all ${proving.length}`}
               </button>

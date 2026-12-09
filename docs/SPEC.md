@@ -20,18 +20,18 @@
 
 ## 2. Phases
 
-| Phase | Build data source | Deploy | Riot key |
-|---|---|---|---|
-| **PoC** | Scraped from competitors (u.gg + op.gg first) via `BuildSource` adapters, amalgamated | Private / unlisted only | Personal API key |
-| **Public launch** | Own match-v5 crawler (high-elo ladders → matches → aggregates) replaces scrapers | Public | Production key |
+| Phase | Build data source | Profile data source | Deploy | Riot key |
+|---|---|---|---|---|
+| **PoC** | Scraped from competitors (u.gg + op.gg first) via `BuildSource` adapters, amalgamated | Scraped first (op.gg / u.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
+| **Public launch** | Own match-v5 crawler (high-elo ladders → matches → aggregates) replaces scrapers | Riot API only | Public | Production key |
 
 Hard rules for the PoC scrapers:
-1. Live only behind the `BuildSource` adapter interface (one adapter per site), so the crawler swaps in as one more adapter.
+1. Live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the crawler and Riot API swap in as one more adapter.
 2. Run only on a private/unlisted deploy.
-3. Must be fully replaced by the Riot crawler **before** any public launch or production-key application. Scraped data never appears in the key application.
+3. Must be fully replaced by the Riot crawler / Riot API **before** any public launch or production-key application. Scraped data never appears in the key application.
 4. Start with 2 sources (u.gg, op.gg); add Blitz / xdx.gg / deeplol only after merging works.
 
-Known risk (accepted): competitor ToS forbid scraping and UK database right protects compiled data; the repo is public, so scraper code is visible.
+Known risk (accepted): competitor ToS forbid scraping and UK database right protects compiled data; the repo is public, so scraper code is visible. Scraped profiles are third-party personal data (UK GDPR): store derived rows only, honour deletion requests.
 
 ## 3. Features (v1)
 

@@ -4,7 +4,7 @@ League of Legends stats platform: Windows desktop app + website + one self-hoste
 
 ## Docs are the source of truth
 
-- [docs/SPEC.md](docs/SPEC.md) (product), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (stack, layout, data), [docs/DEPLOY.md](docs/DEPLOY.md) (branches, CI, server, desktop releases).
+- [docs/SPEC.md](docs/SPEC.md) (product), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (stack, layout, data), [docs/DEPLOY.md](docs/DEPLOY.md) (branches, CI, server, desktop releases), [docs/BUILD_SOURCES.md](docs/BUILD_SOURCES.md) (PoC scraper endpoints + payload shapes).
 - Read them before changing anything. A change to documented behaviour updates the doc in the same commit.
 - Stack decisions are made; don't swap libraries without the user agreeing first.
 
@@ -59,7 +59,7 @@ Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
 
 ## Scraper PoC rules (SPEC §2)
 
-1. Scrapers live only behind the `BuildSource` adapter interface (one adapter per site), so the Riot crawler swaps in as one more adapter.
+1. Scrapers live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the Riot crawler / API swaps in as one more adapter. Profiles: scrape first, Riot API fills gaps (PoC only).
 2. They run only on a private/unlisted deploy (`noindex`, no public links).
 3. They must be fully replaced by the Riot crawler **before** any public launch or production-key application; scraped data never appears in the key application.
 4. Start with u.gg + op.gg; add Blitz / xdx.gg / deeplol only after merging works.

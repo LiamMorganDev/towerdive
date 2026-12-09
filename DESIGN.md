@@ -17,36 +17,36 @@ colors:
   warn: "#f9e2af"
 typography:
   display:
-    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontFamily: "Barlow Condensed, Barlow, ui-sans-serif, sans-serif"
     fontSize: "40px"
     fontWeight: 700
     lineHeight: 0.95
   headline:
-    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontFamily: "Barlow Condensed, Barlow, ui-sans-serif, sans-serif"
     fontSize: "24px"
     fontWeight: 700
     lineHeight: 1.25
   title:
-    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontFamily: "Barlow Condensed, Barlow, ui-sans-serif, sans-serif"
     fontSize: "13px"
     fontWeight: 600
-    letterSpacing: "0.12em"
+    letterSpacing: "0.1em"
   body:
-    fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Barlow, ui-sans-serif, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.45
     fontFeature: "tnum"
   body-sm:
-    fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Barlow, ui-sans-serif, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 400
     fontFeature: "tnum"
   label:
-    fontFamily: "Barlow Condensed, Onest, ui-sans-serif, sans-serif"
+    fontFamily: "Barlow Condensed, Barlow, ui-sans-serif, sans-serif"
     fontSize: "11px"
     fontWeight: 600
-    letterSpacing: "0.12em"
+    letterSpacing: "0.1em"
 rounded:
   xs: "3px"
   sm: "4px"
@@ -132,7 +132,7 @@ components:
 
 towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
 
-The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.
+The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
 The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme.
 
@@ -141,7 +141,7 @@ The density is a data table's: 14px body, 10px row padding, 16px gutters on a ph
 - Catppuccin Mocha palette, flat tonal layering, zero shadows.
 - One-device-pixel seams on every rule and border.
 - Win/loss carried by shape first (round vs diamond), colour second.
-- Condensed caps for labels and figures, Onest for reading text, tabular numerals everywhere.
+- Condensed caps for labels and figures, Barlow for reading text, tabular numerals everywhere.
 - Mobile-first: every surface works at 390px with no horizontal page scroll.
 
 ## Colors
@@ -177,23 +177,25 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 
 ## Typography
 
-**Display Font:** Barlow Condensed 600/700 (with Onest, ui-sans-serif)
-**Body Font:** Onest 400–700 variable (with ui-sans-serif, system-ui)
+**Display Font:** Barlow Condensed 600/700 (with Barlow, ui-sans-serif)
+**Body Font:** Barlow 400/500/600/700 (with ui-sans-serif, system-ui)
 
-**Character:** The condensed caps read like a game client's scoreboard and pack long Riot IDs and big figures into narrow columns; Onest is a plain, open grotesque that stays legible at 12px. Both are self-hosted woff2 (SIL OFL), latin and latin-ext subsets.
+**Character:** The condensed caps read like a game client's scoreboard and pack long Riot IDs and big figures into narrow columns; Barlow is the same family at normal width, so body and caps share x-height, figure shapes and stroke; it stays legible at 12px. Both are self-hosted woff2 (SIL OFL), latin and latin-ext subsets. (Chosen 2026-12-09 over Onest, whose wide, quirky figures clashed with the condensed caps.)
 
 ### Hierarchy
 - **Display** (Barlow Condensed 700, 30px phone / 40px md+, line-height 0.95): the profile's Riot ID only, with the tag in 600 and fg-faint. Wraps anywhere so long names never overflow.
 - **Headline** (Barlow Condensed 700, 24px, line-height 1.25): rank name, the big lever figure, error-state headings. Mixed case.
-- **Title** (Barlow Condensed 600, 13px, uppercase, 0.12em): panel titles, buttons, tabs, navbar sections, result labels (700).
-- **Body** (Onest 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
-- **Body small** (Onest 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
-- **Label** (Barlow Condensed 600, 10–11px, uppercase, 0.12em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags.
+- **Title** (Barlow Condensed 600, 13px, uppercase, 0.1em): panel titles, buttons, tabs, navbar sections, result labels (700).
+- **Body** (Barlow 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
+- **Body small** (Barlow 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
+- **Label** (Barlow Condensed 600, 10–11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags.
 
 ### Named Rules
+**The Type Scale Rule.** Sizes come only from the `text-10` … `text-40` tokens in `styles.css` (never `text-[Npx]`). At 1600px wide and up every token steps up about 7% (body 14 → 15px) so a 1920×1080 screen doesn't read small; phones, the 1200x800 desktop window and 1440 are unchanged. Sizes in this section are the base values.
+
 **The Tabular Rule.** `font-variant-numeric: tabular-nums` is set on the body and never switched off. Every KDA, CS, LP, percentage and duration aligns in its column.
 
-**The Two Voices Rule.** Condensed caps are for naming and counting (labels, titles, big figures); Onest is for reading. Never set a sentence in condensed caps and never set a panel title in Onest.
+**The Two Voices Rule.** Condensed caps are for naming and counting (labels, titles, big figures); Barlow is for reading. Never set a sentence in condensed caps and never set a panel title in plain Barlow.
 
 ## Layout
 
@@ -237,7 +239,7 @@ Compact, caps-labelled, no lift.
 - **States:** 150ms colour transitions; disabled at 50% opacity; focus is the global 2px mauve outline at 2px offset.
 
 ### Chips and Tags
-- **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Onest 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
+- **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
 - **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 10px, 18px high. Shown next to any stat backed by fewer than 10 games.
 - **Soon tag:** fg-sub on seam, 9–10px, for sections and settings that do not exist yet.
 

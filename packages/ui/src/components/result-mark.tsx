@@ -19,7 +19,7 @@ export function ResultMark({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 label-caps text-[13px] font-bold',
+        'inline-flex items-center gap-2 label-caps text-13 font-bold',
         result === 'WIN' && 'text-win',
         result === 'LOSS' && 'text-loss',
         result === 'REMAKE' && 'text-fg-faint',

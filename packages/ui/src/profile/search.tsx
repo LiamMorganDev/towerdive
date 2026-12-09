@@ -45,13 +45,13 @@ export function RiotIdSearch({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : undefined}
           onChange={() => error && setError(null)}
-          className="h-9 w-full rounded-fc bg-raised pr-3 pl-9 text-[14px] text-fg seam placeholder:text-fg-faint hover:border-seam-strong focus:border-accent focus:outline-none aria-invalid:border-loss"
+          className="h-9 w-full rounded-fc bg-raised pr-3 pl-9 text-14 text-fg seam placeholder:text-fg-faint hover:border-seam-strong focus:border-accent focus:outline-none aria-invalid:border-loss"
         />
         {error && (
           <p
             id={`${id}-err`}
             role="alert"
-            className="absolute top-full left-0 z-10 mt-1 rounded-[4px] bg-raised px-2 py-1 text-[12px] text-loss seam"
+            className="absolute top-full left-0 z-10 mt-1 rounded-[4px] bg-raised px-2 py-1 text-12 text-loss seam"
           >
             {error}
           </p>

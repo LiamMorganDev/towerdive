@@ -1,0 +1,97 @@
+import { z } from 'zod'
+import { roleSchema } from './profile.ts'
+
+/** Sites a PoC scraper reads (SPEC §2). The Riot crawler joins this list at public launch. */
+export const buildSourceIdSchema = z.enum(['ugg', 'opgg'])
+export type BuildSourceId = z.infer<typeof buildSourceIdSchema>
+
+/** Riot numeric champion key (Data Dragon `champion.json` → `key`), e.g. 266 = Aatrox. */
+export const championKeySchema = z.number().int().positive()
+
+/** Data Dragon patch, major.minor, e.g. "16.24". */
+export const patchSchema = z.string().regex(/^\d+\.\d+$/)
+
+const riotIdNum = z.number().int().positive()
+const count = z.number().int().min(0)
+
+/** One option a source saw, with its sample: `value` won `wins` of `games`. */
+const sampled = <T extends z.ZodType>(value: T) =>
+  z
+    .object({ games: count, wins: count, value })
+    .refine((s) => s.wins <= s.games, { message: 'wins > games (source column order flipped?)' })
+
+export const runePageSchema = z.object({
+  primaryStyle: riotIdNum,
+  subStyle: riotIdNum,
+  /** Keystone + 3 primary + 2 secondary; order not guaranteed (u.gg sorts by id). */
+  perks: z.array(riotIdNum).length(6),
+  shards: z.array(riotIdNum).length(3),
+})
+export type RunePage = z.infer<typeof runePageSchema>
+
+export const skillSchema = z.enum(['Q', 'W', 'E', 'R'])
+
+export const skillOrderSchema = z.object({
+  /** Skill levelled at each champion level, from level 1. */
+  levels: z.array(skillSchema).min(1).max(18),
+  /** Basic abilities in max order, e.g. ["Q","E","W"]. */
+  maxOrder: z.array(skillSchema.exclude(['R'])).length(3),
+})
+export type SkillOrder = z.infer<typeof skillOrderSchema>
+
+/**
+ * What one source says about one champion in one role on one patch.
+ * Option lists are most-played first. A source with no data for a block leaves it empty.
+ */
+export const buildCandidateSchema = z.object({
+  source: buildSourceIdSchema,
+  championKey: championKeySchema,
+  role: roleSchema,
+  /** The patch this source's data is from; may trail the live patch (u.gg lags on patch day). */
+  patch: patchSchema,
+  games: count,
+  wins: count,
+  runes: z.array(sampled(runePageSchema)),
+  spells: z.array(sampled(z.array(riotIdNum).length(2))),
+  starterItems: z.array(sampled(z.array(riotIdNum).min(1))),
+  /** Core build path; u.gg includes boots here, op.gg lists them in `boots`. */
+  coreItems: z.array(sampled(z.array(riotIdNum).min(1))),
+  boots: z.array(sampled(riotIdNum)),
+  /** Single items seen after the core. */
+  situationalItems: z.array(sampled(riotIdNum)),
+  skillOrder: z.array(sampled(skillOrderSchema)),
+})
+export type BuildCandidate = z.infer<typeof buildCandidateSchema>
+
+/**
+ * One adapter per site (SPEC §2). Returns a candidate for every role the source has data for.
+ * shortcut: fixed to all-regions, Emerald+ ranked solo; add region/rank params when the UI offers them.
+ */
+export interface BuildSource {
+  id: BuildSourceId
+  fetchChampion(championKey: number): Promise<BuildCandidate[]>
+}
+
+/** A merged option: summed sample across sources, `score` = weighted pick share (0–1), list sorted by it. */
+const merged = <T extends z.ZodType>(value: T) =>
+  z.object({ games: count, wins: count, score: z.number().min(0).max(1), value })
+
+/** towerdive's build for one champion/role/patch, merged from every source (`merged_builds.data`). */
+export const mergedBuildSchema = z.object({
+  championKey: championKeySchema,
+  role: roleSchema,
+  /** Newest patch among the sources; older-patch sources still contribute at reduced weight. */
+  patch: patchSchema,
+  games: count,
+  wins: count,
+  sources: z.array(z.object({ source: buildSourceIdSchema, patch: patchSchema, games: count, weight: z.number() })),
+  runes: z.array(merged(runePageSchema)),
+  spells: z.array(merged(z.array(riotIdNum).length(2))),
+  starterItems: z.array(merged(z.array(riotIdNum).min(1))),
+  coreItems: z.array(merged(z.array(riotIdNum).min(1))),
+  boots: z.array(merged(riotIdNum)),
+  situationalItems: z.array(merged(riotIdNum)),
+  skillOrder: z.array(merged(skillOrderSchema)),
+  updatedAt: z.iso.datetime(),
+})
+export type MergedBuild = z.infer<typeof mergedBuildSchema>

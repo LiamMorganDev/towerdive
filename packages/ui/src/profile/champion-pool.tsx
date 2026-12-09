@@ -30,11 +30,11 @@ export function ChampionPool({ pool }: { pool: ChampionPoolEntry[] }) {
                   <ChampionIcon championId={c.championId} name={c.championName} size={32} />
                   <span className="min-w-0 leading-tight">
                     <span className="block truncate font-medium">{c.championName}</span>
-                    <span className="block text-[12px] text-fg-faint">{roleLabel[c.role]}</span>
+                    <span className="block text-12 text-fg-faint">{roleLabel[c.role]}</span>
                   </span>
                   <span className="text-right leading-tight">
                     <span className={cn('block font-semibold', low && 'text-fg-sub')}>{pct(c.wins, c.games)}</span>
-                    <span className="flex items-center justify-end gap-1.5 text-[12px] text-fg-faint">
+                    <span className="flex items-center justify-end gap-1.5 text-12 text-fg-faint">
                       {low && <LowSampleTag />}
                       {games(c.games)}
                     </span>
@@ -47,7 +47,7 @@ export function ChampionPool({ pool }: { pool: ChampionPoolEntry[] }) {
             <button
               type="button"
               onClick={() => setAll(!all)}
-              className="w-full py-2.5 label-caps text-[12px] text-accent seam-t hover:bg-raised-2 hover:text-fg"
+              className="w-full py-2.5 label-caps text-12 text-accent seam-t hover:bg-raised-2 hover:text-fg"
             >
               {all ? 'Show fewer' : `Show all ${sorted.length}`}
             </button>

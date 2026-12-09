@@ -14,14 +14,14 @@ export function RankCard({ rank }: { rank: Rank | null }) {
             <RankEmblem tier={rank.tier} size={64} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="font-label text-[24px] leading-tight font-bold">{rankName(rank)}</div>
+            <div className="font-label text-24 leading-tight font-bold">{rankName(rank)}</div>
             <div className="text-fg-sub">{rank.lp} LP</div>
           </div>
           <div className="text-right">
             <div className="text-fg-sub">
               {rank.wins}W {rank.losses}L
             </div>
-            <div className="text-[13px] text-fg-faint">{pct(rank.wins, games)} win rate</div>
+            <div className="text-13 text-fg-faint">{pct(rank.wins, games)} win rate</div>
           </div>
         </div>
       ) : (
@@ -30,8 +30,8 @@ export function RankCard({ rank }: { rank: Rank | null }) {
             <ShieldQuestion aria-hidden="true" className="size-7 stroke-[1.5]" />
           </span>
           <div>
-            <div className="font-label text-[24px] leading-tight font-bold text-fg-sub">Unranked</div>
-            <div className="text-[13px] text-fg-faint">No ranked solo games this season yet</div>
+            <div className="font-label text-24 leading-tight font-bold text-fg-sub">Unranked</div>
+            <div className="text-13 text-fg-faint">No ranked solo games this season yet</div>
           </div>
         </div>
       )}

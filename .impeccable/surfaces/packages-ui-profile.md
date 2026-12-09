@@ -20,7 +20,7 @@ Constraints:
 
 THESIS: A category-standard stats profile, the way op.gg / u.gg / Blitz lay it out, made cleaner and lighter. The user rejected the "Earth at Night" lit-map direction; familiarity is the point here.
 
-OWN-WORLD: Catppuccin Mocha: crust page (#11111B), base panels (#1E1E2E) with mantle headers (#181825), surface0 one-device-pixel seams, no drop shadows. Mauve (#CBA6F7) for primary action, selection and focus. Blue #89B4FA win with round mark, pink-red #F38BA8 loss with diamond mark, yellow #F9E2AF for MVP and the "Low sample" tag. Condensed caps (Barlow Condensed) for labels and big figures, Onest for text, tabular figures.
+OWN-WORLD: Catppuccin Mocha: crust page (#11111B), base panels (#1E1E2E) with mantle headers (#181825), surface0 one-device-pixel seams, no drop shadows. Mauve (#CBA6F7) for primary action, selection and focus. Blue #89B4FA win with round mark, pink-red #F38BA8 loss with diamond mark, yellow #F9E2AF for MVP and the "Low sample" tag. Condensed caps (Barlow Condensed) for labels and big figures, Barlow for text, tabular figures.
 
 STORY: The player finds a profile from the always-on search, reads rank and recent form in one glance, opens any match for stats, items, a 10-player scoreboard with MVP/placement and how it compares to their own games, and checks Insights for win levers.
 
