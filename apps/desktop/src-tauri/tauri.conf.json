@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "facecheck",
+  "productName": "towerdive",
   "version": "../package.json",
-  "identifier": "online.mayzr.facecheck",
+  "identifier": "online.mayzr.towerdive",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "facecheck", "width": 1200, "height": 800, "minWidth": 900, "minHeight": 600 }
+      { "label": "main", "title": "towerdive", "width": 1200, "height": 800, "minWidth": 900, "minHeight": 600 }
     ],
     "security": { "csp": null }
   },
@@ -23,7 +23,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxMzI2RDFGRjkyMzc0MDkKUldRSmRDUDVIMjB5QWJ5U1l4bGVkaC9NQ0ZDdDQ0VEI1YVc1eUFFeGxRNlE3M1lkZ09nUDlYY28K",
-      "endpoints": ["https://github.com/LiamMorganDev/facecheck/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }

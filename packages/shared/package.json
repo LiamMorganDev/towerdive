@@ -1,5 +1,5 @@
 {
-  "name": "@facecheck/shared",
+  "name": "@towerdive/shared",
   "private": true,
   "type": "module",
   "exports": {

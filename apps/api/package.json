@@ -1,5 +1,5 @@
 {
-  "name": "@facecheck/api",
+  "name": "@towerdive/api",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@facecheck/db": "workspace:*",
-    "@facecheck/shared": "workspace:*",
+    "@towerdive/db": "workspace:*",
+    "@towerdive/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "hono": "^5.0.0"
   }

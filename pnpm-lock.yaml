@@ -26,10 +26,10 @@ importers:
 
   apps/api:
     dependencies:
-      '@facecheck/db':
+      '@towerdive/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@facecheck/shared':
+      '@towerdive/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@hono/node-server':
@@ -41,7 +41,7 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@facecheck/ui':
+      '@towerdive/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tauri-apps/api':
@@ -90,7 +90,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@facecheck/ui':
+      '@towerdive/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/react-router':

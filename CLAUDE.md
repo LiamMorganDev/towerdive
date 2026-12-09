@@ -1,4 +1,4 @@
-# facecheck — CLAUDE.md
+# towerdive — CLAUDE.md
 
 League of Legends stats platform: Windows desktop app + website + one self-hosted server.
 
@@ -20,7 +20,7 @@ pnpm + Turborepo, Node 26 (`.nvmrc`; pnpm downloads it for scripts via `devEngin
 | `apps/desktop`    | Tauri 2 (`src-tauri/`) + React 19 + Vite. Windows only. Package name `desktop`.                                    |
 | `packages/shared` | Zod schemas + inferred types.                                                                                      |
 | `packages/db`     | Drizzle schema + migrations (`drizzle/`), `src/migrate.ts` = deploy gate.                                          |
-| `packages/ui`     | Shared React components (shadcn base, `components.json`) + Tailwind theme (`@facecheck/ui/styles.css`).            |
+| `packages/ui`     | Shared React components (shadcn base, `components.json`) + Tailwind theme (`@towerdive/ui/styles.css`).            |
 | `packages/riot`   | Typed Riot API client (server only).                                                                               |
 
 Internal packages export TypeScript source (`exports: ./src/index.ts`); no package build step. Relative imports use `.ts` extensions (Node runs them as-is).
@@ -32,12 +32,12 @@ pnpm install                    # also sets core.hooksPath → .githooks
 pnpm check                      # lint + typecheck + test + build (the gate)
 pnpm typecheck | lint | test | build | format
 docker compose up -d            # dev postgres 17 + redis 7 (reads .env)
-pnpm --filter @facecheck/api dev
-pnpm --filter @facecheck/worker dev
-pnpm --filter @facecheck/web dev       # :3001
+pnpm --filter @towerdive/api dev
+pnpm --filter @towerdive/worker dev
+pnpm --filter @towerdive/web dev       # :3001
 pnpm --filter desktop tauri dev
-pnpm --filter @facecheck/db db:generate   # after schema changes
-pnpm --filter @facecheck/db db:migrate
+pnpm --filter @towerdive/db db:generate   # after schema changes
+pnpm --filter @towerdive/db db:migrate
 docker compose -f docker-compose.prod.yml build
 ```
 

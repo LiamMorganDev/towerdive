@@ -8,7 +8,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).
       { name: 'robots', content: 'noindex, nofollow' },
-      { title: 'facecheck' },
+      { title: 'towerdive' },
     ],
     links: [{ rel: 'stylesheet', href: styles }],
   }),

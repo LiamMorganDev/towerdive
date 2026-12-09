@@ -25,7 +25,7 @@ THESIS: Your games are the light. A stat backed by many games glows like a lit c
 
 OWN-WORLD: The night side of a map, never a night sky (no stars, constellations or astrology). Catppuccin Mocha crust/base ground (#11111B / #1E1E2E) with surface seams (#313244). Warm sodium light (#F9E2AF, peach #FAB387) is used only for confidence/sample size. Blue side is #89B4FA with round marks, red side #F38BA8 with diamond marks, mauve #CBA6F7 for nav and selection. Seams are one device pixel, with no drop shadows. Labels are condensed caps; figures are tabular.
 
-STORY: The player sees at once which of their patterns are proven and which are guesses. They trust the bright ones, play to the levers, and keep queueing with facecheck open.
+STORY: The player sees at once which of their patterns are proven and which are guesses. They trust the bright ones, play to the levers, and keep queueing with towerdive open.
 
 FIRST VIEWPORT: A left nav rail. Above the fold, a header band showing a faint dark "map" of the champion pool: each champion is a lit spot sized by games played, with Riot ID, level and role at bottom-left and rank/LP/record at top-right. Below it, two columns: win levers on the left (a light point per lever, bloom = games, value right-aligned) and the match history table on the right. The primary action is search, plus Update on the profile.
 

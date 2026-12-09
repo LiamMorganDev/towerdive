@@ -1,5 +1,5 @@
 {
-  "name": "@facecheck/riot",
+  "name": "@towerdive/riot",
   "private": true,
   "type": "module",
   "exports": {

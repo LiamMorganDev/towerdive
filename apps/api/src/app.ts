@@ -1,4 +1,4 @@
-import type { Health } from '@facecheck/shared'
+import type { Health } from '@towerdive/shared'
 import { Hono } from 'hono'
 
 export const app = new Hono().get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))

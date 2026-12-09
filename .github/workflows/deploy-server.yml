@@ -64,8 +64,8 @@ jobs:
           file: apps/${{ matrix.app }}/Dockerfile
           push: true
           tags: |
-            ghcr.io/liammorgandev/facecheck-${{ matrix.app }}:${{ env.SHA }}
-            ghcr.io/liammorgandev/facecheck-${{ matrix.app }}:latest
+            ghcr.io/liammorgandev/towerdive-${{ matrix.app }}:${{ env.SHA }}
+            ghcr.io/liammorgandev/towerdive-${{ matrix.app }}:latest
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
