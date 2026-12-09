@@ -69,7 +69,8 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Live mini-HUD | Overlay window; content subject to the Riot policy gate (§5). |
 | Account auto-link | Desktop silently links the League client's current account to the signed-in towerdive account (no Riot sign-in, no verification flow). |
 | Sign-in | System browser OAuth → `towerdive://` deep link; token in Windows Credential Manager. |
-| Auto-update | Tauri signed updater from GitHub Releases. |
+| Auto-update | Tauri signed updater from GitHub Releases. Model on BlitzBlock (`src/BlitzBlockUpdate.cs`): check on fresh launch, download + verify, apply silently; a failed check still opens the installed version. Plus in-app: version pill → card with **Check for updates** / **Update now** and status. |
+| Installer | Model on BlitzBlock's setup wizard (`src/SetupWizard.cs`, screenshot `docs/images/setup.png`): branded multi-step wizard, per-user install (no admin), Installed Apps entry + Start shortcut, optional desktop shortcut, rerun setup to change options or uninstall, settings kept across updates. A starting point, not a copy. |
 
 ## 4. Accounts & identity
 
