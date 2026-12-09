@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchSummary, Platform, Profile, RiotId, Role } from '@towerdive/shared'
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
+import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
 import { matches, matchParticipants, riotAccounts } from './schema.ts'
 
@@ -155,6 +156,7 @@ export function toProfile(
     rank: account.rank ?? null,
     championPool: account.championPool,
     levers: winLevers(games),
+    insights: insights(games),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),

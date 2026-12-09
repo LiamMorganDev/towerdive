@@ -213,6 +213,8 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 ### Named Rules
 **The Role Order Rule.** Roles always appear in the order Top, Jungle, Mid, Bottom, Support: in filters, scoreboards, role breakdowns and any role list.
 
+**The Centered Column Rule.** Any content column narrower than the 1440px frame (e.g. the Insights tab's 896px column) is centred in the frame (`mx-auto`), never left-aligned, on web and desktop alike. Text measures inside a block (`max-w-[60ch]` on a paragraph) stay left-aligned.
+
 **The Hero History Rule.** Match history is the largest thing on a profile at every width. Nothing sits above it on a phone except the header, tabs and the rank card.
 
 ## Elevation & Depth
@@ -258,6 +260,9 @@ A table row tinted 6% win blue or loss pink-red (10% on hover) with: result mark
 
 ### Win lever row (signature)
 A collapsible list row in the Insights tab: label and sample line on the left, the big figure (headline 24px, win rate or W–L) on the right, chevron last. Expanding (200ms ease-out-expo, 180ms close) shows the proving games as compact result-mark rows in mantle.
+
+### Insight sections
+Below Win levers in the Insights tab: **Lane matchups** full width (Best | Worst columns from md, stacked on phone; rows open to their games like a lever row, big figure = win rate, W–L under it), then **Side split** beside **Habits & form** from md. Side split is two cells, each a caps side label with a 2px-corner blue or red square, a 30px figure and the W–L line. Habits & form leads with the current streak ("W1", 30px, win/loss colour plus the letter), the last 10 result marks, a three-cell stat strip, then column charts (win rate to scale, fg-sub columns, label and sample size below, a short "Low" tag under 10 games) by game in a session and by local time of day. Under 10 games each panel opens with the yellow notice strip; with no games one "Insights" panel replaces all three.
 
 ## Do's and Don'ts
 

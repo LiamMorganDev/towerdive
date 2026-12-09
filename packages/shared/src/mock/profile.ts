@@ -2,11 +2,14 @@
 import type {
   Account,
   ChampionPoolEntry,
+  GameRecord,
+  Insights,
   MatchDetail,
   MatchParticipant,
   MatchSummary,
   Profile,
   Role,
+  Team,
   WinLever,
 } from '../profile.ts'
 
@@ -224,6 +227,59 @@ function buildLevers(matches: MatchSummary[]): WinLever[] {
     .sort((a, b) => b.games - a.games)
 }
 
+/** Synthetic side per match; mockMatchDetail seats the player on it. */
+const sideOf = (m: MatchSummary): Team => (Number(m.id.slice(-1)) % 2 ? 'RED' : 'BLUE')
+
+const tally = (ms: MatchSummary[]): GameRecord => ({
+  games: ms.length,
+  wins: ms.filter((m) => m.result === 'WIN').length,
+})
+
+/** Same rules as @towerdive/db insights() (can't import it here), over newest-first synthetic matches. */
+function buildInsights(matches: MatchSummary[]): Insights {
+  const rate = (r: GameRecord) => r.wins / r.games
+  const ranked = [...Map.groupBy(matches, (m) => m.laneOpponentId)]
+    .filter(([, ms]) => ms.length >= 3)
+    .map(([championId, ms]) => ({
+      championId,
+      championName: ms[0]?.laneOpponentName ?? championId,
+      ...tally(ms),
+      matchIds: ms.map((m) => m.id),
+    }))
+    .sort((a, b) => rate(b) - rate(a) || b.games - a.games)
+  const best = ranked.slice(0, Math.min(3, Math.ceil(ranked.length / 2)))
+  const worst = ranked
+    .slice(best.length)
+    .sort((a, b) => rate(a) - rate(b) || b.games - a.games)
+    .slice(0, 3)
+  const results = matches.map((m): 'WIN' | 'LOSS' => (m.result === 'WIN' ? 'WIN' : 'LOSS'))
+  const runs = { WIN: 0, LOSS: 0 }
+  let run = 0
+  results.forEach((r, i) => {
+    run = results[i - 1] === r ? run + 1 : 1
+    runs[r] = Math.max(runs[r], run)
+  })
+  const first = results[0]
+  const len = first ? results.findIndex((r) => r !== first) : 0
+  return {
+    games: matches.length,
+    sides: {
+      blue: tally(matches.filter((m) => sideOf(m) === 'BLUE')),
+      red: tally(matches.filter((m) => sideOf(m) === 'RED')),
+    },
+    matchups: { best, worst },
+    form: {
+      recent: results.slice(0, 10),
+      streak: first ? { result: first, length: len === -1 ? results.length : len } : null,
+      longestWin: runs.WIN,
+      longestLoss: runs.LOSS,
+      bySessionGame: [1, 2, 3, 4]
+        .map((game) => ({ game, ...tally(matches.filter((m) => Math.min(m.sessionGame, 4) === game)) }))
+        .filter((b) => b.games > 0),
+    },
+  }
+}
+
 /** Synthetic profile fixtures for the profile UI's states. */
 export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const base = {
@@ -243,6 +299,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       rank: null,
       championPool: [],
       levers: [],
+      insights: buildInsights([]),
       matches: [],
     }
   }
@@ -270,6 +327,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       rank: null,
       championPool: [...pool.values()].sort((a, b) => b.games - a.games),
       levers: buildLevers(matches),
+      insights: buildInsights(matches),
       matches,
     }
   }
@@ -286,6 +344,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     rank: { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 },
     championPool: POOL,
     levers: buildLevers(matches),
+    insights: buildInsights(matches),
     matches,
   }
 }
@@ -376,6 +435,7 @@ export function mockAccount(): Account {
 export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string; tagLine: string }): MatchDetail {
   const rand = rng(Number(m.id.replace(/\D/g, '').slice(-6)))
   const playerWon = m.result === 'WIN'
+  const side = sideOf(m)
   const min = m.durationSec / 60
   const players: MatchParticipant[] = []
   // Nine distinct names per game: shuffle once, take in order.
@@ -385,11 +445,11 @@ export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string;
   let nameIdx = 0
   for (const team of ['BLUE', 'RED'] as const) {
     for (const role of ORDER) {
-      const isPlayer = team === 'BLUE' && role === m.role
-      const won = (team === 'BLUE') === playerWon
+      const isPlayer = team === side && role === m.role
+      const won = (team === side) === playerWon
       const [championId, championName] = isPlayer
         ? [m.championId, m.championName]
-        : team === 'RED' && role === m.role
+        : team !== side && role === m.role
           ? [m.laneOpponentId, m.laneOpponentName]
           : (ROSTER[role][Math.floor(rand() * 4)] as [string, string])
       const [gameName, tagLine] = isPlayer
@@ -421,14 +481,14 @@ export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string;
   }
   // The player's kills + assists can't exceed their team's kills: top up a teammate's kills if needed.
   const me = players.find((p) => p.isPlayer)
-  const mates = players.filter((p) => p.team === 'BLUE' && !p.isPlayer)
+  const mates = players.filter((p) => p.team === side && !p.isPlayer)
   if (me && mates[0]) {
     const teamKills = me.kills + mates.reduce((s, p) => s + p.kills, 0)
     const short = me.kills + me.assists - teamKills
     if (short > 0) mates[0].kills += short
   }
   // Rank everyone but the player by score, then fit them around the player's known placement.
-  const winner = playerWon ? 'BLUE' : 'RED'
+  const winner = playerWon === (side === 'BLUE') ? 'BLUE' : 'RED'
   const others = players
     .filter((p) => !p.isPlayer)
     .sort(

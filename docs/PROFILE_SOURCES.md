@@ -94,6 +94,9 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | Placement 1st–10th / MVP | Own post-game score; **verify** it isn't read as an alternative ranking system (already an open §5 item). Not op.gg/u.gg's proprietary score |
 | Season champion pool, main role | Aggregates of public post-game data. OK |
 | Win levers (Insights) | The player's own post-game rows only (deaths, first dragon, side, champion, role, session, duration, lane opponent); a win rate per subset, no score, rating or comparison with other players. Not an alternative ranking. OK |
+| Side split (Insights) | Player's own games: win rate on blue vs red side (`participant.team` + `winning_team`). Post-game only; no score, rating or comparison with other players. OK |
+| Lane matchups (Insights) | Player's own record vs lane opponent champions faced 3+ times (opponent = same role, other team, post-game). Champions, not players; no rating or ranking of anyone. OK |
+| Habits & form (Insights) | Player's own results only: current/longest streaks, win rate by game number in a session, and by local time of day (bucketed in the viewer's browser from stored start times). Post-game only; no live-session data, no score. OK |
 | Scraped data | PoC/private deploy only; never in the production-key application (SPEC §2) |
 | Personal data (UK GDPR) | Store derived rows only; other players' names are kept only as part of the match they played; deletion = delete `profiles` row + that puuid's participant rows |
 

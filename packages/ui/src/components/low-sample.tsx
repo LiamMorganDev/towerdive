@@ -1,7 +1,8 @@
 import { LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 
-export function LowSampleTag({ className }: { className?: string | undefined }) {
+/** `short` reads "Low", for narrow chart labels. */
+export function LowSampleTag({ className, short }: { className?: string | undefined; short?: boolean }) {
   return (
     <span
       title={`Fewer than ${LOW_SAMPLE} games: treat as a guess`}
@@ -10,7 +11,7 @@ export function LowSampleTag({ className }: { className?: string | undefined }) 
         className,
       )}
     >
-      Low sample
+      {short ? 'Low' : 'Low sample'}
     </span>
   )
 }

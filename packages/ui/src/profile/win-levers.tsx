@@ -45,10 +45,8 @@ export function WinLevers({ levers, matches, asOf }: { levers: WinLever[]; match
 }
 
 function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSummary[]; asOf: string }) {
-  const [all, setAll] = useState(false)
   const low = isLowSample(lever.games)
   const losses = lever.games - lever.wins
-  const shown = all ? proving : proving.slice(0, PREVIEW)
   return (
     <Collapsible.Root asChild>
       <li className="group/lever seam-b last:border-b-0">
@@ -77,46 +75,66 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
           />
         </Collapsible.Trigger>
         <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-[fc-collapse_180ms_ease-out] data-[state=open]:animate-[fc-expand_200ms_cubic-bezier(0.16,1,0.3,1)]">
-          <div className="bg-raised-2 px-4 pt-1 pb-2 seam-t">
-            <div className="flex items-baseline justify-between gap-3 py-1.5 text-12 text-fg-faint">
-              <span className="label-caps">
-                {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(lever.games)}
-              </span>
-              <span>
-                {lever.wins}W {losses}L
-              </span>
-            </div>
-            <ul>
-              {shown.map((m) => (
-                <li
-                  key={m.id}
-                  className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-13 seam-t"
-                >
-                  <ResultMark result={m.result} withLabel />
-                  <ChampionIcon championId={m.championId} name={m.championName} size={24} />
-                  <span className="truncate">
-                    {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
-                  </span>
-                  <span className="text-fg-sub">
-                    {m.kills}/{m.deaths}/{m.assists}
-                    <span className="ml-3 text-fg-faint max-sm:hidden">{ago(m.playedAt, asOf)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {proving.length > PREVIEW && (
-              <button
-                type="button"
-                onClick={() => setAll(!all)}
-                className="py-1.5 label-caps text-12 text-accent hover:text-fg"
-              >
-                {all ? 'Show fewer' : `Show all ${proving.length}`}
-              </button>
-            )}
-          </div>
+          <ProvingGames proving={proving} games={lever.games} wins={lever.wins} asOf={asOf} />
         </Collapsible.Content>
       </li>
     </Collapsible.Root>
+  )
+}
+
+/** The games behind a lever or matchup, newest first: the latest few, then "Show all". */
+export function ProvingGames({
+  proving,
+  games: n,
+  wins,
+  asOf,
+}: {
+  proving: MatchSummary[]
+  games: number
+  wins: number
+  asOf: string
+}) {
+  const [all, setAll] = useState(false)
+  const losses = n - wins
+  const shown = all ? proving : proving.slice(0, PREVIEW)
+  return (
+    <div className="bg-raised-2 px-4 pt-1 pb-2 seam-t">
+      <div className="flex items-baseline justify-between gap-3 py-1.5 text-12 text-fg-faint">
+        <span className="label-caps">
+          {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(n)}
+        </span>
+        <span>
+          {wins}W {losses}L
+        </span>
+      </div>
+      <ul>
+        {shown.map((m) => (
+          <li
+            key={m.id}
+            className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-13 seam-t"
+          >
+            <ResultMark result={m.result} withLabel />
+            <ChampionIcon championId={m.championId} name={m.championName} size={24} />
+            <span className="truncate">
+              {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
+            </span>
+            <span className="text-fg-sub">
+              {m.kills}/{m.deaths}/{m.assists}
+              <span className="ml-3 text-fg-faint max-sm:hidden">{ago(m.playedAt, asOf)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {proving.length > PREVIEW && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="py-1.5 label-caps text-12 text-accent hover:text-fg"
+        >
+          {all ? 'Show fewer' : `Show all ${proving.length}`}
+        </button>
+      )}
+    </div>
   )
 }
 
