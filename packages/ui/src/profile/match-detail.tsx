@@ -1,4 +1,4 @@
-import type { MatchDetail, MatchParticipant, MatchSummary } from '@towerdive/shared'
+import type { MatchDetail, MatchParticipant, MatchSummary, RiotId } from '@towerdive/shared'
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
@@ -8,16 +8,20 @@ import { ROLE_ORDER } from '../lib/format.ts'
 import { type MatchInsight, matchInsights } from '../lib/match-insights.ts'
 import { cn } from '../lib/utils.ts'
 
+export type OpenProfile = (id: RiotId) => void
+
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
 
 export function MatchDetailView({
   match,
   detail,
   window,
+  onOpenProfile,
 }: {
   match: MatchSummary
   detail: MatchDetail | null
   window: MatchSummary[]
+  onOpenProfile?: OpenProfile | undefined
 }) {
   if (!detail) return <DetailSkeleton />
   const me = detail.participants.find((p) => p.isPlayer)
@@ -55,7 +59,13 @@ export function MatchDetailView({
       </div>
       <div className="grid gap-4 lg:col-span-2 xl:grid-cols-2">
         {(['BLUE', 'RED'] as const).map((team) => (
-          <Team key={team} team={team} won={detail.winningTeam === team} players={detail.participants} />
+          <Team
+            key={team}
+            team={team}
+            won={detail.winningTeam === team}
+            players={detail.participants}
+            onOpenProfile={onOpenProfile}
+          />
         ))}
       </div>
     </div>
@@ -104,7 +114,17 @@ export function Items({ items, size }: { items: number[]; size: number }) {
   )
 }
 
-function Team({ team, won, players }: { team: 'BLUE' | 'RED'; won: boolean; players: MatchParticipant[] }) {
+function Team({
+  team,
+  won,
+  players,
+  onOpenProfile,
+}: {
+  team: 'BLUE' | 'RED'
+  won: boolean
+  players: MatchParticipant[]
+  onOpenProfile?: OpenProfile | undefined
+}) {
   const rows = players
     .filter((p) => p.team === team)
     .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
@@ -146,10 +166,22 @@ function Team({ team, won, players }: { team: 'BLUE' | 'RED'; won: boolean; play
             <td className="py-1.5 pr-2">
               <span className="flex min-w-0 items-center gap-2">
                 <ChampionIcon championId={p.championId} name={p.championName} size={24} />
-                <span className={cn('min-w-0 truncate', p.isPlayer ? 'font-semibold text-fg' : 'text-fg-sub')}>
-                  {p.gameName}
-                  {p.isPlayer && <span className="sr-only"> (you)</span>}
-                </span>
+                {onOpenProfile && !p.isPlayer ? (
+                  <button
+                    type="button"
+                    title={`${p.gameName}#${p.tagLine}`}
+                    aria-label={`View ${p.gameName}#${p.tagLine}'s profile`}
+                    onClick={() => onOpenProfile({ gameName: p.gameName, tagLine: p.tagLine })}
+                    className="min-w-0 cursor-pointer truncate text-left text-fg-sub hover:text-fg hover:underline"
+                  >
+                    {p.gameName}
+                  </button>
+                ) : (
+                  <span className={cn('min-w-0 truncate', p.isPlayer ? 'font-semibold text-fg' : 'text-fg-sub')}>
+                    {p.gameName}
+                    {p.isPlayer && <span className="sr-only"> (you)</span>}
+                  </span>
+                )}
               </span>
             </td>
             <td className="py-1.5 pr-3 text-right whitespace-nowrap">
