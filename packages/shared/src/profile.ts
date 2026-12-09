@@ -182,7 +182,7 @@ export type StatLine = z.infer<typeof statLineSchema>
 
 /**
  * Insights sections beyond win levers (SPEC §3.1), from the player's own post-game rows (remakes excluded).
- * Structured facts, not prose, so the future player summary line (SPEC §8) can be generated from them.
+ * Structured facts, not prose; the header summary line (summaryLine in @towerdive/db) is built from them.
  */
 export const insightsSchema = z.object({
   /** Games the insights read. */
@@ -216,6 +216,41 @@ export const insightsSchema = z.object({
 })
 export type Insights = z.infer<typeof insightsSchema>
 
+/** One clause of the summary line; `text` is the clause as it reads in the line. */
+export const summaryPartSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('role'),
+    /** main ≥ 60% of games in the top role, mostly 40–59%, flex < 40% (top two roles), thin = under 10 games. */
+    style: z.enum(['main', 'mostly', 'flex', 'thin']),
+    roles: z.array(roleSchema).min(1).max(2),
+    /** Games in the top role, out of `of` stored games. */
+    games: z.number().int().positive(),
+    of: z.number().int().positive(),
+    text: z.string(),
+  }),
+  z.object({
+    kind: z.literal('streak'),
+    result: z.enum(['WIN', 'LOSS']),
+    length: z.number().int().min(3),
+    text: z.string(),
+  }),
+  z.object({
+    kind: z.literal('champion'),
+    championId: championIdSchema,
+    championName: z.string(),
+    games: z.number().int().min(10),
+    wins: z.number().int().min(0),
+    /** season = championPool (whole-season ranked), recent = the stored games. */
+    source: z.enum(['season', 'recent']),
+    text: z.string(),
+  }),
+])
+export type SummaryPart = z.infer<typeof summaryPartSchema>
+
+/** Header summary line (SPEC §3.1): facts from the player's own post-game games, never a rating. null = no games. */
+export const summarySchema = z.object({ parts: z.array(summaryPartSchema).min(1).max(3), text: z.string() }).nullable()
+export type Summary = z.infer<typeof summarySchema>
+
 /** A Riot account reference: enough to link to and show a profile. */
 export const accountRefSchema = z.object({
   riotId: riotIdSchema,
@@ -240,11 +275,11 @@ export const profileSchema = z.object({
   level: z.number().int().min(1),
   /** Data Dragon profile icon id. */
   profileIconId: z.number().int().min(0),
-  mainRole: roleSchema.nullable(),
   rank: rankSchema.nullable(),
   championPool: z.array(championPoolEntrySchema),
   levers: z.array(winLeverSchema),
   insights: insightsSchema,
+  summary: summarySchema,
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),

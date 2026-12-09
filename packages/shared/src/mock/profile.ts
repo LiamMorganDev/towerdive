@@ -10,6 +10,8 @@ import type {
   Profile,
   Role,
   StatLine,
+  Summary,
+  SummaryPart,
   Team,
   WinLever,
 } from '../profile.ts'
@@ -326,6 +328,64 @@ function buildInsights(matches: MatchSummary[]): Insights {
   }
 }
 
+type Champ = { championId: string; championName: string; games: number; wins: number }
+const SUMMARY_LABEL: Record<Role, string> = {
+  TOP: 'Top',
+  JUNGLE: 'Jungle',
+  MIDDLE: 'Mid',
+  BOTTOM: 'Bottom',
+  UTILITY: 'Support',
+}
+const perChampion = (rows: Champ[]): Champ[] =>
+  [...Map.groupBy(rows, (c) => c.championId).values()].map((cs) => ({
+    championId: cs[0]?.championId ?? '',
+    championName: cs[0]?.championName ?? '',
+    games: cs.reduce((a, c) => a + c.games, 0),
+    wins: cs.reduce((a, c) => a + c.wins, 0),
+  }))
+const bestChampion = (cs: Champ[]) =>
+  cs.filter((c) => c.games >= 10).sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games)[0]
+
+/** Same rules as @towerdive/db summaryLine() (can't import it here). */
+function buildSummary(insights: Insights, championPool: ChampionPoolEntry[]): Summary {
+  const [top, second] = [...insights.roles].sort((a, b) => b.games - a.games)
+  if (!top) return null
+  const of = insights.games
+  const share = top.games / of
+  const style = of < 10 ? 'thin' : share >= 0.6 || !second ? 'main' : share >= 0.4 ? 'mostly' : 'flex'
+  const roles = style === 'flex' && second ? [top.role, second.role] : [top.role]
+  const [r1, r2] = roles.map((r) => SUMMARY_LABEL[r])
+  const text = {
+    thin: `${r1} in ${top.games} of ${of} recent games`,
+    main: `${r1} main`,
+    mostly: `Mostly ${r1}`,
+    flex: `Flex: ${r1} & ${r2}`,
+  }[style]
+  const parts: SummaryPart[] = [{ kind: 'role', style, roles, games: top.games, of, text }]
+  const streak = insights.form.streak
+  if (streak && streak.length >= 3)
+    parts.push({
+      kind: 'streak',
+      ...streak,
+      text: streak.result === 'WIN' ? `on a ${streak.length}-win streak` : `${streak.length} losses in a row`,
+    })
+  const fromSeason = bestChampion(perChampion(championPool))
+  const champ = fromSeason ?? bestChampion(perChampion(insights.roles.flatMap((r) => r.champions)))
+  if (champ)
+    parts.push({
+      kind: 'champion',
+      ...champ,
+      source: fromSeason ? 'season' : 'recent',
+      text: `best on ${champ.championName}`,
+    })
+  return {
+    parts,
+    text: parts
+      .map((p, i) => (i === 0 ? p.text : p.kind === 'streak' && p.result === 'WIN' ? ` ${p.text}` : `, ${p.text}`))
+      .join(''),
+  }
+}
+
 /** Synthetic profile fixtures for the profile UI's states. */
 export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const base = {
@@ -341,11 +401,11 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       riotId: { gameName: 'FreshLaner', tagLine: 'EUW' },
       level: 9,
       profileIconId: 29,
-      mainRole: null,
       rank: null,
       championPool: [],
       levers: [],
       insights: buildInsights([]),
+      summary: null,
       matches: [],
     }
   }
@@ -364,20 +424,23 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       if (m.result === 'WIN') e.wins++
       pool.set(m.championId, e)
     }
+    const championPool = [...pool.values()].sort((a, b) => b.games - a.games)
+    const insights = buildInsights(matches)
     return {
       ...base,
       riotId: { gameName: 'SecondAccount', tagLine: 'EUW' },
       level: 31,
       profileIconId: 588,
-      mainRole: 'MIDDLE',
       rank: null,
-      championPool: [...pool.values()].sort((a, b) => b.games - a.games),
+      championPool,
       levers: buildLevers(matches),
-      insights: buildInsights(matches),
+      insights,
+      summary: buildSummary(insights, championPool),
       matches,
     }
   }
   const matches = buildMatches(80, 412)
+  const insights = buildInsights(matches)
   return {
     ...base,
     riotId:
@@ -386,11 +449,11 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
         : { gameName: 'Nightlane', tagLine: 'EUW' },
     level: 412,
     profileIconId: 4568,
-    mainRole: 'MIDDLE',
     rank: { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 },
     championPool: POOL,
     levers: buildLevers(matches),
-    insights: buildInsights(matches),
+    insights,
+    summary: buildSummary(insights, POOL),
     matches,
   }
 }

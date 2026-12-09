@@ -1,7 +1,8 @@
-import type { Profile } from '@towerdive/shared'
+import type { Profile, Summary } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
-import { ProfileIcon } from '../components/riot-art.tsx'
+import { ChampionIcon, ProfileIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -35,9 +36,10 @@ export function ProfileHeader({
             {profile.riotId.gameName}
             <span className="font-semibold text-fg-faint"> #{profile.riotId.tagLine}</span>
           </h1>
-          <p className="mt-1.5 text-13 text-fg-sub">
+          <p className="mt-1.5 text-13 text-pretty text-fg-sub">
             {platformLabel[profile.platform]}
-            {profile.mainRole && ` · Mostly ${roleLabel[profile.mainRole]}`}
+            {' · '}
+            <SummaryLine summary={profile.summary} />
             {profile.synthetic && <span className="text-fg-faint"> · Synthetic demo data</span>}
           </p>
         </div>
@@ -53,6 +55,78 @@ export function ProfileHeader({
         </div>
       </div>
     </section>
+  )
+}
+
+const Key = ({ children }: { children: ReactNode }) => <b className="font-semibold text-fg">{children}</b>
+
+/** The header's factual summary (SPEC §3.1), from `profile.summary`'s parts. Key facts in fg; the streak carries win/loss colour with a shape. */
+function SummaryLine({ summary }: { summary: Summary }) {
+  if (!summary) return <span className="text-fg-faint">No games stored yet</span>
+  const thin = summary.parts[0]?.kind === 'role' && summary.parts[0].style === 'thin'
+  return (
+    <span className={cn(thin && 'text-fg-faint')}>
+      {summary.parts.map((p, i) => {
+        const sep = i === 0 ? '' : p.kind === 'streak' && p.result === 'WIN' ? ' ' : ', '
+        if (p.kind === 'role') {
+          const [a, b] = p.roles.map((r) => roleLabel[r])
+          return (
+            <span key={p.kind}>
+              {p.style === 'main' && <Key>{a} main</Key>}
+              {p.style === 'mostly' && (
+                <>
+                  Mostly <Key>{a}</Key>
+                </>
+              )}
+              {p.style === 'flex' && (
+                <>
+                  Flex: <Key>{`${a} & ${b}`}</Key>
+                </>
+              )}
+              {p.style === 'thin' && (
+                <>
+                  <Key>{a}</Key> in {p.games} of {p.of} recent games
+                </>
+              )}
+            </span>
+          )
+        }
+        if (p.kind === 'streak') {
+          const win = p.result === 'WIN'
+          return (
+            <span key={p.kind}>
+              {sep}
+              <span className={cn('whitespace-nowrap', win ? 'text-win' : 'text-loss')}>
+                <svg viewBox="0 0 10 10" aria-hidden="true" className="mr-[3px] inline size-[9px] align-[1px]">
+                  <path d={win ? 'M5 1 9.5 9h-9z' : 'M5 9 .5 1h9z'} fill="currentColor" />
+                </svg>
+                {win ? (
+                  <>
+                    on a <b className="font-semibold">{p.length}-win streak</b>
+                  </>
+                ) : (
+                  <>
+                    <b className="font-semibold">{p.length} losses</b> in a row
+                  </>
+                )}
+              </span>
+            </span>
+          )
+        }
+        return (
+          <span key={p.kind}>
+            {sep}best on{' '}
+            <ChampionIcon
+              championId={p.championId}
+              name={p.championName}
+              size={18}
+              className="mr-1 rounded-[3px] align-[-4px]"
+            />
+            <Key>{p.championName}</Key>
+          </span>
+        )
+      })}
+    </span>
   )
 }
 

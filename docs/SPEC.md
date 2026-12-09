@@ -46,7 +46,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 
 | Feature | Notes |
 |---|---|
-| Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, season champion list, recent form. Favourite toggle (signed in). Stats under 10 games carry a "Low sample" tag. |
+| Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, season champion list, recent form. Favourite toggle (signed in). Stats under 10 games carry a "Low sample" tag. Header **summary line** (rules/templates; AI in v2), up to 3 facts in this order: role (top role ≥ 60% of stored games "Jungle main", 40–59% "Mostly Jungle", below 40% "Flex: Jungle & Mid"; under 10 games "Jungle in 6 of 8 recent games"), current streak of 3+ ("on a 5-win streak" / "4 losses in a row"), "best on <champion>" (highest win rate with 10+ games, season pool first, else stored games; no win-rate floor). No games → "No games stored yet". Facts only (§5). |
 | Match history | All Summoner's Rift queues (Solo/Duo, Flex, Draft, Blind, Swiftplay, Quickplay, Clash; non-Solo rows show the queue beside the role; decided 2026-12-09). Paged list; each row expands in place to match detail (your stats + items, how the game compares to your own recent games, 10-player scoreboard with KDA/damage/items; runes later). Every player gets a per-game performance placement 1st–10th (1st = **MVP**), computed server-side from post-game stats. |
 | Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
@@ -94,6 +94,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Mini-HUD objective timers + CS diff | **Verify** before shipping |
 | Champ-select scout (enemy champion picks only) | Expected OK |
 | Encounters in champ select | Not allowed (masked names) — post-game only |
+| Header summary line | OK: own post-game facts only (role share, streak, own best champion); no rank, placement, score or comparison with other players |
 | Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |
 | Rune/item import, auto-accept/requeue/hover | Expected OK; list endpoints in application |
 | Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |
@@ -118,6 +119,5 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 
 - Riot policy check on mini-HUD timers (§5).
 - Apply for Riot **personal** API key now; production key at public launch.
-- Future: **player summary line** in the profile header, replacing "Mostly Jungle". A short generated description of the player built from their insights, champion history, roles, win rate, form and so on (e.g. "Jungle main on a 5-win streak, best on Udyr"). It uses only post-game data and states facts, not judgements. Check it against §5 so it can't be read as a rating or an alternative ranking. It could start as rules/templates and later move to the v2 AI insights.
 - Future: **auto-match theme to current champion** (desktop, behind an off-by-default setting, like BlitzBlock's "Auto-match champion region"). When on, the theme switches to the region of the champion you hover/lock in champ select (LCU), holds through loading screen and game, then fades back to your own theme after the game, in lobby or on a dodge. Settings shows a live `Auto · <Region>` badge.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.

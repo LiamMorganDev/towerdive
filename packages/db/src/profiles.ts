@@ -1,9 +1,10 @@
-import type { MatchDetail, MatchSummary, Platform, Profile, RiotId, Role } from '@towerdive/shared'
+import type { MatchDetail, MatchSummary, Platform, Profile, RiotId } from '@towerdive/shared'
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
 import { matches, matchParticipants, riotAccounts } from './schema.ts'
+import { summaryLine } from './summary.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
 type MatchRow = typeof matches.$inferSelect
@@ -147,17 +148,18 @@ export function toProfile(
     ...g,
     laneOpponentId: laneOpponentId ?? g.championId,
   }))
+  const stats = insights(games)
   return {
     puuid: account.puuid,
     riotId: { gameName: account.gameName, tagLine: account.tagLine },
     platform: account.platform,
     level: account.level,
     profileIconId: account.profileIconId,
-    mainRole: mainRole(summaries),
     rank: account.rank ?? null,
     championPool: account.championPool,
     levers: winLevers(games),
-    insights: insights(games),
+    insights: stats,
+    summary: summaryLine(stats, account.championPool),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),
@@ -177,11 +179,6 @@ function sessionGames(ms: MatchRow[]): Map<string, number> {
     out.set(m.id, n)
   }
   return out
-}
-
-function mainRole(ms: MatchSummary[]): Role | null {
-  const counts = Map.groupBy(ms, (m) => m.role)
-  return [...counts].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null
 }
 
 /** 10-player detail for a match the account played in. */
