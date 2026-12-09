@@ -39,13 +39,16 @@ Schema / types / validation stay in lockstep: Drizzle schema in `packages/db`, Z
 ```
 League client ──LCU──▶ desktop ──RPC──▶ api ──▶ Postgres
                                   │        └──▶ BullMQ ──▶ worker ──▶ Riot API
-web ─────────────────────RPC──────┘                         └──▶ BuildSource adapters (PoC: u.gg, op.gg)
+web ─────────────────────RPC──────┘                         ├──▶ BuildSource adapters (PoC: u.gg, op.gg)
+                                                             └──▶ ProfileSource adapters (PoC: op.gg, u.gg) + Riot gap-fill
 ```
 
 - `BuildSource` interface (`packages/shared/src/builds.ts`): `fetchChampion(championKey) → BuildCandidate[]`, one candidate per role, each carrying the source's own patch (sources lag differently, see [BUILD_SOURCES.md](BUILD_SOURCES.md)). `apps/worker/src/builds/merge.ts` merges candidates per champion/role: source weight = √games (halved if that source is on an older patch than the newest one), option score = weighted mean pick share, top 6 per block; result upserted into `merged_builds`. The Riot crawler (public launch) is another `BuildSource`.
 - Builds queue: own BullMQ queue `builds` (limiter: 1 champion / 2 s). Scheduler `builds-all` runs every 4 h (u.gg CDN cache) → fans out one `builds:champion` job per Data Dragon champion. One source failing still saves the rest; all failing retries (3×, exponential).
 - API: `GET /builds/:championKey` → `{ builds: MergedBuild[] }`, newest patch per role (empty until the worker has run). The web server calls it at `API_URL`.
-- Riot fetch: worker pulls match ids, fetches match + timeline, derives participant rows, discards raw JSON.
+- `ProfileSource` interface (`packages/shared/src/profile-sources.ts`): `fetchProfile(platform, riotId, { knownMatchIds, renew }) → ProfileCandidate | null` (account, rank, season pool, matches with all 10 players). `apps/worker/src/profiles/riot.ts` asks the Riot API (`packages/riot`, per-host 20/s + 100/2 min limiter) only for what no scraper returned; `merge.ts` merges field by field ([PROFILE_SOURCES.md](PROFILE_SOURCES.md#merge-field-by-field)), dedupes matches by start time and computes towerdive's own 1–10 placement; `@towerdive/db` `saveProfile` writes `riot_accounts` / `matches` / `match_participants` and prunes seasons older than current − 1.
+- Profiles queue: BullMQ `profiles` (limiter 1 / 2 s), one job id per player. API: `GET /profiles/:platform/:riotId` (platform = URL slug `euw`, riotId = `Name-TAG`) → `{ profile, refresh }`, queueing a refresh when missing or > 15 min old; `POST /profiles/:platform/:riotId/refresh` (Update; renews op.gg/u.gg; 429 within 2 min); `GET /profiles/:platform/:riotId/matches/:matchId` → `MatchDetail`. The web profile route polls while `refresh = queued`; `Nightlane#EUW` and `?state=` keep the synthetic demo.
+- Riot fetch (public launch): worker pulls match ids, fetches match + timeline, derives participant rows, discards raw JSON.
 
 ## Core tables (sketch)
 
@@ -55,9 +58,9 @@ web ─────────────────────RPC───�
 | `user_settings` | jsonb settings synced across app + site |
 | `user_riot_links` | auto-linked via desktop LCU |
 | `favourites`, `follows` | saved/followed players |
-| `riot_accounts` | puuid, Riot ID, platform, rank snapshot, last refreshed |
-| `matches` | match id, platform, queue, patch, start, duration, winning side |
-| `match_participants` | per player per match: champion, role, side, win, KDA, CS, gold, damage, vision, items, runes, spells, @10 values, objectives, lane opponent |
+| `riot_accounts` | puuid, Riot ID (+ lower-case lookup key), platform, level, icon, rank jsonb, season champion pool jsonb, sources, last refreshed (built) |
+| `matches` | Riot match id (or `opgg:<hash>`), platform, queue, patch, season, start, duration, remake, winning side, first dragon (built). Keeps current + previous season |
+| `match_participants` | per player per match: champion, role, side, win, KDA, CS, gold, damage, vision, items, placement (built); runes, spells, @10 values, lane opponent later |
 | `merged_builds` | PK champion_key + role + patch; `data` jsonb = `mergedBuildSchema` (built). Keeps only the newest 2 patches per champion + role (current + previous); older rows are deleted on every save |
 | `tier_entries`, `matchups` | aggregated outputs per patch |
 | `static_versions` | Data Dragon version / patch map |

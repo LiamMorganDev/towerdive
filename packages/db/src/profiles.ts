@@ -1,0 +1,219 @@
+import type { MatchDetail, MatchSummary, Platform, Profile, RiotId, Role } from '@towerdive/shared'
+import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
+import type { Db } from './index.ts'
+import { matches, matchParticipants, riotAccounts } from './schema.ts'
+
+type AccountRow = typeof riotAccounts.$inferSelect
+type MatchRow = typeof matches.$inferSelect
+type ParticipantRow = typeof matchParticipants.$inferSelect
+
+/** Everything one refresh writes: the account plus every match it saw (with all 10 players). */
+export type ProfileWrite = {
+  account: typeof riotAccounts.$inferInsert
+  matches: {
+    row: typeof matches.$inferInsert
+    /** Stored ids for the same game under another id (an "opgg:" id now known by its Riot id). */
+    replaces: string[]
+    participants: Omit<typeof matchParticipants.$inferInsert, 'matchId'>[]
+  }[]
+}
+
+/** Seasons of matches kept (current + previous; decided 2026-12-09). Older ones go on every save. */
+export const KEEP_SEASONS = 2
+/** Match rows returned with a profile. shortcut: one page; add paging when the history list pages server-side. */
+const HISTORY = 100
+/** A gap longer than this between games starts a new session. */
+const SESSION_GAP_MS = 60 * 60_000
+
+export const riotIdKey = (id: RiotId) => `${id.gameName}#${id.tagLine}`.toLowerCase()
+
+async function findAccount(db: Db, platform: Platform, riotId: RiotId) {
+  const [row] = await db
+    .select()
+    .from(riotAccounts)
+    .where(and(eq(riotAccounts.platform, platform), eq(riotAccounts.riotIdKey, riotIdKey(riotId))))
+  return row
+}
+
+/** Stored matches for an account (by Riot ID), so a refresh can skip re-fetching them and dedupe by start time. */
+export async function storedMatches(
+  db: Db,
+  platform: Platform,
+  riotId: RiotId,
+): Promise<{ id: string; startedAt: string }[]> {
+  const account = await findAccount(db, platform, riotId)
+  if (!account) return []
+  const rows = await db
+    .select({ id: matches.id, startedAt: matches.startedAt })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(eq(matchParticipants.puuid, account.puuid))
+  return rows.map((r) => ({ id: r.id, startedAt: r.startedAt.toISOString() }))
+}
+
+export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
+  await db.transaction(async (tx) => {
+    const a = w.account
+    // A Riot ID can move to another account (name change); the old holder loses the lookup key.
+    await tx
+      .delete(riotAccounts)
+      .where(
+        and(
+          eq(riotAccounts.platform, a.platform),
+          eq(riotAccounts.riotIdKey, a.riotIdKey),
+          ne(riotAccounts.puuid, a.puuid),
+        ),
+      )
+    await tx.insert(riotAccounts).values(a).onConflictDoUpdate({ target: riotAccounts.puuid, set: a })
+    for (const m of w.matches) {
+      if (m.replaces.length) await tx.delete(matches).where(inArray(matches.id, m.replaces))
+      await tx.insert(matches).values(m.row).onConflictDoUpdate({ target: matches.id, set: m.row })
+      await tx.delete(matchParticipants).where(eq(matchParticipants.matchId, m.row.id))
+      await tx.insert(matchParticipants).values(m.participants.map((p) => ({ ...p, matchId: m.row.id })))
+    }
+    // Retention: current + previous season across the whole table (participants cascade).
+    await tx
+      .delete(matches)
+      .where(lt(matches.season, sql`(select max(${matches.season}) from ${matches}) - ${KEEP_SEASONS - 1}`))
+  })
+}
+
+export async function getProfile(
+  db: Db,
+  platform: Platform,
+  riotId: RiotId,
+  now = new Date(),
+): Promise<Profile | null> {
+  const account = await findAccount(db, platform, riotId)
+  if (!account) return null
+  const mine = await db
+    .select({ m: matches, p: matchParticipants })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(eq(matchParticipants.puuid, account.puuid))
+    .orderBy(desc(matches.startedAt))
+    .limit(HISTORY)
+  const everyone = mine.length
+    ? await db
+        .select()
+        .from(matchParticipants)
+        .where(
+          inArray(
+            matchParticipants.matchId,
+            mine.map((r) => r.m.id),
+          ),
+        )
+    : []
+  return toProfile(account, mine, everyone, now)
+}
+
+/** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
+export function toProfile(
+  account: AccountRow,
+  mine: { m: MatchRow; p: ParticipantRow }[],
+  everyone: ParticipantRow[],
+  now: Date,
+): Profile {
+  const byMatch = Map.groupBy(everyone, (p) => p.matchId)
+  const sessionGame = sessionGames(mine.map((r) => r.m))
+  const summaries: MatchSummary[] = mine.map(({ m, p }) => {
+    const opp = byMatch.get(m.id)?.find((x) => x.team !== p.team && x.role === p.role)
+    return {
+      id: m.id,
+      queue: m.queue,
+      championId: p.championId,
+      championName: p.championName,
+      role: p.role,
+      result: m.remake ? 'REMAKE' : p.win ? 'WIN' : 'LOSS',
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.cs,
+      durationSec: m.durationSec,
+      playedAt: m.startedAt.toISOString(),
+      laneOpponentId: opp?.championId ?? p.championId,
+      laneOpponentName: opp?.championName ?? '?',
+      teamFirstDragon: m.firstDragon === null ? null : m.firstDragon === p.team,
+      items: p.items,
+      placement: p.placement,
+      sessionGame: sessionGame.get(m.id) ?? 1,
+    }
+  })
+  return {
+    puuid: account.puuid,
+    riotId: { gameName: account.gameName, tagLine: account.tagLine },
+    platform: account.platform,
+    level: account.level,
+    profileIconId: account.profileIconId,
+    mainRole: mainRole(summaries),
+    rank: account.rank ?? null,
+    championPool: account.championPool,
+    // shortcut: Insights levers aren't computed from real games yet; the panel shows its empty state.
+    levers: [],
+    matches: summaries,
+    refreshedAt: account.refreshedAt.toISOString(),
+    asOf: now.toISOString(),
+    synthetic: false,
+  }
+}
+
+/** 1-based game number within its session; sessions split on a gap over SESSION_GAP_MS. */
+function sessionGames(ms: MatchRow[]): Map<string, number> {
+  const out = new Map<string, number>()
+  const asc = [...ms].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+  let n = 0
+  let lastEnd = -Infinity
+  for (const m of asc) {
+    n = m.startedAt.getTime() - lastEnd > SESSION_GAP_MS ? 1 : n + 1
+    lastEnd = m.startedAt.getTime() + m.durationSec * 1000
+    out.set(m.id, n)
+  }
+  return out
+}
+
+function mainRole(ms: MatchSummary[]): Role | null {
+  const counts = Map.groupBy(ms, (m) => m.role)
+  return [...counts].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null
+}
+
+/** 10-player detail for a match the account played in. */
+export async function getMatchDetail(
+  db: Db,
+  platform: Platform,
+  riotId: RiotId,
+  matchId: string,
+): Promise<MatchDetail | null> {
+  const account = await findAccount(db, platform, riotId)
+  if (!account) return null
+  const [m] = await db.select().from(matches).where(eq(matches.id, matchId))
+  if (!m) return null
+  const ps = await db
+    .select()
+    .from(matchParticipants)
+    .where(eq(matchParticipants.matchId, matchId))
+    .orderBy(matchParticipants.slot)
+  if (!ps.some((p) => p.puuid === account.puuid)) return null
+  return {
+    id: m.id,
+    winningTeam: m.winningTeam,
+    durationSec: m.durationSec,
+    participants: ps.map((p) => ({
+      gameName: p.gameName,
+      tagLine: p.tagLine,
+      championId: p.championId,
+      championName: p.championName,
+      team: p.team,
+      role: p.role,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.cs,
+      damage: p.damage,
+      gold: p.gold,
+      visionScore: p.visionScore,
+      items: p.items,
+      placement: p.placement,
+      isPlayer: p.puuid === account.puuid,
+    })),
+  }
+}

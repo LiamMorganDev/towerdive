@@ -1,0 +1,124 @@
+import { z } from 'zod'
+import { championKeySchema, patchSchema } from './builds.ts'
+import {
+  type Platform,
+  platformSchema,
+  profileSchema,
+  type RiotId,
+  rankSchema,
+  riotIdSchema,
+  roleSchema,
+  teamSchema,
+} from './profile.ts'
+
+/** Where profile data came from (SPEC §2): two PoC scrapers, plus the Riot API filling their gaps. */
+export const profileSourceIdSchema = z.enum(['opgg', 'ugg', 'riot'])
+export type ProfileSourceId = z.infer<typeof profileSourceIdSchema>
+
+const count = z.number().int().min(0)
+
+/** One player in one match as a source saw it. Champion by numeric key; the worker maps it to Data Dragon. */
+export const participantCandidateSchema = z.object({
+  /** u.gg doesn't expose puuids. */
+  puuid: z.string().min(1).nullable(),
+  gameName: z.string(),
+  tagLine: z.string(),
+  championKey: championKeySchema,
+  team: teamSchema,
+  /** null when the source didn't assign one (rare in Summoner's Rift). */
+  role: roleSchema.nullable(),
+  win: z.boolean(),
+  kills: count,
+  deaths: count,
+  assists: count,
+  /** Lane minions + jungle monsters. */
+  cs: count,
+  damage: count,
+  gold: count,
+  visionScore: count,
+  /** Six item slots then the trinket; 0 = empty. */
+  items: z.array(count).length(7),
+})
+export type ParticipantCandidate = z.infer<typeof participantCandidateSchema>
+
+/** A finished Summoner's Rift match with all 10 players. */
+export const matchCandidateSchema = z.object({
+  /** Riot match-v5 id ("KR_8421752997") when the source knows it; op.gg only has its own opaque id. */
+  riotMatchId: z
+    .string()
+    .regex(/^[A-Z0-9]+_\d+$/)
+    .nullable(),
+  sourceMatchId: z.string().min(1),
+  queueId: z.number().int(),
+  patch: patchSchema,
+  startedAt: z.iso.datetime(),
+  durationSec: z.number().int().positive(),
+  remake: z.boolean(),
+  /** Team that took the first dragon (null = nobody); undefined = the source can't tell. */
+  firstDragon: teamSchema.nullable().optional(),
+  participants: z.array(participantCandidateSchema).length(10),
+})
+export type MatchCandidate = z.infer<typeof matchCandidateSchema>
+
+/** Season ranked champion stats. `role` is null when the source doesn't split by role (op.gg). */
+export const championStatCandidateSchema = z.object({
+  championKey: championKeySchema,
+  role: roleSchema.nullable(),
+  games: z.number().int().positive(),
+  wins: count,
+})
+export type ChampionStatCandidate = z.infer<typeof championStatCandidateSchema>
+
+/** What one source says about one player. `undefined` = the source has no opinion; `null` = it says "none". */
+export const profileCandidateSchema = z.object({
+  source: profileSourceIdSchema,
+  puuid: z.string().min(1).nullable(),
+  riotId: riotIdSchema,
+  level: z.number().int().min(1).nullable(),
+  profileIconId: z.number().int().min(0).nullable(),
+  /** Ranked Solo/Duo; null = unranked. */
+  rank: rankSchema.nullable().optional(),
+  championPool: z.array(championStatCandidateSchema).optional(),
+  /** Newest first. May skip matches listed in `knownMatchIds`. */
+  matches: z.array(matchCandidateSchema),
+})
+export type ProfileCandidate = z.infer<typeof profileCandidateSchema>
+
+export type FetchProfileOptions = {
+  /** Riot match ids already stored with full detail; a source may skip fetching them again. */
+  knownMatchIds: ReadonlySet<string>
+  /** Ask the site to re-pull from Riot first (the Update button), instead of reading what it has. */
+  renew: boolean
+}
+
+/**
+ * One adapter per site (SPEC §2). Resolves null when the site doesn't know the player.
+ * shortcut: first page of matches (20) only; page back when Insights needs more history.
+ */
+export interface ProfileSource {
+  id: Exclude<ProfileSourceId, 'riot'>
+  fetchProfile(platform: Platform, riotId: RiotId, opts: FetchProfileOptions): Promise<ProfileCandidate | null>
+}
+
+/** BullMQ queue for profile refreshes (api enqueues, worker consumes). */
+export const PROFILES_QUEUE = 'profiles'
+
+export const profileRefreshJobSchema = z.object({
+  platform: platformSchema,
+  riotId: riotIdSchema,
+  /** true from the Update button: also asks op.gg / u.gg to re-pull from Riot. */
+  renew: z.boolean(),
+})
+export type ProfileRefreshJob = z.infer<typeof profileRefreshJobSchema>
+
+/** One job id per player, so repeat requests while one is pending don't pile up. BullMQ ids can't contain ":". */
+export const profileJobId = (platform: Platform, riotId: RiotId) =>
+  `profile_${platform}_${encodeURIComponent(`${riotId.gameName}#${riotId.tagLine}`.toLowerCase())}`
+
+/** idle = nothing running; queued = waiting or running; not_found = no source knows the Riot ID; failed = sources down. */
+export const refreshStateSchema = z.enum(['idle', 'queued', 'not_found', 'failed'])
+export type RefreshState = z.infer<typeof refreshStateSchema>
+
+/** GET /profiles/:platform/:riotId */
+export const profileResponseSchema = z.object({ profile: profileSchema.nullable(), refresh: refreshStateSchema })
+export type ProfileResponse = z.infer<typeof profileResponseSchema>

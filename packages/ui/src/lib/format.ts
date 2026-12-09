@@ -1,4 +1,4 @@
-import type { Rank, Role } from '@towerdive/shared'
+import type { Queue, Rank, Role } from '@towerdive/shared'
 
 export const roleLabel: Record<Role, string> = {
   TOP: 'Top',
@@ -6,6 +6,17 @@ export const roleLabel: Record<Role, string> = {
   MIDDLE: 'Mid',
   BOTTOM: 'Bot',
   UTILITY: 'Support',
+}
+
+/** Shown beside the role for anything that isn't Ranked Solo/Duo (the default queue). */
+export const queueLabel: Record<Queue, string> = {
+  RANKED_SOLO: 'Solo/Duo',
+  RANKED_FLEX: 'Flex',
+  NORMAL_DRAFT: 'Draft',
+  NORMAL_BLIND: 'Blind',
+  SWIFTPLAY: 'Swiftplay',
+  QUICKPLAY: 'Quickplay',
+  CLASH: 'Clash',
 }
 
 export function pct(wins: number, games: number): string {

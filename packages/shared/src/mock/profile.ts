@@ -111,6 +111,8 @@ function buildMatches(count: number, seed: number): MatchSummary[] {
     const teamFirstDragon = rand() < 0.5
     const m: MatchSummary = {
       id: `EUW1_${7_412_000_000 - i * 7919}`,
+      // Mostly ranked with the odd normal, so the queue label shows in the demo.
+      queue: i % 6 === 5 ? 'NORMAL_DRAFT' : 'RANKED_SOLO',
       championId: champ.championId,
       championName: champ.championName,
       role: champ.role,
@@ -193,7 +195,7 @@ function buildLevers(matches: MatchSummary[]): WinLever[] {
       'Your team takes first dragon',
       ['Early drakes convert for you', 'Drakes don’t convert yet'],
       matches,
-      (m) => m.teamFirstDragon,
+      (m) => m.teamFirstDragon === true,
     ),
     lever(
       'on-ahri',

@@ -1,17 +1,30 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { type DemoState, demoStates, ProfilePage, useDemoProfile } from '@towerdive/ui'
+import { type ProfileResponse, platformSlugSchema, type RiotId } from '@towerdive/shared'
+import { type DemoState, demoStates, ProfilePage, type ProfileState, useDemoProfile } from '@towerdive/ui'
+import { useEffect, useState } from 'react'
+import { getMatchDetail, getProfile, refreshProfile } from '../server/profile.ts'
 
 /** "Name-TAG" in the URL; the tag is everything after the last dash. */
 function parseSlug(slug: string) {
   const i = slug.lastIndexOf('-')
   return i > 0 ? { gameName: slug.slice(0, i), tagLine: slug.slice(i + 1) } : undefined
 }
+const toSlug = (id: RiotId) => `${id.gameName}-${id.tagLine}`
+/** The synthetic demo profile keeps its own page (and ?state= previews of loading/error/empty/thin/long). */
+const isDemo = (platform: string, slug: string, state?: DemoState) =>
+  !!state || (platform === 'euw' && slug.toLowerCase() === 'nightlane-euw')
+const POLL_MS = 2000
 
 export const Route = createFileRoute('/profile/$platform/$riotId')({
-  // ?state= previews the profile's states on synthetic data (loading, error, empty, thin, long).
   validateSearch: (search: Record<string, unknown>): { state?: DemoState | undefined } => ({
     state: demoStates.find((s) => s === search.state),
   }),
+  loaderDeps: ({ search }) => ({ state: search.state }),
+  loader: async ({ params, deps }) => {
+    const ok = platformSlugSchema.safeParse(params.platform).success && parseSlug(params.riotId)
+    if (!ok || isDemo(params.platform, params.riotId, deps.state)) return null
+    return getProfile({ data: { platform: params.platform, riotId: params.riotId } })
+  },
   head: ({ params }) => {
     const id = parseSlug(params.riotId)
     return { meta: [{ title: id ? `${id.gameName}#${id.tagLine} · towerdive` : 'towerdive' }] }
@@ -21,20 +34,98 @@ export const Route = createFileRoute('/profile/$platform/$riotId')({
 
 function ProfileRoute() {
   const { platform, riotId } = Route.useParams()
-  const { state = 'ready' } = Route.useSearch()
-  return <Profile key={`${platform}/${riotId}/${state}`} slug={riotId} state={state} />
+  const { state } = Route.useSearch()
+  const initial = Route.useLoaderData()
+  const key = `${platform}/${riotId}/${state}`
+  if (isDemo(platform, riotId, state)) return <DemoProfile key={key} slug={riotId} state={state ?? 'ready'} />
+  return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
 }
 
-function Profile({ slug, state }: { slug: string; state: DemoState }) {
+function useSearchNav(platform: string) {
   const navigate = useNavigate()
-  const props = useDemoProfile({
-    initial: state,
-    riotId: parseSlug(slug),
-    onSearch: (id) =>
-      navigate({
-        to: '/profile/$platform/$riotId',
-        params: { platform: 'euw', riotId: `${id.gameName}-${id.tagLine}` },
-      }),
-  })
+  return (id: RiotId) =>
+    navigate({
+      to: '/profile/$platform/$riotId',
+      params: { platform: platformSlugSchema.safeParse(platform).success ? platform : 'euw', riotId: toSlug(id) },
+    })
+}
+
+function DemoProfile({ slug, state }: { slug: string; state: DemoState }) {
+  const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav('euw') })
   return <ProfilePage {...props} />
+}
+
+/** Real data from the api; polls while a refresh is queued, then shows the new copy. */
+function LiveProfile({ platform, slug, initial }: { platform: string; slug: string; initial: ProfileResponse | null }) {
+  const onSearch = useSearchNav(platform)
+  const id = parseSlug(slug)
+  const region = platformSlugSchema.safeParse(platform)
+  const [res, setRes] = useState(initial)
+  const [failed, setFailed] = useState(false)
+  const player = { platform, riotId: slug }
+
+  // Fetch when there's nothing yet, then poll while a refresh is queued; each new response re-arms it.
+  useEffect(() => {
+    if (res && res.refresh !== 'queued') return
+    let stop = false
+    const t = setTimeout(
+      () =>
+        getProfile({ data: { platform, riotId: slug } }).then(
+          (r) => {
+            if (stop) return
+            setRes(r)
+            setFailed(false)
+          },
+          () => {
+            if (!stop) setFailed(true)
+          },
+        ),
+      res ? POLL_MS : 0,
+    )
+    return () => {
+      stop = true
+      clearTimeout(t)
+    }
+  }, [res, platform, slug])
+
+  const retry = () =>
+    refreshProfile({ data: player }).then(
+      () => {
+        setFailed(false)
+        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued' }))
+      },
+      () => setFailed(true),
+    )
+  const name = id ? `${id.gameName}#${id.tagLine}` : slug
+  const where = platform.toUpperCase()
+  const state: ProfileState =
+    !id || !region.success
+      ? { status: 'error', message: `"${slug}" isn't a Riot ID on a known region. Search for one as Name#TAG.` }
+      : res?.profile
+        ? { status: 'ready', profile: res.profile }
+        : res?.refresh === 'not_found'
+          ? {
+              status: 'error',
+              riotId: id,
+              message: `No player called ${name} on ${where}. Check the spelling and region.`,
+            }
+          : failed || res?.refresh === 'failed'
+            ? {
+                status: 'error',
+                riotId: id,
+                message: "op.gg, u.gg and Riot's API didn't answer. Nothing is lost; try again in a minute.",
+              }
+            : { status: 'loading' }
+
+  return (
+    <ProfilePage
+      state={state}
+      account={null}
+      updating={!!res?.profile && res.refresh === 'queued'}
+      onUpdate={retry}
+      onRetry={retry}
+      onSearch={onSearch}
+      loadDetail={(m) => getMatchDetail({ data: { ...player, matchId: m.id } })}
+    />
+  )
 }

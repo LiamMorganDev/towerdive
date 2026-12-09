@@ -1,0 +1,209 @@
+// PoC scraper (SPEC §2): private deploy only, replaced by the Riot API before public launch.
+// GraphQL fields and shapes: docs/PROFILE_SOURCES.md#ugg.
+import {
+  type ChampionStatCandidate,
+  type MatchCandidate,
+  type Platform,
+  type ProfileCandidate,
+  type ProfileSource,
+  profileCandidateSchema,
+  type Rank,
+  type RiotId,
+  type Role,
+  type Team,
+} from '@towerdive/shared'
+import { expectOk, type Http, http } from './http.ts'
+
+const URL = 'https://u.gg/api'
+const ROLE: Record<number, Role> = { 1: 'JUNGLE', 2: 'UTILITY', 3: 'BOTTOM', 4: 'TOP', 5: 'MIDDLE' }
+const ROLE_ALIAS = { jungle: 1, support: 2, adc: 3, top: 4, mid: 5 } as const
+/** u.gg's queue names → Riot queue id (Summoner's Rift only). It ignores the queueType filter, so we filter here. */
+const QUEUE: Record<string, number> = {
+  ranked_solo_5x5: 420,
+  ranked_flex_sr: 440,
+  normal_draft_5x5: 400,
+  normal_blind_5x5: 430, // unverified name
+  swiftplay: 480,
+}
+const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
+const TEAM: Record<number, Team> = { 100: 'BLUE', 200: 'RED' }
+
+const ARGS = 'regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine'
+const VARS = '$regionId: String!, $riotUserName: String!, $riotTagLine: String!'
+const PROFILE_QUERY = `query Profile(${VARS}, $seasonId: Int!) {
+  info: profileInitSimple(${ARGS}) { playerInfo { iconId summonerLevel riotUserName riotTagLine } }
+  ranks: fetchProfileRanks(${ARGS}, seasonId: $seasonId) { rankScores { queueType tier rank lp wins losses lastUpdatedAt } }
+  matches: fetchPlayerMatchSummaries(${ARGS}, seasonIds: [$seasonId], page: 1) { matchSummaries { matchId matchCreationTime matchDuration version queueType } }
+  ${Object.entries(ROLE_ALIAS)
+    .map(
+      ([alias, role]) =>
+        `${alias}: fetchPlayerStatistics(${ARGS}, queueType: [420], role: ${role}, seasonId: $seasonId) { basicChampionPerformances { championId totalMatches wins } }`,
+    )
+    .join('\n  ')}
+}`
+const DETAIL =
+  'winningTeam historicalData { teamOneOverview { dragonKills } teamTwoOverview { dragonKills } postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs damage gold visionScore items } }'
+
+type Summary = { matchId: number; matchCreationTime: number; matchDuration: number; version: string; queueType: string }
+export type UggProfile = {
+  data: {
+    info: { playerInfo: { iconId: number; summonerLevel: number; riotUserName: string; riotTagLine: string } } | null
+    ranks: {
+      rankScores: { queueType: string; tier: string; rank: string; lp: number; wins: number; losses: number }[]
+    } | null
+    matches: { matchSummaries: Summary[] } | null
+  } & Record<
+    keyof typeof ROLE_ALIAS,
+    { basicChampionPerformances: { championId: number; totalMatches: number; wins: number }[] }[]
+  >
+  errors?: { message: string }[]
+}
+type UggMatch = {
+  winningTeam: number
+  historicalData: {
+    teamOneOverview: { dragonKills: number }
+    teamTwoOverview: { dragonKills: number }
+    postGameData: {
+      riotUserName: string
+      riotTagLine: string
+      championId: number
+      teamId: number
+      role: number
+      kills: number
+      deaths: number
+      assists: number
+      cs: number
+      jungleCs: number
+      damage: number
+      gold: number
+      visionScore: number
+      items: number[]
+    }[]
+  }
+}
+export type UggMatches = { data: Record<string, UggMatch | null> }
+
+/** u.gg season ids follow the year: 26 = 2026 (patch 16.x). shortcut: flips on 1 Jan, a few days before Riot's season start. */
+export const uggSeason = (now = new Date()) => now.getUTCFullYear() % 100
+
+/** First dragon from counts: knowable only when exactly one team took any. */
+function firstDragon(m: UggMatch): Team | null | undefined {
+  const blue = m.historicalData.teamOneOverview.dragonKills
+  const red = m.historicalData.teamTwoOverview.dragonKills
+  if (!blue && !red) return null
+  if (!blue || !red) return blue ? 'BLUE' : 'RED'
+  return undefined
+}
+
+function match(platform: Platform, s: Summary, m: UggMatch): MatchCandidate {
+  return {
+    riotMatchId: `${platform}_${s.matchId}`,
+    sourceMatchId: String(s.matchId),
+    queueId: QUEUE[s.queueType] as number,
+    patch: s.version.replace('_', '.'),
+    startedAt: new Date(s.matchCreationTime).toISOString(),
+    durationSec: s.matchDuration,
+    // u.gg doesn't flag remakes; Riot's cutoff is a sub-4-minute game.
+    remake: s.matchDuration < 240,
+    firstDragon: firstDragon(m),
+    participants: m.historicalData.postGameData.map((p) => ({
+      puuid: null,
+      gameName: p.riotUserName,
+      tagLine: p.riotTagLine,
+      championKey: p.championId,
+      team: TEAM[p.teamId] as Team,
+      role: ROLE[p.role] ?? null,
+      win: p.teamId === m.winningTeam,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.cs + p.jungleCs,
+      damage: p.damage,
+      gold: p.gold,
+      visionScore: p.visionScore,
+      items: [...p.items, 0, 0, 0, 0, 0, 0, 0].slice(0, 7),
+    })),
+  }
+}
+
+/** Matches the profile query listed that we have no detail for yet (Summoner's Rift only). */
+export function matchesToFetch(profile: UggProfile, platform: Platform, known: ReadonlySet<string>): Summary[] {
+  return (profile.data.matches?.matchSummaries ?? []).filter(
+    (s) => s.queueType in QUEUE && !known.has(`${platform}_${s.matchId}`),
+  )
+}
+
+export function parseUggProfile(
+  platform: Platform,
+  profile: UggProfile,
+  summaries: Summary[],
+  details: UggMatches,
+): ProfileCandidate | null {
+  const info = profile.data.info?.playerInfo
+  if (!info) return null
+  const solo = profile.data.ranks?.rankScores.find((r) => r.queueType === 'ranked_solo_5x5')
+  const tier = solo?.tier.toUpperCase()
+  const rank: Rank | null =
+    solo && tier
+      ? {
+          queue: 'RANKED_SOLO_5x5',
+          tier: tier as Rank['tier'],
+          division: APEX.has(tier) ? null : (solo.rank as Rank['division']),
+          lp: solo.lp,
+          wins: solo.wins,
+          losses: solo.losses,
+        }
+      : null
+  const championPool: ChampionStatCandidate[] = Object.entries(ROLE_ALIAS).flatMap(([alias, role]) =>
+    (profile.data[alias as keyof typeof ROLE_ALIAS]?.[0]?.basicChampionPerformances ?? [])
+      .filter((c) => c.totalMatches > 0)
+      .map((c) => ({ championKey: c.championId, role: ROLE[role] as Role, games: c.totalMatches, wins: c.wins })),
+  )
+  const matches = summaries.flatMap((s, i) => {
+    const d = details.data[`m${i}`]
+    return d?.historicalData.postGameData.length === 10 ? [match(platform, s, d)] : []
+  })
+  return profileCandidateSchema.parse({
+    source: 'ugg',
+    puuid: null,
+    riotId: { gameName: info.riotUserName, tagLine: info.riotTagLine },
+    level: info.summonerLevel || null,
+    profileIconId: info.iconId,
+    rank,
+    championPool,
+    matches,
+  })
+}
+
+export function createUgg(post: Http = http, now = () => new Date()): ProfileSource {
+  const gql = async (query: string, variables: Record<string, unknown>) =>
+    expectOk(URL, await post(URL, { method: 'POST', body: { query, variables } }))
+  return {
+    id: 'ugg',
+    async fetchProfile(platform, riotId: RiotId, opts) {
+      const who = { regionId: platform.toLowerCase(), riotUserName: riotId.gameName, riotTagLine: riotId.tagLine }
+      if (opts.renew) {
+        // u.gg's renewal is a query; failure just means we read its last copy.
+        await gql(`query U(${VARS}) { updatePlayerProfile(${ARGS}) { success } }`, who).catch((e) =>
+          console.warn('u.gg renewal failed:', e),
+        )
+      }
+      const profile = (await gql(PROFILE_QUERY, { ...who, seasonId: uggSeason(now()) })) as UggProfile
+      if (!profile.data.info) {
+        if (profile.errors?.some((e) => e.message === 'player_info_not_found')) return null
+        throw new Error(`u.gg profile: ${JSON.stringify(profile.errors)}`)
+      }
+      const todo = matchesToFetch(profile, platform, opts.knownMatchIds)
+      // One aliased request for every new match's 10-player detail.
+      const details = todo.length
+        ? ((await gql(
+            `query Matches(${VARS}) { ${todo.map((s, i) => `m${i}: match(${ARGS}, matchId: "${s.matchId}", version: "${s.version}") { ${DETAIL} }`).join('\n')} }`,
+            who,
+          )) as UggMatches)
+        : { data: {} }
+      return parseUggProfile(platform, profile, todo, details)
+    },
+  }
+}
+
+export const ugg = createUgg()

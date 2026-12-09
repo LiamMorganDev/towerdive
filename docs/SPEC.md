@@ -47,7 +47,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Feature | Notes |
 |---|---|
 | Summoner search & profile | Riot ID (`name#tag`) + region; all platform regions from v1. Rank, LP, season champion list, recent form. Favourite toggle (signed in). Stats under 10 games carry a "Low sample" tag. |
-| Match history | Paged list; each row expands in place to match detail (your stats + items, how the game compares to your own recent games, 10-player scoreboard with KDA/damage/items; runes later). Every player gets a per-game performance placement 1st–10th (1st = **MVP**), computed server-side from post-game stats. |
+| Match history | All Summoner's Rift queues (Solo/Duo, Flex, Draft, Blind, Swiftplay, Quickplay, Clash; non-Solo rows show the queue beside the role; decided 2026-12-09). Paged list; each row expands in place to match detail (your stats + items, how the game compares to your own recent games, 10-player scoreboard with KDA/damage/items; runes later). Every player gets a per-game performance placement 1st–10th (1st = **MVP**), computed server-side from post-game stats. |
 | Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
 | Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |

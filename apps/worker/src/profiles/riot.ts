@@ -1,0 +1,117 @@
+// Riot API gap-fill (SPEC §2 PoC): only asks Riot for what the scrapers didn't supply.
+import type { RiotClient, RiotMatch, Platform as RiotPlatform } from '@towerdive/riot'
+import {
+  type MatchCandidate,
+  type Platform,
+  type ProfileCandidate,
+  profileCandidateSchema,
+  queueById,
+  type Rank,
+  type RiotId,
+  type Role,
+} from '@towerdive/shared'
+
+const ROLE: Record<string, Role> = {
+  TOP: 'TOP',
+  JUNGLE: 'JUNGLE',
+  MIDDLE: 'MIDDLE',
+  BOTTOM: 'BOTTOM',
+  UTILITY: 'UTILITY',
+}
+const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
+const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
+
+/** match-v5 → candidate; null for queues outside Summoner's Rift history. */
+export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
+  const i = m.info
+  if (!(i.queueId in queueById) || i.participants.length !== 10) return null
+  const first = i.teams.find((t) => t.objectives.dragon.first)
+  return {
+    riotMatchId: m.metadata.matchId,
+    sourceMatchId: m.metadata.matchId,
+    queueId: i.queueId,
+    patch: i.gameVersion.split('.').slice(0, 2).join('.'),
+    startedAt: new Date(i.gameCreation).toISOString(),
+    durationSec: i.gameDuration,
+    remake: i.participants.some((p) => p.gameEndedInEarlySurrender),
+    firstDragon: first ? team(first.teamId) : null,
+    participants: i.participants.map((p) => ({
+      puuid: p.puuid,
+      gameName: p.riotIdGameName,
+      tagLine: p.riotIdTagline,
+      championKey: p.championId,
+      team: team(p.teamId),
+      role: ROLE[p.teamPosition] ?? null,
+      win: p.win,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.totalMinionsKilled + p.neutralMinionsKilled,
+      damage: p.totalDamageDealtToChampions,
+      gold: p.goldEarned,
+      visionScore: p.visionScore,
+      items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+    })),
+  }
+}
+
+/**
+ * Fills the scrapers' gaps from the Riot API: puuid, level/icon, rank (only if no scraper had them), and matches
+ * Riot lists that no scraper returned and we haven't stored. Null when Riot doesn't know the Riot ID either.
+ * shortcut: op.gg-only games carry no Riot id, so Riot re-fetches them once; they're stored under the Riot id after.
+ */
+export async function riotGapFill(
+  riot: RiotClient,
+  platform: Platform,
+  riotId: RiotId,
+  scraped: ProfileCandidate[],
+  knownMatchIds: ReadonlySet<string>,
+): Promise<ProfileCandidate | null> {
+  const p = platform.toLowerCase() as RiotPlatform
+  let puuid = scraped.find((c) => c.puuid)?.puuid ?? null
+  let id = riotId
+  if (!puuid) {
+    const acct = await riot.accountByRiotId(p, riotId.gameName, riotId.tagLine)
+    if (!acct) return null
+    puuid = acct.puuid
+    id = { gameName: acct.gameName, tagLine: acct.tagLine }
+  }
+  const needSummoner = !scraped.some((c) => c.level) || !scraped.some((c) => c.profileIconId !== null)
+  const summoner = needSummoner ? await riot.summonerByPuuid(p, puuid) : null
+
+  let rank: Rank | null | undefined
+  if (scraped.every((c) => c.rank === undefined)) {
+    const solo = (await riot.leagueEntriesByPuuid(p, puuid)).find((e) => e.queueType === 'RANKED_SOLO_5x5')
+    rank = solo
+      ? {
+          queue: 'RANKED_SOLO_5x5',
+          tier: solo.tier as Rank['tier'],
+          division: APEX.has(solo.tier) ? null : (solo.rank as Rank['division']),
+          lp: solo.leaguePoints,
+          wins: solo.wins,
+          losses: solo.losses,
+        }
+      : null
+  }
+
+  const have = new Set([...knownMatchIds, ...scraped.flatMap((c) => c.matches.flatMap((m) => m.riotMatchId ?? []))])
+  const lists = await Promise.all(
+    (['ranked', 'normal'] as const).map((type) => riot.matchIdsByPuuid(p, puuid, { type, count: 20 })),
+  )
+  const num = (x: string) => Number(x.split('_')[1])
+  const ids = [...new Set(lists.flat())].sort((a, b) => num(b) - num(a)).slice(0, 20)
+  const matches: MatchCandidate[] = []
+  for (const mid of ids.filter((x) => !have.has(x))) {
+    const m = parseRiotMatch(await riot.match(p, mid))
+    if (m) matches.push(m)
+  }
+  return profileCandidateSchema.parse({
+    source: 'riot',
+    puuid,
+    riotId: id,
+    level: summoner?.summonerLevel ?? null,
+    profileIconId: summoner?.profileIconId ?? null,
+    rank,
+    matches,
+  })
+}

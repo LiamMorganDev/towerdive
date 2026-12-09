@@ -1,8 +1,11 @@
 import { createDb } from '@towerdive/db'
+import { createRiotClient } from '@towerdive/riot'
+import { PROFILES_QUEUE } from '@towerdive/shared'
 import { Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
 import { processJob, QUEUE } from './jobs.ts'
+import { profilesProcessor } from './profiles/jobs.ts'
 
 const url = process.env.REDIS_URL
 if (!url) throw new Error('REDIS_URL is not set')
@@ -19,7 +22,16 @@ const buildsWorker = new Worker(BUILDS_QUEUE, buildsProcessor(db, buildsQueue), 
   connection,
   limiter: { max: 1, duration: 2000 },
 })
-for (const w of [worker, buildsWorker]) {
+// Riot only fills scraper gaps (SPEC §2 PoC); without a key profiles are scrapers-only.
+const riotKey = process.env.RIOT_API_KEY
+const riot = riotKey ? createRiotClient({ apiKey: riotKey }) : null
+if (!riot) console.warn('RIOT_API_KEY not set: profiles use scrapers only')
+// One profile at a time, at most one every 2 s: each refresh is ~3 op.gg + 2 u.gg requests (+ Riot gap-fill).
+const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot), {
+  connection,
+  limiter: { max: 1, duration: 2000 },
+})
+for (const w of [worker, buildsWorker, profilesWorker]) {
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
 }
@@ -31,10 +43,10 @@ await buildsQueue.upsertJobScheduler(
   { every: BUILDS_EVERY_MS, immediately: true },
   { name: 'builds:all' },
 )
-console.log(`worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}"`)
+console.log(`worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}"`)
 
 const shutdown = async () => {
-  await Promise.all([worker.close(), buildsWorker.close()])
+  await Promise.all([worker.close(), buildsWorker.close(), profilesWorker.close()])
   connection.disconnect()
   await db.$client.end()
   process.exit(0)

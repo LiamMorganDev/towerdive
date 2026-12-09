@@ -3,6 +3,23 @@ import { z } from 'zod'
 export const platformSchema = z.enum(['EUW1', 'EUN1', 'NA1', 'KR', 'BR1', 'LA1', 'LA2', 'OC1', 'TR1', 'RU', 'JP1'])
 export type Platform = z.infer<typeof platformSchema>
 
+/** Lower-case region slug used in URLs (web, api, op.gg) → Riot platform. */
+export const platformBySlug = {
+  euw: 'EUW1',
+  eune: 'EUN1',
+  na: 'NA1',
+  kr: 'KR',
+  br: 'BR1',
+  lan: 'LA1',
+  las: 'LA2',
+  oce: 'OC1',
+  tr: 'TR1',
+  ru: 'RU',
+  jp: 'JP1',
+} as const satisfies Record<string, Platform>
+export type PlatformSlug = keyof typeof platformBySlug
+export const platformSlugSchema = z.enum(Object.keys(platformBySlug) as [PlatformSlug, ...PlatformSlug[]])
+
 export const roleSchema = z.enum(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'])
 export type Role = z.infer<typeof roleSchema>
 
@@ -36,11 +53,25 @@ export const rankSchema = z.object({
 })
 export type Rank = z.infer<typeof rankSchema>
 
+/** Summoner's Rift queues kept in match history; any other queue (ARAM, Arena, URF…) is skipped at ingest. */
+export const queueById = {
+  400: 'NORMAL_DRAFT',
+  420: 'RANKED_SOLO',
+  430: 'NORMAL_BLIND',
+  440: 'RANKED_FLEX',
+  480: 'SWIFTPLAY',
+  490: 'QUICKPLAY',
+  700: 'CLASH',
+} as const
+export const queueSchema = z.enum(Object.values(queueById) as [Queue, ...Queue[]])
+export type Queue = (typeof queueById)[keyof typeof queueById]
+
 /** Data Dragon champion id, e.g. "Ahri", "MonkeyKing". */
 const championIdSchema = z.string().min(1)
 
 export const matchSummarySchema = z.object({
   id: z.string(),
+  queue: queueSchema,
   championId: championIdSchema,
   championName: z.string(),
   role: roleSchema,
@@ -53,7 +84,8 @@ export const matchSummarySchema = z.object({
   playedAt: z.iso.datetime(),
   laneOpponentId: championIdSchema,
   laneOpponentName: z.string(),
-  teamFirstDragon: z.boolean(),
+  /** null when no source could tell (u.gg only has dragon counts). */
+  teamFirstDragon: z.boolean().nullable(),
   /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
   items: z.array(z.number().int().min(0)).length(7),
   /** Performance rank among all 10 players, computed server-side from the match (1 = MVP). */
@@ -63,7 +95,8 @@ export const matchSummarySchema = z.object({
 })
 export type MatchSummary = z.infer<typeof matchSummarySchema>
 
-const teamSchema = z.enum(['BLUE', 'RED'])
+export const teamSchema = z.enum(['BLUE', 'RED'])
+export type Team = z.infer<typeof teamSchema>
 
 export const matchParticipantSchema = z.object({
   gameName: z.string(),

@@ -7,4 +7,14 @@ export function createDb(url: string) {
 }
 export type Db = ReturnType<typeof createDb>
 export { latestMergedBuilds, upsertMergedBuild } from './builds.ts'
-export { mergedBuilds } from './schema.ts'
+export {
+  getMatchDetail,
+  getProfile,
+  KEEP_SEASONS,
+  type ProfileWrite,
+  riotIdKey,
+  saveProfile,
+  storedMatches,
+  toProfile,
+} from './profiles.ts'
+export { matches, matchParticipants, mergedBuilds, riotAccounts } from './schema.ts'

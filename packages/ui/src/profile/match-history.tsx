@@ -6,7 +6,7 @@ import { Panel } from '../components/panel.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
-import { ago, duration, games, roleLabel } from '../lib/format.ts'
+import { ago, duration, games, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { Items, MatchDetailView } from './match-detail.tsx'
 
@@ -121,7 +121,10 @@ function Row({
             <ChampionIcon championId={m.championId} name={m.championName} />
             <span className="min-w-0 leading-tight">
               <span className="block truncate">{m.championName}</span>
-              <span className="block text-12 text-fg-faint">{roleLabel[m.role]}</span>
+              <span className="block truncate text-12 text-fg-faint">
+                {roleLabel[m.role]}
+                {m.queue !== 'RANKED_SOLO' && ` · ${queueLabel[m.queue]}`}
+              </span>
             </span>
           </span>
         </td>

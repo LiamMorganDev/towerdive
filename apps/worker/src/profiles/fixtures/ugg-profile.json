@@ -1,0 +1,447 @@
+{
+  "data": {
+    "adc": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 81,
+            "totalMatches": 3,
+            "wins": 3
+          },
+          {
+            "championId": 236,
+            "totalMatches": 1,
+            "wins": 1
+          },
+          {
+            "championId": 804,
+            "totalMatches": 1,
+            "wins": 0
+          },
+          {
+            "championId": 110,
+            "totalMatches": 1,
+            "wins": 0
+          }
+        ]
+      }
+    ],
+    "info": {
+      "playerInfo": {
+        "iconId": 6,
+        "riotTagLine": "KR1",
+        "riotUserName": "Hide on bush",
+        "summonerLevel": 946
+      }
+    },
+    "jungle": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 254,
+            "totalMatches": 21,
+            "wins": 11
+          },
+          {
+            "championId": 64,
+            "totalMatches": 18,
+            "wins": 9
+          },
+          {
+            "championId": 799,
+            "totalMatches": 8,
+            "wins": 6
+          },
+          {
+            "championId": 154,
+            "totalMatches": 5,
+            "wins": 3
+          }
+        ]
+      }
+    ],
+    "matches": {
+      "matchSummaries": [
+        {
+          "assists": 6,
+          "championId": 3,
+          "cs": 123,
+          "damage": 13660,
+          "deaths": 4,
+          "gold": 8205,
+          "items": [3152, 3173, 2055, 4005, 1056, 1082, 3364],
+          "jungleCs": 0,
+          "kills": 7,
+          "matchCreationTime": 1792168583474,
+          "matchDuration": 1011,
+          "matchId": 8421752997,
+          "queueType": "ranked_solo_5x5",
+          "role": 5,
+          "teamA": [
+            {
+              "championId": 42,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 5",
+              "role": 3,
+              "teamId": 100
+            },
+            {
+              "championId": 13,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 4",
+              "role": 5,
+              "teamId": 100
+            },
+            {
+              "championId": 799,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 6",
+              "role": 4,
+              "teamId": 100
+            },
+            {
+              "championId": 127,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 8",
+              "role": 2,
+              "teamId": 100
+            },
+            {
+              "championId": 121,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 2",
+              "role": 1,
+              "teamId": 100
+            }
+          ],
+          "teamB": [
+            {
+              "championId": 107,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 7",
+              "role": 1,
+              "teamId": 200
+            },
+            {
+              "championId": 58,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 3",
+              "role": 4,
+              "teamId": 200
+            },
+            {
+              "championId": 3,
+              "riotTagLine": "KR1",
+              "riotUserName": "Hide on bush",
+              "role": 5,
+              "teamId": 200
+            },
+            {
+              "championId": 902,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 1",
+              "role": 2,
+              "teamId": 200
+            },
+            {
+              "championId": 18,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 9",
+              "role": 3,
+              "teamId": 200
+            }
+          ],
+          "version": "16_20",
+          "visionScore": 11,
+          "win": true
+        },
+        {
+          "assists": 2,
+          "championId": 7,
+          "cs": 208,
+          "damage": 13606,
+          "deaths": 6,
+          "gold": 8370,
+          "items": [4645, 2503, 3175, 1082, 1056, 0, 3364],
+          "jungleCs": 0,
+          "kills": 2,
+          "matchCreationTime": 1792166869691,
+          "matchDuration": 1452,
+          "matchId": 8421721409,
+          "queueType": "ranked_solo_5x5",
+          "role": 5,
+          "teamA": [
+            {
+              "championId": 7,
+              "riotTagLine": "KR1",
+              "riotUserName": "Hide on bush",
+              "role": 5,
+              "teamId": 100
+            },
+            {
+              "championId": 64,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 13",
+              "role": 1,
+              "teamId": 100
+            },
+            {
+              "championId": 427,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 10",
+              "role": 4,
+              "teamId": 100
+            },
+            {
+              "championId": 12,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 15",
+              "role": 2,
+              "teamId": 100
+            },
+            {
+              "championId": 235,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 12",
+              "role": 3,
+              "teamId": 100
+            }
+          ],
+          "teamB": [
+            {
+              "championId": 105,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 17",
+              "role": 5,
+              "teamId": 200
+            },
+            {
+              "championId": 57,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 11",
+              "role": 2,
+              "teamId": 200
+            },
+            {
+              "championId": 234,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 14",
+              "role": 1,
+              "teamId": 200
+            },
+            {
+              "championId": 805,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 16",
+              "role": 4,
+              "teamId": 200
+            },
+            {
+              "championId": 18,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 9",
+              "role": 3,
+              "teamId": 200
+            }
+          ],
+          "version": "16_20",
+          "visionScore": 24,
+          "win": false
+        },
+        {
+          "assists": 9,
+          "championId": 68,
+          "cs": 189,
+          "damage": 25531,
+          "deaths": 4,
+          "gold": 11359,
+          "items": [3152, 1058, 2420, 4645, 1056, 3020, 3364],
+          "jungleCs": 0,
+          "kills": 8,
+          "matchCreationTime": 1792161453342,
+          "matchDuration": 1478,
+          "matchId": 8421541861,
+          "queueType": "ranked_solo_5x5",
+          "role": 4,
+          "teamA": [
+            {
+              "championId": 18,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 22",
+              "role": 3,
+              "teamId": 100
+            },
+            {
+              "championId": 68,
+              "riotTagLine": "KR1",
+              "riotUserName": "Hide on bush",
+              "role": 4,
+              "teamId": 100
+            },
+            {
+              "championId": 254,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 27",
+              "role": 1,
+              "teamId": 100
+            },
+            {
+              "championId": 163,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 18",
+              "role": 5,
+              "teamId": 100
+            },
+            {
+              "championId": 117,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 28",
+              "role": 2,
+              "teamId": 100
+            }
+          ],
+          "teamB": [
+            {
+              "championId": 12,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 29",
+              "role": 2,
+              "teamId": 200
+            },
+            {
+              "championId": 69,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 24",
+              "role": 3,
+              "teamId": 200
+            },
+            {
+              "championId": 5,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 21",
+              "role": 1,
+              "teamId": 200
+            },
+            {
+              "championId": 103,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 19",
+              "role": 5,
+              "teamId": 200
+            },
+            {
+              "championId": 126,
+              "riotTagLine": "ANON",
+              "riotUserName": "Player 20",
+              "role": 4,
+              "teamId": 200
+            }
+          ],
+          "version": "16_20",
+          "visionScore": 23,
+          "win": true
+        }
+      ]
+    },
+    "mid": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 777,
+            "totalMatches": 61,
+            "wins": 30
+          },
+          {
+            "championId": 893,
+            "totalMatches": 56,
+            "wins": 33
+          },
+          {
+            "championId": 13,
+            "totalMatches": 52,
+            "wins": 31
+          },
+          {
+            "championId": 69,
+            "totalMatches": 42,
+            "wins": 23
+          }
+        ]
+      }
+    ],
+    "ranks": {
+      "rankScores": [
+        {
+          "lastUpdatedAt": 1796087133,
+          "losses": 371,
+          "lp": 75,
+          "queueType": "ranked_solo_5x5",
+          "rank": "I",
+          "tier": "diamond",
+          "wins": 448
+        },
+        {
+          "lastUpdatedAt": 0,
+          "losses": 0,
+          "lp": 0,
+          "queueType": "",
+          "rank": "",
+          "tier": "",
+          "wins": 0
+        }
+      ]
+    },
+    "support": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 432,
+            "totalMatches": 6,
+            "wins": 5
+          },
+          {
+            "championId": 34,
+            "totalMatches": 5,
+            "wins": 5
+          },
+          {
+            "championId": 164,
+            "totalMatches": 4,
+            "wins": 1
+          },
+          {
+            "championId": 111,
+            "totalMatches": 3,
+            "wins": 1
+          }
+        ]
+      }
+    ],
+    "top": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 68,
+            "totalMatches": 7,
+            "wins": 4
+          },
+          {
+            "championId": 2,
+            "totalMatches": 6,
+            "wins": 2
+          },
+          {
+            "championId": 904,
+            "totalMatches": 5,
+            "wins": 4
+          },
+          {
+            "championId": 24,
+            "totalMatches": 4,
+            "wins": 3
+          }
+        ]
+      }
+    ]
+  }
+}
