@@ -8,7 +8,7 @@ import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { ago, duration, games, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { Items, MatchDetailView } from './match-detail.tsx'
+import { Items, MatchDetailView, type OpenProfile } from './match-detail.tsx'
 
 const PAGE = 20
 
@@ -21,10 +21,12 @@ export function MatchHistory({
   matches,
   asOf,
   loadDetail,
+  onOpenProfile,
 }: {
   matches: MatchSummary[]
   asOf: string
   loadDetail?: LoadMatchDetail | undefined
+  onOpenProfile?: OpenProfile | undefined
 }) {
   const [count, setCount] = useState(PAGE)
   const shown = matches.slice(0, count)
@@ -62,7 +64,14 @@ export function MatchHistory({
             </thead>
             <tbody>
               {shown.map((m) => (
-                <Row key={m.id} m={m} asOf={asOf} window={matches} loadDetail={loadDetail} />
+                <Row
+                  key={m.id}
+                  m={m}
+                  asOf={asOf}
+                  window={matches}
+                  loadDetail={loadDetail}
+                  onOpenProfile={onOpenProfile}
+                />
               ))}
             </tbody>
           </table>
@@ -82,11 +91,13 @@ function Row({
   asOf,
   window,
   loadDetail,
+  onOpenProfile,
 }: {
   m: MatchSummary
   asOf: string
   window: MatchSummary[]
   loadDetail?: LoadMatchDetail | undefined
+  onOpenProfile?: OpenProfile | undefined
 }) {
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<MatchDetail | null>(null)
@@ -187,7 +198,7 @@ function Row({
                 </button>
               </p>
             ) : (
-              <MatchDetailView match={m} detail={detail} window={window} />
+              <MatchDetailView match={m} detail={detail} window={window} onOpenProfile={onOpenProfile} />
             )}
           </td>
         </tr>

@@ -84,7 +84,12 @@ export function ProfilePage({
               <Body
                 rank={<RankCard rank={state.profile.rank} />}
                 main={
-                  <MatchHistory matches={state.profile.matches} asOf={state.profile.asOf} loadDetail={loadDetail} />
+                  <MatchHistory
+                    matches={state.profile.matches}
+                    asOf={state.profile.asOf}
+                    loadDetail={loadDetail}
+                    onOpenProfile={onSearch}
+                  />
                 }
                 pool={<ChampionPool pool={state.profile.championPool} />}
               />
