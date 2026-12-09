@@ -118,4 +118,5 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 
 - Riot policy check on mini-HUD timers (§5).
 - Apply for Riot **personal** API key now; production key at public launch.
+- Future: **player summary line** in the profile header, replacing "Mostly Jungle". A short generated description of the player built from their insights, champion history, roles, win rate, form and so on (e.g. "Jungle main on a 5-win streak, best on Udyr"). It uses only post-game data and states facts, not judgements. Check it against §5 so it can't be read as a rating or an alternative ranking. It could start as rules/templates and later move to the v2 AI insights.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
