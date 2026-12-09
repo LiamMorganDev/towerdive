@@ -1,0 +1,22 @@
+import type { MatchSummary } from '@towerdive/shared'
+
+export type TimeBucket = { id: string; label: string; hours: string; games: number; wins: number }
+
+const BUCKETS = [
+  { id: 'night', label: 'Night', hours: '0–6' },
+  { id: 'morning', label: 'Morning', hours: '6–12' },
+  { id: 'afternoon', label: 'Afternoon', hours: '12–18' },
+  { id: 'evening', label: 'Evening', hours: '18–24' },
+]
+
+/**
+ * Win rate by the start hour of each game in the viewer's local time, in 6-hour blocks. Remakes don't count;
+ * empty blocks are dropped. `hourOf` defaults to the browser's local hour.
+ */
+export function timeOfDay(matches: MatchSummary[], hourOf = (iso: string) => new Date(iso).getHours()): TimeBucket[] {
+  const played = matches.filter((m) => m.result !== 'REMAKE')
+  return BUCKETS.map((b, i) => {
+    const inBlock = played.filter((m) => Math.floor(hourOf(m.playedAt) / 6) === i)
+    return { ...b, games: inBlock.length, wins: inBlock.filter((m) => m.result === 'WIN').length }
+  }).filter((b) => b.games > 0)
+}

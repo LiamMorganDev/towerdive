@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { cn } from '../lib/utils.ts'
 import { ChampionPool } from './champion-pool.tsx'
+import { InsightSections } from './insights.tsx'
 import { InsightsShell } from './insights-shell.tsx'
 import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
 import { TopNav } from './nav.tsx'
@@ -94,11 +95,18 @@ export function ProfilePage({
             {state.status === 'ready' && <ChampionPool pool={state.profile.championPool} />}
           </Tabs.Content>
           <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
-            <div className="flex max-w-4xl flex-col gap-4 md:gap-5">
+            <div className="mx-auto flex max-w-4xl flex-col gap-4 lg:gap-5">
               {state.status === 'loading' && <PanelSkeleton title="Win levers" rows={4} />}
               {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
               {state.status === 'ready' && (
-                <WinLevers levers={state.profile.levers} matches={state.profile.matches} asOf={state.profile.asOf} />
+                <>
+                  <WinLevers levers={state.profile.levers} matches={state.profile.matches} asOf={state.profile.asOf} />
+                  <InsightSections
+                    insights={state.profile.insights}
+                    matches={state.profile.matches}
+                    asOf={state.profile.asOf}
+                  />
+                </>
               )}
               <InsightsShell />
             </div>

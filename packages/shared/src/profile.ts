@@ -151,6 +151,44 @@ export const winLeverSchema = z.object({
 })
 export type WinLever = z.infer<typeof winLeverSchema>
 
+/** Games and wins over some subset of the player's games. */
+export const recordSchema = z.object({
+  games: z.number().int().min(0),
+  wins: z.number().int().min(0),
+})
+export type GameRecord = z.infer<typeof recordSchema>
+
+/** The player's record against one lane opponent champion. */
+export const matchupSchema = recordSchema.extend({
+  championId: championIdSchema,
+  championName: z.string(),
+  matchIds: z.array(z.string()),
+})
+export type Matchup = z.infer<typeof matchupSchema>
+
+/**
+ * Insights sections beyond win levers (SPEC §3.1), from the player's own post-game rows (remakes excluded).
+ * Structured facts, not prose, so the future player summary line (SPEC §8) can be generated from them.
+ */
+export const insightsSchema = z.object({
+  /** Games the insights read. */
+  games: z.number().int().min(0),
+  sides: z.object({ blue: recordSchema, red: recordSchema }),
+  /** Lane opponents faced 3+ times; best = highest win rate first, worst = lowest first. Never overlapping. */
+  matchups: z.object({ best: z.array(matchupSchema), worst: z.array(matchupSchema) }),
+  form: z.object({
+    /** Newest first, up to 10. */
+    recent: z.array(z.enum(['WIN', 'LOSS'])),
+    /** The run the player is on now; null without games. */
+    streak: z.object({ result: z.enum(['WIN', 'LOSS']), length: z.number().int().positive() }).nullable(),
+    longestWin: z.number().int().min(0),
+    longestLoss: z.number().int().min(0),
+    /** Win rate by position in a session: game 1, 2, 3, then 4 = 4th game or later. */
+    bySessionGame: z.array(recordSchema.extend({ game: z.number().int().min(1).max(4) })),
+  }),
+})
+export type Insights = z.infer<typeof insightsSchema>
+
 /** A Riot account reference: enough to link to and show a profile. */
 export const accountRefSchema = z.object({
   riotId: riotIdSchema,
@@ -179,6 +217,7 @@ export const profileSchema = z.object({
   rank: rankSchema.nullable(),
   championPool: z.array(championPoolEntrySchema),
   levers: z.array(winLeverSchema),
+  insights: insightsSchema,
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),
