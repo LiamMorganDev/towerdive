@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [release]
+  push:
+    branches: [release]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build prod images
+        run: docker compose -f docker-compose.prod.yml build
+      - name: Smoke test prod stack
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.prod.yml up -d --wait
+          curl -fsS http://127.0.0.1:3000/health
+          curl -fsS http://127.0.0.1:3001/ > /dev/null
+      - if: failure()
+        run: docker compose -f docker-compose.prod.yml logs
+
+  tauri:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: pnpm install --frozen-lockfile
+      # Compile check only (no bundle, no signing).
+      - run: pnpm --filter desktop tauri build --no-bundle

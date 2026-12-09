@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.output/
+.turbo/
+.tanstack/
+.nitro/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

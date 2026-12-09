@@ -1,0 +1,114 @@
+# Production stack under /opt/facecheck (docs/DEPLOY.md). Images come from GHCR; `build:` lets CI smoke-test locally.
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@facecheck-db:5432/${POSTGRES_DB}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@facecheck-redis:6379
+  RIOT_API_KEY: ${RIOT_API_KEY}
+
+services:
+  facecheck-db:
+    container_name: facecheck-db
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  facecheck-redis:
+    container_name: facecheck-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD}
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  # Deploy gate: Drizzle migrations must succeed before the api starts.
+  facecheck-migrate:
+    container_name: facecheck-migrate
+    image: ghcr.io/liammorgandev/facecheck-api:${IMAGE_TAG:-latest}
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ["node", "packages/db/src/migrate.ts"]
+    environment: *app-env
+    depends_on:
+      facecheck-db: { condition: service_healthy }
+
+  facecheck-api:
+    container_name: facecheck-api
+    image: ghcr.io/liammorgandev/facecheck-api:${IMAGE_TAG:-latest}
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      API_PORT: 3000
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      retries: 5
+    depends_on:
+      facecheck-migrate: { condition: service_completed_successfully }
+      facecheck-redis: { condition: service_healthy }
+
+  facecheck-worker:
+    container_name: facecheck-worker
+    image: ghcr.io/liammorgandev/facecheck-worker:${IMAGE_TAG:-latest}
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      facecheck-migrate: { condition: service_completed_successfully }
+      facecheck-redis: { condition: service_healthy }
+
+  facecheck-web:
+    container_name: facecheck-web
+    image: ghcr.io/liammorgandev/facecheck-web:${IMAGE_TAG:-latest}
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
+      interval: 10s
+      retries: 5
+
+  facecheck-umami:
+    container_name: facecheck-umami
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    profiles: [analytics]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://umami:${UMAMI_DB_PASSWORD}@facecheck-umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET}
+    ports: ["127.0.0.1:3002:3000"]
+    depends_on:
+      facecheck-umami-db: { condition: service_healthy }
+
+  facecheck-umami-db:
+    container_name: facecheck-umami-db
+    image: postgres:17-alpine
+    profiles: [analytics]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD}
+      POSTGRES_DB: umami
+    volumes: [umami-db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  db-data:
+  redis-data:
+  umami-db-data:

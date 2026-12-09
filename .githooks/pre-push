@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run the local quality gate before pushing main (docs/DEPLOY.md). Enabled by `pnpm install` (prepare → core.hooksPath).
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
+    pnpm check || exit 1
+  fi
+done
+exit 0

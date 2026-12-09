@@ -1,0 +1,20 @@
+{
+  "name": "@facecheck/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@facecheck/db": "workspace:*",
+    "@facecheck/shared": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.0"
+  }
+}

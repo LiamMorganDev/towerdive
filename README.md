@@ -1,6 +1,6 @@
 # facecheck
 
-League of Legends stats platform: Windows desktop app + website + self-hosted server. Pre-code: spec stage.
+League of Legends stats platform: Windows desktop app + website + self-hosted server. Skeleton stage (no product features yet). Dev setup and commands: [CLAUDE.md](CLAUDE.md).
 
 - [Spec](docs/SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)

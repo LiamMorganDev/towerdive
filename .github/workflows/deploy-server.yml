@@ -1,0 +1,93 @@
+name: Deploy server
+
+# CI green on a release push → if server code changed since the last deploy (tag `server-deployed`)
+# → build + push GHCR images → Vantage webhook. workflow_run uses this file from the default branch (main).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [release]
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  changes:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.diff.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if ! git rev-parse -q --verify refs/tags/server-deployed > /dev/null; then
+            server=true
+          elif git diff --name-only server-deployed HEAD | grep -qE '^(apps/(api|worker|web)/|packages/|pnpm-lock\.yaml|docker-compose\.prod\.yml)'; then
+            server=true
+          else
+            server=false
+          fi
+          echo "server=$server" >> "$GITHUB_OUTPUT"
+          echo "server changed since last deploy: $server"
+
+  images:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, worker, web]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/liammorgandev/facecheck-${{ matrix.app }}:${{ env.SHA }}
+            ghcr.io/liammorgandev/facecheck-${{ matrix.app }}:latest
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      # Vantage runs pull-build-deploy.sh --sha on the server (health gate + :previous rollback).
+      # Stub until the server exists: skipped (and the tag not moved) while the secret is unset.
+      - name: Trigger Vantage deploy
+        env:
+          VANTAGE_DEPLOY_WEBHOOK: ${{ secrets.VANTAGE_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$VANTAGE_DEPLOY_WEBHOOK" ]; then
+            echo "::warning::VANTAGE_DEPLOY_WEBHOOK not set; images pushed, deploy skipped."
+            exit 0
+          fi
+          curl -fsS -X POST "$VANTAGE_DEPLOY_WEBHOOK" -H 'Content-Type: application/json' --data "{\"sha\":\"$SHA\"}"
+          git tag -f server-deployed "$SHA"
+          git push -f origin refs/tags/server-deployed

@@ -1,0 +1,65 @@
+# facecheck — CLAUDE.md
+
+League of Legends stats platform: Windows desktop app + website + one self-hosted server.
+
+## Docs are the source of truth
+
+- [docs/SPEC.md](docs/SPEC.md) (product), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (stack, layout, data), [docs/DEPLOY.md](docs/DEPLOY.md) (branches, CI, server, desktop releases).
+- Read them before changing anything. A change to documented behaviour updates the doc in the same commit.
+- Stack decisions are made; don't swap libraries without the user agreeing first.
+
+## Stack
+
+pnpm + Turborepo, Node 26 (`.nvmrc`; pnpm downloads it for scripts via `devEngines`), TypeScript strict (TS 7), Biome, Vitest.
+
+| Path              | What                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`        | Hono on Node. Runs `.ts` directly (Node type stripping, no build step). Exports `AppType` for the Hono RPC client. |
+| `apps/worker`     | BullMQ + ioredis. Same no-build runtime as api.                                                                    |
+| `apps/web`        | TanStack Start (React 19, React Compiler, Tailwind 4), Nitro Node server at `.output/server/index.mjs`.            |
+| `apps/desktop`    | Tauri 2 (`src-tauri/`) + React 19 + Vite. Windows only. Package name `desktop`.                                    |
+| `packages/shared` | Zod schemas + inferred types.                                                                                      |
+| `packages/db`     | Drizzle schema + migrations (`drizzle/`), `src/migrate.ts` = deploy gate.                                          |
+| `packages/ui`     | Shared React components (shadcn base, `components.json`) + Tailwind theme (`@facecheck/ui/styles.css`).            |
+| `packages/riot`   | Typed Riot API client (server only).                                                                               |
+
+Internal packages export TypeScript source (`exports: ./src/index.ts`); no package build step. Relative imports use `.ts` extensions (Node runs them as-is).
+
+## Commands
+
+```sh
+pnpm install                    # also sets core.hooksPath → .githooks
+pnpm check                      # lint + typecheck + test + build (the gate)
+pnpm typecheck | lint | test | build | format
+docker compose up -d            # dev postgres 17 + redis 7 (reads .env)
+pnpm --filter @facecheck/api dev
+pnpm --filter @facecheck/worker dev
+pnpm --filter @facecheck/web dev       # :3001
+pnpm --filter desktop tauri dev
+pnpm --filter @facecheck/db db:generate   # after schema changes
+pnpm --filter @facecheck/db db:migrate
+docker compose -f docker-compose.prod.yml build
+```
+
+Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
+
+## Branches
+
+- `main` = development. `.githooks/pre-push` runs `pnpm check` when pushing `main`. No GitHub Actions on `main`.
+- `release` = production. Pushing it runs `ci.yml`; on green, `deploy-server.yml` (only if server code changed since tag `server-deployed`) and `release-desktop.yml` (only if `apps/desktop/package.json` version has no `desktop-vX.Y.Z` release).
+- Never push `release` without the user asking.
+
+## Rules
+
+- **Schema / types / validation lockstep.** Drizzle schema (`packages/db`) and Zod schemas (`packages/shared`) change together, plus a generated migration. Never partially.
+- **`.env` / `.env.example` structurally identical.** New vars go under a `# ─── Section ───` header with a comment; same order in both files.
+- **Riot policy gate (SPEC §5).** Check every feature against Riot's policies before it ships; disallowed features are cut or reshaped. Never read game memory. Show the "isn't endorsed by Riot Games" disclaimer on site and app.
+- **Riot calls are server-side only**, through BullMQ; the desktop never holds a Riot key.
+- **Storage: derived rows only.** Don't persist raw match JSON / timelines.
+
+## Scraper PoC rules (SPEC §2)
+
+1. Scrapers live only behind the `BuildSource` adapter interface (one adapter per site), so the Riot crawler swaps in as one more adapter.
+2. They run only on a private/unlisted deploy (`noindex`, no public links).
+3. They must be fully replaced by the Riot crawler **before** any public launch or production-key application; scraped data never appears in the key application.
+4. Start with u.gg + op.gg; add Blitz / xdx.gg / deeplol only after merging works.

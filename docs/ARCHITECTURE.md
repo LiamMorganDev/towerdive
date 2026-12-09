@@ -5,9 +5,9 @@
 | Area | Choice |
 |---|---|
 | Repo | pnpm + Turborepo monorepo, public GitHub repo `facecheck` |
-| Runtime / tooling | Node 26, pnpm, Biome (lint + format), Vitest, TypeScript strict, Vite (Rolldown), React Compiler on |
+| Runtime / tooling | Node 26 (`.nvmrc`; `.npmrc` `use-node-version` makes pnpm run scripts on it), pnpm, Biome (lint + format), Vitest, TypeScript 7 strict, Vite 8 (Rolldown), React Compiler on (Babel preset via `@rolldown/plugin-babel`) |
 | Desktop | Tauri 2 (Rust shell: LCU client, tray, deep links, updater, overlay window) + React 19 UI, Windows only |
-| Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional) |
+| Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional), Nitro Node server output (`.output/server/index.mjs`) |
 | Shared UI | `packages/ui`: React 19, Tailwind 4, shadcn/Radix, Motion; region theme tokens |
 | API | Hono on Node, Zod validation, Hono RPC typed client used by web + desktop |
 | DB | Postgres 17 + Drizzle ORM/migrations (migrations run as a deploy gate) |
@@ -29,6 +29,8 @@ packages/
   ui/         shared React components + themes
   riot/       typed Riot API client + region routing + rate limiter
 ```
+
+Internal packages export TypeScript source (no package build step). `api` and `worker` run their `.ts` directly with Node 26 type stripping (relative imports carry `.ts`); only `web` and `desktop` have a build.
 
 Schema / types / validation stay in lockstep: Drizzle schema in `packages/db`, Zod in `packages/shared`, changed together.
 

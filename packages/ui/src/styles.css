@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Scan this package's components from any app that imports these styles. */
+@source "./";
+
+/* Base tokens. Region themes override these (docs/SPEC.md §3.1 Themes). */
+@theme {
+  --color-background: oklch(0.16 0.01 260);
+  --color-foreground: oklch(0.96 0 0);
+  --color-muted: oklch(0.24 0.01 260);
+  --color-border: oklch(0.3 0.01 260);
+  --color-ring: oklch(0.75 0.12 85);
+  --color-primary: oklch(0.78 0.13 85);
+  --color-primary-foreground: oklch(0.18 0.02 85);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}

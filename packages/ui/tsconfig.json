@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.react.json",
+  "compilerOptions": { "types": [], "paths": { "@/*": ["./src/*"] } },
+  "include": ["src"]
+}

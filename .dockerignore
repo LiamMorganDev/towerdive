@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.output
+**/.turbo
+**/.tanstack
+**/.nitro
+apps/desktop
+.git
+.github
+.env
+.env.*
+!.env.example
