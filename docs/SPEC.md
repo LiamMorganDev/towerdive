@@ -55,7 +55,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Encounters (from BlitzBlock) | Players met more than once: with/against records, last seen. Only from post-game data (no masked champ-select names). |
 | Live game | Spectator-v5 lookup of a player's current game; both teams' public profiles/ranks/champ stats. |
 | Accounts | Discord / Google OAuth. Settings, favourites, followed players. |
-| Themes | 16 Runeterra region themes + optional auto-match to hovered/locked champion (from BlitzBlock). |
+| Themes | Runeterra region themes, picked in settings (from BlitzBlock's Theme Picker). Champion auto-match is a future item (§8). |
 
 ### 3.2 Desktop-only
 
@@ -119,4 +119,5 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - Riot policy check on mini-HUD timers (§5).
 - Apply for Riot **personal** API key now; production key at public launch.
 - Future: **player summary line** in the profile header, replacing "Mostly Jungle". A short generated description of the player built from their insights, champion history, roles, win rate, form and so on (e.g. "Jungle main on a 5-win streak, best on Udyr"). It uses only post-game data and states facts, not judgements. Check it against §5 so it can't be read as a rating or an alternative ranking. It could start as rules/templates and later move to the v2 AI insights.
+- Future: **auto-match theme to current champion** (desktop, behind an off-by-default setting, like BlitzBlock's "Auto-match champion region"). When on, the theme switches to the region of the champion you hover/lock in champ select (LCU), holds through loading screen and game, then fades back to your own theme after the game, in lobby or on a dodge. Settings shows a live `Auto · <Region>` badge.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
