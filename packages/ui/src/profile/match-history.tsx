@@ -111,6 +111,7 @@ function Row({
           loadDetail && 'cursor-pointer',
           m.result === 'WIN' && 'bg-win/6 hover:bg-win/10',
           m.result === 'LOSS' && 'bg-loss/6 hover:bg-loss/10',
+          m.result === 'REMAKE' && 'bg-fg-faint/10 text-fg-sub hover:bg-fg-faint/14',
         )}
       >
         <td className={`${td} w-[84px] max-sm:w-8 max-sm:pr-0`}>
@@ -132,10 +133,13 @@ function Row({
           <span className="block font-semibold whitespace-nowrap">
             {m.kills} / {m.deaths} / {m.assists}
           </span>
-          <span className="flex items-center gap-1.5 text-12 whitespace-nowrap text-fg-faint">
-            {ratio}
-            <Placement n={m.placement} />
-          </span>
+          {/* A remake's 0/0/0 isn't a "Perfect" game, and it has no placement. */}
+          {m.result !== 'REMAKE' && (
+            <span className="flex items-center gap-1.5 text-12 whitespace-nowrap text-fg-faint">
+              {ratio}
+              <Placement n={m.placement} />
+            </span>
+          )}
         </td>
         <td className={`${td} leading-tight max-sm:hidden`}>
           <span className="block">{m.cs}</span>
