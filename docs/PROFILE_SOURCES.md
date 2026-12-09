@@ -42,6 +42,7 @@ No auth, one GraphQL endpoint `POST https://u.gg/api` (send `origin`/`referer: h
 | `info` | `profileInitSimple` | `playerInfo { iconId, summonerLevel, riotUserName, riotTagLine }` (`puuidV4` comes back empty). Error `player_info_not_found` = unknown player |
 | `ranks` | `fetchProfileRanks(seasonId)` | `rankScores[] { queueType ranked_solo_5x5, tier "diamond", rank "I", lp, wins, losses, lastUpdatedAt (unix s) }`; empty slots have `queueType: ""` |
 | `matches` | `fetchPlayerMatchSummaries(seasonIds, page)` (its `queueType` filter is ignored; the adapter keeps `ranked_solo_5x5`, `ranked_flex_sr`, `normal_draft_5x5`, `normal_blind_5x5` (name unverified), `swiftplay`) | 20 per page: `matchId` (= Riot `gameId`; Riot match id is `{PLATFORM}_{matchId}`), `matchCreationTime` (ms, = Riot `gameCreation`), `matchDuration` (s), `version` `"16_20"`, `win`, the player's `championId role kills deaths assists cs jungleCs damage gold visionScore items[7]`, and `teamA/teamB[] { riotUserName, riotTagLine, championId, role, teamId }` (no stats for the other 9) |
+| `history` | `getHistoricRanks` | Final rank per past season: `{ season, queueId, tier "MASTER", rank "I", lp }` (apex tiers still say `"I"`; very old seasons have `lp: null`). The adapter keeps `queueId 420`, `season = current − 1` → `lastSeasonRank`; none = unranked last season |
 | `top`, `jungle`, … | `fetchPlayerStatistics(queueType: [420], role, seasonId)` | `basicChampionPerformances[] { championId, totalMatches, wins, … }` per role. Role 7 = all roles |
 
 Role ids: 1 jungle, 2 support, 3 adc, 4 top, 5 mid (same as builds). Season id 26 = 2026.
@@ -50,7 +51,7 @@ Role ids: 1 jungle, 2 support, 3 adc, 4 top, 5 mid (same as builds). Season id 2
 
 **Renewal:** `updatePlayerProfile(…) { success }` (a query, not a mutation) on the Update button only, before the profile query.
 
-Other fields seen, not used: `getHistoricRanks`, `fetchPlayerLpTimeline`, `getPlayerMatchupStats`, `playerProfileSuggestions` (search autocomplete).
+Other fields seen, not used: `fetchPlayerLpTimeline(patchVersion)` (per-patch LP track; sparse and inconsistent when probed 2026-12-09), `getPlayerMatchupStats`, `playerProfileSuggestions` (search autocomplete).
 
 ## Riot API (gap-fill, `packages/riot`)
 
@@ -77,6 +78,7 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | puuid | op.gg | Riot account-v1 | u.gg returns none; required (no op.gg and no key = refresh fails) |
 | Riot ID casing, level, icon | op.gg → u.gg | Riot summoner-v4 | |
 | Rank (solo/duo) | scraper with the most games played (`wins + losses`) | Riot league-v4 | More games = more recent snapshot |
+| Last season's final rank | u.gg `getHistoricRanks` | none (kept from the last refresh that had it) | op.gg `summary.previous_seasons[]` has the same data but its `season_id`s (31, 29, 27…) don't map to years |
 | Season champion pool | u.gg (per role) | op.gg (role = most-played role for that champion in stored matches) | op.gg has no role split |
 | Match list | union of all sources, deduped on start time (±60 s; op.gg `created_at − duration` = Riot `gameCreation` to the second) | Riot ids no scraper returned and not stored are fetched from match-v5 | Sources update at different times. Summoner's Rift queues only (400 420 430 440 480 490 700; decided 2026-12-09) |
 | Match id | Riot (`KR_…`) from u.gg / Riot | `opgg:{hash}` when only op.gg has it; replaced once a Riot id turns up | op.gg ids are opaque |
@@ -100,13 +102,14 @@ Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always w
 | Win conditions (Insights) | Player's own games only: average deaths, KDA, CS/min, game length and first-drake share in their wins vs their losses. Post-game only; plain averages, no score, rating or comparison with other players. OK |
 | Champions & roles (Insights) | Player's own last 100 stored games, all Summoner's Rift queues: games and win rate per role and per champion within a role. Their own record, not a tier list or ranking of champions or players. OK |
 | Player summary line (header) | Built only from the facts above: main role share, current streak (3+), and the champion with the player's own best win rate over 10+ games (season pool, else stored games). Plain facts about their own games ("Jungle main on a 5-win streak, best on Udyr"); never rank, LP, placement/MVP, a score or a comparison with other players. Not a rating or alternative ranking. OK |
+| Season card (Insights) | Player's own Solo/Duo rank only: current rank + LP, season W/L and win rate, peak rank seen by towerdive this season, rank/LP movement since tracking started (Riot's own ladder: divisions 100 LP apart), last season's final rank. All from public rank data and towerdive's own snapshots of it. No MMR, no LP gain/loss prediction, no promotion odds, no comparison with or ranking against other players. Not an alternative ranking. OK |
 | Patch drift (Insights) | Player's own games grouped by `matches.patch`: games, win rate and KDA per patch. Post-game only; no score, rating or comparison with other players. OK |
 | Scraped data | PoC/private deploy only; never in the production-key application (SPEC §2) |
 | Personal data (UK GDPR) | Store derived rows only; other players' names are kept only as part of the match they played; deletion = delete `profiles` row + that puuid's participant rows |
 
 ## Storage and retention
 
-Derived rows only (`packages/db/src/schema.ts`): `riot_accounts` (header, rank, season pool), `matches`, `match_participants` (10 per match, with towerdive's placement). No raw payloads. Retention: **current + previous season** (decided 2026-12-09) — every save deletes matches whose `season` (patch major) is older than the newest stored season − 1.
+Derived rows only (`packages/db/src/schema.ts`): `riot_accounts` (header, rank, last season's rank, season pool), `matches`, `match_participants` (10 per match, with towerdive's placement), `rank_history` (Solo/Duo snapshots for the season card: one row per refresh whose rank or W/L differs from the last row, decided 2026-12-09). No raw payloads. Retention: **current + previous season** (decided 2026-12-09) — every save deletes matches and rank snapshots whose `season` (patch major) is older than the newest stored season − 1. Deleting a player also deletes their `rank_history` rows (keyed by puuid, no FK).
 
 ## Refresh
 

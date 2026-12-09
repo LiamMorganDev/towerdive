@@ -51,7 +51,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Champion builds | Runes, items (start/core/situational), skill order, summoner spells, per role, per patch. Amalgamated across sources with per-source weighting. |
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
 | Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |
-| Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks, time of day), patch drift, season card, playstyle radar. Computed server-side, except time of day (bucketed in the viewer's browser for their timezone). Live: win levers, win conditions, side split, champions & roles, lane matchups, habits & form, patch drift. |
+| Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks, time of day), patch drift, season card, playstyle radar. Computed server-side, except time of day (bucketed in the viewer's browser for their timezone). Live: win levers, win conditions, side split, champions & roles, lane matchups, habits & form, patch drift, season card. **Season card** (Solo/Duo, own rank only): current rank + LP, season games and win rate, peak rank this season and rank/LP movement since towerdive started tracking (snapshots start the first time we see the player, so a new profile shows "tracking since" until a second snapshot), and last season's final rank. Unranked players see "Unranked" plus any peak already tracked this season. |
 | Encounters (from BlitzBlock) | Players met more than once: with/against records, last seen. Only from post-game data (no masked champ-select names). |
 | Live game | Spectator-v5 lookup of a player's current game; both teams' public profiles/ranks/champ stats. |
 | Accounts | Discord / Google OAuth. Settings, favourites, followed players. |
@@ -95,6 +95,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Champ-select scout (enemy champion picks only) | Expected OK |
 | Encounters in champ select | Not allowed (masked names) — post-game only |
 | Header summary line | OK: own post-game facts only (role share, streak, own best champion); no rank, placement, score or comparison with other players |
+| Season card (Insights) | OK: own Solo/Duo rank, W/L, peak seen by towerdive, movement since tracking started, last season's rank; no MMR, LP prediction or comparison with other players |
 | Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |
 | Rune/item import, auto-accept/requeue/hover | Expected OK; list endpoints in application |
 | Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |

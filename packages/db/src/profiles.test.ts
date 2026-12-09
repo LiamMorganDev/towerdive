@@ -1,9 +1,9 @@
 import type { Role } from '@towerdive/shared'
-import { inArray, like } from 'drizzle-orm'
+import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
 import { createDb } from './index.ts'
 import { getMatchDetail, getProfile, type ProfileWrite, saveProfile, storedMatches } from './profiles.ts'
-import { matches, riotAccounts } from './schema.ts'
+import { matches, rankHistory, riotAccounts } from './schema.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
 const url = process.env.DATABASE_URL
@@ -69,6 +69,7 @@ describe.skipIf(!url)('profiles store', () => {
   afterAll(async () => {
     await db.delete(matches).where(like(matches.id, 'TEST%'))
     await db.delete(riotAccounts).where(inArray(riotAccounts.puuid, ['test-puuid-me']))
+    await db.delete(rankHistory).where(inArray(rankHistory.puuid, ['test-puuid-me']))
     await db.$client.end()
   })
 
@@ -109,5 +110,37 @@ describe.skipIf(!url)('profiles store', () => {
     )
     const ids = (await storedMatches(db, 'OC1', ID)).map((s) => s.id).sort()
     expect(ids).toEqual(['TEST_1', 'TEST_2', 'TEST_3'])
+  })
+
+  test('rank snapshots: written only on change, read back as the season card', async () => {
+    await db.delete(rankHistory).where(eq(rankHistory.puuid, 'test-puuid-me'))
+    const ranked = (at: string, lp: number, wins: number): ProfileWrite => {
+      const w = write([match('TEST_1', '2026-12-09T10:00:00Z')])
+      return {
+        ...w,
+        account: {
+          ...w.account,
+          rank: { queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp, wins, losses: 5 },
+          lastSeasonRank: { tier: 'SILVER', division: 'I', lp: 12 },
+          refreshedAt: new Date(at),
+        },
+      }
+    }
+    await saveProfile(db, ranked('2026-12-09T12:00:00Z', 40, 5))
+    await saveProfile(db, ranked('2026-12-09T12:20:00Z', 40, 5)) // unchanged: no row
+    await saveProfile(db, ranked('2026-12-09T13:00:00Z', 61, 6))
+    const rows = await db.select().from(rankHistory).where(eq(rankHistory.puuid, 'test-puuid-me'))
+    expect(rows.map((r) => [r.season, r.lp])).toEqual([
+      [16, 40],
+      [16, 61],
+    ])
+    const p = await getProfile(db, 'OC1', ID)
+    expect(p?.season).toMatchObject({
+      snapshots: 2,
+      start: { lp: 40, at: '2026-12-09T12:00:00.000Z' },
+      peak: { lp: 61 },
+      lpChange: 21,
+      lastSeason: { tier: 'SILVER', division: 'I', lp: 12 },
+    })
   })
 })

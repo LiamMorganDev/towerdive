@@ -442,6 +442,29 @@
           }
         ]
       }
+    ],
+    "history": [
+      {
+        "lp": 285,
+        "queueId": 420,
+        "rank": "I",
+        "season": 25,
+        "tier": "MASTER"
+      },
+      {
+        "lp": 83,
+        "queueId": 420,
+        "rank": "I",
+        "season": 24,
+        "tier": "MASTER"
+      },
+      {
+        "lp": 40,
+        "queueId": 420,
+        "rank": "I",
+        "season": 22,
+        "tier": "DIAMOND"
+      }
     ]
   }
 }

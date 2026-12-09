@@ -2,10 +2,12 @@
 import type {
   ChampionPoolEntry,
   MergedBuild,
+  PastRank,
   Platform,
   ProfileSourceId,
   Queue,
   Rank,
+  RankSnapshot,
   Role,
   Team,
 } from '@towerdive/shared'
@@ -38,6 +40,8 @@ export const riotAccounts = pgTable(
     profileIconId: integer('profile_icon_id').notNull(),
     /** `rankSchema`, null = unranked. */
     rank: jsonb('rank').$type<Rank | null>(),
+    /** `pastRankSchema`: last season's final Solo/Duo rank, null = unranked or unknown. */
+    lastSeasonRank: jsonb('last_season_rank').$type<PastRank | null>(),
     /** `championPoolEntrySchema[]`, current season ranked. */
     championPool: jsonb('champion_pool').$type<ChampionPoolEntry[]>().notNull(),
     /** Sources that answered on the last refresh. */
@@ -98,4 +102,26 @@ export const matchParticipants = pgTable(
     placement: integer('placement').notNull(),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.slot] }), index('match_participants_puuid').on(t.puuid)],
+)
+
+/**
+ * Solo/Duo rank snapshots for the season card. A row is written only when the rank or record changes, so peak and
+ * movement start the first time towerdive sees the player. No FK: a Riot ID move deletes the account row, not this.
+ * Retention: current + previous season, like matches.
+ */
+export const rankHistory = pgTable(
+  'rank_history',
+  {
+    puuid: text('puuid').notNull(),
+    /** Patch major of the newest stored match at the time (same scale as `matches.season`). */
+    season: integer('season').notNull(),
+    takenAt: timestamp('taken_at', { withTimezone: true }).notNull(),
+    tier: text('tier').$type<RankSnapshot['tier']>().notNull(),
+    /** null for Master and above. */
+    division: text('division').$type<RankSnapshot['division']>(),
+    lp: integer('lp').notNull(),
+    wins: integer('wins').notNull(),
+    losses: integer('losses').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.puuid, t.takenAt] }), index('rank_history_season').on(t.season)],
 )

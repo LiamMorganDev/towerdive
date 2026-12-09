@@ -13,7 +13,7 @@ export const opggCandidate = () =>
   parseOpggProfile(opggSummary as unknown as OpggSummary, opggGames as unknown as OpggGames)
 export const uggCandidate = () => {
   const p = uggProfile as unknown as UggProfile
-  const c = parseUggProfile('KR', p, matchesToFetch(p, 'KR', new Set()), uggMatches as unknown as UggMatches)
+  const c = parseUggProfile('KR', p, matchesToFetch(p, 'KR', new Set()), uggMatches as unknown as UggMatches, 26)
   if (!c) throw new Error('fixture')
   return c
 }

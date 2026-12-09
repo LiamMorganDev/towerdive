@@ -53,6 +53,32 @@ export const rankSchema = z.object({
 })
 export type Rank = z.infer<typeof rankSchema>
 
+/** A rank without the record: a past season's final rank (u.gg gives no W/L for it). */
+export const pastRankSchema = rankSchema.pick({ tier: true, division: true, lp: true })
+export type PastRank = z.infer<typeof pastRankSchema>
+
+/** A stored Solo/Duo rank snapshot (rank_history row). */
+export const rankSnapshotSchema = rankSchema.omit({ queue: true }).extend({ at: z.iso.datetime() })
+export type RankSnapshot = z.infer<typeof rankSnapshotSchema>
+
+/**
+ * Season card (SPEC §3.1 Insights): the player's own Solo/Duo season from towerdive's rank snapshots, which start
+ * the first time we see the player. Current rank, games and win rate come from `profile.rank`. Facts only (SPEC §5).
+ */
+export const seasonCardSchema = z.object({
+  /** Snapshots this season (written only when the rank or record changes). Under 2 = no movement yet. */
+  snapshots: z.number().int().min(0),
+  /** First snapshot this season: when tracking started. */
+  start: rankSnapshotSchema.nullable(),
+  /** Highest snapshot this season (earliest on ties). */
+  peak: rankSnapshotSchema.nullable(),
+  /** Net LP on Riot's ladder from `start` to now (divisions 100 LP apart; Master+ LP continues). null under 2 snapshots or unranked now. */
+  lpChange: z.number().int().nullable(),
+  /** Last season's final Solo/Duo rank (u.gg), null when unranked or unknown. */
+  lastSeason: pastRankSchema.nullable(),
+})
+export type SeasonCard = z.infer<typeof seasonCardSchema>
+
 /** Summoner's Rift queues kept in match history; any other queue (ARAM, Arena, URF…) is skipped at ingest. */
 export const queueById = {
   400: 'NORMAL_DRAFT',
@@ -280,6 +306,7 @@ export const profileSchema = z.object({
   levers: z.array(winLeverSchema),
   insights: insightsSchema,
   summary: summarySchema,
+  season: seasonCardSchema,
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),

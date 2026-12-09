@@ -7,8 +7,10 @@ import { createUgg, matchesToFetch, parseUggProfile, type UggMatches, type UggPr
 const p = profile as unknown as UggProfile
 
 test('decodes profile + match details into a candidate', () => {
-  const c = parseUggProfile('KR', p, matchesToFetch(p, 'KR', new Set()), matches as unknown as UggMatches)
+  const c = parseUggProfile('KR', p, matchesToFetch(p, 'KR', new Set()), matches as unknown as UggMatches, 26)
   expect(c).toMatchObject({ source: 'ugg', puuid: null, level: 946, profileIconId: 6 })
+  // Season 25's final rank; Master has no division even though u.gg says "I".
+  expect(c?.lastSeasonRank).toEqual({ tier: 'MASTER', division: null, lp: 285 })
   expect(c?.rank).toMatchObject({ tier: 'DIAMOND', division: 'I', lp: 75, wins: 448, losses: 371 })
   expect(c?.championPool?.find((x) => x.championKey === 777)).toMatchObject({ role: 'MIDDLE' })
   expect(c?.matches).toHaveLength(3)
@@ -54,4 +56,11 @@ test('fetchProfile: unknown player → null, renew calls updatePlayerProfile fir
     ),
   ).toBeNull()
   expect(uggSeason(new Date('2026-12-09'))).toBe(26)
+})
+
+test('last season: unranked then → null; no history field → no opinion', () => {
+  const none = parseUggProfile('KR', p, [], { data: {} }, 27)
+  expect(none?.lastSeasonRank).toBeNull()
+  const old = { ...p, data: { ...p.data, history: undefined } } as unknown as UggProfile
+  expect(parseUggProfile('KR', old, [], { data: {} }, 26)?.lastSeasonRank).toBeUndefined()
 })

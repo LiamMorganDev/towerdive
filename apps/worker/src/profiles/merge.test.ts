@@ -29,6 +29,7 @@ test('account fields follow the priority rules', () => {
     sources: ['opgg', 'ugg'],
   })
   expect(w.account.rank).toMatchObject({ tier: 'DIAMOND', lp: 75 })
+  expect(w.account.lastSeasonRank).toEqual({ tier: 'MASTER', division: null, lp: 285 })
   // u.gg's role-split pool wins over op.gg's.
   expect(w.account.championPool.find((c) => c.championId === 'C777')?.role).toBe('MIDDLE')
 })

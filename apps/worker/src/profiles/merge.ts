@@ -186,6 +186,8 @@ export function mergeProfile(args: {
       level,
       profileIconId: first((c) => c.profileIconId) ?? 0,
       rank,
+      // undefined (no source asked) leaves the stored value alone on update.
+      lastSeasonRank: cs.find((c) => c.lastSeasonRank !== undefined)?.lastSeasonRank,
       championPool,
       sources: cs.map((c) => c.source),
       refreshedAt: args.now,

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { championKeySchema, patchSchema } from './builds.ts'
 import {
   type Platform,
+  pastRankSchema,
   platformSchema,
   profileSchema,
   type RiotId,
@@ -78,6 +79,8 @@ export const profileCandidateSchema = z.object({
   profileIconId: z.number().int().min(0).nullable(),
   /** Ranked Solo/Duo; null = unranked. */
   rank: rankSchema.nullable().optional(),
+  /** Last season's final Solo/Duo rank; null = unranked then. Only u.gg's season ids map to years. */
+  lastSeasonRank: pastRankSchema.nullable().optional(),
   championPool: z.array(championStatCandidateSchema).optional(),
   /** Newest first. May skip matches listed in `knownMatchIds`. */
   matches: z.array(matchCandidateSchema),
