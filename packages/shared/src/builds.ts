@@ -41,7 +41,14 @@ export type History = z.infer<typeof historySchema>
 const emptyHistory = (): History => ({ all: [], emerald_plus: [] })
 
 /** An item bought as the `slot`-th completed item. */
-const itemSlotSchema = z.object({ slot: z.number().int().min(1).max(5), item: riotIdNum })
+const itemSlotSchema = z.object({
+  slot: z.number().int().min(1).max(5),
+  item: riotIdNum,
+  /** Average game minute the item was completed (lolalytics only). */
+  minute: z.number().nullable().optional(),
+})
+/** Merged form: games-weighted average over the sources that have a minute, else null. */
+const mergedItemSlotSchema = itemSlotSchema.extend({ minute: z.number().nullable().default(null) })
 /** One rune (keystone, minor) or, with `shard`, one stat shard in that row. */
 const runeStatSchema = z.object({ id: riotIdNum, shard: shardSlotSchema.optional() })
 
@@ -122,7 +129,7 @@ export const mergedBuildSchema = z.object({
   // Unlike the blocks above these keep every option (not top 6): they feed per-slot / per-rune tables and
   // the all-champion stats. `.default` lets rows stored before these existed parse.
   // Their `games` are summed source samples, not real games: use for win rate / relative share only.
-  itemSlots: z.array(merged(itemSlotSchema)).default([]),
+  itemSlots: z.array(merged(mergedItemSlotSchema)).default([]),
   items: z.array(merged(riotIdNum)).default([]),
   runeStats: z.array(merged(runeStatSchema)).default([]),
   /** Single source (lolalytics), carried through unmerged. */
@@ -136,5 +143,12 @@ export type PatchStat = { role: Role; patch: string; games: number; wins: number
 
 /** Games/wins summed over every champion + role's newest stored build. */
 export type ItemStat = { item: number; games: number; wins: number }
-export type ItemSlotStat = ItemStat & { slot: number }
+export type ItemSlotStat = ItemStat & { slot: number; minute: number | null }
+
+/** One champion + role's games with an item (or rune) in its newest stored build. */
+export type ChampionStat = { championKey: number; role: Role; games: number; wins: number }
+export type ChampionStatsResponse = { champions: ChampionStat[] }
+/** Query for the drill-down routes (`/stats/items/:item/champions`, `/stats/runes/:id/champions`). */
+export const itemChampionsQuerySchema = z.object({ slot: z.coerce.number().int().min(1).max(5).optional() })
+export const runeChampionsQuerySchema = z.object({ shard: shardSlotSchema.optional() })
 export type RuneStat = { id: number; shard: ShardSlot | null; games: number; wins: number }

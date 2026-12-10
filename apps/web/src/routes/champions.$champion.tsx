@@ -27,7 +27,7 @@ export const Route = createFileRoute('/champions/$champion')({
 })
 
 function ChampionRoute() {
-  const { data, builds, role, matchups } = Route.useLoaderData()
+  const { data, builds, role, matchups, patches, patchStarts } = Route.useLoaderData()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const [you, setYou] = useState<YouMatchup[] | null>(null)
@@ -50,6 +50,8 @@ function ChampionRoute() {
     <ChampionPage
       data={data}
       builds={builds}
+      patches={patches}
+      patchStarts={patchStarts}
       role={role}
       onRole={(r) => navigate({ search: { role: r }, replace: true })}
       onNavigate={(href) => navigate({ href })}

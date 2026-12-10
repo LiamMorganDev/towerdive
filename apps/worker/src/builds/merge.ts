@@ -71,6 +71,8 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
   const mergeBlock = <B extends Block>(block: B) => {
     const key = KEYS[block] as (v: unknown) => string
     const out = new Map<string, { games: number; wins: number; score: number; value: unknown }>()
+    // itemSlots only: buy minute weighted by each source's games (sources without one don't count)
+    const minutes = new Map<string, { sum: number; games: number }>()
     // Only sources that have this block share the weight: one with no options (deeplol, u.gg boots) must not dilute the rest.
     const withBlock = weighted.filter(({ c }) => c[block].length > 0)
     const totalWeight = withBlock.reduce((s, w) => s + w.weight, 0)
@@ -82,7 +84,16 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
         m.wins += o.wins
         m.score += (weight / totalWeight) * Math.min(1, o.games / c.games)
         out.set(k, m)
+        const minute = (o.value as { minute?: number | null }).minute
+        if (block === 'itemSlots' && minute != null) {
+          const a = minutes.get(k) ?? { sum: 0, games: 0 }
+          minutes.set(k, { sum: a.sum + minute * o.games, games: a.games + o.games })
+        }
       }
+    }
+    for (const [k, a] of minutes) {
+      const m = out.get(k)
+      if (m && a.games > 0) m.value = { ...(m.value as object), minute: a.sum / a.games }
     }
     return [...out.values()].sort((a, b) => b.score - a.score).slice(0, KEEP_ALL.includes(block) ? undefined : TOP_N)
   }

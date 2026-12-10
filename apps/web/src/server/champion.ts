@@ -1,6 +1,9 @@
 import { createServerFn } from '@tanstack/react-start'
-import { type MergedBuild, mergedBuildSchema } from '@towerdive/shared'
-import type { ChampionStatic } from '@towerdive/ui'
+import { type MergedBuild, mergedBuildSchema, type PatchStat } from '@towerdive/shared'
+import type { ChampionStatic, PatchStart } from '@towerdive/ui'
+import { type DdItem, patchesBack, patchStart } from './pure.ts'
+
+export type { DdItem }
 
 const DD = 'https://ddragon.leagueoflegends.com'
 
@@ -20,7 +23,7 @@ type DdRuneStyle = {
 type DdStatic = {
   version: string
   champions: DdChampion[]
-  items: Record<string, { name: string }>
+  items: Record<string, DdItem>
   styles: DdRuneStyle[]
   spells: { key: string; name: string; image: { full: string } }[]
 }
@@ -34,7 +37,7 @@ export function ddStatic(): Promise<DdStatic> {
     const base = `${DD}/cdn/${version}/data/en_US`
     const [champions, items, styles, spells] = await Promise.all([
       json<{ data: Record<string, DdChampion> }>(`${base}/champion.json`),
-      json<{ data: Record<string, { name: string }> }>(`${base}/item.json`),
+      json<{ data: Record<string, DdItem> }>(`${base}/item.json`),
       json<DdRuneStyle[]>(`${base}/runesReforged.json`),
       json<{ data: Record<string, DdStatic['spells'][number]> }>(`${base}/summoner.json`),
     ])
@@ -51,7 +54,13 @@ export function ddStatic(): Promise<DdStatic> {
   return data
 }
 
-export type ChampionPageData = { data: ChampionStatic; builds: MergedBuild[] }
+export type ChampionPageData = {
+  data: ChampionStatic
+  builds: MergedBuild[]
+  /** Every role's newest two stored patches, for the patch comparison. */
+  patches: PatchStat[]
+  patchStarts: PatchStart[]
+}
 
 /** Champion page: Data Dragon names/art for the ids its builds use + the merged builds from the api. */
 export const getChampionPage = createServerFn({ method: 'GET' })
@@ -66,12 +75,17 @@ export const getChampionPage = createServerFn({ method: 'GET' })
     if (!c) return null
     const api = process.env.API_URL ?? 'http://localhost:3000'
     const [res, full] = await Promise.all([
-      json<{ builds: unknown[] }>(`${api}/builds/${c.key}`),
+      json<{ builds: unknown[]; patches?: PatchStat[] }>(`${api}/builds/${c.key}`),
       json<{ data: Record<string, { spells: { name: string; image: { full: string } }[] }> }>(
         `${DD}/cdn/${dd.version}/data/en_US/champion/${c.id}.json`,
       ),
     ])
     const builds = res.builds.map((b) => mergedBuildSchema.parse(b))
+    const patches = res.patches ?? []
+    const patchStarts = [...new Set(patches.flatMap((p) => patchesBack(p.patch)))].flatMap((patch) => {
+      const date = patchStart(patch)
+      return date ? [{ patch, date }] : []
+    })
     const spells = full.data[c.id]?.spells ?? []
     const ability = (i: number) => ({ name: spells[i]?.name ?? '', image: spells[i]?.image.full ?? '' })
     const itemIds = new Set(
@@ -80,6 +94,8 @@ export const getChampionPage = createServerFn({ method: 'GET' })
         ...b.coreItems.flatMap((o) => o.value),
         ...b.boots.map((o) => o.value),
         ...b.situationalItems.map((o) => o.value),
+        ...b.itemSlots.map((o) => o.value.item),
+        ...b.items.map((o) => o.value),
       ]),
     )
     const runes: ChampionStatic['runes'] = {}
@@ -91,6 +107,8 @@ export const getChampionPage = createServerFn({ method: 'GET' })
     }
     return {
       builds,
+      patches,
+      patchStarts,
       data: {
         version: dd.version,
         champion: { id: c.id, key: Number(c.key), name: c.name, title: c.title },

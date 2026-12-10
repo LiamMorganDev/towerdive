@@ -1,9 +1,11 @@
 import { seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerdive/db'
 import {
+  type ChampionStatsResponse,
   championKeySchema,
   type Health,
   type ItemSlotStat,
   type ItemStat,
+  itemChampionsQuerySchema,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
@@ -20,6 +22,7 @@ import {
   type Role,
   type RuneStat,
   riotIdSchema,
+  runeChampionsQuerySchema,
   type TierBracket,
   type TierRegion,
   type TierRow,
@@ -45,6 +48,10 @@ export type AppDeps = {
   itemStats: () => Promise<{ items: ItemStat[]; slots: ItemSlotStat[] }>
   /** Rune and shard win rates over all champions. */
   runeStats: () => Promise<RuneStat[]>
+  /** Top 10 champion + roles by games with an item (optionally in a buy slot). */
+  itemChampions: (item: number, slot?: number) => Promise<ChampionStatsResponse['champions']>
+  /** Top 10 champion + roles by games with a rune (optionally in a shard row). */
+  runeChampions: (id: number, shard?: string) => Promise<ChampionStatsResponse['champions']>
   getProfile: (platform: Platform, riotId: RiotId) => Promise<Profile | null>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
   profiles: ProfileRefresher
@@ -163,6 +170,18 @@ export function createApp(deps: AppDeps) {
     })
     .get('/stats/items', async (c) => c.json(await deps.itemStats()))
     .get('/stats/runes', async (c) => c.json({ runes: await deps.runeStats() }))
+    .get('/stats/items/:item/champions', async (c) => {
+      const item = championKeySchema.safeParse(Number(c.req.param('item')))
+      const q = itemChampionsQuerySchema.safeParse(c.req.query())
+      if (!item.success || !q.success) return c.json({ error: 'bad item or slot' }, 400)
+      return c.json({ champions: await deps.itemChampions(item.data, q.data.slot) } satisfies ChampionStatsResponse)
+    })
+    .get('/stats/runes/:id/champions', async (c) => {
+      const id = championKeySchema.safeParse(Number(c.req.param('id')))
+      const q = runeChampionsQuerySchema.safeParse(c.req.query())
+      if (!id.success || !q.success) return c.json({ error: 'bad rune or shard' }, 400)
+      return c.json({ champions: await deps.runeChampions(id.data, q.data.shard) } satisfies ChampionStatsResponse)
+    })
     .get('/profiles/:platform/:riotId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
       if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
