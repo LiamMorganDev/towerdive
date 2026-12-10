@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { roleSchema } from './profile.ts'
+import { type Role, roleSchema } from './profile.ts'
 
 /** Sites a PoC scraper reads (SPEC §2). The Riot crawler joins this list at public launch. */
 export const buildSourceIdSchema = z.enum(['ugg', 'opgg', 'blitz', 'lolalytics', 'deeplol'])
@@ -28,6 +28,22 @@ export const runePageSchema = z.object({
   shards: z.array(riotIdNum).length(3),
 })
 export type RunePage = z.infer<typeof runePageSchema>
+
+/** Stat shard row a rune id sits in (5008 appears in offense and flex, so the id alone is ambiguous). */
+export const shardSlotSchema = z.enum(['offense', 'flex', 'defense'])
+export type ShardSlot = z.infer<typeof shardSlotSchema>
+
+/** Win/pick/ban rate (percent) and games for one day. Only lolalytics fills this. */
+const historyPoint = z.object({ date: z.iso.date(), wr: z.number(), pr: z.number(), br: z.number(), games: count })
+/** Daily trend for all ranks and Emerald+ (lolalytics graph: ~35 days, oldest first, spans patches). */
+export const historySchema = z.object({ all: z.array(historyPoint), emerald_plus: z.array(historyPoint) })
+export type History = z.infer<typeof historySchema>
+const emptyHistory = (): History => ({ all: [], emerald_plus: [] })
+
+/** An item bought as the `slot`-th completed item. */
+const itemSlotSchema = z.object({ slot: z.number().int().min(1).max(5), item: riotIdNum })
+/** One rune (keystone, minor) or, with `shard`, one stat shard in that row. */
+const runeStatSchema = z.object({ id: riotIdNum, shard: shardSlotSchema.optional() })
 
 export const skillSchema = z.enum(['Q', 'W', 'E', 'R'])
 
@@ -60,6 +76,13 @@ export const buildCandidateSchema = z.object({
   /** Single items seen after the core. */
   situationalItems: z.array(sampled(riotIdNum)),
   skillOrder: z.array(sampled(skillOrderSchema)),
+  /** Win rate of each item bought as the 1st…5th completed item (lolalytics, Blitz). */
+  itemSlots: z.array(sampled(itemSlotSchema)).default([]),
+  /** Win rate of each item bought in any slot (lolalytics, Blitz). */
+  items: z.array(sampled(riotIdNum)).default([]),
+  /** Win rate per single rune and shard, independent of the page it was in (lolalytics, Blitz). */
+  runeStats: z.array(sampled(runeStatSchema)).default([]),
+  history: historySchema.default(emptyHistory),
 })
 export type BuildCandidate = z.infer<typeof buildCandidateSchema>
 
@@ -82,8 +105,12 @@ export const mergedBuildSchema = z.object({
   role: roleSchema,
   /** Newest patch among the sources; older-patch sources still contribute at reduced weight. */
   patch: patchSchema,
+  /** Summed source samples (sources overlap), not real games: use for win rate and relative share only. */
   games: count,
   wins: count,
+  /** Only the sources on `patch` itself (`games`/`wins` also include older-patch ones). 0 on rows saved before this existed. */
+  patchGames: count.default(0),
+  patchWins: count.default(0),
   sources: z.array(z.object({ source: buildSourceIdSchema, patch: patchSchema, games: count, weight: z.number() })),
   runes: z.array(merged(runePageSchema)),
   spells: z.array(merged(z.array(riotIdNum).length(2))),
@@ -92,6 +119,22 @@ export const mergedBuildSchema = z.object({
   boots: z.array(merged(riotIdNum)),
   situationalItems: z.array(merged(riotIdNum)),
   skillOrder: z.array(merged(skillOrderSchema)),
+  // Unlike the blocks above these keep every option (not top 6): they feed per-slot / per-rune tables and
+  // the all-champion stats. `.default` lets rows stored before these existed parse.
+  // Their `games` are summed source samples, not real games: use for win rate / relative share only.
+  itemSlots: z.array(merged(itemSlotSchema)).default([]),
+  items: z.array(merged(riotIdNum)).default([]),
+  runeStats: z.array(merged(runeStatSchema)).default([]),
+  /** Single source (lolalytics), carried through unmerged. */
+  history: historySchema.default(emptyHistory),
   updatedAt: z.iso.datetime(),
 })
 export type MergedBuild = z.infer<typeof mergedBuildSchema>
+
+/** One champion + role's games on one patch (`merged_builds` keeps the newest KEEP_PATCHES). */
+export type PatchStat = { role: Role; patch: string; games: number; wins: number }
+
+/** Games/wins summed over every champion + role's newest stored build. */
+export type ItemStat = { item: number; games: number; wins: number }
+export type ItemSlotStat = ItemStat & { slot: number }
+export type RuneStat = { id: number; shard: ShardSlot | null; games: number; wins: number }

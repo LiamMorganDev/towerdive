@@ -1,0 +1,16 @@
+{
+  "all": {
+    "data": [
+      { "item_id": 3065, "item_slot": "ALL", "num_games": 222, "num_wins": 135, "patch": "16.24" },
+      { "item_id": 3143, "item_slot": "ALL", "num_games": 111, "num_wins": 62, "patch": "16.24" },
+      { "item_id": 2517, "item_slot": "ALL", "num_games": 780, "num_wins": 455, "patch": "16.24" }
+    ]
+  },
+  "slot2": {
+    "data": [
+      { "item_id": 6697, "item_slot": "2", "num_games": 81, "num_wins": 43, "patch": "16.24" },
+      { "item_id": 6631, "item_slot": "2", "num_games": 105, "num_wins": 55, "patch": "16.24" },
+      { "item_id": 6699, "item_slot": "2", "num_games": 875, "num_wins": 470, "patch": "16.24" }
+    ]
+  }
+}

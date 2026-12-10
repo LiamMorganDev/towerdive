@@ -2,11 +2,14 @@ import { seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerd
 import {
   championKeySchema,
   type Health,
+  type ItemSlotStat,
+  type ItemStat,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
   type MergedBuild,
   matchupQuerySchema,
+  type PatchStat,
   type Platform,
   type Profile,
   type ProfileResponse,
@@ -15,6 +18,7 @@ import {
   type RefreshState,
   type RiotId,
   type Role,
+  type RuneStat,
   riotIdSchema,
   type TierBracket,
   type TierRegion,
@@ -35,6 +39,12 @@ export type ProfileRefresher = {
 export type AppDeps = {
   /** Newest-patch build per role for one champion. */
   latestMergedBuilds: (championKey: number) => Promise<MergedBuild[]>
+  /** Games/wins per role and stored patch (current + previous) for one champion. */
+  championPatchStats: (championKey: number) => Promise<PatchStat[]>
+  /** Item win rates over all champions: overall and per buy slot. */
+  itemStats: () => Promise<{ items: ItemStat[]; slots: ItemSlotStat[] }>
+  /** Rune and shard win rates over all champions. */
+  runeStats: () => Promise<RuneStat[]>
   getProfile: (platform: Platform, riotId: RiotId) => Promise<Profile | null>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
   profiles: ProfileRefresher
@@ -93,7 +103,11 @@ export function createApp(deps: AppDeps) {
     .get('/builds/:championKey', async (c) => {
       const key = championKeySchema.safeParse(Number(c.req.param('championKey')))
       if (!key.success) return c.json({ error: 'bad champion key' }, 400)
-      return c.json({ builds: await deps.latestMergedBuilds(key.data) })
+      const [builds, patches] = await Promise.all([
+        deps.latestMergedBuilds(key.data),
+        deps.championPatchStats(key.data),
+      ])
+      return c.json({ builds, patches })
     })
     .get('/tiers', async (c) => {
       const q = tierQuerySchema.safeParse(c.req.query())
@@ -147,6 +161,8 @@ export function createApp(deps: AppDeps) {
         asOf: now().toISOString(),
       } satisfies VsResponse)
     })
+    .get('/stats/items', async (c) => c.json(await deps.itemStats()))
+    .get('/stats/runes', async (c) => c.json({ runes: await deps.runeStats() }))
     .get('/profiles/:platform/:riotId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
       if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)

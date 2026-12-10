@@ -98,6 +98,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Encounters (profile tab) | OK: own post-game records with/against other players; no rating |
 | Tier list tiers (champion, own formula) | OK: a champion tier from aggregate win/pick/ban rates, not a player rating |
 | You column / your record vs a champion | OK: the player's own post-game facts next to champion averages; no rating or comparison with other players |
+| Champion, item and rune win rates (per champion, per buy slot, per patch, all champions) | OK: aggregate public post-game stats, same as every stats site; no per-player data, rating or comparison between players |
 | Header summary line | OK: own post-game facts only (role share, streak, own best champion); no rank, placement, score or comparison with other players |
 | Season card (Insights) | OK: own Solo/Duo rank, W/L, peak seen by towerdive, movement since tracking started, last season's rank; no MMR, LP prediction or comparison with other players |
 | Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |

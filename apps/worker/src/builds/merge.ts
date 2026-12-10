@@ -5,7 +5,19 @@ const STALE_PATCH_WEIGHT = 0.5
 /** Options kept per block; the champion page shows up to 6 item options. */
 const TOP_N = 6
 
-type Block = 'runes' | 'spells' | 'starterItems' | 'coreItems' | 'boots' | 'situationalItems' | 'skillOrder'
+type Block =
+  | 'runes'
+  | 'spells'
+  | 'starterItems'
+  | 'coreItems'
+  | 'boots'
+  | 'situationalItems'
+  | 'skillOrder'
+  | 'itemSlots'
+  | 'items'
+  | 'runeStats'
+/** Blocks that keep every option instead of the top N (per-slot, per-rune and all-champion stats read them whole). */
+const KEEP_ALL: Block[] = ['itemSlots', 'items', 'runeStats']
 
 /** True when a candidate carries any option list (deeplol only has champion totals). */
 export const hasOptions = (c: BuildCandidate) =>
@@ -28,6 +40,9 @@ const KEYS: { [B in Block]: (v: BuildCandidate[B][number]['value']) => string } 
   boots: String,
   situationalItems: String,
   skillOrder: (s) => s.maxOrder.join(''),
+  itemSlots: (v) => `${v.slot}/${v.item}`,
+  items: String,
+  runeStats: (v) => `${v.id}/${v.shard ?? ''}`,
 }
 
 const patchNum = (p: string) => p.split('.').map(Number) as [number, number]
@@ -69,7 +84,7 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
         out.set(k, m)
       }
     }
-    return [...out.values()].sort((a, b) => b.score - a.score).slice(0, TOP_N)
+    return [...out.values()].sort((a, b) => b.score - a.score).slice(0, KEEP_ALL.includes(block) ? undefined : TOP_N)
   }
 
   return mergedBuildSchema.parse({
@@ -78,6 +93,9 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     patch,
     games: candidates.reduce((s, c) => s + c.games, 0),
     wins: candidates.reduce((s, c) => s + c.wins, 0),
+    // Per-patch win rate must not mix patches on patch day, when older-patch sources still feed the totals above.
+    patchGames: candidates.filter((c) => c.patch === patch).reduce((s, c) => s + c.games, 0),
+    patchWins: candidates.filter((c) => c.patch === patch).reduce((s, c) => s + c.wins, 0),
     sources: weighted.map(({ c, weight }) => ({ source: c.source, patch: c.patch, games: c.games, weight })),
     runes: mergeBlock('runes'),
     spells: mergeBlock('spells'),
@@ -86,6 +104,11 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     boots: mergeBlock('boots'),
     situationalItems: mergeBlock('situationalItems'),
     skillOrder: mergeBlock('skillOrder'),
+    itemSlots: mergeBlock('itemSlots'),
+    items: mergeBlock('items'),
+    runeStats: mergeBlock('runeStats'),
+    // One source (lolalytics) has it: take the first candidate that does.
+    history: candidates.find((c) => c.history.all.length > 0)?.history,
     updatedAt: now.toISOString(),
   })
 }

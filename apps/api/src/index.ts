@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 import {
+  championPatchStats,
   createDb,
   findPuuid,
   getMatchDetail,
@@ -7,7 +8,9 @@ import {
   getProfile,
   getTiers,
   getVs,
+  itemStats,
   latestMergedBuilds,
+  runeStats,
   youRows,
 } from '@towerdive/db'
 import { Redis } from 'ioredis'
@@ -21,6 +24,9 @@ if (!redisUrl) throw new Error('REDIS_URL is not set')
 const db = createDb(dbUrl)
 const app = createApp({
   latestMergedBuilds: (key) => latestMergedBuilds(db, key),
+  championPatchStats: (key) => championPatchStats(db, key),
+  itemStats: () => itemStats(db),
+  runeStats: () => runeStats(db),
   getProfile: (platform, riotId) => getProfile(db, platform, riotId),
   getMatchDetail: (platform, riotId, matchId) => getMatchDetail(db, platform, riotId, matchId),
   profiles: createProfileQueue(new Redis(redisUrl, { maxRetriesPerRequest: null })),

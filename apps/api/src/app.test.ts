@@ -23,6 +23,8 @@ const build: MergedBuild = {
   patch: '16.24',
   games: 10,
   wins: 5,
+  patchGames: 10,
+  patchWins: 5,
   sources: [{ source: 'opgg', patch: '16.24', games: 10, weight: 3.16 }],
   runes: [],
   spells: [],
@@ -31,6 +33,10 @@ const build: MergedBuild = {
   boots: [],
   situationalItems: [],
   skillOrder: [],
+  itemSlots: [{ games: 6, wins: 4, score: 0.6, value: { slot: 1, item: 6692 } }],
+  items: [{ games: 7, wins: 4, score: 0.7, value: 6692 }],
+  runeStats: [{ games: 9, wins: 5, score: 0.9, value: { id: 5008, shard: 'flex' } }],
+  history: { all: [{ date: '2026-12-01', wr: 50, pr: 5, br: 6, games: 1000 }], emerald_plus: [] },
   updatedAt: '2026-12-09T12:00:00.000Z',
 }
 const NOW = new Date('2026-12-09T12:00:00Z')
@@ -115,6 +121,18 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
           : null,
     },
     latestMergedBuilds: async (key) => (key === 266 ? [build] : []),
+    championPatchStats: async (key) =>
+      key === 266
+        ? [
+            { role: 'TOP', patch: '16.24', games: 10, wins: 5 },
+            { role: 'TOP', patch: '16.23', games: 20, wins: 11 },
+          ]
+        : [],
+    itemStats: async () => ({
+      items: [{ item: 6692, games: 7, wins: 4 }],
+      slots: [{ slot: 1, item: 6692, games: 6, wins: 4 }],
+    }),
+    runeStats: async () => [{ id: 5008, shard: 'flex', games: 9, wins: 5 }],
     getProfile: async (platform, id) =>
       platform === 'EUW1' && id.gameName === 'Some One' && id.tagLine === 'EUW' ? (opts.profile ?? null) : null,
     getMatchDetail: async (_p, id, matchId) =>
@@ -138,9 +156,23 @@ test('GET /health returns ok', async () => {
 test('GET /builds/:championKey returns every role it has', async () => {
   const res = await app.request('/builds/266')
   expect(res.status).toBe(200)
-  const body = (await res.json()) as { builds: unknown[] }
+  const body = (await res.json()) as { builds: unknown[]; patches: unknown[] }
   expect(body.builds.map((b) => mergedBuildSchema.parse(b))).toEqual([build])
-  expect(await (await app.request('/builds/103')).json()).toEqual({ builds: [] })
+  expect(body.patches).toEqual([
+    { role: 'TOP', patch: '16.24', games: 10, wins: 5 },
+    { role: 'TOP', patch: '16.23', games: 20, wins: 11 },
+  ])
+  expect(await (await app.request('/builds/103')).json()).toEqual({ builds: [], patches: [] })
+})
+
+test('GET /stats/items and /stats/runes return the all-champion tables', async () => {
+  expect(await (await app.request('/stats/items')).json()).toEqual({
+    items: [{ item: 6692, games: 7, wins: 4 }],
+    slots: [{ slot: 1, item: 6692, games: 6, wins: 4 }],
+  })
+  expect(await (await app.request('/stats/runes')).json()).toEqual({
+    runes: [{ id: 5008, shard: 'flex', games: 9, wins: 5 }],
+  })
 })
 
 test('GET /builds 400s on a bad champion key', async () => {

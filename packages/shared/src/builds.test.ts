@@ -26,6 +26,10 @@ const candidate: BuildCandidate = {
   boots: [],
   situationalItems: [{ games: 82, wins: 54, value: 6333 }],
   skillOrder: [{ games: 113, wins: 63, value: { levels: ['Q', 'E', 'Q', 'W'], maxOrder: ['Q', 'E', 'W'] } }],
+  itemSlots: [],
+  items: [],
+  runeStats: [],
+  history: { all: [], emerald_plus: [] },
 }
 
 test('a decoded u.gg candidate matches the schema', () => {

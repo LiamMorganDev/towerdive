@@ -1,6 +1,13 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot crawler before public launch.
 // Endpoint and shape: docs/BUILD_SOURCES.md#blitz.
-import { type BuildCandidate, type BuildSource, buildCandidateSchema, type Role } from '@towerdive/shared'
+import {
+  type BuildCandidate,
+  type BuildSource,
+  buildCandidateSchema,
+  type Role,
+  type ShardSlot,
+} from '@towerdive/shared'
+import { sleep } from '../profiles/http.ts'
 import { getJson, mainRoles } from './http.ts'
 
 // Blitz uses Riot's position names, same as Role.
@@ -22,6 +29,9 @@ export type BlitzTag = Sample & {
   skillOrders: (Sample & { skillOrder: number[] })[]
 }
 export type BlitzBuilds = { data: BlitzTag[] }
+/** One row of `champion_item_stats`; `item_slot` is "ALL" or "1".."6". */
+export type BlitzItemRow = { item_id: number; item_slot: string; num_games: number; num_wins: number; patch: string }
+export type BlitzItems = { data: BlitzItemRow[] }
 
 const most = <T extends { games: number }>(xs: T[]): T => {
   const [first, ...rest] = xs
@@ -57,6 +67,27 @@ function runePage(t: BlitzTag) {
       shards: [t.shards.offenseShard, t.shards.flexShard, t.shards.defenseShard].map((s) => Number(most(s).shard_id)),
     },
   }
+}
+
+const SHARD_SLOTS = { offenseShard: 'offense', flexShard: 'flex', defenseShard: 'defense' } as const satisfies Record<
+  keyof BlitzTag['shards'],
+  ShardSlot
+>
+
+/** Single rune and shard stats: keystones, minors, and the shard picked in each of the three rows. */
+function runeRows(t: BlitzTag) {
+  const perks = [
+    ...t.keystone.map((k) => ({ ...k, id: k.keystone_id })),
+    ...t.runes.map((r) => ({ ...r, id: r.runeId })),
+  ].map(({ games, wins, id }) => ({ games, wins, value: { id } as { id: number; shard?: ShardSlot } }))
+  const shards = Object.entries(SHARD_SLOTS).flatMap(([row, shard]) =>
+    t.shards[row as keyof BlitzTag['shards']].map((s) => ({
+      games: s.games,
+      wins: s.wins,
+      value: { id: Number(s.shard_id), shard },
+    })),
+  )
+  return [...perks, ...shards]
 }
 
 /** Basic skills ordered by the level they reach 5 points (max order), most-levelled first if never maxed. */
@@ -114,6 +145,7 @@ export function parseBlitzBuilds(championKey: number, role: Role, res: BlitzBuil
       flat((t) => t.situationalItems.map((o) => ({ ...o, value: o.itemId }))),
       String,
     ),
+    runeStats: tally(flat(runeRows), (v) => `${v.id}/${v.shard ?? ''}`),
     skillOrder: tally(
       flat((t) =>
         t.skillOrders.map((o) => ({
@@ -126,10 +158,46 @@ export function parseBlitzBuilds(championKey: number, role: Role, res: BlitzBuil
   })
 }
 
+const SLOTS = [1, 2, 3, 4, 5] as const
+
+/** Item win rates from the overall response (`items`) and the five per-slot responses; rows from another patch are dropped. */
+export function parseBlitzItems(patch: string, overall: BlitzItems, slots: BlitzItems[]) {
+  const rows = (res: BlitzItems) => res.data.filter((r) => r.patch === patch)
+  const sample = <T>(r: BlitzItemRow, value: T) => ({ games: r.num_games, wins: r.num_wins, value })
+  return {
+    items: rows(overall).map((r) => sample(r, r.item_id)),
+    itemSlots: slots.flatMap((res, i) => rows(res).map((r) => sample(r, { slot: SLOTS[i], item: r.item_id }))),
+  }
+}
+
+export const blitzItemsUrl = (championKey: number, position: Role, slot?: number) =>
+  `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/champion_item_stats?champion_id=${championKey}&individual_position=${position}&queue_id=RANKED_SOLO_5X5&tier=EMERALD%2B${slot ? `&item_slot=${slot}` : ''}`
+
 export const blitzUrl = (championKey: number, position: Role) =>
   `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/champion_builds_tags?champion_id=${championKey}&queue_id=RANKED_SOLO_5X5&individual_position=${position}`
 
-export function createBlitz(fetchJson: (url: string) => Promise<unknown> = getJson): BuildSource {
+/** Pause between item requests, so a champion's burst of 6 per role stays polite (the queue limiter counts jobs, not requests). */
+const ITEM_PAUSE_MS = 250
+
+export function createBlitz(
+  fetchJson: (url: string) => Promise<unknown> = getJson,
+  pauseMs = ITEM_PAUSE_MS,
+): BuildSource {
+  /** Adds item win rates; a failed item request leaves the build as is (the rest of the role is still good). */
+  const withItems = async (c: BuildCandidate): Promise<BuildCandidate> => {
+    try {
+      const overall = (await fetchJson(blitzItemsUrl(c.championKey, c.role))) as BlitzItems
+      const slots: BlitzItems[] = []
+      for (const slot of SLOTS) {
+        await sleep(pauseMs)
+        slots.push((await fetchJson(blitzItemsUrl(c.championKey, c.role, slot))) as BlitzItems)
+      }
+      return buildCandidateSchema.parse({ ...c, ...parseBlitzItems(c.patch, overall, slots) })
+    } catch (e) {
+      console.warn(`blitz ${c.championKey} ${c.role} items skipped: ${String(e)}`)
+      return c
+    }
+  }
   return {
     id: 'blitz',
     async fetchChampion(championKey) {
@@ -149,7 +217,10 @@ export function createBlitz(fetchJson: (url: string) => Promise<unknown> = getJs
         .map((c) => c.patch)
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
         .at(-1)
-      return mainRoles(out.filter((c) => c.patch === newest))
+      // 6 extra requests per kept role (overall + 5 slots), one at a time across roles too; only main roles, not all five positions.
+      const kept: BuildCandidate[] = []
+      for (const c of mainRoles(out.filter((c) => c.patch === newest))) kept.push(await withItems(c))
+      return kept
     },
   }
 }
