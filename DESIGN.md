@@ -222,7 +222,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 
 - **Frame:** content max width 1440px, centred. Side gutters 16px on phone, 40px from md (768px). Vertical section padding 16px phone, 24px md+.
 - **Breakpoints:** Tailwind defaults: sm 640, md 768, lg 1024, xl 1280. lg is the structural switch.
-- **Site structure (SPEC §3.0):** a global sticky top navbar (56px, ground fill, bottom seam) sits on every page: wordmark left, the Champions / Tier list / Live game sections (marked "Soon" until they exist), the Riot ID search, and the account menu on the right (own profile, favourites, settings). Below lg the sections fold into a menu button beside the account menu; the search fills the remaining width.
+- **Site structure (SPEC §3.0):** a global sticky top navbar (56px, ground fill, bottom seam) sits on every page except Home (`/`, a navbar-free branded landing page with one universal search; look still to be prototyped): wordmark left, the Champions / Tier list / Live game sections (marked "Soon" until they exist), the Riot ID search, and the account menu on the right (own profile, favourites, settings). Below lg the sections fold into a menu button beside the account menu; the search fills the remaining width.
 - **Profile:** header (icon with level, Riot ID, region · summary line, Update and Favourite). The summary line sits inline after the region in the 13px fg-sub meta row: key facts (role, streak, champion) in fg 600, the streak in win blue / loss pink with a ▲/▼ shape, an 18px champion icon before the champion name, the whole line in fg-faint under 10 games, each clause kept whole so the line breaks only between clauses, and "No games stored yet" (fg-faint) without games, then tabs Overview / Insights, plus a Champions tab below lg only.
   - **lg+:** a two-column grid, sidebar `minmax(300px, 340px)` and main `minmax(0, 1fr)`, gap 20px. The sidebar (Ranked Solo/Duo card, then the season champion list) is sticky at 72px from the top, under the navbar. Match history fills the main column and is the hero.
   - **Below lg:** one column: rank card, then match history. Champions move to their own tab. Win levers live in the Insights tab at every width.
@@ -314,7 +314,7 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 - **Do** draw every border and rule with the seam utilities (one device pixel).
 - **Do** keep figures tabular and set big figures in Barlow Condensed 700.
 - **Do** order roles Top, Jungle, Mid, Bottom, Support everywhere.
-- **Do** keep the global sticky top navbar on every page: wordmark, Champions / Tier list / Live game, Riot ID search, account menu (own profile, favourites, settings).
+- **Do** keep the global sticky top navbar on every page except the Home landing page: wordmark, Champions / Tier list / Live game, Riot ID search, account menu (own profile, favourites, settings).
 - **Do** keep match history the hero of a profile, with rank and champions in a sticky lg+ sidebar; on phone show rank then history, and give champions their own tab.
 - **Do** show the MVP/placement chip on every match row and let rows expand in place to detail and insights.
 - **Do** state sample size as plain text ("12 games") and add the "Low sample" tag under 10 games.
