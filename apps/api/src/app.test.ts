@@ -1,12 +1,18 @@
+import type { YouRow } from '@towerdive/db'
 import {
   healthSchema,
+  type MatchupRow,
   type MergedBuild,
+  matchupsResponseSchema,
   mergedBuildSchema,
   mockMatchDetail,
   mockProfile,
   type Profile,
   profileResponseSchema,
   type RefreshState,
+  type TierRow,
+  tiersResponseSchema,
+  vsResponseSchema,
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { createApp } from './app.ts'
@@ -30,9 +36,84 @@ const build: MergedBuild = {
 const NOW = new Date('2026-12-09T12:00:00Z')
 const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000).toISOString()
 
+const tierRow: TierRow = {
+  championKey: 266,
+  championId: 'Aatrox',
+  role: 'TOP',
+  bracket: 'EMERALD_PLUS',
+  region: 'GLOBAL',
+  patch: '16.24',
+  games: 2000,
+  wins: 1020,
+  pickRate: 0.08,
+  banRate: 0.07,
+  tier: 'S',
+  score: 2,
+  rank: 1,
+  rankDelta: 2,
+  counters: [],
+  sources: [{ source: 'opgg', games: 2000 }],
+  updatedAt: '2026-12-09T12:00:00.000Z',
+}
+const matchupRow: MatchupRow = {
+  championKey: 266,
+  championId: 'Aatrox',
+  opponentKey: 122,
+  opponentId: 'Darius',
+  role: 'TOP',
+  bracket: 'EMERALD_PLUS',
+  region: 'GLOBAL',
+  patch: '16.24',
+  games: 600,
+  wins: 290,
+  goldAt15: -120,
+  xpAt15: -40,
+  csAt15: -2,
+  updatedAt: '2026-12-09T12:00:00.000Z',
+}
+const myGame = (o: Partial<YouRow>): YouRow => ({
+  matchId: 'EUW1_1',
+  championId: 'Aatrox',
+  role: 'TOP',
+  win: true,
+  kills: 5,
+  deaths: 2,
+  assists: 3,
+  startedAt: new Date('2026-12-08T12:00:00Z'),
+  opponentId: 'Darius',
+  ...o,
+})
+
 function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const enqueued: string[] = []
+  const calls: unknown[] = []
   const app = createApp({
+    tiers: {
+      get: async (q) => {
+        calls.push(q)
+        const has = q.region === 'GLOBAL'
+        return {
+          rows: has && (q.role === 'ALL' || q.role === 'TOP') ? [tierRow] : [],
+          patch: '16.24',
+          patches: ['16.24', '16.23'],
+          games: 300,
+          sources: [{ source: 'opgg', games: 300 }],
+          fetchedAt: has ? '2026-12-09T12:00:00.000Z' : null,
+          nextRunAt: '2026-12-10T12:00:00.000Z',
+        }
+      },
+      matchups: async (key, role) => ({ patch: '16.24', rows: key === 266 && role === 'TOP' ? [matchupRow] : [] }),
+      vs: async (a, b, role) => ({
+        patch: '16.24',
+        roles: ['TOP'],
+        role: role ?? 'TOP',
+        matchup: a === 266 && b === 122 && (role ?? 'TOP') === 'TOP' ? matchupRow : null,
+      }),
+      youRows: async (platform, id) =>
+        platform === 'EUW1' && id.gameName === 'Myself'
+          ? [myGame({}), myGame({ matchId: 'EUW1_2', win: false }), myGame({ matchId: 'EUW1_3', opponentId: 'Garen' })]
+          : null,
+    },
     latestMergedBuilds: async (key) => (key === 266 ? [build] : []),
     getProfile: async (platform, id) =>
       platform === 'EUW1' && id.gameName === 'Some One' && id.tagLine === 'EUW' ? (opts.profile ?? null) : null,
@@ -44,7 +125,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     },
     now: () => NOW,
   })
-  return { app, enqueued }
+  return { app, enqueued, calls }
 }
 const { app } = setup()
 
@@ -118,4 +199,54 @@ test('GET match detail', async () => {
   expect(ok.status).toBe(200)
   expect(((await ok.json()) as { participants: unknown[] }).participants).toHaveLength(10)
   expect((await app.request('/profiles/euw/Some%20One-EUW/matches/EUW1_1')).status).toBe(404)
+})
+
+test('GET /tiers: defaults to Emerald+ Global All, newest patch', async () => {
+  const { app, calls } = setup()
+  const body = tiersResponseSchema.parse(await (await app.request('/tiers')).json())
+  expect(calls[0]).toEqual({ role: 'ALL', bracket: 'EMERALD_PLUS', region: 'GLOBAL' })
+  expect(body.rows).toEqual([tierRow])
+  expect(body.meta).toMatchObject({ patch: '16.24', notFetched: false, games: 300 })
+  expect(body.you).toBeNull()
+})
+
+test('GET /tiers: an unfetched bracket says so, with the next run', async () => {
+  const body = tiersResponseSchema.parse(await (await app.request('/tiers?region=KR&bracket=MASTER_PLUS')).json())
+  expect(body.meta).toMatchObject({ notFetched: true, region: 'KR', nextRunAt: '2026-12-10T12:00:00.000Z' })
+})
+
+test('GET /tiers: me adds own ranked record per champion × role; unknown me → null', async () => {
+  const body = tiersResponseSchema.parse(await (await app.request('/tiers?role=TOP&me=euw/Myself-EUW')).json())
+  expect(body.you).toEqual([{ championId: 'Aatrox', role: 'TOP', games: 3, wins: 2 }])
+  const unknown = tiersResponseSchema.parse(await (await app.request('/tiers?me=euw/Nobody-EUW')).json())
+  expect(unknown.you).toBeNull()
+})
+
+test('GET /tiers 400s on bad filters', async () => {
+  for (const q of ['role=CARRY', 'bracket=IRON', 'region=MARS', 'patch=latest', 'me=mars/Me-EUW', 'me=nonsense']) {
+    expect((await app.request(`/tiers?${q}`)).status, q).toBe(400)
+  }
+})
+
+test('GET /matchups/:key: rows for the role + own record per opponent', async () => {
+  const body = matchupsResponseSchema.parse(
+    await (await app.request('/matchups/266?role=TOP&me=euw/Myself-EUW')).json(),
+  )
+  expect(body.rows).toEqual([matchupRow])
+  expect(body.you).toEqual([
+    { opponentId: 'Darius', games: 2, wins: 1 },
+    { opponentId: 'Garen', games: 1, wins: 1 },
+  ])
+  expect((await app.request('/matchups/266')).status).toBe(400) // role is required
+  expect((await app.request('/matchups/aatrox?role=TOP')).status).toBe(400)
+})
+
+test('GET /matchups/:a/:b: the pair, its roles and own games vs them', async () => {
+  const body = vsResponseSchema.parse(await (await app.request('/matchups/266/122?me=euw/Myself-EUW')).json())
+  expect(body).toMatchObject({ role: 'TOP', roles: ['TOP'], matchup: matchupRow })
+  expect(body.you).toMatchObject({ games: 2, wins: 1 })
+  expect(body.you?.matches.map((m) => m.result)).toEqual(['WIN', 'LOSS'])
+  const none = vsResponseSchema.parse(await (await app.request('/matchups/266/1')).json())
+  expect(none).toMatchObject({ matchup: null, you: null })
+  expect((await app.request('/matchups/266/122?role=MID')).status).toBe(400)
 })

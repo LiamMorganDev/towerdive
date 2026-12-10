@@ -4,14 +4,16 @@ import { DropdownMenu } from 'radix-ui'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
+import { AppLink, type Navigate } from '../tiers/parts.tsx'
 import { RiotIdSearch } from './search.tsx'
 
-/** Site sections (docs/SPEC.md "Site structure"). Only profiles exist yet; the rest say so. */
+/** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
 const SECTIONS = [
-  { id: 'champions', label: 'Champions' },
-  { id: 'tiers', label: 'Tier list' },
-  { id: 'live', label: 'Live game' },
+  { id: 'champions', label: 'Champions', href: null },
+  { id: 'tiers', label: 'Tier list', href: '/tier-list' },
+  { id: 'live', label: 'Live game', href: null },
 ] as const
+export type Section = (typeof SECTIONS)[number]['id']
 
 const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuItem =
@@ -30,28 +32,49 @@ function Wordmark() {
 export function TopNav({
   account,
   onOpenProfile,
+  current,
+  onNavigate,
 }: {
   account?: Account | null | undefined
   onOpenProfile?: ((id: RiotId) => void) | undefined
+  /** The section this page belongs to. */
+  current?: Section | undefined
+  /** Routes section links in-app; without it they are plain links. */
+  onNavigate?: Navigate | undefined
 }) {
   return (
     <header className="sticky top-0 z-20 bg-ground seam-b">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
         <Wordmark />
         <nav aria-label="Sections" className="flex gap-1 max-lg:hidden">
-          {SECTIONS.map((s) => (
-            <span
-              key={s.id}
-              className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-13 text-fg-faint"
-            >
-              {s.label}
-              <span className="rounded-[3px] bg-seam px-1 text-10 leading-[15px] text-fg-sub">Soon</span>
-            </span>
-          ))}
+          {SECTIONS.map((s) =>
+            s.href ? (
+              <AppLink
+                key={s.id}
+                href={s.href}
+                onNavigate={onNavigate}
+                aria-current={current === s.id ? 'page' : undefined}
+                className={cn(
+                  'flex items-center px-3 py-2 label-caps text-13 transition-colors duration-150 hover:text-fg',
+                  current === s.id ? 'text-fg' : 'text-fg-faint',
+                )}
+              >
+                {s.label}
+              </AppLink>
+            ) : (
+              <span
+                key={s.id}
+                className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-13 text-fg-faint"
+              >
+                {s.label}
+                <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
+              </span>
+            ),
+          )}
         </nav>
         <RiotIdSearch onSearch={onOpenProfile} className="min-w-0 flex-1 lg:ml-auto lg:max-w-sm" />
         <AccountMenu account={account} onOpenProfile={onOpenProfile} />
-        <SectionsMenu />
+        <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
     </header>
   )
@@ -123,7 +146,7 @@ function AccountMenu({
           <DropdownMenu.Item disabled className={menuItem}>
             <Settings aria-hidden="true" />
             Settings
-            <span className="ml-auto label-caps text-10">Soon</span>
+            <span className="ml-auto label-caps text-11">Soon</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -132,7 +155,7 @@ function AccountMenu({
 }
 
 /** Below lg the section links fold into a menu. */
-function SectionsMenu() {
+function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; onNavigate?: Navigate | undefined }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
@@ -143,12 +166,20 @@ function SectionsMenu() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
-          {SECTIONS.map((s) => (
-            <DropdownMenu.Item key={s.id} disabled className={menuItem}>
-              {s.label}
-              <span className="ml-auto label-caps text-10">Soon</span>
-            </DropdownMenu.Item>
-          ))}
+          {SECTIONS.map((s) =>
+            s.href ? (
+              <DropdownMenu.Item key={s.id} asChild className={cn(menuItem, current === s.id && 'text-accent')}>
+                <AppLink href={s.href} onNavigate={onNavigate} aria-current={current === s.id ? 'page' : undefined}>
+                  {s.label}
+                </AppLink>
+              </DropdownMenu.Item>
+            ) : (
+              <DropdownMenu.Item key={s.id} disabled className={menuItem}>
+                {s.label}
+                <span className="ml-auto label-caps text-11">Soon</span>
+              </DropdownMenu.Item>
+            ),
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

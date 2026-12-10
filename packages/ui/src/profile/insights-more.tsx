@@ -11,7 +11,7 @@ import { cn } from '../lib/utils.ts'
 import { Columns } from './insight-parts.tsx'
 import { ProvingGames } from './win-levers.tsx'
 
-const COLLAPSE =
+export const COLLAPSE =
   'overflow-hidden data-[state=closed]:animate-[fc-collapse_180ms_ease-out] data-[state=open]:animate-[fc-expand_200ms_cubic-bezier(0.16,1,0.3,1)]'
 
 /** Newest-first matches behind a set of ids (ids not in the loaded window are dropped). */

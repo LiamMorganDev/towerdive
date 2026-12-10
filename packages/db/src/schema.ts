@@ -10,8 +10,24 @@ import type {
   RankSnapshot,
   Role,
   Team,
+  TierBracket,
+  TierLetter,
+  TierRegion,
+  TierRow,
 } from '@towerdive/shared'
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 /** One merged build per champion / role / patch (`mergedBuildSchema`); `data` is the full validated object. */
 export const mergedBuilds = pgTable(
@@ -126,4 +142,62 @@ export const rankHistory = pgTable(
     losses: integer('losses').notNull(),
   },
   (t) => [primaryKey({ columns: [t.puuid, t.takenAt] }), index('rank_history_season').on(t.season)],
+)
+
+/** One merged tier-list row per champion × role × bracket × region × patch (`tierRowSchema`). Current + previous patch kept. */
+export const tierStats = pgTable(
+  'tier_stats',
+  {
+    championKey: integer('champion_key').notNull(),
+    /** Data Dragon id ("Aatrox"), so own match rows (stored by id) join without a lookup. */
+    championId: text('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    bracket: text('bracket').$type<TierBracket>().notNull(),
+    region: text('region').$type<TierRegion>().notNull(),
+    patch: text('patch').notNull(),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+    pickRate: real('pick_rate'),
+    banRate: real('ban_rate'),
+    tier: text('tier').$type<TierLetter>().notNull(),
+    score: doublePrecision('score').notNull(),
+    rank: integer('rank').notNull(),
+    rankDelta: integer('rank_delta'),
+    counters: jsonb('counters').$type<TierRow['counters']>().notNull(),
+    sources: jsonb('sources').$type<TierRow['sources']>().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'tier_stats_pk', columns: [t.championKey, t.role, t.bracket, t.region, t.patch] }),
+    index('tier_stats_scope').on(t.bracket, t.region, t.patch, t.role),
+  ],
+)
+
+/** One merged lane matchup per champion × opponent × role × bracket × region × patch (`matchupRowSchema`). */
+export const matchupStats = pgTable(
+  'matchup_stats',
+  {
+    championKey: integer('champion_key').notNull(),
+    championId: text('champion_id').notNull(),
+    opponentKey: integer('opponent_key').notNull(),
+    opponentId: text('opponent_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    bracket: text('bracket').$type<TierBracket>().notNull(),
+    region: text('region').$type<TierRegion>().notNull(),
+    patch: text('patch').notNull(),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+    /** Mean lane lead at 15 min from the champion's side; null when no source had it (op.gg). */
+    goldAt15: real('gold_at_15'),
+    xpAt15: real('xp_at_15'),
+    csAt15: real('cs_at_15'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'matchup_stats_pk',
+      columns: [t.championKey, t.opponentKey, t.role, t.bracket, t.region, t.patch],
+    }),
+    index('matchup_stats_scope').on(t.championKey, t.bracket, t.region, t.patch),
+  ],
 )

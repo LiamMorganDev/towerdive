@@ -41,6 +41,11 @@ function ProfileRoute() {
   return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
 }
 
+function useNavHref() {
+  const navigate = useNavigate()
+  return (href: string) => navigate({ href })
+}
+
 function useSearchNav(platform: string) {
   const navigate = useNavigate()
   return (id: RiotId) =>
@@ -52,7 +57,7 @@ function useSearchNav(platform: string) {
 
 function DemoProfile({ slug, state }: { slug: string; state: DemoState }) {
   const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav('euw') })
-  return <ProfilePage {...props} />
+  return <ProfilePage {...props} onNavigate={useNavHref()} />
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
@@ -125,6 +130,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       onUpdate={retry}
       onRetry={retry}
       onSearch={onSearch}
+      onNavigate={useNavHref()}
       loadDetail={(m) => getMatchDetail({ data: { ...player, matchId: m.id } })}
     />
   )

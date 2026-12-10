@@ -1,7 +1,9 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { type Role, roleSchema } from '@towerdive/shared'
-import { ChampionPage } from '@towerdive/ui'
+import { type Role, roleSchema, type YouMatchup } from '@towerdive/shared'
+import { ChampionPage, MatchupsPanel, meParam, useMe } from '@towerdive/ui'
+import { useEffect, useState } from 'react'
 import { getChampionPage } from '../server/champion.ts'
+import { getMatchups } from '../server/tiers.ts'
 
 export const Route = createFileRoute('/champions/$champion')({
   // ?role=TOP picks the role; without it the page shows the role with the most games.
@@ -9,10 +11,14 @@ export const Route = createFileRoute('/champions/$champion')({
     const r = roleSchema.safeParse(String(search.role ?? '').toUpperCase())
     return { role: r.success ? r.data : undefined }
   },
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ role: search.role }),
+  loader: async ({ params, deps }) => {
     const page = await getChampionPage({ data: { champion: params.champion } })
     if (!page) throw notFound()
-    return page
+    const role = deps.role ?? [...page.builds].sort((a, b) => b.games - a.games)[0]?.role ?? 'TOP'
+    // Matchups are extra: the build page still renders when the stats api is down.
+    const matchups = await getMatchups({ data: { championKey: page.data.champion.key, role } }).catch(() => null)
+    return { ...page, role, matchups }
   },
   head: ({ loaderData }) => ({
     meta: [{ title: loaderData ? `${loaderData.data.champion.name} builds · towerdive` : 'towerdive' }],
@@ -21,21 +27,49 @@ export const Route = createFileRoute('/champions/$champion')({
 })
 
 function ChampionRoute() {
-  const { data, builds } = Route.useLoaderData()
-  const { role } = Route.useSearch()
+  const { data, builds, role, matchups } = Route.useLoaderData()
   const navigate = useNavigate({ from: Route.fullPath })
-  const top = [...builds].sort((a, b) => b.games - a.games)[0]?.role ?? 'TOP'
+  const me = useMe()
+  const [you, setYou] = useState<YouMatchup[] | null>(null)
+  const key = data.champion.key
+  // "You" pills are per browser: fetched after hydration so server HTML never depends on them.
+  useEffect(() => {
+    setYou(null)
+    const m = meParam(me)
+    if (!m) return
+    let stop = false
+    getMatchups({ data: { championKey: key, role, me: m } }).then(
+      (r) => !stop && setYou(r.res.you),
+      () => {},
+    )
+    return () => {
+      stop = true
+    }
+  }, [me, key, role])
   return (
     <ChampionPage
       data={data}
       builds={builds}
-      role={role ?? top}
+      role={role}
       onRole={(r) => navigate({ search: { role: r }, replace: true })}
+      onNavigate={(href) => navigate({ href })}
       onSearch={(id) =>
         navigate({
           to: '/profile/$platform/$riotId',
           params: { platform: 'euw', riotId: `${id.gameName}-${id.tagLine}` },
         })
+      }
+      matchups={
+        matchups && (
+          <MatchupsPanel
+            champion={{ id: data.champion.id, name: data.champion.name }}
+            role={role}
+            rows={matchups.res.rows}
+            you={you}
+            names={matchups.names}
+            onNavigate={(href) => navigate({ href })}
+          />
+        )
       }
     />
   )

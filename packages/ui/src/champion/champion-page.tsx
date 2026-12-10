@@ -8,6 +8,7 @@ import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
+import type { Navigate } from '../tiers/parts.tsx'
 
 type Skill = 'Q' | 'W' | 'E' | 'R'
 
@@ -30,6 +31,9 @@ export type ChampionPageProps = {
   role: Role
   onRole: (role: Role) => void
   onSearch?: ((id: { gameName: string; tagLine: string }) => void) | undefined
+  /** The Matchups panel for `role`, shown full width under the build. */
+  matchups?: ReactNode
+  onNavigate?: Navigate | undefined
 }
 
 const DISCLAIMER =
@@ -426,7 +430,7 @@ function Empty() {
   return <p className="p-4 text-13 text-fg-faint">No data for this yet.</p>
 }
 
-export function ChampionPage({ data, builds, role, onRole, onSearch }: ChampionPageProps) {
+export function ChampionPage({ data, builds, role, onRole, onSearch, matchups, onNavigate }: ChampionPageProps) {
   const art = useArt(data)
   const b = builds.find((x) => x.role === role)
   const runesAside = b?.runes[0]
@@ -434,7 +438,7 @@ export function ChampionPage({ data, builds, role, onRole, onSearch }: ChampionP
     : undefined
   return (
     <div className="min-h-dvh">
-      <TopNav onOpenProfile={onSearch} />
+      <TopNav onOpenProfile={onSearch} onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-4">
         <Header d={data} build={b} />
         <RoleCards builds={builds} role={role} onRole={onRole} />
@@ -483,6 +487,7 @@ export function ChampionPage({ data, builds, role, onRole, onSearch }: ChampionP
             </div>
           </>
         )}
+        {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
         <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
           <p className="max-w-[90ch]">{DISCLAIMER}</p>
         </footer>

@@ -10,12 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TierListRouteImport } from './routes/tier-list'
 import { Route as ChampionsChampionRouteImport } from './routes/champions.$champion'
 import { Route as ProfilePlatformRiotIdRouteImport } from './routes/profile.$platform.$riotId'
+import { Route as ChampionsChampionVsOpponentRouteImport } from './routes/champions.$champion_.vs.$opponent'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TierListRoute = TierListRouteImport.update({
+  id: '/tier-list',
+  path: '/tier-list',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChampionsChampionRoute = ChampionsChampionRouteImport.update({
@@ -28,35 +35,65 @@ const ProfilePlatformRiotIdRoute = ProfilePlatformRiotIdRouteImport.update({
   path: '/profile/$platform/$riotId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChampionsChampionVsOpponentRoute =
+  ChampionsChampionVsOpponentRouteImport.update({
+    id: '/champions/$champion_/vs/$opponent',
+    path: '/champions/$champion/vs/$opponent',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/tier-list': typeof TierListRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
+  '/champions/$champion/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/tier-list': typeof TierListRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
+  '/champions/$champion/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/tier-list': typeof TierListRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
+  '/champions/$champion_/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/champions/$champion' | '/profile/$platform/$riotId'
+  fullPaths:
+    | '/'
+    | '/tier-list'
+    | '/champions/$champion'
+    | '/profile/$platform/$riotId'
+    | '/champions/$champion/vs/$opponent'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/champions/$champion' | '/profile/$platform/$riotId'
-  id: '__root__' | '/' | '/champions/$champion' | '/profile/$platform/$riotId'
+  to:
+    | '/'
+    | '/tier-list'
+    | '/champions/$champion'
+    | '/profile/$platform/$riotId'
+    | '/champions/$champion/vs/$opponent'
+  id:
+    | '__root__'
+    | '/'
+    | '/tier-list'
+    | '/champions/$champion'
+    | '/profile/$platform/$riotId'
+    | '/champions/$champion_/vs/$opponent'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TierListRoute: typeof TierListRoute
   ChampionsChampionRoute: typeof ChampionsChampionRoute
   ProfilePlatformRiotIdRoute: typeof ProfilePlatformRiotIdRoute
+  ChampionsChampionVsOpponentRoute: typeof ChampionsChampionVsOpponentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +103,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tier-list': {
+      id: '/tier-list'
+      path: '/tier-list'
+      fullPath: '/tier-list'
+      preLoaderRoute: typeof TierListRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/champions/$champion': {
@@ -82,13 +126,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfilePlatformRiotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/champions/$champion_/vs/$opponent': {
+      id: '/champions/$champion_/vs/$opponent'
+      path: '/champions/$champion/vs/$opponent'
+      fullPath: '/champions/$champion/vs/$opponent'
+      preLoaderRoute: typeof ChampionsChampionVsOpponentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TierListRoute: TierListRoute,
   ChampionsChampionRoute: ChampionsChampionRoute,
   ProfilePlatformRiotIdRoute: ProfilePlatformRiotIdRoute,
+  ChampionsChampionVsOpponentRoute: ChampionsChampionVsOpponentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

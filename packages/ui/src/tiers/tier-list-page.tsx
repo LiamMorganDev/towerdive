@@ -1,0 +1,508 @@
+import type {
+  RiotId,
+  TierBracket,
+  TierRegion,
+  TierRoleFilter,
+  TierRow,
+  TiersResponse,
+  YouChampion,
+} from '@towerdive/shared'
+import { ChevronDown, CloudOff } from 'lucide-react'
+import { Fragment, type ReactNode, useState } from 'react'
+import { Button } from '../components/button.tsx'
+import { LowSampleTag } from '../components/low-sample.tsx'
+import { ChampionIcon } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
+import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
+import { isLowSample } from '../lib/sample.ts'
+import { cn } from '../lib/utils.ts'
+import { TopNav } from '../profile/nav.tsx'
+import type { Me } from './me.ts'
+import {
+  AppLink,
+  BRACKET_LABEL,
+  champHref,
+  compact,
+  Delta,
+  FilterSelect,
+  type Navigate,
+  REGION_LABEL,
+  Segmented,
+  TIER_LOW_SAMPLE,
+  TierChip,
+  WinRate,
+  winPct,
+} from './parts.tsx'
+
+export type TierListSort = 'tier' | 'win' | 'games' | 'pick' | 'ban' | 'you'
+export type TierListFilters = {
+  role: TierRoleFilter
+  bracket: TierBracket
+  region: TierRegion
+  /** Undefined = newest stored. */
+  patch?: string | undefined
+  sort: TierListSort
+}
+export type TierListState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; res: TiersResponse; names: Record<string, string> }
+
+export type TierListPageProps = {
+  state: TierListState
+  filters: TierListFilters
+  onFilters: (f: Partial<TierListFilters>) => void
+  /** Rows reloading for new filters: show skeleton rows. */
+  pending?: boolean | undefined
+  me: Me | null
+  /** The player's own record per champion × role (client-side, needs `me`). */
+  you: YouChampion[] | null
+  onRetry?: (() => void) | undefined
+  onSearch?: ((id: RiotId) => void) | undefined
+  onNavigate?: Navigate | undefined
+}
+
+const DISCLAIMER =
+  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+const SOURCE: Record<string, string> = { ugg: 'u.gg', opgg: 'op.gg' }
+const TIER_ORDER = ['S+', 'S', 'A', 'B', 'C', 'D']
+const SORTS: { value: TierListSort; label: string }[] = [
+  { value: 'tier', label: 'Tier' },
+  { value: 'win', label: 'Win rate' },
+  { value: 'pick', label: 'Pick rate' },
+  { value: 'ban', label: 'Ban rate' },
+  { value: 'games', label: 'Games' },
+]
+const ROLES: { value: TierRoleFilter; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  ...ROLE_ORDER.map((r) => ({ value: r, label: roleLabel[r] })),
+]
+
+const wr = (r: { wins: number; games: number }) => (r.games ? r.wins / r.games : 0)
+const low = (r: TierRow) => r.games < TIER_LOW_SAMPLE
+const pctOf = (x: number | null) => (x === null ? '–' : `${(100 * x).toFixed(1)}%`)
+
+function sortRows(rows: TierRow[], sort: TierListSort, you: (r: TierRow) => YouChampion | undefined): TierRow[] {
+  const by: Record<TierListSort, (a: TierRow, b: TierRow) => number> = {
+    tier: (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || wr(b) - wr(a),
+    win: (a, b) => wr(b) - wr(a),
+    games: (a, b) => b.games - a.games,
+    pick: (a, b) => (b.pickRate ?? -1) - (a.pickRate ?? -1),
+    ban: (a, b) => (b.banRate ?? -1) - (a.banRate ?? -1),
+    you: (a, b) => (you(b)?.games ?? -1) - (you(a)?.games ?? -1) || wr(b) - wr(a),
+  }
+  return [...rows].sort(by[sort])
+}
+
+export function TierListPage(props: TierListPageProps) {
+  const { state, filters, onFilters, me, onSearch, onNavigate } = props
+  const res = state.status === 'ready' ? state.res : null
+  const patches = res?.meta.patches.length ? res.meta.patches : res?.meta.patch ? [res.meta.patch] : []
+  const patch = res?.meta.patch ?? filters.patch
+  return (
+    <div className="min-h-dvh">
+      <TopNav current="tiers" onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col px-4 pt-4 md:px-10 md:pt-6">
+        <header className="mb-3">
+          <h1 className="font-label text-30 leading-[1.05] font-bold">Tier list</h1>
+          <p className="text-12 text-fg-faint">
+            {res?.meta.patch ? (
+              <>
+                Ranked Solo/Duo · patch {res.meta.patch} · {compact(res.meta.games)} games
+                {res.meta.sources.length > 0 &&
+                  ` · merged from ${res.meta.sources.map((s) => SOURCE[s.source] ?? s.source).join(' + ')}`}
+              </>
+            ) : (
+              'Ranked Solo/Duo · win, pick and ban rate per champion and role'
+            )}
+          </p>
+        </header>
+        {!me && (
+          <p className="mb-2.5 rounded-fc bg-raised px-3 py-2 text-13 text-fg-sub seam">
+            Set your profile to see your own win rate on every champion.{' '}
+            <button
+              type="button"
+              className="cursor-pointer text-accent underline-offset-2 hover:underline"
+              onClick={() => document.querySelector<HTMLInputElement>('header input[type="search"]')?.focus()}
+            >
+              Find your profile
+            </button>{' '}
+            and press "This is me".
+          </p>
+        )}
+        <div
+          data-sticky-filters
+          className="sticky top-14 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+        >
+          <Segmented label="Role" value={filters.role} options={ROLES} onChange={(role) => onFilters({ role })} />
+          <div className="flex flex-wrap gap-2">
+            <FilterSelect
+              label="Rank"
+              value={filters.bracket}
+              options={(Object.keys(BRACKET_LABEL) as TierBracket[]).map((b) => ({
+                value: b,
+                label: BRACKET_LABEL[b],
+              }))}
+              onChange={(bracket) => onFilters({ bracket })}
+            />
+            <FilterSelect
+              label="Region"
+              value={filters.region}
+              options={(Object.keys(REGION_LABEL) as TierRegion[]).map((r) => ({ value: r, label: REGION_LABEL[r] }))}
+              onChange={(region) => onFilters({ region })}
+            />
+            {patch && (
+              <FilterSelect
+                label="Patch"
+                value={patch}
+                options={patches.map((p) => ({ value: p, label: p }))}
+                onChange={(p) => onFilters({ patch: p })}
+              />
+            )}
+          </div>
+        </div>
+        <div className="mt-2.5 md:hidden">
+          <FilterSelect
+            label="Sort"
+            value={filters.sort}
+            options={me ? [...SORTS, { value: 'you', label: 'You' }] : SORTS}
+            onChange={(sort) => onFilters({ sort })}
+          />
+        </div>
+        <div className="mt-2.5 mb-6">
+          <Body {...props} />
+        </div>
+      </main>
+      <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+        <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
+      </footer>
+    </div>
+  )
+}
+
+function Body({ state, filters, onFilters, pending, me, you, onRetry, onNavigate }: TierListPageProps) {
+  if (state.status === 'loading' || pending) return <Skeletons />
+  if (state.status === 'error')
+    return (
+      <Message
+        title="Couldn't load the tier list"
+        body={state.message}
+        action={onRetry && { label: 'Try again', onClick: onRetry }}
+        icon
+      />
+    )
+  const { res, names } = state
+  if (res.meta.notFetched) {
+    const what = `${REGION_LABEL[filters.region]} ${BRACKET_LABEL[filters.bracket]}`
+    const at = res.meta.nextRunAt
+      ? `about ${new Date(res.meta.nextRunAt).toISOString().slice(11, 16)} UTC`
+      : 'in the next few minutes'
+    const global = filters.region === 'GLOBAL' && filters.bracket === 'EMERALD_PLUS'
+    return (
+      <Message
+        title={`${what} is still loading in`}
+        body={
+          global
+            ? `The first pull runs ${at}. Check back then.`
+            : `First pull runs tonight (${at}). Global has plenty of games in the meantime.`
+        }
+        action={
+          global
+            ? undefined
+            : { label: 'Show Global', onClick: () => onFilters({ region: 'GLOBAL', bracket: 'EMERALD_PLUS' }) }
+        }
+      />
+    )
+  }
+  const youOf = (r: TierRow) => you?.find((y) => y.championId === r.championId && y.role === r.role)
+  const rows = sortRows(
+    filters.role === 'ALL' ? res.rows : res.rows.filter((r) => r.role === filters.role),
+    filters.sort,
+    youOf,
+  )
+  const name = (id: string) => names[id] ?? id
+  const ctx = { all: filters.role === 'ALL', showYou: !!me, youOf, name, onNavigate }
+  return (
+    <>
+      <DesktopTable rows={rows} sort={filters.sort} onSort={(sort) => onFilters({ sort })} {...ctx} />
+      <PhoneList rows={rows} {...ctx} />
+    </>
+  )
+}
+
+type Ctx = {
+  all: boolean
+  showYou: boolean
+  youOf: (r: TierRow) => YouChampion | undefined
+  name: (id: string) => string
+  onNavigate?: Navigate | undefined
+}
+
+function ChampName({ r, ctx, size = 28 }: { r: TierRow; ctx: Ctx; size?: number }) {
+  const n = ctx.name(r.championId)
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <ChampionIcon championId={r.championId} name={n} size={size} />
+      <span className="min-w-0">
+        <AppLink
+          href={champHref(r.championId, r.role)}
+          onNavigate={ctx.onNavigate}
+          title={n}
+          className="block truncate font-semibold hover:underline"
+        >
+          {n}
+        </AppLink>
+        {ctx.all && <span className="block text-12 text-fg-faint">{roleLabel[r.role]}</span>}
+      </span>
+    </span>
+  )
+}
+
+function YouCell({ r, y }: { r: TierRow; y: YouChampion | undefined }) {
+  if (!y?.games) return <span className="text-fg-faint">–</span>
+  const diff = Math.round(100 * (wr(y) - wr(r)))
+  return (
+    <span className="inline-block text-right leading-tight text-fg">
+      <span className="inline-flex items-center gap-1.5">
+        {winPct(y.wins, y.games, 0)} · {y.games}g{isLowSample(y.games) && <LowSampleTag short />}
+      </span>
+      <span className={cn('block text-11', diff > 0 ? 'text-win' : diff < 0 ? 'text-loss' : 'text-fg-faint')}>
+        {diff === 0 ? 'Same as avg' : `${diff > 0 ? '▲ +' : '▼ −'}${Math.abs(diff)} vs avg`}
+      </span>
+    </span>
+  )
+}
+
+function Counters({ r, ctx }: { r: TierRow; ctx: Ctx }) {
+  if (!r.counters.length) return <span className="text-fg-faint">None with enough games</span>
+  return (
+    <span className="inline-flex gap-2">
+      {r.counters.map((c) => (
+        <span key={c.championKey} className="grid justify-items-center" title={`vs ${ctx.name(c.championId)}`}>
+          <ChampionIcon championId={c.championId} name={ctx.name(c.championId)} size={20} />
+          <span className={cn('text-11', wr(c) < 0.5 ? 'text-loss' : 'text-win')}>
+            <span className="sr-only">{ctx.name(c.championId)}: </span>
+            {winPct(c.wins, c.games, 0)}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const HEAD = 'px-2 py-2 label-caps text-11 font-semibold text-fg-faint whitespace-nowrap seam-b'
+
+function DesktopTable({
+  rows,
+  sort,
+  onSort,
+  ...ctx
+}: Ctx & { rows: TierRow[]; sort: TierListSort; onSort: (s: TierListSort) => void }) {
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (k: string) =>
+    setOpen((s) => {
+      const n = new Set(s)
+      n.has(k) ? n.delete(k) : n.add(k)
+      return n
+    })
+  const th = (label: string, key: TierListSort | null, className = 'text-right') => (
+    <th scope="col" aria-sort={key && key === sort ? 'descending' : undefined} className={cn(HEAD, className)}>
+      {key ? (
+        <button
+          type="button"
+          onClick={() => onSort(key)}
+          className={cn('cursor-pointer label-caps hover:text-fg', key === sort && 'text-fg')}
+        >
+          {label}
+          {key === sort && <span aria-hidden="true"> ▼</span>}
+        </button>
+      ) : (
+        label
+      )}
+    </th>
+  )
+  const cols = ctx.showYou ? 7 : 6
+  return (
+    <div className="overflow-hidden rounded-fc bg-raised seam max-md:hidden">
+      <table className="w-full border-collapse text-14">
+        <thead>
+          <tr>
+            {th('#', null, 'w-16 pl-4 text-left')}
+            {th('Champion', null, 'text-left')}
+            {th('Tier', 'tier', 'w-16 text-center')}
+            {th('Win', 'win', 'w-32')}
+            {th('Games', 'games', 'w-28')}
+            {ctx.showYou && th('You', 'you', 'w-32')}
+            <th className={cn(HEAD, 'w-10')}>
+              <span className="sr-only">Details</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const k = `${r.championKey}-${r.role}`
+            const isOpen = open.has(k)
+            return (
+              <Fragment key={k}>
+                <tr
+                  onClick={(e) => !(e.target as HTMLElement).closest('a,button') && toggle(k)}
+                  className={cn(
+                    'cursor-pointer transition-colors duration-150 hover:bg-raised-2 [&>td]:seam-b',
+                    low(r) && 'text-fg-faint',
+                  )}
+                >
+                  <td className="py-1.5 pr-2 pl-4 whitespace-nowrap">
+                    {i + 1} <Delta value={r.rankDelta} className="text-12" />
+                  </td>
+                  <td className="max-w-0 px-2 py-1.5">
+                    <ChampName r={r} ctx={ctx} />
+                  </td>
+                  <td className="px-2 py-1.5 text-center">
+                    <TierChip tier={r.tier} />
+                  </td>
+                  <td className="px-2 py-1.5 text-right">
+                    <WinRate wins={r.wins} games={r.games} />
+                  </td>
+                  <td className="px-2 py-1.5 text-right whitespace-nowrap">
+                    {compact(r.games)}
+                    {low(r) && <LowSampleTag short className="ml-1.5" />}
+                  </td>
+                  {ctx.showYou && (
+                    <td className="bg-accent/[0.04] px-2 py-1.5 text-right">
+                      <YouCell r={r} y={ctx.youOf(r)} />
+                    </td>
+                  )}
+                  <td className="py-1.5 pr-3 text-right">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? 'Hide' : 'Show'} pick, ban and counters for ${ctx.name(r.championId)}`}
+                      onClick={() => toggle(k)}
+                      className="grid size-7 cursor-pointer place-items-center rounded-[4px] text-fg-faint hover:bg-seam hover:text-fg"
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn('size-4 transition-transform duration-200', isOpen && 'rotate-180')}
+                      />
+                    </button>
+                  </td>
+                </tr>
+                {isOpen && (
+                  <tr className="[&>td]:seam-b">
+                    <td colSpan={cols} className="bg-raised-2 px-4 py-2.5">
+                      <dl className="flex flex-wrap items-center gap-x-6 gap-y-2 text-12 text-fg-sub">
+                        <Fact label="Pick">
+                          <b className="font-semibold text-fg">{pctOf(r.pickRate)}</b>
+                        </Fact>
+                        <Fact label="Ban">
+                          <b className="font-semibold text-fg">{pctOf(r.banRate)}</b>
+                        </Fact>
+                        <Fact label="Δ patch">
+                          <Delta value={r.rankDelta} />
+                        </Fact>
+                        <Fact label="Counters">
+                          <Counters r={r} ctx={ctx} />
+                        </Fact>
+                      </dl>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+function PhoneList({ rows, ...ctx }: Ctx & { rows: TierRow[] }) {
+  return (
+    <ol className="overflow-hidden rounded-fc bg-raised seam md:hidden">
+      {rows.map((r, i) => {
+        const y = ctx.youOf(r)
+        return (
+          <li key={`${r.championKey}-${r.role}`} className={cn('px-3 py-2 not-last:seam-b', low(r) && 'text-fg-faint')}>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="w-5 shrink-0 text-12 text-fg-faint">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <ChampName r={r} ctx={{ ...ctx, all: false }} />
+              </span>
+              <TierChip tier={r.tier} />
+            </div>
+            <div className="mt-1 ml-[64px] flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-12 text-fg-sub">
+              {ctx.all && <span>{roleLabel[r.role]}</span>}
+              <span>
+                Win <b className="font-semibold text-fg">{winPct(r.wins, r.games)}</b>
+              </span>
+              <span>Pick {pctOf(r.pickRate)}</span>
+              <span>Ban {pctOf(r.banRate)}</span>
+              <span className="inline-flex items-center gap-1">
+                {compact(r.games)}g{low(r) && <LowSampleTag short />}
+              </span>
+              <Delta value={r.rankDelta} />
+              {ctx.showYou && y?.games ? (
+                <span>
+                  You <b className="font-semibold text-fg">{winPct(y.wins, y.games, 0)}</b>
+                </span>
+              ) : null}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Skeletons() {
+  return (
+    <div role="status" aria-busy="true" className="overflow-hidden rounded-fc bg-raised seam">
+      <span className="sr-only">Loading tier list</span>
+      {Array.from({ length: 8 }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
+        <div key={i} className="flex items-center gap-3 px-4 py-2.5 not-last:seam-b">
+          <Skeleton className="h-3 w-6" />
+          <Skeleton className="size-7" />
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="ml-auto h-3 w-10" />
+          <Skeleton className="h-3 w-16 max-md:hidden" />
+          <Skeleton className="h-3 w-12 max-md:hidden" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Message({
+  title,
+  body,
+  action,
+  icon,
+}: {
+  title: string
+  body: string
+  action?: { label: string; onClick: () => void } | undefined
+  icon?: boolean
+}) {
+  return (
+    <div role={icon ? 'alert' : 'status'} className="rounded-fc bg-raised px-4 py-10 text-center seam">
+      {icon && <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />}
+      <h2 className="mb-1.5 font-label text-20 font-bold">{title}</h2>
+      <p className="mx-auto mb-3 max-w-[46ch] text-fg-sub">{body}</p>
+      {action && (
+        <Button variant="outline" size="sm" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+    </div>
+  )
+}

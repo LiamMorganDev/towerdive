@@ -4,7 +4,7 @@ import type { ChampionStatic } from '@towerdive/ui'
 
 const DD = 'https://ddragon.leagueoflegends.com'
 
-async function json<T>(url: string): Promise<T> {
+export async function json<T>(url: string): Promise<T> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return res.json() as Promise<T>
@@ -27,7 +27,7 @@ type DdStatic = {
 
 // shortcut: per-process cache refreshed hourly; fine for one web container, move to Redis if we scale out.
 let cache: { at: number; data: Promise<DdStatic> } | undefined
-function ddStatic(): Promise<DdStatic> {
+export function ddStatic(): Promise<DdStatic> {
   if (cache && Date.now() - cache.at < 3_600_000) return cache.data
   const data = (async () => {
     const [version] = await json<string[]>(`${DD}/api/versions.json`)

@@ -4,6 +4,8 @@ import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { cn } from '../lib/utils.ts'
+import { isMe, setMe, useMe } from '../tiers/me.ts'
+import type { Navigate } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
 import { Encounters } from './encounters.tsx'
 import { InsightSections } from './insights.tsx'
@@ -31,6 +33,7 @@ export type ProfilePageProps = {
   account?: Account | null | undefined
   isFavourite?: boolean | undefined
   onToggleFavourite?: (() => void) | undefined
+  onNavigate?: Navigate | undefined
 }
 
 const DISCLAIMER =
@@ -46,10 +49,12 @@ export function ProfilePage({
   account,
   isFavourite,
   onToggleFavourite,
+  onNavigate,
 }: ProfilePageProps) {
+  const me = useMe()
   return (
     <div className="min-h-dvh">
-      <TopNav account={account} onOpenProfile={onSearch} />
+      <TopNav account={account} onOpenProfile={onSearch} onNavigate={onNavigate} />
       <main className="mx-auto min-w-0 max-w-[1440px]">
         {state.status === 'loading' && <ProfileHeaderSkeleton />}
         {state.status === 'error' && <ProfileHeaderBlank name={state.riotId?.gameName} tag={state.riotId?.tagLine} />}
@@ -59,6 +64,7 @@ export function ProfilePage({
             onUpdate={onUpdate}
             updating={updating}
             favourite={account && onToggleFavourite ? { on: !!isFavourite, onToggle: onToggleFavourite } : undefined}
+            me={state.profile.synthetic ? undefined : meToggle(me, state.profile)}
           />
         )}
 
@@ -191,4 +197,16 @@ function ErrorPanel({ message, onRetry }: { message: string; onRetry?: (() => vo
       )}
     </div>
   )
+}
+
+/** Pressed when this profile is the browser's "me"; pressing again clears it. */
+function meToggle(me: ReturnType<typeof useMe>, p: Profile) {
+  const on = isMe(me, p.platform, p.riotId)
+  return {
+    on,
+    onToggle: () =>
+      setMe(
+        on ? null : { platform: p.platform, gameName: p.riotId.gameName, tagLine: p.riotId.tagLine, puuid: p.puuid },
+      ),
+  }
 }

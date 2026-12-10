@@ -16,11 +16,14 @@ export function ProfileHeader({
   onUpdate,
   updating,
   favourite,
+  me,
 }: {
   profile: Profile
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
   favourite?: { on: boolean; onToggle: () => void } | undefined
+  /** "This is me": this browser shows this player's own record on the tier list and matchups. */
+  me?: { on: boolean; onToggle: () => void } | undefined
 }) {
   return (
     <section aria-label="Player" className={cn(shell, 'bg-cover')} style={shellStyle}>
@@ -49,6 +52,11 @@ export function ProfileHeader({
             {updating ? 'Updating' : 'Update'}
           </Button>
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
+          {me && (
+            <Button variant="outline" size="sm" aria-pressed={me.on} onClick={me.onToggle}>
+              {me.on ? "It's you" : 'This is me'}
+            </Button>
+          )}
           <span className="text-12 text-fg-faint" aria-live="polite">
             {updating ? 'Fetching your latest games…' : `Updated ${ago(profile.refreshedAt, profile.asOf)}`}
           </span>
