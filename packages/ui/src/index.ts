@@ -9,3 +9,14 @@ export { isLowSample, LOW_SAMPLE } from './lib/sample.ts'
 export { cn } from './lib/utils.ts'
 export { type DemoState, demoStates, useDemoProfile } from './profile/demo.ts'
 export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile/profile-page.tsx'
+export { MatchupsPanel, type MatchupsPanelProps } from './tiers/matchups-panel.tsx'
+export { isMe, type Me, meParam, setMe, useMe } from './tiers/me.ts'
+export { AppLink, type Navigate, Segmented, TierChip, WinRate } from './tiers/parts.tsx'
+export {
+  type TierListFilters,
+  TierListPage,
+  type TierListPageProps,
+  type TierListSort,
+  type TierListState,
+} from './tiers/tier-list-page.tsx'
+export { VsPage, type VsPageProps } from './tiers/vs-page.tsx'

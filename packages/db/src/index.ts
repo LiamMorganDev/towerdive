@@ -17,5 +17,32 @@ export {
   storedMatches,
   toProfile,
 } from './profiles.ts'
-export { matches, matchParticipants, mergedBuilds, rankHistory, riotAccounts } from './schema.ts'
+export {
+  matches,
+  matchParticipants,
+  matchupStats,
+  mergedBuilds,
+  rankHistory,
+  riotAccounts,
+  tierStats,
+} from './schema.ts'
 export { ladderPoints, seasonCard } from './season.ts'
+export {
+  comparePatch,
+  findPuuid,
+  getMatchups,
+  getTiers,
+  getVs,
+  KEEP_TIER_PATCHES,
+  replaceTierPatch,
+  seasonOf,
+  TIERS_EVERY_MS,
+  tierPatches,
+  tierRanks,
+  trimTierPatches,
+  type YouRow,
+  youChampions,
+  youMatchups,
+  youRows,
+  youVs,
+} from './tiers.ts'

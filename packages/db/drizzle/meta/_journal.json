@@ -36,6 +36,13 @@
       "when": 1796893798682,
       "tag": "0004_participant_profile_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796896828046,
+      "tag": "0005_tier_stats",
+      "breakpoints": true
     }
   ]
 }

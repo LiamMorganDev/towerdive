@@ -1,0 +1,385 @@
+{
+  "data": [
+    {
+      "id": 122,
+      "is_rotation": false,
+      "is_rip": false,
+      "average_stats": {
+        "play": 328434,
+        "win_rate": 0.509286,
+        "pick_rate": 0.0846937,
+        "ban_rate": 0.151646,
+        "kda": 1.847176,
+        "tier": 1,
+        "rank": 11,
+        "tier_data": {
+          "tier": 1,
+          "rank": 11,
+          "rank_prev": 11,
+          "rank_prev_patch": 10
+        }
+      },
+      "positions": [
+        {
+          "name": "TOP",
+          "stats": {
+            "play": 278815,
+            "win_rate": 0.509026,
+            "pick_rate": 0.0723094,
+            "role_rate": 0.848922,
+            "ban_rate": 0.151593,
+            "kda": 1.755064,
+            "tier_data": {
+              "tier": 1,
+              "rank": 2,
+              "rank_prev": 2,
+              "rank_prev_patch": 2
+            }
+          },
+          "roles": [
+            {
+              "name": "FIGHTER",
+              "stats": {
+                "win_rate": 0.515212,
+                "role_rate": 0.544456,
+                "play": 144692,
+                "win": 74547
+              }
+            },
+            {
+              "name": "TANK",
+              "stats": {
+                "win_rate": 0.511766,
+                "role_rate": 0.407104,
+                "play": 108190,
+                "win": 55368
+              }
+            },
+            {
+              "name": "SLAYER",
+              "stats": {
+                "win_rate": 0.400789,
+                "role_rate": 0.0343437,
+                "play": 9127,
+                "win": 3658
+              }
+            },
+            {
+              "name": "MARKSMAN",
+              "stats": {
+                "win_rate": 0.505682,
+                "role_rate": 0.0112585,
+                "play": 2992,
+                "win": 1513
+              }
+            }
+          ],
+          "counters": [
+            {
+              "champion_id": 34,
+              "play": 726,
+              "win": 325
+            },
+            {
+              "champion_id": 238,
+              "play": 758,
+              "win": 348
+            },
+            {
+              "champion_id": 74,
+              "play": 1399,
+              "win": 657
+            }
+          ]
+        },
+        {
+          "name": "JUNGLE",
+          "stats": {
+            "play": 43788,
+            "win_rate": 0.515666,
+            "pick_rate": 0.0112933,
+            "role_rate": 0.133324,
+            "ban_rate": 0.150372,
+            "kda": 2.498888,
+            "tier_data": {
+              "tier": 3,
+              "rank": 35,
+              "rank_prev": 35,
+              "rank_prev_patch": 32
+            }
+          },
+          "roles": [
+            {
+              "name": "TANK",
+              "stats": {
+                "win_rate": 0.518232,
+                "role_rate": 0.620965,
+                "play": 25834,
+                "win": 13388
+              }
+            },
+            {
+              "name": "FIGHTER",
+              "stats": {
+                "win_rate": 0.528797,
+                "role_rate": 0.294234,
+                "play": 12241,
+                "win": 6473
+              }
+            },
+            {
+              "name": "SLAYER",
+              "stats": {
+                "win_rate": 0.439532,
+                "role_rate": 0.0657885,
+                "play": 2737,
+                "win": 1203
+              }
+            },
+            {
+              "name": "MARKSMAN",
+              "stats": {
+                "win_rate": 0.505865,
+                "role_rate": 0.016393,
+                "play": 682,
+                "win": 345
+              }
+            }
+          ],
+          "counters": [
+            {
+              "champion_id": 14,
+              "play": 370,
+              "win": 159
+            },
+            {
+              "champion_id": 35,
+              "play": 729,
+              "win": 331
+            },
+            {
+              "champion_id": 36,
+              "play": 206,
+              "win": 94
+            }
+          ]
+        }
+      ],
+      "roles": []
+    },
+    {
+      "id": 27,
+      "is_rotation": true,
+      "is_rip": false,
+      "average_stats": {
+        "play": 100806,
+        "win_rate": 0.51361,
+        "pick_rate": 0.025995,
+        "ban_rate": 0.0072647,
+        "kda": 1.956138,
+        "tier": 3,
+        "rank": 98,
+        "tier_data": {
+          "tier": 3,
+          "rank": 98,
+          "rank_prev": 98,
+          "rank_prev_patch": 83
+        }
+      },
+      "positions": [
+        {
+          "name": "TOP",
+          "stats": {
+            "play": 85057,
+            "win_rate": 0.516559,
+            "pick_rate": 0.0220592,
+            "role_rate": 0.843769,
+            "ban_rate": 0.00723293,
+            "kda": 1.865017,
+            "tier_data": {
+              "tier": 2,
+              "rank": 16,
+              "rank_prev": 16,
+              "rank_prev_patch": 15
+            }
+          },
+          "roles": [
+            {
+              "name": "MAGE",
+              "stats": {
+                "win_rate": 0.513467,
+                "role_rate": 0.729098,
+                "play": 58960,
+                "win": 30274
+              }
+            },
+            {
+              "name": "TANK",
+              "stats": {
+                "win_rate": 0.529801,
+                "role_rate": 0.267229,
+                "play": 21610,
+                "win": 11449
+              }
+            }
+          ],
+          "counters": [
+            {
+              "champion_id": 34,
+              "play": 254,
+              "win": 110
+            },
+            {
+              "champion_id": 10,
+              "play": 2084,
+              "win": 961
+            },
+            {
+              "champion_id": 6,
+              "play": 1094,
+              "win": 508
+            }
+          ]
+        }
+      ],
+      "roles": []
+    },
+    {
+      "id": 266,
+      "is_rotation": false,
+      "is_rip": false,
+      "average_stats": {
+        "play": 289610,
+        "win_rate": 0.499731,
+        "pick_rate": 0.0746821,
+        "ban_rate": 0.0687333,
+        "kda": 1.96062,
+        "tier": 2,
+        "rank": 55,
+        "tier_data": {
+          "tier": 2,
+          "rank": 55,
+          "rank_prev": 55,
+          "rank_prev_patch": 60
+        }
+      },
+      "positions": [
+        {
+          "name": "TOP",
+          "stats": {
+            "play": 245512,
+            "win_rate": 0.499866,
+            "pick_rate": 0.0636725,
+            "role_rate": 0.847733,
+            "ban_rate": 0.0686793,
+            "kda": 1.872091,
+            "tier_data": {
+              "tier": 2,
+              "rank": 9,
+              "rank_prev": 9,
+              "rank_prev_patch": 12
+            }
+          },
+          "roles": [
+            {
+              "name": "FIGHTER",
+              "stats": {
+                "win_rate": 0.497447,
+                "role_rate": 0.931995,
+                "play": 217782,
+                "win": 108335
+              }
+            },
+            {
+              "name": "SLAYER",
+              "stats": {
+                "win_rate": 0.54452,
+                "role_rate": 0.0561854,
+                "play": 13129,
+                "win": 7149
+              }
+            }
+          ],
+          "counters": [
+            {
+              "champion_id": 27,
+              "play": 2308,
+              "win": 1053
+            },
+            {
+              "champion_id": 238,
+              "play": 684,
+              "win": 319
+            },
+            {
+              "champion_id": 19,
+              "play": 1678,
+              "win": 787
+            }
+          ]
+        },
+        {
+          "name": "JUNGLE",
+          "stats": {
+            "play": 36119,
+            "win_rate": 0.507545,
+            "pick_rate": 0.00931543,
+            "role_rate": 0.124716,
+            "ban_rate": 0.0675328,
+            "kda": 2.658369,
+            "tier_data": {
+              "tier": 4,
+              "rank": 47,
+              "rank_prev": 47,
+              "rank_prev_patch": 43
+            }
+          },
+          "roles": [
+            {
+              "name": "FIGHTER",
+              "stats": {
+                "win_rate": 0.513673,
+                "role_rate": 0.790645,
+                "play": 27097,
+                "win": 13919
+              }
+            },
+            {
+              "name": "SLAYER",
+              "stats": {
+                "win_rate": 0.485435,
+                "role_rate": 0.197333,
+                "play": 6763,
+                "win": 3283
+              }
+            }
+          ],
+          "counters": [
+            {
+              "champion_id": 106,
+              "play": 117,
+              "win": 50
+            },
+            {
+              "champion_id": 427,
+              "play": 143,
+              "win": 63
+            },
+            {
+              "champion_id": 60,
+              "play": 427,
+              "win": 189
+            }
+          ]
+        }
+      ],
+      "roles": []
+    }
+  ],
+  "meta": {
+    "version": "16.23",
+    "cached_at": "2026-12-10 18:31:55",
+    "match_count": 38779026,
+    "analyzed_at": "2026-12-10T18:31:55+09:00"
+  }
+}

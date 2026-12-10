@@ -1,8 +1,12 @@
+import { seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerdive/db'
 import {
   championKeySchema,
   type Health,
   type MatchDetail,
+  type MatchupRow,
+  type MatchupsResponse,
   type MergedBuild,
+  matchupQuerySchema,
   type Platform,
   type Profile,
   type ProfileResponse,
@@ -10,7 +14,15 @@ import {
   platformSlugSchema,
   type RefreshState,
   type RiotId,
+  type Role,
   riotIdSchema,
+  type TierBracket,
+  type TierRegion,
+  type TierRow,
+  type TiersResponse,
+  tierQuerySchema,
+  type VsResponse,
+  vsQuerySchema,
 } from '@towerdive/shared'
 import { Hono } from 'hono'
 
@@ -26,7 +38,30 @@ export type AppDeps = {
   getProfile: (platform: Platform, riotId: RiotId) => Promise<Profile | null>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
   profiles: ProfileRefresher
+  tiers: TierDeps
   now?: () => Date
+}
+
+type Scope = { bracket: TierBracket; region: TierRegion; patch?: string | undefined }
+export type TierDeps = {
+  get(q: Scope & { role: TiersResponse['meta']['role'] }): Promise<{
+    rows: TierRow[]
+    patch: string | null
+    patches: string[]
+    games: number
+    sources: TiersResponse['meta']['sources']
+    fetchedAt: string | null
+    nextRunAt: string | null
+  }>
+  matchups(championKey: number, role: Role, q: Scope): Promise<{ patch: string | null; rows: MatchupRow[] }>
+  vs(
+    a: number,
+    b: number,
+    role: Role | undefined,
+    q: Scope,
+  ): Promise<{ patch: string | null; roles: Role[]; role: Role | null; matchup: MatchupRow | null }>
+  /** The player's ranked games this season; null when that profile isn't stored (no refresh is queued). */
+  youRows(platform: Platform, riotId: RiotId, season: number): Promise<YouRow[] | null>
 }
 
 /** A stored profile older than this refreshes on view. */
@@ -42,14 +77,75 @@ function parsePlayer(slug: string, riotId: string): { platform: Platform; riotId
   return p.success && i > 0 && id.success ? { platform: platformBySlug[p.data], riotId: id.data } : null
 }
 
+/** `me` = "euw/Name-TAG"; undefined when absent, null when malformed. */
+function parseMe(me: string | undefined) {
+  if (me === undefined) return undefined
+  const i = me.indexOf('/')
+  return i > 0 ? parsePlayer(me.slice(0, i), me.slice(i + 1)) : null
+}
+
 export function createApp(deps: AppDeps) {
   const now = () => deps.now?.() ?? new Date()
+  const you = async (me: ReturnType<typeof parseMe>, patch: string | null) =>
+    me && patch ? deps.tiers.youRows(me.platform, me.riotId, seasonOf(patch)) : null
   return new Hono()
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
     .get('/builds/:championKey', async (c) => {
       const key = championKeySchema.safeParse(Number(c.req.param('championKey')))
       if (!key.success) return c.json({ error: 'bad champion key' }, 400)
       return c.json({ builds: await deps.latestMergedBuilds(key.data) })
+    })
+    .get('/tiers', async (c) => {
+      const q = tierQuerySchema.safeParse(c.req.query())
+      const me = parseMe(q.data?.me)
+      if (!q.success || me === null) return c.json({ error: 'bad tier list filters' }, 400)
+      const t = await deps.tiers.get(q.data)
+      const rows = await you(me, t.patch)
+      return c.json({
+        rows: t.rows,
+        meta: {
+          role: q.data.role,
+          bracket: q.data.bracket,
+          region: q.data.region,
+          patch: t.patch,
+          patches: t.patches,
+          games: t.games,
+          sources: t.sources,
+          fetchedAt: t.fetchedAt,
+          notFetched: t.rows.length === 0,
+          nextRunAt: t.nextRunAt,
+        },
+        you: rows && youChampions(rows),
+      } satisfies TiersResponse)
+    })
+    .get('/matchups/:championKey', async (c) => {
+      const key = championKeySchema.safeParse(Number(c.req.param('championKey')))
+      const q = matchupQuerySchema.safeParse(c.req.query())
+      const me = parseMe(q.data?.me)
+      if (!key.success || !q.success || me === null) return c.json({ error: 'bad matchup filters' }, 400)
+      const m = await deps.tiers.matchups(key.data, q.data.role, q.data)
+      const rows = await you(me, m.patch)
+      const id = m.rows[0]?.championId
+      return c.json({
+        patch: m.patch,
+        rows: m.rows,
+        you: rows && (id ? youMatchups(rows, id, q.data.role) : []),
+      } satisfies MatchupsResponse)
+    })
+    .get('/matchups/:a/:b', async (c) => {
+      const a = championKeySchema.safeParse(Number(c.req.param('a')))
+      const b = championKeySchema.safeParse(Number(c.req.param('b')))
+      const q = vsQuerySchema.safeParse(c.req.query())
+      const me = parseMe(q.data?.me)
+      if (!a.success || !b.success || !q.success || me === null) return c.json({ error: 'bad matchup filters' }, 400)
+      const v = await deps.tiers.vs(a.data, b.data, q.data.role, q.data)
+      const rows = await you(me, v.patch)
+      const m = v.matchup
+      return c.json({
+        ...v,
+        you: rows && m ? youVs(rows, m.championId, m.opponentId, m.role) : rows && { games: 0, wins: 0, matches: [] },
+        asOf: now().toISOString(),
+      } satisfies VsResponse)
     })
     .get('/profiles/:platform/:riotId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

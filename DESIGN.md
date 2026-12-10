@@ -207,7 +207,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Title** (Barlow Condensed 600, 13px, uppercase, 0.1em): panel titles, buttons, tabs, navbar sections, result labels (700).
 - **Body** (Barlow 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
 - **Body small** (Barlow 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
-- **Label** (Barlow Condensed 600, 10–11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags.
+- **Label** (Barlow Condensed 600, 11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags. Never below 11px for text that carries meaning.
 
 ### Named Rules
 **The Type Scale Rule.** Sizes come only from the `text-10` … `text-40` tokens in `styles.css` (never `text-[Npx]`). At 1600px wide and up every token steps up about 7% (body 14 → 15px) so a 1920×1080 screen doesn't read small; phones, the 1200x800 desktop window and 1440 are unchanged. Sizes in this section are the base values.
@@ -260,9 +260,11 @@ Compact, caps-labelled, no lift.
 - **States:** 150ms colour transitions; disabled at 50% opacity; focus is the global 2px mauve outline at 2px offset.
 
 ### Chips and Tags
+- **Tier chip:** the tier letter (S+, S, A, B, C, D) in condensed 700 13px, 28px min wide, 3px corner, on mauve mixed at 100 / 70 / 45 / 28 / 16 / 8% for S+ → D; crust ink on S+ and S, fg on the rest. The letter is always there, so tier never rests on colour.
+- **Win-rate bar:** the figure, then a 44×6 bar (seam track, win-blue fill, 3px corner, aria-hidden). Grows from 0 over 600ms ease-out-expo on load; static under reduced motion.
 - **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
-- **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 10px, 18px high. Shown next to any stat backed by fewer than 10 games.
-- **Soon tag:** fg-sub on seam, 9–10px, for sections and settings that do not exist yet.
+- **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 11px, 18px high. Shown next to any stat backed by fewer than 10 games.
+- **Soon tag:** fg-sub on seam, 11px, for sections and settings that do not exist yet.
 
 ### Cards / Containers (Panel)
 The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44px header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
@@ -273,6 +275,19 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
 ### Navigation
 - **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "td" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
 - **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam. Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
+
+### Segmented control and filter selects
+- **Segmented:** Radix ToggleGroup in a seam-bordered 6px box; items condensed caps 12px, 28px high, fg-sub; on = seam fill + fg. Used for role filters (tier list, vs page, Encounters). Roles in Role Order with "All" first.
+- **Filter select:** native select dressed as a chip: raised fill, seam, 32px, faint label ("Rank") then the value, ▾ glyph; focus border mauve.
+
+### Tier list (signature)
+- One sticky filter bar under the navbar (segmented roles left, Rank / Region / Patch selects right; wraps on phone), then a lean table in a Panel: #, Champion, Tier, Win, Games, You, chevron. Rank change sits after the rank number (▲ win blue / ▼ loss pink). Rows under 1000 games are fg-faint with a Low tag. A row expands in place (mantle) to Pick, Ban, Δ patch and Counters (20px icons, win rate under each).
+- The You column has a 4% mauve tint: "58% · 24g" over "▲ +5 vs avg". Without a profile set, a slim raised strip above the filters says how to set one and the column is gone.
+- Desktop sorts by header buttons (aria-sort, ▼ on the active one, highest first); phone (two-line rows: rank, icon, name, chip / Win, Pick, Ban, games, Δ, You) sorts with a Sort select.
+
+### Matchups panel and vs page (signature)
+- **Matchups panel:** full width under the build, "Matchups · <role>" with a "vs… champion" box (datalist) in the header. Best | Worst columns from md, stacked on phone. Row: 28px icon, name over "games · You 3W 1L" pill (mauve 18% tint), the win rate in condensed 700 20px with ▲/▼, chevron; expands (200 / 180ms) to Gold / XP / CS @15 in signed win/loss colours and "Full matchup →".
+- **Vs page:** 896px centred column. Back link + segmented roles, then the title between both 40px icons and a 28px split bar (win blue = the champion with a round mark, loss pink = the opponent with a diamond, figures in crust ink), meta line under it. Lane @15 rows: label centred, signed figure, two diverging bars from the centre, "<who> ahead". Own games panel (big W–L, rate, Low tag, result rows) or a one-line prompt without a profile. "Build adjustments" Panel with a Soon tag.
 
 ### Match row (signature)
 A table row tinted 6% win blue or loss pink-red (10% on hover) with: result mark and word; champion icon (28px) with name and role; K / D / A in semibold over the KDA ratio and the placement chip; CS over CS/min; items (24px, trinket set apart); duration over time ago; and a chevron toggle. Clicking anywhere on the row expands it in place to a mantle detail block: the player's stat grid (damage, gold, vision, kill share, CS/min) and items, "Against your own games" insight lines with trend arrows, and a two-team 10-player scoreboard with placement chips, the player's row tinted 8% mauve. Twenty rows per page with a ghost "Show N more" row.

@@ -107,3 +107,96 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 - **lolalytics:** `emerald_plus`. Champion slug map from `champPath` on Aatrox's q-data, cached 1 h. A lane whose q-data fails is skipped.
 - **Failures:** a failing source is skipped; the others still save. Blitz and lolalytics skip a bad role only; op.gg fails whole.
 - **Fixtures:** adapters test against trimmed saved responses (one champion, one region/rank/role), not live calls.
+
+## Tier list + matchups (spike 2026-12-10)
+
+> Method: probed via WebFetch (fetch + LLM summary), not raw curl. Key names and counts are summarised, not byte-verified. Values and field meanings are unverified unless stated. Patch 16.24 live.
+
+**Curl-verified 2026-12-10 (browser User-Agent, Aatrox 266, patch 16_23):**
+- u.gg `rankings` / `matchups` / `counters` all 200 (405 KB / 3.27 MB / 746 KB). `rankings[12 world][17 emerald+][4 top]` starts `[92801, 185013, ...]`: looks like `[wins, games, ...]` (50.2%). `matchups[12][17][4]` = `[records[], updatedAt]`, each record 15 numbers starting `[opponentKey, ?, ?, ...]` with large signed sums after (likely gold/XP/CS diff totals); decode against a known matchup before trusting.
+- op.gg tier endpoint `.../api/{REGION}/champions/ranked?tier={tier}` works for `GLOBAL` and `KR`; `&version=16.23` returns the previous patch (`meta.version`). Each `data[]` champion has `average_stats` and `positions[]` with `stats { play, win_rate, pick_rate, role_rate, ban_rate, kda, tier_data { tier, rank, rank_prev, rank_prev_patch } }`, `roles[]` and **`counters[] { champion_id, play, win }`** per position. So one call per region × tier × patch gives the whole tier list plus matchup win rates; lane diffs come only from u.gg.
+
+### u.gg
+
+1. **Manifest:** 203 patch keys. `16_24` and `16_23` both list `rankings`, `matchups`, `counters` = `1.5.0`. The launch-day 403 noted above no longer applies.
+2. **Rankings:** `https://stats2.u.gg/lol/1.5/rankings/{patch}/ranked_solo_5x5/{championKey}/{version}.json` → 200 (~405k chars). Root `"1"`–`"4"` → rank `"1"`–`"17"` (no `9`, matches rank map) → role `"1"`–`"5"` → records of 20 positional fields; index 12 = `[id, n, m][]`. Meanings unverified.
+   - Without championKey (`.../rankings/16_23/ranked_solo_5x5/{version}.json`) → 403.
+3. **Matchups:** `.../lol/1.5/matchups/{patch}/ranked_solo_5x5/{championKey}/{version}.json` → 200 (~3.27M chars). Root `"1"`–`"8"` → `"1"`–`"5"` → `[records[], updatedAt]`. Records = 15 unnamed numbers. Opponent id / games / wins positions unverified. No named lane gold/CS/XP seen.
+4. **Counters:** `.../lol/1.5/counters/{patch}/ranked_solo_5x5/{championKey}/{version}.json` → 200 (~746k chars). Root `"1"`–`"17"` (no `9`) → `"1"`–`"5"` → arrays of 4-number records `[id, type, x, y]`. Meaning unverified.
+- Fetches/patch: 170 champs × 3 files ≈ 510 (+ refresh). Matchups is the heavy file.
+- Regions: region not in file path, so presumably inside the payload (ids 1–18 per table above). Unverified.
+- Brackets: rank ids per table above. Unverified in these files.
+- Prev patch: manifest keeps history back to `8_12`. Files for `16_23` returned 200.
+
+### op.gg
+
+1. **Tier list:** `https://lol-api-champion.op.gg/api/GLOBAL/champions/ranked?tier=emerald_plus` → 200 JSON (~175k chars). `data[]` entries: `id`, `is_rotation`, `is_rip`, `average_stats`, `positions` (per-role stats). Other top-level keys unverified (read truncated).
+2. **Build payload:** `.../champions/ranked/266/TOP?tier=emerald_plus` → top-level `data`, `meta` (`meta.version` = `16.24`). `data` keys: `summary`, `summoner_spells`, `core_items`, `mythic_items`, `boots`, `starter_items`, `last_items`, `rune_pages`, `runes`, `skill_masteries`, `skills`, `skill_evolves`, `trends`, `game_lengths`, `counters`. `summary.positions[].counters` also present. **No `matchups` key. No lane gold/CS/XP fields.**
+3. **Per-matchup endpoint:** not found. Guessed path not probed. Lead only: OP.GG official MCP `https://mcp-api.op.gg/mcp`, tool `lol_get_lane_matchup_guide` (search snippet, not probed).
+- Fetches/patch: tier list is 1 per region × tier (all champs). Build counters = 1 per champ × role × tier × region.
+- Prev patch: unverified.
+
+### lolalytics
+
+1. `https://lolalytics.com/lol/aatrox/build/` → 200 HTML. Data slots show "Loading...", so data is client-side. XHR endpoint not visible in HTML. Lane pages exist: `/lol/{champ}/vs/{champ2}/build/`.
+2. No documented API found. Unofficial PyPI wrapper `lolalytics-api` exists (not inspected).
+- **Blocker:** need XHR capture from a browser (devtools or browser-use) on `build/` and `vs/` pages.
+
+### Blitz
+
+- `https://blitz.gg/lol/tierlist` → 403 to WebFetch. No public endpoint found in search. **Unknown.**
+
+### xdx.gg
+
+- `https://xdx.gg/lol/champions/aatrox/` → 403. **Unknown.**
+
+### deeplol
+
+- `https://www.deeplol.gg/champions/aatrox` → 200 HTML, but it rendered a match-search page (Korean title). No endpoint URLs in content. **Unknown.**
+
+### Gaps
+
+- No raw-byte verification of any u.gg file. Need one curl per file to confirm record layouts (decode rankings/matchups/counters indices against known Aatrox stats).
+- Blitz, xdx.gg and deeplol need browser network capture (403 / no endpoints visible via WebFetch).
+
+## Tier list + matchups (built, curl-verified 2026-12-10)
+
+Corrects the spike above where they differ. Adapters: `apps/worker/src/tiers/{ugg,opgg}.ts` behind `TierSource` (`packages/shared/src/tiers.ts`); fixtures under `apps/worker/src/tiers/fixtures/`.
+
+### u.gg `rankings` file
+
+`data[region][rank][role]` = one 20-field record. Root keys are **regions** (ids 1–18, same map as builds), not 1–4. Used ids: region `12` world → GLOBAL, `3` KR, `2` EUW, `1` NA, `4` EUNE; rank `8` all, `17` emerald+, `11` diamond+, `14` master+; roles `1`–`5` = Jungle, Support, Bottom, Top, Mid (builds map).
+
+| Index | Meaning | Check |
+|---|---|---|
+| 0 | wins | Aatrox world / emerald+ / top = 92 801 |
+| 1 | games | 185 013 → 50.2%, matches the u.gg overview |
+| 12 | counters `[opponentKey, opponentWins, games][]` | not used (matchups file is richer) |
+| 13 | same in every role (likely total matches) | unused, unverified |
+| 19 | likely bans | unused, unverified |
+
+### u.gg `matchups` file
+
+`data[region][rank][role] = [records[], updatedAt]`. Each record is 15 numbers **from the opponent's side**:
+`[opponentKey, opponentWins, games, xpDiff15Sum, goldDiff15Sum, duoGold, csDiff15Sum, duoCs, jungleCs, killDiff, duoKill, duoXp, carry%, duoCarry, teamGoldDiff]`.
+Checks: Σ index 1 over Aatrox top = 92 212 = Aatrox losses (185 013 − 92 801); Singed's file holds `[266, 951, 2052, +1436930, +729064, 0, −3815, …]`, the exact mirror of Aatrox's `[27, 1101, 2052, −1436930, −729064, 0, 3815, …]`; op.gg counters (Aatrox vs Singed 1053 W / 2308 = 45.6%) agree with u.gg (46.3%). Duo fields are 0 in top lane, which fixes the layout. XP-before-gold order follows a community parser (the two can't be told apart by sign).
+The adapter flips each record to the champion's side: wins = games − opponentWins, @15 diffs = −sum / games (per-game mean). Records under 5 games are dropped.
+
+### op.gg tier endpoint
+
+`https://lol-api-champion.op.gg/api/{GLOBAL|KR|EUW|NA|EUNE}/champions/ranked?tier={all|emerald_plus|diamond_plus|master_plus}&version={patch}`. Always send `version`: without it regional endpoints answer the previous patch while GLOBAL answers the current one. An unknown version answers op.gg's default patch (`meta.version` ≠ asked → skipped); a region that hasn't opened the patch answers 422 (skipped, the rest kept).
+`meta { version, cached_at, match_count }`; `data[].positions[] { name TOP|JUNGLE|MID|ADC|SUPPORT, stats { play, win_rate, pick_rate (= play / (match_count/10)), role_rate, ban_rate, kda, tier_data { tier, rank, rank_prev, rank_prev_patch } }, counters[3] { champion_id, play, win } }` — `win` is this champion's wins. Used: play, win_rate, pick_rate, ban_rate, counters (as matchups without lane stats). op.gg's own tier/rank are not used.
+
+### Merge + tier formula (`apps/worker/src/tiers/merge.ts`)
+
+Per champion × role × bracket × region × patch:
+1. **Games-weighted merge:** games and wins add up across sources; pick/ban rate come from op.gg only (null when only u.gg has the row); lane @15 from u.gg only. Roles under 5% of a champion's games in a source are off-role picks and dropped.
+2. **Score** = 100 · (shrunk WR − 0.5) + 15 · pick share + 5 · ban rate. Shrunk WR = (wins + 500) / (games + 1000) (every champion gets 1000 extra games at 50%, so 400-game off-role picks can't top the list). Pick share = games / matches in the role (Σ role games / 2). Ban rate 0 without op.gg.
+3. **Tier** by percentile of score within the role: top 3% S+, then <15% S, <35% A, <65% B, <85% C, rest D.
+4. **Rank** = order by tier, then win rate (the table's default sort). **Rank change** = previous patch's rank − this rank from our own stored previous patch (null when it wasn't stored).
+5. **Counters** = the 3 worst matchups with ≥ max(20, 1% of the champion's role games).
+6. Matchups are kept only for on-role tier rows, ≥ 5 games.
+
+Low-sample tags: tier row < 1000 games (dimmed + "Low"), matchup < 100 games (Best/Worst rank only matchups with 100+ unless none have), a player's own record < 10 games.
+
+Refresh: one `tiers:all` job every 24 h (queue `tiers`, 1 request/s shared across sources). Previous patch first, fetched only while not stored (then frozen), then the current patch; each patch replaces its rows in one transaction. Keeps the 2 newest Data Dragon patches. ≈ 2 × 170 u.gg files + 20 op.gg calls per patch, ~13 min per run.

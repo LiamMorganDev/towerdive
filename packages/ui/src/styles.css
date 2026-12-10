@@ -271,6 +271,10 @@
   a {
     text-underline-offset: 0.2em;
   }
+  /* Pages with a sticky filter bar under the navbar: keep keyboard focus clear of both. */
+  html:has([data-sticky-filters]) {
+    scroll-padding-top: 8.5rem;
+  }
 }
 
 @keyframes fc-fade-in {
@@ -294,6 +298,12 @@
   to {
     height: 0;
     opacity: 0;
+  }
+}
+/* Win-rate bars grow in on load (tier list); off under reduced motion via the rule below. */
+@keyframes fc-grow {
+  from {
+    width: 0;
   }
 }
 @keyframes fc-skeleton {

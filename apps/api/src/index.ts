@@ -1,5 +1,15 @@
 import { serve } from '@hono/node-server'
-import { createDb, getMatchDetail, getProfile, latestMergedBuilds } from '@towerdive/db'
+import {
+  createDb,
+  findPuuid,
+  getMatchDetail,
+  getMatchups,
+  getProfile,
+  getTiers,
+  getVs,
+  latestMergedBuilds,
+  youRows,
+} from '@towerdive/db'
 import { Redis } from 'ioredis'
 import { createApp } from './app.ts'
 import { createProfileQueue } from './profile-queue.ts'
@@ -14,6 +24,15 @@ const app = createApp({
   getProfile: (platform, riotId) => getProfile(db, platform, riotId),
   getMatchDetail: (platform, riotId, matchId) => getMatchDetail(db, platform, riotId, matchId),
   profiles: createProfileQueue(new Redis(redisUrl, { maxRetriesPerRequest: null })),
+  tiers: {
+    get: (q) => getTiers(db, q),
+    matchups: (key, role, q) => getMatchups(db, key, role, q),
+    vs: (a, b, role, q) => getVs(db, a, b, role, q),
+    youRows: async (platform, riotId, season) => {
+      const puuid = await findPuuid(db, platform, riotId)
+      return puuid ? youRows(db, puuid, season) : null
+    },
+  },
 })
 
 const port = Number(process.env.API_PORT ?? 3000)
