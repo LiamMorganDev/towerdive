@@ -1,6 +1,6 @@
 import type { RiotClient } from '@towerdive/riot'
 import { expect, test } from 'vitest'
-import { opggCandidate, riotMatchFixture, SUBJECT, uggCandidate } from './fixtures.ts'
+import { deeplolCandidate, opggCandidate, riotMatchFixture, SUBJECT, uggCandidate } from './fixtures.ts'
 import { parseRiotMatch, riotGapFill } from './riot.ts'
 
 function fakeRiot(ids: string[]) {
@@ -40,4 +40,13 @@ test('scrapers all down: Riot fills account, summoner, rank and matches', async 
   expect(calls).toEqual(['account', 'summoner', 'league', 'ids:ranked', 'ids:normal', 'match:KR_8421752997'])
   expect(c).toMatchObject({ source: 'riot', puuid: 'puuid-subject', level: 946, rank: null })
   expect(c?.matches).toHaveLength(1)
+})
+
+test('games only deeplol detailed are still fetched from Riot (deeplol has no puuids or vision score)', async () => {
+  const { riot, calls } = fakeRiot(['KR_8421752997'])
+  await riotGapFill(riot, 'KR', SUBJECT, [uggCandidate(), deeplolCandidate()], new Set())
+  expect(calls).not.toContain('match:KR_8421752997') // u.gg has it too
+  const { riot: r2, calls: c2 } = fakeRiot(['KR_8421752997'])
+  await riotGapFill(r2, 'KR', SUBJECT, [deeplolCandidate()], new Set())
+  expect(c2).toContain('match:KR_8421752997')
 })

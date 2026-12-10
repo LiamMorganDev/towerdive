@@ -4,7 +4,7 @@
 > Undocumented internal endpoints. They can change without notice; adapters validate every response with Zod and fail loud.
 > Fixtures (`apps/worker/src/profiles/fixtures/`) are trimmed real responses for a public pro account; every other player's Riot ID and puuid is replaced (`Player N#ANON`, `puuid-N`) and op.gg's pro-player bio is stripped.
 
-Both sites key champions, items, runes and spells by Riot numeric ids. The worker maps champion `key` → Data Dragon id/name (`champion.json`) at ingest.
+Every site keys champions by Riot numeric id (op.gg and u.gg also items, runes and spells). The worker maps champion `key` → Data Dragon id/name (`champion.json`) at ingest.
 
 ## Region codes
 
@@ -53,6 +53,33 @@ Role ids: 1 jungle, 2 support, 3 adc, 4 top, 5 mid (same as builds). Season id 2
 
 Other fields seen, not used: `fetchPlayerLpTimeline(patchVersion)` (per-patch LP track; sparse and inconsistent when probed 2026-12-09), `getPlayerMatchupStats`, `playerProfileSuggestions` (search autocomplete).
 
+## Blitz
+
+> Probed 2026-12-10. No auth, `https://lol.v2.iesdev.com` (send `origin: https://blitz.gg`). `{PLATFORM}` = Riot platform (`KR`, `EUW1`); gameName/tagLine URL-encoded path segments.
+
+1. **Account:** `GET /riot_account/lol/{PLATFORM}/{gameName}/{tagLine}` → `account { puuid, game_name, tag_line }`, `league_lol[] { queue_type RANKED_SOLO_5x5, tier, rank, league_points, wins, losses }`, `summoner { profile_icon_id, summoner_level }`. 404 = unknown.
+2. **Match ids:** `GET /lol/match_list/…` not used (ids carry no detail or time, so the merge could not use them).
+3. **Champion pool:** `GET /lol/player_champion_aggregate/{PLATFORM}/{gameName}/{tagLine}/420` → per champion `champion_id`, `role`, `riot_season_id`, `game_count`, `wins`. Newest `riot_season_id` only; other fields unused.
+
+**puuid is Blitz's own** (Riot encrypts puuids per API key): never compare it with op.gg's or Riot's.
+
+## deeplol
+
+> Probed 2026-12-10. `https://b2c-api-cdn.deeplol.gg`, OpenAPI at `/openapi.json`. `platform_id` = Riot platform (`KR`, `EUW1`, `NA1` …).
+
+1. **Summoner:** `GET /summoner/summoner?platform_id=&riot_id_name=&riot_id_tag_line=` → `summoner_basic_info_dict { puu_id, summoner_id, level, profile_id, … }`. puuid is deeplol's own (see Blitz). 404 = unknown.
+2. **Rank:** `GET /summoner/summoner-realtime?summoner_id=&puu_id=` → `season_tier_info_dict.ranked_solo_5x5`. 404 = no opinion (not unranked).
+3. **Matches:** `GET /match/matches?puu_id=&queue_type=ALL&champion_id=0&offset=0&count=20&only_list=0&last_updated_at=0` → `match_json_list[]` with each game's 10 players inline (so no `POST /match/match`). Empty until deeplol has loaded the player's games.
+4. Not used: `/summoner/champion-stat` (large; u.gg / Blitz give the pool), `/match/refresh-matches`, `/match/check-refresh`.
+
+## xdx.gg
+
+> Probed 2026-12-10. lolalytics' profile site (its Tier List links to lolalytics). Pages are behind a Cloudflare challenge; the API `https://p1.xdx.gg` is not.
+
+1. **Profile:** `GET /rid/1/{slug}`, slug = `{gamename}-{tagline}` lower-case, spaces removed (`hideonbush-kr1`) → `name "Hide on bush#KR1"`, `region`, `level`, `icon`, `puuid` (xdx's own), `solo-tier/-division/-lp/-wins/-losses` (strings), `flex-*`, `modified-ranks`/`modified-matches` (unix s), and `matches[]` = up to ~400 `[gameId, championId, queueId, gameCreation (unix s)]`. Riot match id = `{PLATFORM}_{gameId}`. Used only as `matchRefs` (never creates a match; no champion pool).
+2. **Stats:** `GET /statssingle/1/{puuid}/` not used (returned `[]` outside the browser when probed, not decoded).
+3. Freshness: `modified-matches` can be weeks old; xdx refreshes when a page is viewed.
+
 ## Riot API (gap-fill, `packages/riot`)
 
 Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source is skipped and the profile is scrapers-only.
@@ -61,7 +88,7 @@ Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source i
 |---|---|---|
 | puuid + canonical Riot ID | `account-v1 /riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | regional |
 | level, icon | `summoner-v4 /lol/summoner/v4/summoners/by-puuid/{puuid}` | platform |
-| rank | `league-v4 /lol/league/v4/entries/by-puuid/{puuid}` | platform |
+| rank (only if no scraper has an opinion other than xdx) | `league-v4 /lol/league/v4/entries/by-puuid/{puuid}` | platform |
 | recent match ids | `match-v5 /lol/match/v5/matches/by-puuid/{puuid}/ids?type=ranked\|normal&count=20` (both lists, newest 20) | regional |
 | match | `match-v5 /lol/match/v5/matches/{matchId}` → `info.participants[10]`, `info.teams[].objectives.dragon.first` | regional |
 
@@ -71,18 +98,19 @@ The Riot fixture (`fixtures/riot-match.json`) is **hand-built** to the documente
 
 ## Merge (field by field)
 
-Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always win where they have a value.
+Priority on ties: op.gg, u.gg, Blitz, deeplol, xdx, Riot. Riot only fills what no scraper supplied (`profiles/riot.ts`); scrapers always win where they have a value.
 
 | Field | Winner | Fallback | Why |
 |---|---|---|---|
-| puuid | op.gg | Riot account-v1 | u.gg returns none; required (no op.gg and no key = refresh fails) |
-| Riot ID casing, level, icon | op.gg → u.gg | Riot summoner-v4 | |
-| Rank (solo/duo) | scraper with the most games played (`wins + losses`) | Riot league-v4 | More games = more recent snapshot |
+| puuid | op.gg | Riot account-v1 | u.gg returns none; Blitz, deeplol, xdx send `puuid: null` (their own puuids are never stored or compared). Required (no op.gg and no key = refresh fails) |
+| Riot ID casing, level, icon | Riot ID: top-priority source (op.gg → u.gg → Blitz → deeplol → xdx → Riot). Level, icon: first non-null in that order | — | |
+| Rank (solo/duo) | most games played (`wins + losses`) among op.gg, u.gg, Blitz, deeplol; ties by priority. xdx only when nobody else has an opinion. An explicit unranked from another source beats xdx. deeplol 404 = no opinion | Riot league-v4 (only when no scraper has an opinion other than xdx) | More games = more recent snapshot; xdx's can be a split old |
 | Last season's final rank | u.gg `getHistoricRanks` | none (kept from the last refresh that had it) | op.gg `summary.previous_seasons[]` has the same data but its `season_id`s (31, 29, 27…) don't map to years |
-| Season champion pool | u.gg (per role) | op.gg (role = most-played role for that champion in stored matches) | op.gg has no role split |
-| Match list | union of all sources, deduped on start time (±60 s; op.gg `created_at − duration` = Riot `gameCreation` to the second) | Riot ids no scraper returned and not stored are fetched from match-v5 | Sources update at different times. Summoner's Rift queues only (400 420 430 440 480 490 700; decided 2026-12-09) |
-| Match id | Riot (`KR_…`) from u.gg / Riot | `opgg:{hash}` when only op.gg has it; replaced once a Riot id turns up | op.gg ids are opaque |
-| 10-player detail | op.gg list (has puuids) | u.gg `match` → Riot match-v5 | op.gg ships it in the list for free |
+| Season champion pool | u.gg (per role), else Blitz (per role) | op.gg (role = most-played role for that champion in stored matches); deeplol and xdx have none | op.gg has no role split |
+| Match list | union of all sources, deduped on start time (±60 s; op.gg `created_at − duration` = Riot `gameCreation` to the second) | Riot ids no scraper returned and not stored, plus deeplol's games (no puuids, no vision), are fetched from match-v5 | Sources update at different times. Summoner's Rift queues only (400 420 430 440 480 490 700; decided 2026-12-09) |
+| Match id | Riot (`KR_…`) from u.gg / Riot / deeplol; xdx refs (below) | `opgg:{hash}` when only op.gg has it; replaced once a Riot id turns up | op.gg ids are opaque |
+| Match refs (xdx) | never create a match; a ref within ±60 s of a detailed game gives that game its Riot id | — | xdx lists ids without detail |
+| 10-player detail (base copy) | highest-priority source's copy; a copy with puuids (op.gg, Riot) wins over it | — | u.gg and deeplol details have no puuids; deeplol's also has vision 0, so it is base only when it is the sole source |
 | First dragon | op.gg / Riot | u.gg when only one team took any; else null | u.gg only has dragon counts |
 | Placement (1–10, MVP) | **towerdive's own score** from the 10 players' stats | — | op.gg `op_score_rank` / u.gg scores are theirs; never copied |
 | Session game, main role, win levers | computed from stored matches on read | — | derived ([ARCHITECTURE.md](ARCHITECTURE.md#core-tables-sketch)) |

@@ -1,0 +1,11 @@
+{
+  "season_tier_info_dict": {
+    "ranked_solo_5x5": {
+      "tier": "DIAMOND",
+      "division": 1,
+      "league_points": 75,
+      "wins": 448,
+      "losses": 371
+    }
+  }
+}

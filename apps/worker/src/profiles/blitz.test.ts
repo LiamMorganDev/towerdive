@@ -1,0 +1,60 @@
+import { expect, test } from 'vitest'
+import { type BlitzAccount, type BlitzChampions, createBlitz, parseBlitz } from './blitz.ts'
+import account from './fixtures/blitz-account.json' with { type: 'json' }
+import champions from './fixtures/blitz-champions.json' with { type: 'json' }
+import { blitzCandidate } from './fixtures.ts'
+import type { Http } from './http.ts'
+
+test('maps account, rank, current-season pool; puuid is never taken', () => {
+  const c = blitzCandidate()
+  expect(c).toMatchObject({
+    source: 'blitz',
+    puuid: null,
+    riotId: { gameName: 'Hide on bush', tagLine: 'KR1' },
+    level: 946,
+    profileIconId: 6,
+    rank: { tier: 'DIAMOND', division: 'I', lp: 75, wins: 448, losses: 371 },
+    matches: [],
+  })
+  expect(c.championPool).toHaveLength(7)
+  expect(c.championPool?.find((x) => x.championKey === 777)).toEqual({
+    championKey: 777,
+    role: 'MIDDLE',
+    games: 63,
+    wins: 31,
+  })
+  expect(c.matchRefs).toBeUndefined()
+})
+
+test('older seasons and unranked accounts', () => {
+  const rows = [
+    ...(champions as BlitzChampions),
+    { ...(champions as BlitzChampions)[0], riot_season_id: 15 },
+  ] as BlitzChampions
+  expect(parseBlitz(account as BlitzAccount, rows).championPool).toHaveLength(7)
+  const none = parseBlitz({ ...(account as BlitzAccount), league_lol: null }, [])
+  expect(none.rank).toBeNull()
+  expect(none.championPool).toEqual([])
+})
+
+test('fetchProfile: 404 or a fuzzy-matched other Riot ID → null; account + pool use the platform and encoded name', async () => {
+  const urls: string[] = []
+  const get: Http = async (url) => {
+    urls.push(url)
+    if (url.includes('zzz')) return { status: 404, body: '' }
+    if (url.includes('aggregate')) return { status: 200, body: champions }
+    return { status: 200, body: account }
+  }
+  const src = createBlitz(get)
+  const opts = { knownMatchIds: new Set<string>(), renew: false }
+  expect(await src.fetchProfile('KR', { gameName: 'zzz', tagLine: '1' }, opts)).toBeNull()
+  // Blitz answers "Caps" with "Cäps"-style near matches: here the fixture is Hide on bush.
+  expect(await src.fetchProfile('KR', { gameName: 'Hide on bus', tagLine: 'KR1' }, opts)).toBeNull()
+  urls.length = 0
+  const c = await src.fetchProfile('KR', { gameName: 'hide on BUSH', tagLine: 'kr1' }, opts)
+  expect(c?.level).toBe(946)
+  expect(urls).toEqual([
+    'https://lol.v2.iesdev.com/riot_account/lol/KR/hide%20on%20BUSH/kr1',
+    'https://lol.v2.iesdev.com/lol/player_champion_aggregate/KR/hide%20on%20BUSH/kr1/420',
+  ])
+})

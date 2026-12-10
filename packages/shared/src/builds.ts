@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { roleSchema } from './profile.ts'
 
 /** Sites a PoC scraper reads (SPEC §2). The Riot crawler joins this list at public launch. */
-export const buildSourceIdSchema = z.enum(['ugg', 'opgg'])
+export const buildSourceIdSchema = z.enum(['ugg', 'opgg', 'blitz', 'lolalytics', 'deeplol'])
 export type BuildSourceId = z.infer<typeof buildSourceIdSchema>
 
 /** Riot numeric champion key (Data Dragon `champion.json` → `key`), e.g. 266 = Aatrox. */
@@ -54,7 +54,7 @@ export const buildCandidateSchema = z.object({
   runes: z.array(sampled(runePageSchema)),
   spells: z.array(sampled(z.array(riotIdNum).length(2))),
   starterItems: z.array(sampled(z.array(riotIdNum).min(1))),
-  /** Core build path; u.gg includes boots here, op.gg lists them in `boots`. */
+  /** Core build path; u.gg and Blitz include boots here, op.gg lists them in `boots`. */
   coreItems: z.array(sampled(z.array(riotIdNum).min(1))),
   boots: z.array(sampled(riotIdNum)),
   /** Single items seen after the core. */

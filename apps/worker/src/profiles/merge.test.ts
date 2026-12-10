@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
-import { champion, opggCandidate, SUBJECT, uggCandidate } from './fixtures.ts'
+import {
+  blitzCandidate,
+  champion,
+  deeplolCandidate,
+  opggCandidate,
+  SUBJECT,
+  uggCandidate,
+  xdxCandidate,
+} from './fixtures.ts'
 import { mergeProfile, placements } from './merge.ts'
 
 const now = new Date('2026-12-09T12:00:00Z')
@@ -81,4 +89,72 @@ test('placements: a permutation of 1–10, best stat line first', () => {
   expect([...r].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   expect(r[0]).toBe(1)
   expect(r[9]).toBe(10)
+})
+
+const merge = (candidates: ReturnType<typeof opggCandidate>[], stored: { id: string; startedAt: string }[] = []) =>
+  mergeProfile({ platform: 'KR', candidates, stored, champion, now })
+
+test('Blitz / deeplol / xdx puuids are never used: no op.gg and no Riot key = no puuid', () => {
+  expect(() => merge([blitzCandidate(), deeplolCandidate(), xdxCandidate()])).toThrow(/puuid/)
+  const w = merge([opggCandidate(), blitzCandidate(), deeplolCandidate(), xdxCandidate()])
+  expect(w.account.puuid).toBe('puuid-subject')
+  expect(w.account.sources).toEqual(['opgg', 'blitz', 'deeplol', 'xdx'])
+  const stored = w.matches.flatMap((m) => m.participants.map((p) => p.puuid))
+  expect(stored.some((p) => /blitz|deeplol|dl-|xdx/.test(p ?? ''))).toBe(false)
+  expect(stored.filter((p) => p).every((p) => /^puuid-(subject|\d+)$/.test(p ?? ''))).toBe(true)
+})
+
+test("deeplol detail joins op.gg's copy of the same games: one match each, op.gg rows win, deeplol names the Riot id", () => {
+  const w = merge([deeplolCandidate(), opggCandidate()])
+  expect(w.matches.map((m) => m.row.id)).toEqual(['KR_8421752997', 'KR_8421721409', 'KR_8421541861'])
+  expect(w.matches[0]?.participants.filter((p) => p.puuid)).toHaveLength(10)
+  // The base is op.gg's (real vision scores), not deeplol's zeros.
+  expect(w.matches[0]?.participants.some((p) => p.visionScore > 0)).toBe(true)
+})
+
+test('deeplol is the base only when it is the one source with detail; its players carry no puuid', () => {
+  const w = merge([opggCandidate(), deeplolCandidate()].map((c) => (c.source === 'opgg' ? { ...c, matches: [] } : c)))
+  expect(w.matches).toHaveLength(3)
+  expect(w.matches[0]?.participants.filter((p) => p.puuid)).toEqual([
+    expect.objectContaining({ puuid: 'puuid-subject' }),
+  ])
+})
+
+test('ids without detail (xdx) never add a match; their start times give an op.gg-only game its Riot id', () => {
+  const op = merge([opggCandidate()])
+  expect(op.matches.every((m) => m.row.id.startsWith('opgg:'))).toBe(true)
+  // xdx lists 7 games; op.gg detailed 3: still 3 matches, now under their Riot ids.
+  const w = merge([opggCandidate(), xdxCandidate()])
+  expect(w.matches.map((m) => m.row.id)).toEqual(['KR_8421752997', 'KR_8421721409', 'KR_8421541861'])
+  // xdx alone has no detail: no matches.
+  expect(() => merge([xdxCandidate()])).toThrow(/puuid/)
+})
+
+test('rank: the snapshot with more games wins among op.gg / u.gg / Blitz / deeplol; ties go to op.gg', () => {
+  const stale = xdxCandidate()
+  if (stale.rank) stale.rank = { ...stale.rank, tier: 'EMERALD', lp: 10, wins: 400, losses: 371 }
+  expect(merge([opggCandidate(), stale]).account.rank?.tier).toBe('DIAMOND')
+  const tied = xdxCandidate()
+  if (tied.rank) tied.rank = { ...tied.rank, lp: 99 }
+  expect(merge([tied, opggCandidate()]).account.rank?.lp).toBe(75)
+})
+
+test('rank: xdx counts only when no other source has an opinion (it can be a split old)', () => {
+  // Current rank after a reset has few games; xdx's old split snapshot has many.
+  const reset = opggCandidate()
+  if (reset.rank) reset.rank = { ...reset.rank, tier: 'EMERALD', division: 'IV', lp: 5, wins: 3, losses: 2 }
+  expect(merge([reset, xdxCandidate()]).account.rank?.tier).toBe('EMERALD')
+  // Unranked now (null) still beats xdx's stale rank.
+  expect(merge([{ ...opggCandidate(), rank: null }, xdxCandidate()]).account.rank).toBeNull()
+  // xdx alone (plus a source with no rank opinion): used.
+  expect(merge([{ ...opggCandidate(), rank: undefined }, xdxCandidate()]).account.rank?.tier).toBe('DIAMOND')
+})
+
+test("champion pool: the first role-split source wins (u.gg, then Blitz); op.gg's roleless pool is the fallback", () => {
+  const blitzPool = merge([opggCandidate(), blitzCandidate()]).account.championPool
+  expect(blitzPool.find((c) => c.championId === 'C777')).toMatchObject({ role: 'MIDDLE', games: 63 })
+  // deeplol and xdx supply no pool: op.gg's (roles taken from the stored matches).
+  const op = merge([opggCandidate(), deeplolCandidate(), xdxCandidate()]).account.championPool
+  expect(op.every((c) => c.role)).toBe(true)
+  expect(op).toEqual(merge([opggCandidate()]).account.championPool)
 })

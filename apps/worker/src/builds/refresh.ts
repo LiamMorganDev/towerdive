@@ -1,9 +1,12 @@
 import type { BuildCandidate, BuildSource, MergedBuild } from '@towerdive/shared'
-import { mergeBuilds } from './merge.ts'
+import { blitz } from './blitz.ts'
+import { deeplol } from './deeplol.ts'
+import { lolalytics } from './lolalytics.ts'
+import { hasOptions, mergeBuilds } from './merge.ts'
 import { opgg } from './opgg.ts'
 import { ugg } from './ugg.ts'
 
-export const BUILD_SOURCES: BuildSource[] = [ugg, opgg]
+export const BUILD_SOURCES: BuildSource[] = [ugg, opgg, blitz, lolalytics, deeplol]
 
 /**
  * Fetch one champion from every source, merge per role, save each role.
@@ -27,8 +30,16 @@ export async function refreshChampionBuilds(
     if (r.status !== 'fulfilled') continue
     for (const c of r.value) byRole.set(c.role, [...(byRole.get(c.role) ?? []), c])
   }
-  for (const candidates of byRole.values()) await save(mergeBuilds(candidates))
-  return { roles: byRole.size, failed }
+  // Totals-only sources (deeplol) must not keep a role alive or count as a success on their own:
+  // saving a role without options would overwrite a good build.
+  const roles = [...byRole.values()].filter((cs) => cs.some(hasOptions))
+  if (roles.length === 0) {
+    throw new Error(
+      `no build source returned options for ${championKey}${failed.length ? `: ${failed.join('; ')}` : ''}`,
+    )
+  }
+  for (const candidates of roles) await save(mergeBuilds(candidates))
+  return { roles: roles.length, failed }
 }
 
 /** Every champion's numeric key from the latest Data Dragon patch. */

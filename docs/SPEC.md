@@ -22,14 +22,14 @@
 
 | Phase | Build data source | Profile data source | Deploy | Riot key |
 |---|---|---|---|---|
-| **PoC** | Scraped from competitors (u.gg + op.gg first) via `BuildSource` adapters, amalgamated | Scraped first (op.gg / u.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
+| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
 | **Public launch** | Own match-v5 crawler (high-elo ladders → matches → aggregates) replaces scrapers | Riot API only | Public | Production key |
 
 Hard rules for the PoC scrapers:
 1. Live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the crawler and Riot API swap in as one more adapter.
 2. Run only on a private/unlisted deploy.
 3. Must be fully replaced by the Riot crawler / Riot API **before** any public launch or production-key application. Scraped data never appears in the key application.
-4. Start with 2 sources (u.gg, op.gg); add Blitz / xdx.gg / deeplol only after merging works.
+4. All six sites run in the PoC from the start (u.gg, op.gg, Blitz, lolalytics, deeplol, xdx.gg). A failing source is skipped, never fatal.
 
 Known risk (accepted): competitor ToS forbid scraping and UK database right protects compiled data; the repo is public, so scraper code is visible. Scraped profiles are third-party personal data (UK GDPR): store derived rows only, honour deletion requests.
 
@@ -111,7 +111,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 ## 7. Success criteria (PoC done)
 
 1. Search any Riot ID in any region → profile + history renders on web and desktop.
-2. Champion page shows amalgamated u.gg + op.gg build; desktop imports it into the client in one click.
+2. Champion page shows the amalgamated build from all build sources; desktop imports it into the client in one click.
 3. Tier list + matchup pages render per role/patch.
 4. Insights + Encounters render for a profile with ≥ 20 stored matches.
 5. Desktop: auto-accept, requeue, hover, scout, debrief work against a live client.

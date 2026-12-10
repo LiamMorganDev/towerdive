@@ -1,0 +1,58 @@
+[
+  {
+    "champion_id": 64,
+    "role": "JUNGLE",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 18,
+    "wins": 9
+  },
+  {
+    "champion_id": 254,
+    "role": "JUNGLE",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 21,
+    "wins": 11
+  },
+  {
+    "champion_id": 68,
+    "role": "TOP",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 7,
+    "wins": 4
+  },
+  {
+    "champion_id": 13,
+    "role": "MIDDLE",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 52,
+    "wins": 31
+  },
+  {
+    "champion_id": 777,
+    "role": "MIDDLE",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 63,
+    "wins": 31
+  },
+  {
+    "champion_id": 893,
+    "role": "MIDDLE",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 56,
+    "wins": 33
+  },
+  {
+    "champion_id": 432,
+    "role": "UTILITY",
+    "queue_id": 420,
+    "riot_season_id": 16,
+    "game_count": 6,
+    "wins": 5
+  }
+]

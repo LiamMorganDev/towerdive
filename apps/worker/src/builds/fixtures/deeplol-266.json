@@ -1,0 +1,31 @@
+{
+  "build_by_lane": {
+    "Jungle": {
+      "champion_tier": 5,
+      "rank": 45,
+      "lane_cnt_all": 49,
+      "win_rate": 0.467,
+      "pick_rate": 0.005,
+      "ban_rate": 0.002,
+      "games": 135
+    },
+    "Top": {
+      "champion_tier": 2,
+      "rank": 14,
+      "lane_cnt_all": 48,
+      "win_rate": 0.5,
+      "pick_rate": 0.038,
+      "ban_rate": 0.017,
+      "games": 1073
+    },
+    "Aram": {
+      "champion_tier": 5,
+      "rank": 161,
+      "lane_cnt_all": 173,
+      "win_rate": 0.447,
+      "pick_rate": 0.033,
+      "ban_rate": null,
+      "games": null
+    }
+  }
+}

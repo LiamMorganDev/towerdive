@@ -1,0 +1,1398 @@
+{
+  "data": [
+    {
+      "patch": "16.24",
+      "games": 8586,
+      "wins": 5022,
+      "keystone": [
+        {
+          "games": 24,
+          "keystone_id": 8229,
+          "pick_rate": 0.002795248078266946,
+          "treeId": 8200,
+          "win_rate": 0.5945283018867924,
+          "wins": 15
+        },
+        {
+          "games": 7912,
+          "keystone_id": 8010,
+          "pick_rate": 0.9215001164686699,
+          "treeId": 8000,
+          "win_rate": 0.5864509605662285,
+          "wins": 4640
+        },
+        {
+          "games": 300,
+          "keystone_id": 8112,
+          "pick_rate": 0.03494060097833683,
+          "treeId": 8100,
+          "win_rate": 0.5633333333333334,
+          "wins": 169
+        },
+        {
+          "games": 103,
+          "keystone_id": 8437,
+          "pick_rate": 0.011996273002562311,
+          "treeId": 8400,
+          "win_rate": 0.6019417475728155,
+          "wins": 62
+        },
+        {
+          "games": 206,
+          "keystone_id": 8230,
+          "pick_rate": 0.023992546005124623,
+          "treeId": 8200,
+          "win_rate": 0.558252427184466,
+          "wins": 115
+        }
+      ],
+      "runes": [
+        {
+          "games": 82,
+          "index": 0,
+          "pick_rate": 0.009550430934078733,
+          "runeId": 8446,
+          "treeId": 8400,
+          "win_rate": 0.5752830188679244,
+          "wins": 47
+        },
+        {
+          "games": 750,
+          "index": 3,
+          "pick_rate": 0.08735150244584207,
+          "runeId": 8139,
+          "treeId": 8100,
+          "win_rate": 0.5573333333333333,
+          "wins": 418
+        },
+        {
+          "games": 79,
+          "index": 3,
+          "pick_rate": 0.009201024924295365,
+          "runeId": 9111,
+          "treeId": 8000,
+          "win_rate": 0.5928301886792452,
+          "wins": 47
+        },
+        {
+          "games": 761,
+          "index": 4,
+          "pick_rate": 0.08863265781504776,
+          "runeId": 8135,
+          "treeId": 8100,
+          "win_rate": 0.5637319316688568,
+          "wins": 429
+        },
+        {
+          "games": 935,
+          "index": 3,
+          "pick_rate": 0.10889820638248311,
+          "runeId": 8444,
+          "treeId": 8400,
+          "win_rate": 0.5871657754010695,
+          "wins": 549
+        },
+        {
+          "games": 663,
+          "index": 4,
+          "pick_rate": 0.07721872816212438,
+          "runeId": 8473,
+          "treeId": 8400,
+          "win_rate": 0.5701357466063348,
+          "wins": 378
+        },
+        {
+          "games": 52,
+          "index": 2,
+          "pick_rate": 0.00605637083624505,
+          "runeId": 8236,
+          "treeId": 8200,
+          "win_rate": 0.570754716981132,
+          "wins": 29
+        },
+        {
+          "games": 31,
+          "index": 4,
+          "pick_rate": 0.003610528767761472,
+          "runeId": 8347,
+          "treeId": 8300,
+          "win_rate": 0.6335849056603774,
+          "wins": 23
+        },
+        {
+          "games": 53,
+          "index": 4,
+          "pick_rate": 0.006172839506172839,
+          "runeId": 8299,
+          "treeId": 8000,
+          "win_rate": 0.6049056603773585,
+          "wins": 33
+        },
+        {
+          "games": 7060,
+          "index": 1,
+          "pick_rate": 0.8222688096901933,
+          "runeId": 9105,
+          "treeId": 8000,
+          "win_rate": 0.5872521246458924,
+          "wins": 4146
+        },
+        {
+          "games": 48,
+          "index": 2,
+          "pick_rate": 0.005590496156533892,
+          "runeId": 8105,
+          "treeId": 8100,
+          "win_rate": 0.6241509433962265,
+          "wins": 32
+        },
+        {
+          "games": 54,
+          "index": 0,
+          "pick_rate": 0.006289308176100629,
+          "runeId": 9101,
+          "treeId": 8000,
+          "win_rate": 0.6090566037735848,
+          "wins": 34
+        },
+        {
+          "games": 5066,
+          "index": 4,
+          "pick_rate": 0.5900302818541813,
+          "runeId": 8453,
+          "treeId": 8400,
+          "win_rate": 0.5850769838136597,
+          "wins": 2964
+        },
+        {
+          "games": 25,
+          "index": 4,
+          "pick_rate": 0.0029117167481947357,
+          "runeId": 9111,
+          "treeId": 8000,
+          "win_rate": 0.5786792452830188,
+          "wins": 14
+        },
+        {
+          "games": 69,
+          "index": 1,
+          "pick_rate": 0.00803633822501747,
+          "runeId": 9103,
+          "treeId": 8000,
+          "win_rate": 0.5613207547169812,
+          "wins": 38
+        },
+        {
+          "games": 639,
+          "index": 4,
+          "pick_rate": 0.07442348008385745,
+          "runeId": 8444,
+          "treeId": 8400,
+          "win_rate": 0.5774647887323944,
+          "wins": 369
+        },
+        {
+          "games": 51,
+          "index": 1,
+          "pick_rate": 0.005939902166317261,
+          "runeId": 8473,
+          "treeId": 8400,
+          "win_rate": 0.6066037735849057,
+          "wins": 32
+        },
+        {
+          "games": 109,
+          "index": 2,
+          "pick_rate": 0.012695085022129047,
+          "runeId": 8135,
+          "treeId": 8100,
+          "win_rate": 0.5229357798165137,
+          "wins": 57
+        },
+        {
+          "games": 156,
+          "index": 1,
+          "pick_rate": 0.01816911250873515,
+          "runeId": 8210,
+          "treeId": 8200,
+          "win_rate": 0.5576923076923077,
+          "wins": 87
+        },
+        {
+          "games": 48,
+          "index": 1,
+          "pick_rate": 0.005590496156533892,
+          "runeId": 8234,
+          "treeId": 8200,
+          "win_rate": 0.6041509433962264,
+          "wins": 30
+        },
+        {
+          "games": 20,
+          "index": 4,
+          "pick_rate": 0.0023293733985557887,
+          "runeId": 8017,
+          "treeId": 8000,
+          "win_rate": 0.6179245283018868,
+          "wins": 15
+        },
+        {
+          "games": 185,
+          "index": 2,
+          "pick_rate": 0.021546703936641043,
+          "runeId": 8237,
+          "treeId": 8200,
+          "win_rate": 0.5675675675675675,
+          "wins": 105
+        },
+        {
+          "games": 204,
+          "index": 0,
+          "pick_rate": 0.023759608665269043,
+          "runeId": 8275,
+          "treeId": 8200,
+          "win_rate": 0.5882352941176471,
+          "wins": 120
+        },
+        {
+          "games": 31,
+          "index": 2,
+          "pick_rate": 0.003610528767761472,
+          "runeId": 8453,
+          "treeId": 8400,
+          "win_rate": 0.5935849056603774,
+          "wins": 19
+        },
+        {
+          "games": 54,
+          "index": 3,
+          "pick_rate": 0.006289308176100629,
+          "runeId": 8446,
+          "treeId": 8400,
+          "win_rate": 0.5890566037735848,
+          "wins": 32
+        },
+        {
+          "games": 28,
+          "index": 4,
+          "pick_rate": 0.003261122757978104,
+          "runeId": 8429,
+          "treeId": 8400,
+          "win_rate": 0.631132075471698,
+          "wins": 21
+        },
+        {
+          "games": 25,
+          "index": 3,
+          "pick_rate": 0.0029117167481947357,
+          "runeId": 9105,
+          "treeId": 8000,
+          "win_rate": 0.6086792452830189,
+          "wins": 17
+        },
+        {
+          "games": 397,
+          "index": 4,
+          "pick_rate": 0.0462380619613324,
+          "runeId": 8242,
+          "treeId": 8400,
+          "win_rate": 0.6120906801007556,
+          "wins": 243
+        },
+        {
+          "games": 132,
+          "index": 2,
+          "pick_rate": 0.015373864430468204,
+          "runeId": 8017,
+          "treeId": 8000,
+          "win_rate": 0.5303030303030303,
+          "wins": 70
+        },
+        {
+          "games": 53,
+          "index": 2,
+          "pick_rate": 0.006172839506172839,
+          "runeId": 8451,
+          "treeId": 8400,
+          "win_rate": 0.5749056603773585,
+          "wins": 30
+        },
+        {
+          "games": 121,
+          "index": 2,
+          "pick_rate": 0.014092709061262521,
+          "runeId": 8014,
+          "treeId": 8000,
+          "win_rate": 0.6446280991735537,
+          "wins": 78
+        },
+        {
+          "games": 24,
+          "index": 4,
+          "pick_rate": 0.002795248078266946,
+          "runeId": 8446,
+          "treeId": 8400,
+          "win_rate": 0.6045283018867924,
+          "wins": 16
+        },
+        {
+          "games": 26,
+          "index": 1,
+          "pick_rate": 0.003028185418122525,
+          "runeId": 8141,
+          "treeId": 8100,
+          "win_rate": 0.5528301886792453,
+          "wins": 12
+        },
+        {
+          "games": 60,
+          "index": 4,
+          "pick_rate": 0.0069881201956673656,
+          "runeId": 8106,
+          "treeId": 8100,
+          "win_rate": 0.5139622641509434,
+          "wins": 28
+        },
+        {
+          "games": 604,
+          "index": 4,
+          "pick_rate": 0.07034707663638481,
+          "runeId": 8451,
+          "treeId": 8400,
+          "win_rate": 0.6076158940397351,
+          "wins": 367
+        },
+        {
+          "games": 89,
+          "index": 3,
+          "pick_rate": 0.010365711623573259,
+          "runeId": 8242,
+          "treeId": 8400,
+          "win_rate": 0.6343396226415094,
+          "wins": 57
+        },
+        {
+          "games": 1023,
+          "index": 3,
+          "pick_rate": 0.11914744933612859,
+          "runeId": 8453,
+          "treeId": 8400,
+          "win_rate": 0.5796676441837733,
+          "wins": 593
+        },
+        {
+          "games": 5093,
+          "index": 3,
+          "pick_rate": 0.5931749359422316,
+          "runeId": 8473,
+          "treeId": 8400,
+          "win_rate": 0.5892401335165914,
+          "wins": 3001
+        },
+        {
+          "games": 34,
+          "index": 0,
+          "pick_rate": 0.00395993477754484,
+          "runeId": 8224,
+          "treeId": 8200,
+          "win_rate": 0.5360377358490566,
+          "wins": 15
+        },
+        {
+          "games": 23,
+          "index": 4,
+          "pick_rate": 0.002678779408339157,
+          "runeId": 8014,
+          "treeId": 8000,
+          "win_rate": 0.580377358490566,
+          "wins": 13
+        },
+        {
+          "games": 7671,
+          "index": 2,
+          "pick_rate": 0.8934311670160727,
+          "runeId": 8299,
+          "treeId": 8000,
+          "win_rate": 0.586364228914092,
+          "wins": 4498
+        },
+        {
+          "games": 34,
+          "index": 1,
+          "pick_rate": 0.00395993477754484,
+          "runeId": 8233,
+          "treeId": 8200,
+          "win_rate": 0.5660377358490566,
+          "wins": 18
+        },
+        {
+          "games": 33,
+          "index": 4,
+          "pick_rate": 0.003843466107617051,
+          "runeId": 8237,
+          "treeId": 8200,
+          "win_rate": 0.5718867924528301,
+          "wins": 18
+        },
+        {
+          "games": 41,
+          "index": 1,
+          "pick_rate": 0.004775215467039367,
+          "runeId": 8444,
+          "treeId": 8400,
+          "win_rate": 0.6050943396226415,
+          "wins": 26
+        },
+        {
+          "games": 20,
+          "index": 3,
+          "pick_rate": 0.0023293733985557887,
+          "runeId": 8345,
+          "treeId": 8300,
+          "win_rate": 0.6179245283018868,
+          "wins": 15
+        },
+        {
+          "games": 158,
+          "index": 1,
+          "pick_rate": 0.01840204984859073,
+          "runeId": 8140,
+          "treeId": 8100,
+          "win_rate": 0.569620253164557,
+          "wins": 90
+        },
+        {
+          "games": 21,
+          "index": 3,
+          "pick_rate": 0.002445842068483578,
+          "runeId": 8275,
+          "treeId": 8200,
+          "win_rate": 0.5620754716981132,
+          "wins": 10
+        },
+        {
+          "games": 7870,
+          "index": 0,
+          "pick_rate": 0.9166084323317027,
+          "runeId": 9111,
+          "treeId": 8000,
+          "win_rate": 0.5860228716645489,
+          "wins": 4612
+        },
+        {
+          "games": 148,
+          "index": 2,
+          "pick_rate": 0.017237363149312835,
+          "runeId": 8106,
+          "treeId": 8100,
+          "win_rate": 0.5608108108108109,
+          "wins": 83
+        },
+        {
+          "games": 26,
+          "index": 0,
+          "pick_rate": 0.003028185418122525,
+          "runeId": 8139,
+          "treeId": 8100,
+          "win_rate": 0.5628301886792453,
+          "wins": 13
+        },
+        {
+          "games": 87,
+          "index": 3,
+          "pick_rate": 0.01013277428371768,
+          "runeId": 8143,
+          "treeId": 8100,
+          "win_rate": 0.5460377358490566,
+          "wins": 47
+        },
+        {
+          "games": 185,
+          "index": 3,
+          "pick_rate": 0.021546703936641043,
+          "runeId": 8451,
+          "treeId": 8400,
+          "win_rate": 0.5513513513513514,
+          "wins": 102
+        },
+        {
+          "games": 121,
+          "index": 1,
+          "pick_rate": 0.014092709061262521,
+          "runeId": 8137,
+          "treeId": 8100,
+          "win_rate": 0.5785123966942148,
+          "wins": 70
+        },
+        {
+          "games": 795,
+          "index": 1,
+          "pick_rate": 0.09259259259259259,
+          "runeId": 9104,
+          "treeId": 8000,
+          "win_rate": 0.5811320754716981,
+          "wins": 462
+        },
+        {
+          "games": 34,
+          "index": 3,
+          "pick_rate": 0.00395993477754484,
+          "runeId": 8429,
+          "treeId": 8400,
+          "win_rate": 0.6060377358490566,
+          "wins": 22
+        },
+        {
+          "games": 265,
+          "index": 0,
+          "pick_rate": 0.030864197530864196,
+          "runeId": 8143,
+          "treeId": 8100,
+          "win_rate": 0.5660377358490566,
+          "wins": 150
+        }
+      ],
+      "shards": {
+        "defenseShard": [
+          {
+            "games": 362,
+            "pick_rate": 0.04216165851385977,
+            "shard_id": "5013",
+            "win_rate": 0.5939226519337016,
+            "wins": 215
+          },
+          {
+            "games": 7102,
+            "pick_rate": 0.8271604938271605,
+            "shard_id": "5001",
+            "win_rate": 0.5847648549704308,
+            "wins": 4153
+          },
+          {
+            "games": 1122,
+            "pick_rate": 0.13067784765897975,
+            "shard_id": "5011",
+            "win_rate": 0.5828877005347594,
+            "wins": 654
+          }
+        ],
+        "flexShard": [
+          {
+            "games": 8497,
+            "pick_rate": 0.9896342883764268,
+            "shard_id": "5008",
+            "win_rate": 0.5850300105919737,
+            "wins": 4971
+          },
+          {
+            "games": 37,
+            "pick_rate": 0.004309340787328209,
+            "shard_id": "5010",
+            "win_rate": 0.6184905660377358,
+            "wins": 25
+          },
+          {
+            "games": 52,
+            "pick_rate": 0.00605637083624505,
+            "shard_id": "5001",
+            "win_rate": 0.5407547169811321,
+            "wins": 26
+          }
+        ],
+        "offenseShard": [
+          {
+            "games": 596,
+            "pick_rate": 0.0694153272769625,
+            "shard_id": "5005",
+            "win_rate": 0.5771812080536913,
+            "wins": 344
+          },
+          {
+            "games": 84,
+            "pick_rate": 0.009783368273934312,
+            "shard_id": "5007",
+            "win_rate": 0.5235849056603774,
+            "wins": 43
+          },
+          {
+            "games": 7906,
+            "pick_rate": 0.9208013044491032,
+            "shard_id": "5008",
+            "win_rate": 0.5862635972678978,
+            "wins": 4635
+          }
+        ]
+      },
+      "summonerSpells": [
+        {
+          "games": 6646,
+          "pick_rate": 0.7740507803400886,
+          "summonerSpellIds": [4, 14],
+          "win_rate": 0.5865182064399639,
+          "wins": 3898
+        },
+        {
+          "games": 1573,
+          "pick_rate": 0.18320521779641277,
+          "summonerSpellIds": [4, 12],
+          "win_rate": 0.5848696757787667,
+          "wins": 920
+        },
+        {
+          "games": 318,
+          "pick_rate": 0.037037037037037035,
+          "summonerSpellIds": [3, 4],
+          "win_rate": 0.5440251572327044,
+          "wins": 173
+        }
+      ],
+      "startingItems": [
+        {
+          "games": 53,
+          "itemIds": ["1120"],
+          "pick_rate": 0.006172839506172839,
+          "win_rate": 0.5249056603773584,
+          "wins": 25
+        },
+        {
+          "games": 2030,
+          "itemIds": ["1054", "2003"],
+          "pick_rate": 0.23643139995341253,
+          "win_rate": 0.587192118226601,
+          "wins": 1192
+        },
+        {
+          "games": 857,
+          "itemIds": ["1054"],
+          "pick_rate": 0.09981365012811554,
+          "win_rate": 0.5822637106184364,
+          "wins": 499
+        },
+        {
+          "games": 3223,
+          "itemIds": ["1055", "2003"],
+          "pick_rate": 0.37537852317726533,
+          "win_rate": 0.5823766677008998,
+          "wins": 1877
+        },
+        { "games": 125, "itemIds": ["1120", "2003"], "pick_rate": 0.014558583740973678, "win_rate": 0.632, "wins": 79 },
+        {
+          "games": 2021,
+          "itemIds": ["1055"],
+          "pick_rate": 0.23538318192406243,
+          "win_rate": 0.590796635329045,
+          "wins": 1194
+        }
+      ],
+      "coreItems": [
+        {
+          "games": 687,
+          "itemIds": "6692,3047,6610",
+          "pick_rate": 0.08001397624039133,
+          "win_rate": 0.5720524017467249,
+          "wins": 393
+        },
+        {
+          "games": 391,
+          "itemIds": "3047,6692,6610",
+          "pick_rate": 0.04553924994176566,
+          "win_rate": 0.5831202046035806,
+          "wins": 228
+        },
+        {
+          "games": 347,
+          "itemIds": "6692,3047,3071",
+          "pick_rate": 0.04041462846494293,
+          "win_rate": 0.5994236311239193,
+          "wins": 208
+        }
+      ],
+      "situationalItems": [
+        {
+          "averageIndex": 2.958901884340481,
+          "distinctive_score": 0.37936594189340667,
+          "games": 6156,
+          "itemId": 6333,
+          "pick_rate": 0.7169811320754716,
+          "pick_rate_w_support_difference": 0.23467371752966454,
+          "support_avg_pick_rate": 0.4823074145458071,
+          "win_rate": 0.5813840155945419,
+          "wins": 3579
+        },
+        {
+          "averageIndex": 0.7085620197585072,
+          "distinctive_score": 0.2102243761561084,
+          "games": 5466,
+          "itemId": 3047,
+          "pick_rate": 0.636617749825297,
+          "pick_rate_w_support_difference": 0.02748435886931333,
+          "support_avg_pick_rate": 0.6091333909559836,
+          "win_rate": 0.5883644346871569,
+          "wins": 3216
+        },
+        {
+          "averageIndex": 1.3657228657228657,
+          "distinctive_score": 0.28945036609273755,
+          "games": 4662,
+          "itemId": 3161,
+          "pick_rate": 0.5429769392033543,
+          "pick_rate_w_support_difference": 0.1807961204739018,
+          "support_avg_pick_rate": 0.3621808187294525,
+          "win_rate": 0.5834405834405835,
+          "wins": 2720
+        },
+        {
+          "averageIndex": 0.41544281263907434,
+          "distinctive_score": 0.12297390027599225,
+          "games": 4494,
+          "itemId": 6692,
+          "pick_rate": 0.5234102026554857,
+          "pick_rate_w_support_difference": -0.04864165788664776,
+          "support_avg_pick_rate": 0.5720518605421334,
+          "win_rate": 0.5740987983978638,
+          "wins": 2580
+        },
+        {
+          "averageIndex": 1.9148257800045547,
+          "distinctive_score": 0.28547154818552045,
+          "games": 4391,
+          "itemId": 6610,
+          "pick_rate": 0.5114139296529233,
+          "pick_rate_w_support_difference": 0.18863909898520498,
+          "support_avg_pick_rate": 0.32277483066771834,
+          "win_rate": 0.5991801411979049,
+          "wins": 2631
+        }
+      ],
+      "skillOrders": [
+        {
+          "games": 5112,
+          "pick_rate": 0.5953878406708596,
+          "skillOrder": [1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.6422143974960877,
+          "wins": 3283
+        },
+        {
+          "games": 331,
+          "pick_rate": 0.0385511297460983,
+          "skillOrder": [1, 2, 3, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.6797583081570997,
+          "wins": 225
+        },
+        {
+          "games": 218,
+          "pick_rate": 0.025390170044258094,
+          "skillOrder": [1, 3, 1, 2, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.6743119266055045,
+          "wins": 147
+        }
+      ]
+    },
+    {
+      "patch": "16.24",
+      "games": 1699,
+      "wins": 949,
+      "keystone": [
+        {
+          "games": 1162,
+          "keystone_id": 8010,
+          "pick_rate": 0.6839317245438493,
+          "treeId": 8000,
+          "win_rate": 0.5628227194492255,
+          "wins": 654
+        },
+        {
+          "games": 239,
+          "keystone_id": 8230,
+          "pick_rate": 0.14067098293113597,
+          "treeId": 8200,
+          "win_rate": 0.5857740585774058,
+          "wins": 140
+        },
+        {
+          "games": 251,
+          "keystone_id": 8112,
+          "pick_rate": 0.14773396115361978,
+          "treeId": 8100,
+          "win_rate": 0.5219123505976095,
+          "wins": 131
+        }
+      ],
+      "runes": [
+        {
+          "games": 44,
+          "index": 4,
+          "pick_rate": 0.025897586815773983,
+          "runeId": 8017,
+          "treeId": 8000,
+          "win_rate": 0.5727957622130666,
+          "wins": 26
+        },
+        {
+          "games": 27,
+          "index": 4,
+          "pick_rate": 0.015891701000588582,
+          "runeId": 8106,
+          "treeId": 8100,
+          "win_rate": 0.557751618599176,
+          "wins": 15
+        },
+        {
+          "games": 42,
+          "index": 2,
+          "pick_rate": 0.024720423778693348,
+          "runeId": 8236,
+          "treeId": 8200,
+          "win_rate": 0.5439670394349618,
+          "wins": 22
+        },
+        {
+          "games": 21,
+          "index": 3,
+          "pick_rate": 0.012360211889346674,
+          "runeId": 8242,
+          "treeId": 8400,
+          "win_rate": 0.5512654502648617,
+          "wins": 11
+        },
+        {
+          "games": 35,
+          "index": 0,
+          "pick_rate": 0.020600353148911125,
+          "runeId": 8139,
+          "treeId": 8100,
+          "win_rate": 0.5430665097115951,
+          "wins": 18
+        },
+        {
+          "games": 56,
+          "index": 3,
+          "pick_rate": 0.0329605650382578,
+          "runeId": 8451,
+          "treeId": 8400,
+          "win_rate": 0.5857680988816951,
+          "wins": 34
+        },
+        {
+          "games": 1153,
+          "index": 0,
+          "pick_rate": 0.6786344908769865,
+          "runeId": 9111,
+          "treeId": 8000,
+          "win_rate": 0.5611448395490026,
+          "wins": 647
+        },
+        {
+          "games": 21,
+          "index": 0,
+          "pick_rate": 0.012360211889346674,
+          "runeId": 8224,
+          "treeId": 8200,
+          "win_rate": 0.5512654502648617,
+          "wins": 11
+        },
+        {
+          "games": 110,
+          "index": 4,
+          "pick_rate": 0.06474396703943497,
+          "runeId": 8473,
+          "treeId": 8400,
+          "win_rate": 0.5818181818181818,
+          "wins": 64
+        },
+        {
+          "games": 31,
+          "index": 4,
+          "pick_rate": 0.018246027074749854,
+          "runeId": 8014,
+          "treeId": 8000,
+          "win_rate": 0.5554090641553855,
+          "wins": 17
+        },
+        {
+          "games": 27,
+          "index": 2,
+          "pick_rate": 0.015891701000588582,
+          "runeId": 8105,
+          "treeId": 8100,
+          "win_rate": 0.567751618599176,
+          "wins": 16
+        },
+        {
+          "games": 240,
+          "index": 3,
+          "pick_rate": 0.14125956444967627,
+          "runeId": 8444,
+          "treeId": 8400,
+          "win_rate": 0.5416666666666666,
+          "wins": 130
+        },
+        {
+          "games": 975,
+          "index": 1,
+          "pick_rate": 0.5738669805768098,
+          "runeId": 9105,
+          "treeId": 8000,
+          "win_rate": 0.5671794871794872,
+          "wins": 553
+        },
+        {
+          "games": 165,
+          "index": 3,
+          "pick_rate": 0.09711595055915244,
+          "runeId": 8453,
+          "treeId": 8400,
+          "win_rate": 0.5272727272727272,
+          "wins": 87
+        },
+        {
+          "games": 31,
+          "index": 1,
+          "pick_rate": 0.018246027074749854,
+          "runeId": 8233,
+          "treeId": 8200,
+          "win_rate": 0.6254090641553856,
+          "wins": 24
+        },
+        {
+          "games": 180,
+          "index": 4,
+          "pick_rate": 0.10594467333725721,
+          "runeId": 8451,
+          "treeId": 8400,
+          "win_rate": 0.6055555555555555,
+          "wins": 109
+        },
+        {
+          "games": 31,
+          "index": 1,
+          "pick_rate": 0.018246027074749854,
+          "runeId": 8141,
+          "treeId": 8100,
+          "win_rate": 0.5754090641553855,
+          "wins": 19
+        },
+        {
+          "games": 108,
+          "index": 2,
+          "pick_rate": 0.06356680400235433,
+          "runeId": 8135,
+          "treeId": 8100,
+          "win_rate": 0.5370370370370371,
+          "wins": 58
+        },
+        {
+          "games": 215,
+          "index": 0,
+          "pick_rate": 0.12654502648616833,
+          "runeId": 8143,
+          "treeId": 8100,
+          "win_rate": 0.5255813953488372,
+          "wins": 113
+        },
+        {
+          "games": 51,
+          "index": 3,
+          "pick_rate": 0.03001765744555621,
+          "runeId": 8143,
+          "treeId": 8100,
+          "win_rate": 0.5936962919364333,
+          "wins": 32
+        },
+        {
+          "games": 126,
+          "index": 4,
+          "pick_rate": 0.07416127133608005,
+          "runeId": 8444,
+          "treeId": 8400,
+          "win_rate": 0.5158730158730159,
+          "wins": 65
+        },
+        {
+          "games": 74,
+          "index": 3,
+          "pick_rate": 0.04355503237198352,
+          "runeId": 9111,
+          "treeId": 8000,
+          "win_rate": 0.5852266038846381,
+          "wins": 44
+        },
+        {
+          "games": 149,
+          "index": 4,
+          "pick_rate": 0.08769864626250735,
+          "runeId": 8135,
+          "treeId": 8100,
+          "win_rate": 0.5906040268456376,
+          "wins": 88
+        },
+        {
+          "games": 1096,
+          "index": 2,
+          "pick_rate": 0.6450853443201884,
+          "runeId": 8299,
+          "treeId": 8000,
+          "win_rate": 0.5656934306569343,
+          "wins": 620
+        },
+        {
+          "games": 207,
+          "index": 2,
+          "pick_rate": 0.12183637433784579,
+          "runeId": 8237,
+          "treeId": 8200,
+          "win_rate": 0.5652173913043478,
+          "wins": 117
+        },
+        {
+          "games": 40,
+          "index": 2,
+          "pick_rate": 0.023543260741612712,
+          "runeId": 8017,
+          "treeId": 8000,
+          "win_rate": 0.535138316656857,
+          "wins": 20
+        },
+        {
+          "games": 759,
+          "index": 4,
+          "pick_rate": 0.4467333725721012,
+          "runeId": 8453,
+          "treeId": 8400,
+          "win_rate": 0.5559947299077734,
+          "wins": 422
+        },
+        {
+          "games": 58,
+          "index": 1,
+          "pick_rate": 0.034137728075338436,
+          "runeId": 8234,
+          "treeId": 8200,
+          "win_rate": 0.5445968216597998,
+          "wins": 31
+        },
+        {
+          "games": 771,
+          "index": 3,
+          "pick_rate": 0.453796350794585,
+          "runeId": 8473,
+          "treeId": 8400,
+          "win_rate": 0.5667963683527886,
+          "wins": 437
+        },
+        {
+          "games": 80,
+          "index": 4,
+          "pick_rate": 0.047086521483225424,
+          "runeId": 8242,
+          "treeId": 8400,
+          "win_rate": 0.4917127722189523,
+          "wins": 38
+        },
+        {
+          "games": 41,
+          "index": 3,
+          "pick_rate": 0.02413184226015303,
+          "runeId": 9105,
+          "treeId": 8000,
+          "win_rate": 0.5595526780459095,
+          "wins": 23
+        },
+        {
+          "games": 123,
+          "index": 1,
+          "pick_rate": 0.07239552678045909,
+          "runeId": 8140,
+          "treeId": 8100,
+          "win_rate": 0.5447154471544715,
+          "wins": 67
+        },
+        {
+          "games": 122,
+          "index": 2,
+          "pick_rate": 0.07180694526191878,
+          "runeId": 8106,
+          "treeId": 8100,
+          "win_rate": 0.5,
+          "wins": 61
+        },
+        {
+          "games": 166,
+          "index": 1,
+          "pick_rate": 0.09770453207769277,
+          "runeId": 8210,
+          "treeId": 8200,
+          "win_rate": 0.5421686746987951,
+          "wins": 90
+        },
+        {
+          "games": 234,
+          "index": 0,
+          "pick_rate": 0.13772807533843437,
+          "runeId": 8275,
+          "treeId": 8200,
+          "win_rate": 0.5726495726495726,
+          "wins": 134
+        },
+        {
+          "games": 132,
+          "index": 3,
+          "pick_rate": 0.07769276044732196,
+          "runeId": 8139,
+          "treeId": 8100,
+          "win_rate": 0.5757575757575758,
+          "wins": 76
+        },
+        {
+          "games": 103,
+          "index": 1,
+          "pick_rate": 0.06062389640965274,
+          "runeId": 8137,
+          "treeId": 8100,
+          "win_rate": 0.47572815533980584,
+          "wins": 49
+        },
+        {
+          "games": 39,
+          "index": 4,
+          "pick_rate": 0.022954679223072396,
+          "runeId": 8299,
+          "treeId": 8000,
+          "win_rate": 0.5607239552678046,
+          "wins": 22
+        },
+        {
+          "games": 28,
+          "index": 2,
+          "pick_rate": 0.0164802825191289,
+          "runeId": 8014,
+          "treeId": 8000,
+          "win_rate": 0.5521659799882284,
+          "wins": 15
+        },
+        {
+          "games": 170,
+          "index": 1,
+          "pick_rate": 0.10005885815185403,
+          "runeId": 9104,
+          "treeId": 8000,
+          "win_rate": 0.5176470588235295,
+          "wins": 88
+        }
+      ],
+      "shards": {
+        "defenseShard": [
+          {
+            "games": 1243,
+            "pick_rate": 0.731606827545615,
+            "shard_id": "5001",
+            "win_rate": 0.5615446500402252,
+            "wins": 698
+          },
+          {
+            "games": 372,
+            "pick_rate": 0.21895232489699823,
+            "shard_id": "5011",
+            "win_rate": 0.5510752688172043,
+            "wins": 205
+          },
+          {
+            "games": 84,
+            "pick_rate": 0.049440847557386695,
+            "shard_id": "5013",
+            "win_rate": 0.5493702177751619,
+            "wins": 46
+          }
+        ],
+        "flexShard": [
+          {
+            "games": 1671,
+            "pick_rate": 0.9835197174808711,
+            "shard_id": "5008",
+            "win_rate": 0.5595451825254338,
+            "wins": 935
+          }
+        ],
+        "offenseShard": [
+          {
+            "games": 1513,
+            "pick_rate": 0.8905238375515009,
+            "shard_id": "5008",
+            "win_rate": 0.5565102445472571,
+            "wins": 842
+          },
+          {
+            "games": 162,
+            "pick_rate": 0.09535020600353149,
+            "shard_id": "5005",
+            "win_rate": 0.5864197530864198,
+            "wins": 95
+          },
+          {
+            "games": 24,
+            "pick_rate": 0.014125956444967627,
+            "shard_id": "5007",
+            "win_rate": 0.5445085344320189,
+            "wins": 12
+          }
+        ]
+      },
+      "summonerSpells": [
+        {
+          "games": 1378,
+          "pick_rate": 0.811065332548558,
+          "summonerSpellIds": [4, 14],
+          "win_rate": 0.5682148040638607,
+          "wins": 783
+        },
+        {
+          "games": 255,
+          "pick_rate": 0.15008828722778106,
+          "summonerSpellIds": [4, 12],
+          "win_rate": 0.48627450980392156,
+          "wins": 124
+        },
+        {
+          "games": 52,
+          "pick_rate": 0.030606238964096526,
+          "summonerSpellIds": [3, 4],
+          "win_rate": 0.6081106533254856,
+          "wins": 34
+        }
+      ],
+      "startingItems": [
+        {
+          "games": 422,
+          "itemIds": ["1055"],
+          "pick_rate": 0.24838140082401414,
+          "win_rate": 0.523696682464455,
+          "wins": 221
+        },
+        {
+          "games": 341,
+          "itemIds": ["1054", "2003"],
+          "pick_rate": 0.2007062978222484,
+          "win_rate": 0.5131964809384164,
+          "wins": 175
+        },
+        {
+          "games": 649,
+          "itemIds": ["1055", "2003"],
+          "pick_rate": 0.38198940553266625,
+          "win_rate": 0.6055469953775039,
+          "wins": 393
+        },
+        {
+          "games": 178,
+          "itemIds": ["1054"],
+          "pick_rate": 0.10476751030017657,
+          "win_rate": 0.5674157303370787,
+          "wins": 101
+        }
+      ],
+      "coreItems": [
+        {
+          "games": 91,
+          "itemIds": "6692,3047,6699",
+          "pick_rate": 0.053560918187168925,
+          "win_rate": 0.5102707474985286,
+          "wins": 46
+        },
+        {
+          "games": 55,
+          "itemIds": "6692,3111,6699",
+          "pick_rate": 0.032371983519717484,
+          "win_rate": 0.6013537374926428,
+          "wins": 35
+        },
+        {
+          "games": 53,
+          "itemIds": "3047,6692,6699",
+          "pick_rate": 0.031194820482636845,
+          "win_rate": 0.552525014714538,
+          "wins": 29
+        }
+      ],
+      "situationalItems": [
+        {
+          "averageIndex": 1.4725634725634726,
+          "distinctive_score": 0.47698116619569664,
+          "games": 1221,
+          "itemId": 6699,
+          "pick_rate": 0.7186580341377281,
+          "pick_rate_w_support_difference": 0.37340536564911175,
+          "support_avg_pick_rate": 0.34525266848861635,
+          "win_rate": 0.5683865683865684,
+          "wins": 694
+        },
+        {
+          "averageIndex": 0.9522357723577236,
+          "distinctive_score": 0.15277084057448417,
+          "games": 984,
+          "itemId": 3047,
+          "pick_rate": 0.5791642142436727,
+          "pick_rate_w_support_difference": -0.02996917671231092,
+          "support_avg_pick_rate": 0.6091333909559836,
+          "win_rate": 0.568089430894309,
+          "wins": 559
+        },
+        {
+          "averageIndex": 0.6135265700483091,
+          "distinctive_score": 0.08690919497188979,
+          "games": 828,
+          "itemId": 6692,
+          "pick_rate": 0.48734549735138316,
+          "pick_rate_w_support_difference": -0.08470636319075026,
+          "support_avg_pick_rate": 0.5720518605421334,
+          "win_rate": 0.5531400966183575,
+          "wins": 458
+        },
+        {
+          "averageIndex": 2.957503320053121,
+          "distinctive_score": 0.26668000396744296,
+          "games": 753,
+          "itemId": 6694,
+          "pick_rate": 0.4432018834608593,
+          "pick_rate_w_support_difference": 0.19102776989883602,
+          "support_avg_pick_rate": 0.2521741135620233,
+          "win_rate": 0.5710491367861886,
+          "wins": 430
+        },
+        {
+          "averageIndex": 1.5047080979284368,
+          "distinctive_score": 0.06947719525033624,
+          "games": 531,
+          "itemId": 3111,
+          "pick_rate": 0.3125367863449088,
+          "pick_rate_w_support_difference": -0.034691200933052,
+          "support_avg_pick_rate": 0.3472279872779608,
+          "win_rate": 0.544256120527307,
+          "wins": 289
+        }
+      ],
+      "skillOrders": [
+        {
+          "games": 801,
+          "pick_rate": 0.4714537963507946,
+          "skillOrder": [1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.6142322097378277,
+          "wins": 492
+        },
+        {
+          "games": 66,
+          "pick_rate": 0.03884638022366098,
+          "skillOrder": [1, 2, 3, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.6299117127722189,
+          "wins": 44
+        },
+        {
+          "games": 56,
+          "pick_rate": 0.0329605650382578,
+          "skillOrder": [1, 3, 1, 2, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2, 4, 2, 2],
+          "win_rate": 0.5757680988816951,
+          "wins": 33
+        }
+      ]
+    }
+  ]
+}

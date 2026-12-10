@@ -12,8 +12,8 @@ import {
   teamSchema,
 } from './profile.ts'
 
-/** Where profile data came from (SPEC §2): two PoC scrapers, plus the Riot API filling their gaps. */
-export const profileSourceIdSchema = z.enum(['opgg', 'ugg', 'riot'])
+/** Where profile data came from (SPEC §2): five PoC scrapers, plus the Riot API filling their gaps. */
+export const profileSourceIdSchema = z.enum(['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot'])
 export type ProfileSourceId = z.infer<typeof profileSourceIdSchema>
 
 const count = z.number().int().min(0)
@@ -72,6 +72,13 @@ export const championStatCandidateSchema = z.object({
 })
 export type ChampionStatCandidate = z.infer<typeof championStatCandidateSchema>
 
+/** A Riot match id a source lists without the 10-player detail; `startedAt` when it says when the game began. */
+export const matchRefSchema = z.object({
+  riotMatchId: z.string().regex(/^[A-Z0-9]+_\d+$/),
+  startedAt: z.iso.datetime().optional(),
+})
+export type MatchRef = z.infer<typeof matchRefSchema>
+
 /** What one source says about one player. `undefined` = the source has no opinion; `null` = it says "none". */
 export const profileCandidateSchema = z.object({
   source: profileSourceIdSchema,
@@ -86,6 +93,8 @@ export const profileCandidateSchema = z.object({
   championPool: z.array(championStatCandidateSchema).optional(),
   /** Newest first. May skip matches listed in `knownMatchIds`. */
   matches: z.array(matchCandidateSchema),
+  /** Ids without detail (Blitz, xdx). Never stored on their own; the merge only uses a timed one to give a detailed game its Riot id. */
+  matchRefs: z.array(matchRefSchema).optional(),
 })
 export type ProfileCandidate = z.infer<typeof profileCandidateSchema>
 

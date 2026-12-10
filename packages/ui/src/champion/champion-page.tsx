@@ -34,7 +34,13 @@ export type ChampionPageProps = {
 
 const DISCLAIMER =
   "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
-const SOURCE_NAME: Record<MergedBuild['sources'][number]['source'], string> = { ugg: 'u.gg', opgg: 'op.gg' }
+const SOURCE_NAME: Record<MergedBuild['sources'][number]['source'], string> = {
+  ugg: 'u.gg',
+  opgg: 'op.gg',
+  blitz: 'Blitz',
+  lolalytics: 'lolalytics',
+  deeplol: 'deeplol',
+}
 const SHARD: Record<number, string> = {
   5001: 'Health Scaling',
   5005: 'Attack Speed',

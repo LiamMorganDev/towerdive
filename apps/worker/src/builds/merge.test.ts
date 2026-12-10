@@ -62,6 +62,28 @@ test('ranks by weighted pick share, not raw games', () => {
   ])
 })
 
+test('the patch label ignores a totals-only source that is ahead', () => {
+  const spells = [{ games: 80, wins: 40, value: [4, 14] }]
+  const m = mergeBuilds([
+    base({ source: 'ugg', patch: '16.23', spells }),
+    base({ source: 'deeplol', patch: '16.24', games: 400 }),
+  ])
+  expect(m.patch).toBe('16.23')
+})
+
 test('rejects candidates for different roles', () => {
   expect(() => mergeBuilds([base({}), base({ role: 'JUNGLE' })])).toThrow(/share champion and role/)
+})
+
+test('a source with champion totals only (deeplol) adds games but does not dilute option scores', () => {
+  const spells = [{ games: 80, wins: 40, value: [4, 14] }]
+  const without = mergeBuilds([base({ source: 'ugg', games: 100, spells })])
+  const m = mergeBuilds([
+    base({ source: 'ugg', games: 100, spells }),
+    base({ source: 'deeplol', games: 400, wins: 200 }),
+  ])
+  expect(m.games).toBe(500)
+  expect(m.sources.map((s) => s.source)).toEqual(['ugg', 'deeplol'])
+  expect(m.spells).toEqual(without.spells.map((s) => ({ ...s })))
+  expect(m.spells[0]?.score).toBeCloseTo(0.8)
 })
