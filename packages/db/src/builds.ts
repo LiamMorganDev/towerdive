@@ -1,4 +1,12 @@
-import type { MergedBuild, Role } from '@towerdive/shared'
+import {
+  type ItemSlotStat,
+  type ItemStat,
+  type MergedBuild,
+  mergedBuildSchema,
+  type PatchStat,
+  type Role,
+  type RuneStat,
+} from '@towerdive/shared'
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { mergedBuilds } from './schema.ts'
@@ -40,6 +48,57 @@ export async function latestMergedBuilds(db: Db, championKey: number): Promise<M
     .where(eq(mergedBuilds.championKey, championKey))
     .orderBy(patchOrder)
   const byRole = new Map<Role, MergedBuild>()
-  for (const { data } of rows) if (!byRole.has(data.role)) byRole.set(data.role, data)
+  // Parse fills the blocks rows saved before they existed (itemSlots, items, runeStats, history).
+  for (const { data } of rows) {
+    if (byRole.has(data.role)) continue
+    const parsed = mergedBuildSchema.safeParse(data)
+    if (parsed.success) byRole.set(data.role, parsed.data)
+    // A row that no longer parses must not 500 the champion page; the next refresh rewrites it.
+    else console.warn(`merged_builds ${data.championKey} ${data.role} ${data.patch} skipped: ${parsed.error.message}`)
+  }
   return [...byRole.values()]
+}
+
+/** Games/wins per role and stored patch (up to KEEP_PATCHES each) for one champion, newest patch first. */
+export async function championPatchStats(db: Db, championKey: number): Promise<PatchStat[]> {
+  return db
+    .select({
+      role: mergedBuilds.role,
+      patch: mergedBuilds.patch,
+      // patchGames excludes older-patch sources; 0 = row saved before it existed, fall back to the totals.
+      games: sql<number>`coalesce(nullif((${mergedBuilds.data}->>'patchGames')::int, 0), (${mergedBuilds.data}->>'games')::int)`,
+      wins: sql<number>`case when (${mergedBuilds.data}->>'patchGames')::int > 0 then (${mergedBuilds.data}->>'patchWins')::int else (${mergedBuilds.data}->>'wins')::int end`,
+    })
+    .from(mergedBuilds)
+    .where(eq(mergedBuilds.championKey, championKey))
+    .orderBy(mergedBuilds.role, patchOrder)
+}
+
+// The all-champion stats sum every champion + role's newest stored build (the live patch once refreshed).
+// shortcut: games are summed source samples (sources overlap), so only win rate / relative share are meaningful;
+// recomputed per request (~340 rows of jsonb); cache or materialise if /stats gets traffic.
+const newest = sql`select distinct on (champion_key, role) data from merged_builds
+  order by champion_key, role, string_to_array(patch, '.')::int[] desc`
+
+/** Item win rates over all champions: overall and per buy slot. Rows saved before these blocks existed add nothing. */
+export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: ItemSlotStat[] }> {
+  const [items, slots] = await Promise.all([
+    db.execute<ItemStat>(sql`with latest as (${newest})
+      select (e->>'value')::int as item, sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+      from latest, jsonb_array_elements(data->'items') e group by 1 order by games desc`),
+    db.execute<ItemSlotStat>(sql`with latest as (${newest})
+      select (e->'value'->>'slot')::int as slot, (e->'value'->>'item')::int as item,
+        sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+      from latest, jsonb_array_elements(data->'itemSlots') e group by 1, 2 order by slot, games desc`),
+  ])
+  return { items: [...items], slots: [...slots] }
+}
+
+/** Rune and shard win rates over all champions; `shard` is null for keystones and minor runes. */
+export async function runeStats(db: Db): Promise<RuneStat[]> {
+  const rows = await db.execute<RuneStat>(sql`with latest as (${newest})
+    select (e->'value'->>'id')::int as id, e->'value'->>'shard' as shard,
+      sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+    from latest, jsonb_array_elements(data->'runeStats') e group by 1, 2 order by games desc`)
+  return [...rows]
 }

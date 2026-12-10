@@ -16,6 +16,10 @@ const base = (over: Partial<BuildCandidate>): BuildCandidate => ({
   boots: [],
   situationalItems: [],
   skillOrder: [],
+  itemSlots: [],
+  items: [],
+  runeStats: [],
+  history: { all: [], emerald_plus: [] },
   ...over,
 })
 const page = (perks: number[]) => ({ primaryStyle: 8000, subStyle: 8400, perks, shards: [5008, 5008, 5001] })
@@ -86,4 +90,59 @@ test('a source with champion totals only (deeplol) adds games but does not dilut
   expect(m.sources.map((s) => s.source)).toEqual(['ugg', 'deeplol'])
   expect(m.spells).toEqual(without.spells.map((s) => ({ ...s })))
   expect(m.spells[0]?.score).toBeCloseTo(0.8)
+})
+
+test('item, slot and rune stats sum across sources, keep every option and keep shard rows apart', () => {
+  const lola = base({
+    source: 'lolalytics',
+    patch: '16.24',
+    games: 400,
+    itemSlots: [
+      { games: 100, wins: 55, value: { slot: 1, item: 6692 } },
+      { games: 80, wins: 40, value: { slot: 2, item: 6692 } },
+    ],
+    items: Array.from({ length: 8 }, (_, i) => ({ games: 10 + i, wins: 5, value: 3000 + i })),
+    runeStats: [
+      { games: 300, wins: 150, value: { id: 5008, shard: 'offense' as const } },
+      { games: 200, wins: 100, value: { id: 5008, shard: 'flex' as const } },
+      { games: 350, wins: 180, value: { id: 8010 } },
+    ],
+  })
+  const blitz = base({
+    source: 'blitz',
+    patch: '16.24',
+    games: 400,
+    itemSlots: [{ games: 50, wins: 25, value: { slot: 1, item: 6692 } }],
+    items: [{ games: 5, wins: 2, value: 3000 }],
+    runeStats: [{ games: 100, wins: 40, value: { id: 5008, shard: 'offense' as const } }],
+  })
+  const m = mergeBuilds([lola, blitz])
+  expect(m.itemSlots.find((s) => s.value.slot === 1)).toMatchObject({ games: 150, wins: 80 })
+  expect(m.itemSlots.find((s) => s.value.slot === 2)).toMatchObject({ games: 80, wins: 40 })
+  expect(m.items).toHaveLength(8) // not cut to the top 6
+  expect(m.items.find((i) => i.value === 3000)).toMatchObject({ games: 15, wins: 7 })
+  expect(m.runeStats.find((r) => r.value.id === 5008 && r.value.shard === 'offense')).toMatchObject({
+    games: 400,
+    wins: 190,
+  })
+  expect(m.runeStats.filter((r) => r.value.id === 5008)).toHaveLength(2)
+  expect(m.runeStats.find((r) => r.value.id === 8010)?.value).toEqual({ id: 8010 })
+})
+
+test('history is carried through from the one source that has it', () => {
+  const point = { date: '2026-12-01', wr: 50, pr: 5, br: 6, games: 1000 }
+  const history = { all: [point], emerald_plus: [point] }
+  expect(mergeBuilds([base({ source: 'ugg' }), base({ source: 'lolalytics', history })]).history).toEqual(history)
+  expect(mergeBuilds([base({})]).history).toEqual({ all: [], emerald_plus: [] })
+})
+
+test('patchGames/patchWins count only sources on the labelled patch', () => {
+  const spells = [{ games: 80, wins: 40, value: [4, 14] }]
+  const m = mergeBuilds([
+    base({ source: 'ugg', patch: '16.23', games: 300, wins: 150, spells }),
+    base({ source: 'opgg', patch: '16.24', games: 100, wins: 60, spells }),
+    base({ source: 'blitz', patch: '16.24', games: 50, wins: 20, spells }),
+  ])
+  expect([m.games, m.wins]).toEqual([450, 230])
+  expect([m.patchGames, m.patchWins]).toEqual([150, 80])
 })

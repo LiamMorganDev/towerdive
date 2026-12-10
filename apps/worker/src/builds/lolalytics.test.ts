@@ -43,6 +43,61 @@ test('maps the build loader (found by its header key) into a candidate', () => {
   expect(champSlugs(d)).toMatchObject({ '266': 'aatrox', '36': 'drmundo', '20': 'nunu' })
 })
 
+test('maps per-slot and overall item win rates, per-rune stats (with shard rows) and the daily history', () => {
+  const b = parseLolalytics(266, 'TOP', findBuild(decodeQwik(fixture)))
+  // item1…item5 rows [id, wr, pr, games, minute]: wins = round(games × wr%)
+  expect(b.itemSlots).toHaveLength(15)
+  expect(b.itemSlots[0]).toEqual({ games: 6647, wins: 3351, value: { slot: 1, item: 6692 } })
+  expect(b.itemSlots[3]?.value).toEqual({ slot: 2, item: 6610 })
+  expect(b.items[0]).toEqual({ games: 7115, wins: 3604, value: 6692 })
+  const rune = (id: number, shard?: string) => b.runeStats.find((r) => r.value.id === id && r.value.shard === shard)
+  expect(rune(8010)).toMatchObject({ games: 13328, wins: 6717 })
+  // 9111 sits in two rows (13225 + 332 games): summed
+  expect(rune(9111)).toMatchObject({ games: 13557 })
+  // shards: "5008" = offense, "5008f" = flex, "5001" = defense
+  expect(rune(5008, 'offense')?.games).toBe(13880)
+  expect(rune(5008, 'flex')?.games).toBe(15299)
+  expect(rune(5001, 'defense')?.games).toBe(11950)
+  // move speed only exists in the flex row
+  expect(rune(5010, 'flex')).toMatchObject({ games: 68, wins: 45 })
+  expect(rune(5010, 'offense')).toBeUndefined()
+  expect(b.history.all[0]).toEqual({ date: '2026-11-06', wr: 50.38, pr: 5.41, br: 6.45, games: 45836 })
+  // emerald_plus = emerald + diamond_plus: games add, wr is the games-weighted mean
+  const [e, d] = [7306, 5657]
+  expect(b.history.emerald_plus[0]).toMatchObject({ date: '2026-11-06', games: e + d })
+  expect(b.history.emerald_plus[0]?.wr).toBeCloseTo((51.66 * e + 53.01 * d) / (e + d), 1)
+  expect(b.history.all).toHaveLength(3)
+})
+
+test('a malformed extra block empties only that block, the core build survives', () => {
+  const good = findBuild(decodeQwik(fixture))
+  const { graph, runes } = good
+  if (!graph || !runes) throw new Error('fixture lacks graph/runes')
+  const noEmerald = { ...graph, n: { all: graph.n.all } } as never // a rank series missing → TypeError
+  const badHistory = parseLolalytics(266, 'TOP', { ...good, graph: noEmerald })
+  expect(badHistory.history).toEqual({ all: [], emerald_plus: [] })
+  expect(badHistory.itemSlots).toHaveLength(15)
+  expect(badHistory.runes).toHaveLength(1)
+  expect(badHistory.spells).toHaveLength(1)
+  expect(badHistory.coreItems).toHaveLength(1)
+  // one rune row with wins > games (wr 150%) fails the schema: runeStats empty, history and items kept
+  const badRune = { ...good, runes: { stats: { ...runes.stats, '8010': [[86.2, 150, 100]] } } } as never
+  const b = parseLolalytics(266, 'TOP', badRune)
+  expect(b.runeStats).toEqual([])
+  expect(b.history.all).toHaveLength(3)
+  expect(b.items).toHaveLength(3)
+  // item id 0 → items block empty only
+  const badItem = { ...good, popularItem: [[0, 50, 1, 10, 10]] } as never
+  expect(parseLolalytics(266, 'TOP', badItem)).toMatchObject({ items: [], runes: expect.any(Array) })
+})
+
+test('a lane page without item, rune or graph data still parses, with empty blocks', () => {
+  const { item1, item2, item3, item4, item5, popularItem, runes, graph, ...rest } = findBuild(decodeQwik(fixture))
+  const b = parseLolalytics(266, 'TOP', rest)
+  expect([b.itemSlots, b.items, b.runeStats]).toEqual([[], [], []])
+  expect(b.history).toEqual({ all: [], emerald_plus: [] })
+})
+
 test('learns the slug from champPath, then fetches every lane and keeps the played ones', async () => {
   const urls: string[] = []
   const source = createLolalytics(async (url) => {

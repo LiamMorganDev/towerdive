@@ -1,7 +1,7 @@
 import type { MergedBuild } from '@towerdive/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
-import { latestMergedBuilds, upsertMergedBuild } from './builds.ts'
+import { championPatchStats, itemStats, latestMergedBuilds, runeStats, upsertMergedBuild } from './builds.ts'
 import { createDb } from './index.ts'
 import { mergedBuilds } from './schema.ts'
 
@@ -21,6 +21,8 @@ describe.skipIf(!url)('merged_builds retention', () => {
     patch,
     games: 1,
     wins: 1,
+    patchGames: 0,
+    patchWins: 0,
     sources: [],
     runes: [],
     spells: [],
@@ -29,6 +31,10 @@ describe.skipIf(!url)('merged_builds retention', () => {
     boots: [],
     situationalItems: [],
     skillOrder: [],
+    itemSlots: [],
+    items: [],
+    runeStats: [],
+    history: { all: [], emerald_plus: [] },
     updatedAt: new Date().toISOString(),
   })
 
@@ -40,5 +46,36 @@ describe.skipIf(!url)('merged_builds retention', () => {
       .where(eq(mergedBuilds.championKey, KEY))
     expect(rows.map((r) => r.patch).sort()).toEqual(['16.10', '16.9'])
     expect((await latestMergedBuilds(db, KEY)).map((b) => [b.role, b.patch])).toEqual([['TOP', '16.10']])
+  })
+
+  test('patch stats list both stored patches; all-champion stats use only the newest build per role', async () => {
+    const ITEM = 999_901 // not a real item: stats for it can only come from this test's rows
+    const stat = (games: number, wins: number) => ({ games, wins, score: 1 })
+    const withStats = (patch: string, games: number): MergedBuild => ({
+      ...build(patch),
+      games,
+      wins: games / 2,
+      patchGames: games,
+      patchWins: games / 2,
+      items: [{ ...stat(games, games / 2), value: ITEM }],
+      itemSlots: [{ ...stat(games, games / 2), value: { slot: 2, item: ITEM } }],
+      runeStats: [{ ...stat(games, games / 2), value: { id: ITEM, shard: 'flex' as const } }],
+    })
+    await upsertMergedBuild(db, withStats('16.9', 100))
+    await upsertMergedBuild(db, withStats('16.10', 40))
+    // patch day: 60 summed games, only 50 of them (25 wins) from sources on 16.10
+    await upsertMergedBuild(db, { ...withStats('16.10', 60), role: 'JUNGLE', patchGames: 50, patchWins: 25 })
+    // a row saved before patchGames existed (0) falls back to the totals
+    await upsertMergedBuild(db, { ...withStats('16.9', 100), patchGames: 0, patchWins: 0 })
+    expect(await championPatchStats(db, KEY)).toEqual([
+      { role: 'JUNGLE', patch: '16.10', games: 50, wins: 25 },
+      { role: 'TOP', patch: '16.10', games: 40, wins: 20 },
+      { role: 'TOP', patch: '16.9', games: 100, wins: 50 },
+    ])
+    // TOP's older 16.9 (100 games) is ignored; 40 (TOP 16.10) + 60 (JUNGLE 16.10)
+    const { items, slots } = await itemStats(db)
+    expect(items.find((i) => i.item === ITEM)).toEqual({ item: ITEM, games: 100, wins: 50 })
+    expect(slots.find((i) => i.item === ITEM)).toEqual({ slot: 2, item: ITEM, games: 100, wins: 50 })
+    expect((await runeStats(db)).find((r) => r.id === ITEM)).toEqual({ id: ITEM, shard: 'flex', games: 100, wins: 50 })
   })
 })

@@ -16,6 +16,10 @@ const cand = (source: BuildCandidate['source'], role: BuildCandidate['role']): B
   boots: [],
   situationalItems: [],
   skillOrder: [],
+  itemSlots: [],
+  items: [],
+  runeStats: [],
+  history: { all: [], emerald_plus: [] },
 })
 const ok = (id: BuildSource['id'], roles: BuildCandidate['role'][]): BuildSource => ({
   id,

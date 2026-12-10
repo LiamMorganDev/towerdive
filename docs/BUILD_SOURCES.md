@@ -56,10 +56,10 @@ op.gg is on the live patch from day 1, but samples are tiny early (Aatrox top, G
 
 > Probed 2026-12-10 (patch 16.24). No auth, plain GETs; send `origin: https://blitz.gg`.
 
-Base `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/`. Champion ids are Riot keys (as strings); `queue_id=RANKED_SOLO_5X5`, `individual_position` = `TOP JUNGLE MIDDLE BOTTOM UTILITY`. Builds send no `tier`.
+Base `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/`. Champion ids are Riot keys (as strings); `queue_id=RANKED_SOLO_5X5`, `individual_position` = `TOP JUNGLE MIDDLE BOTTOM UTILITY`. Builds send no `tier` (all ranks); item stats send `tier=EMERALD%2B`.
 
 1. **Builds:** `champion_builds_tags?champion_id={key}&queue_id=RANKED_SOLO_5X5&individual_position={POS}` (~200 KB; `&is_otp=true` = one-trick builds). `data[]` = several named builds, each with `runes`, `shards`, `keystone`, `summonerSpells`, `startingItems`, `coreItems`, `itemOrders`, `itemsAfterCore`, `situationalItems`, `skillOrders`, `games`, `wins`, `win_rate`, `pick_rate`, `previous_patch_stats`, `patch`.
-2. **Item stats:** not used. `champion_item_stats?champion_id={key}&individual_position={POS}&queue_id=RANKED_SOLO_5X5&tier=EMERALD%2B[&item_slot=N]`. Without `item_slot` = every item overall; with it = items bought as the Nth completed item. Each row: `item_id`, `item_slot`, `num_games`, `num_wins`, `win_rate`, `bayesian_win_rate`, `pick_rate`, `pre_buy_wr` (win rate of the same games before buying), `wpa` (win-probability added), `patch`.
+2. **Item stats:** `champion_item_stats?champion_id={key}&individual_position={POS}&queue_id=RANKED_SOLO_5X5&tier=EMERALD%2B[&item_slot=N]`. Without `item_slot` = every item overall (`items`); with it = items bought as the Nth completed item, N = 1–5 (`itemSlots`). Rows used: `item_id`, `item_slot`, `num_games`, `num_wins`, `patch` (other rows ignored). Each row also carries `win_rate`, `bayesian_win_rate`, `pick_rate`, `pre_buy_wr`, `wpa`, not used. `runeStats` (keystones, minors, shards per row) is tallied from the build tags, not a separate call.
 
 ## lolalytics
 
@@ -96,6 +96,8 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 ## Implications for the adapters
 
 - **Patch mismatch:** early in a patch, op.gg has the new patch on thin samples and u.gg still has the old one. The merge must handle per-source patch and weight by sample size, not assume both sources share a patch.
+- **Blitz fetch budget:** 5 position requests + 6 item requests per kept role (sequential, 250 ms apart) → 11 for one role, ~14 on average, 17 for Aatrox; ~2.4k per 4 h cycle (was ~850, 5 per champion). One failed item request keeps the build without items.
+- **op.gg `trends`:** not used. It is a rate per patch with no games; patch win rate comes from stored builds + lolalytics `graph`.
 - **Fetch budget:** u.gg ≈ 170 requests/patch (+ refresh every ~4 h); op.gg ≈ 170 × 5 roles × tiers × regions, so start with GLOBAL + `emerald_plus` only (~850 requests) and throttle (e.g. 1 req/s via BullMQ limiter).
 - **Normalise to one shape:** all reduce to `{ games, wins, ids }` per block; skill order, runes (primary/sub style + 6 perks + 3 shards), items (starter / core / situational) and spells map cleanly.
 - **Weights per block:** a source's weight counts only in blocks it has, so totals-only sources don't dilute the rest. Boots come from op.gg and lolalytics only (u.gg has none; Blitz lists boots in the core path).
@@ -103,7 +105,7 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 - **deeplol:** champion games only (KR, Emerald+). They add to the merged `games` total but never to an option.
 - **Roles:** a role is saved only if some source has options for it. No option source at all for a champion throws, so BullMQ retries (3×).
 - **Off-roles:** Blitz, lolalytics and deeplol drop roles under 5% of their busiest role (`mainRoles`); u.gg and op.gg don't.
-- **Blitz:** newest patch only (across its roles). Tags are disjoint slices of a position's games; sum them. Sends no tier filter.
-- **lolalytics:** `emerald_plus`. Champion slug map from `champPath` on Aatrox's q-data, cached 1 h. A lane whose q-data fails is skipped.
+- **Blitz:** newest patch only (across its roles). Tags are disjoint slices of a position's games; sum them. Builds send no tier filter (all ranks); item stats are Emerald+.
+- **lolalytics:** `emerald_plus`. Champion slug map from `champPath` on Aatrox's q-data, cached 1 h. A lane whose q-data fails is skipped. Extras from the same q-data: `item1`…`item5` → `itemSlots`, `popularItem` → `items`, `runes.stats` → `runeStats` (shard keys: unsuffixed 5001/5005/5007/5008/5011/5013 are offense or defense, `f`-suffixed 5001f/5008f/5010f are flex; 5010 is flex-only), `graph` → `history` (`dates[35]`, `wr/pr/br/n` per rank; `emerald_plus` = `emerald` + `diamond_plus`, games-weighted). wins = round(wr% × games). Each extra is validated on its own: a malformed one becomes empty with a warning, the core build survives.
 - **Failures:** a failing source is skipped; the others still save. Blitz and lolalytics skip a bad role only; op.gg fails whole.
 - **Fixtures:** adapters test against trimmed saved responses (one champion, one region/rank/role), not live calls.
