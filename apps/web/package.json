@@ -6,7 +6,8 @@
     "dev": "vite dev --port 3001",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run"
   },
   "dependencies": {
     "@towerdive/shared": "workspace:*",

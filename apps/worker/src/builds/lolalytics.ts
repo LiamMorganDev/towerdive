@@ -192,7 +192,7 @@ export function parseLolalytics(championKey: number, role: Role, b: LolalyticsBu
     situationalItems: [...situational].map(([value, s]) => ({ ...s, value })).sort((x, y) => y.games - x.games),
     itemSlots: extra(at, 'itemSlots', () =>
       [b.item1, b.item2, b.item3, b.item4, b.item5].flatMap((rows, i) =>
-        (rows ?? []).map(([item, wr, , n]) => sample(n, wr, { slot: i + 1, item })),
+        (rows ?? []).map(([item, wr, , n, minute]) => sample(n, wr, { slot: i + 1, item, minute: minute ?? null })),
       ),
     ),
     items: extra(at, 'items', () => (b.popularItem ?? []).map(([id, wr, , n]) => sample(n, wr, id))),

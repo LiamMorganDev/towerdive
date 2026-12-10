@@ -1,4 +1,5 @@
 import {
+  type ChampionStat,
   type ItemSlotStat,
   type ItemStat,
   type MergedBuild,
@@ -88,7 +89,9 @@ export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: Ite
       from latest, jsonb_array_elements(data->'items') e group by 1 order by games desc`),
     db.execute<ItemSlotStat>(sql`with latest as (${newest})
       select (e->'value'->>'slot')::int as slot, (e->'value'->>'item')::int as item,
-        sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+        sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins,
+        (sum((e->'value'->>'minute')::float * (e->>'games')::int) filter (where e->'value'->>'minute' is not null)
+          / nullif(sum((e->>'games')::int) filter (where e->'value'->>'minute' is not null), 0)) as minute
       from latest, jsonb_array_elements(data->'itemSlots') e group by 1, 2 order by slot, games desc`),
   ])
   return { items: [...items], slots: [...slots] }
@@ -100,5 +103,30 @@ export async function runeStats(db: Db): Promise<RuneStat[]> {
     select (e->'value'->>'id')::int as id, e->'value'->>'shard' as shard,
       sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
     from latest, jsonb_array_elements(data->'runeStats') e group by 1, 2 order by games desc`)
+  return [...rows]
+}
+
+/** Top 10 champion + roles by games with this item (`slot` set: bought as that completed item), newest build each. */
+export async function itemChampions(db: Db, item: number, slot?: number): Promise<ChampionStat[]> {
+  const rows = await (slot === undefined
+    ? db.execute<ChampionStat>(sql`with latest as (${newest}) select (data->>'championKey')::int as "championKey", data->>'role' as role,
+        (e->>'games')::int as games, (e->>'wins')::int as wins
+        from latest, jsonb_array_elements(data->'items') e where (e->>'value')::int = ${item} order by games desc limit 10`)
+    : db.execute<ChampionStat>(sql`with latest as (${newest}) select (data->>'championKey')::int as "championKey", data->>'role' as role,
+        (e->>'games')::int as games, (e->>'wins')::int as wins
+        from latest, jsonb_array_elements(data->'itemSlots') e
+        where (e->'value'->>'item')::int = ${item} and (e->'value'->>'slot')::int = ${slot} order by games desc limit 10`))
+  return [...rows]
+}
+
+/** Top 10 champion + roles by games with this rune (`shard` unset: not a shard row, i.e. keystone/minor; set: that shard row), newest build each. */
+export async function runeChampions(db: Db, id: number, shard?: string): Promise<ChampionStat[]> {
+  const rows =
+    await db.execute<ChampionStat>(sql`with latest as (${newest}) select (data->>'championKey')::int as "championKey", data->>'role' as role,
+    sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+    from latest, jsonb_array_elements(data->'runeStats') e
+    where (e->'value'->>'id')::int = ${id}
+      and coalesce(e->'value'->>'shard', '') = coalesce(${shard ?? null}::text, '')
+    group by 1, 2 order by games desc limit 10`)
   return [...rows]
 }

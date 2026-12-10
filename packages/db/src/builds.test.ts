@@ -1,7 +1,15 @@
 import type { MergedBuild } from '@towerdive/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
-import { championPatchStats, itemStats, latestMergedBuilds, runeStats, upsertMergedBuild } from './builds.ts'
+import {
+  championPatchStats,
+  itemChampions,
+  itemStats,
+  latestMergedBuilds,
+  runeChampions,
+  runeStats,
+  upsertMergedBuild,
+} from './builds.ts'
 import { createDb } from './index.ts'
 import { mergedBuilds } from './schema.ts'
 
@@ -58,8 +66,16 @@ describe.skipIf(!url)('merged_builds retention', () => {
       patchGames: games,
       patchWins: games / 2,
       items: [{ ...stat(games, games / 2), value: ITEM }],
-      itemSlots: [{ ...stat(games, games / 2), value: { slot: 2, item: ITEM } }],
-      runeStats: [{ ...stat(games, games / 2), value: { id: ITEM, shard: 'flex' as const } }],
+      itemSlots: [
+        {
+          ...stat(games, games / 2),
+          value: { slot: 2, item: ITEM, minute: patch === '16.10' && games === 40 ? 10 : 20 },
+        },
+      ],
+      runeStats: [
+        { ...stat(games, games / 2), value: { id: ITEM, shard: 'flex' as const } },
+        { ...stat(7, 3), value: { id: ITEM } }, // same id outside a shard row (keystone/minor)
+      ],
     })
     await upsertMergedBuild(db, withStats('16.9', 100))
     await upsertMergedBuild(db, withStats('16.10', 40))
@@ -75,7 +91,21 @@ describe.skipIf(!url)('merged_builds retention', () => {
     // TOP's older 16.9 (100 games) is ignored; 40 (TOP 16.10) + 60 (JUNGLE 16.10)
     const { items, slots } = await itemStats(db)
     expect(items.find((i) => i.item === ITEM)).toEqual({ item: ITEM, games: 100, wins: 50 })
-    expect(slots.find((i) => i.item === ITEM)).toEqual({ slot: 2, item: ITEM, games: 100, wins: 50 })
+    expect(slots.find((i) => i.item === ITEM)).toEqual({ slot: 2, item: ITEM, games: 100, wins: 50, minute: 16 })
+    // drill-down: newest build per champion + role only, top 10 by games
+    expect(await itemChampions(db, ITEM)).toEqual([
+      { championKey: KEY, role: 'JUNGLE', games: 60, wins: 30 },
+      { championKey: KEY, role: 'TOP', games: 40, wins: 20 },
+    ])
+    expect(await itemChampions(db, ITEM, 2)).toHaveLength(2)
+    expect(await itemChampions(db, ITEM, 3)).toEqual([])
+    expect(await runeChampions(db, ITEM, 'flex')).toHaveLength(2)
+    expect(await runeChampions(db, ITEM, 'offense')).toEqual([])
+    // no shard = not a shard row: the flex rows are not mixed in
+    expect(await runeChampions(db, ITEM)).toEqual([
+      { championKey: KEY, role: 'JUNGLE', games: 7, wins: 3 },
+      { championKey: KEY, role: 'TOP', games: 7, wins: 3 },
+    ])
     expect((await runeStats(db)).find((r) => r.id === ITEM)).toEqual({ id: ITEM, shard: 'flex', games: 100, wins: 50 })
   })
 })

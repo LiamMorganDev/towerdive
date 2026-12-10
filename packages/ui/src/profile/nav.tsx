@@ -1,6 +1,7 @@
 import type { Account, AccountRef, RiotId } from '@towerdive/shared'
 import { ChevronDown, LogIn, Menu, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
+import { Fragment } from 'react'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
@@ -8,12 +9,18 @@ import { AppLink, type Navigate } from '../tiers/parts.tsx'
 import { RiotIdSearch } from './search.tsx'
 
 /** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
-const SECTIONS = [
-  { id: 'champions', label: 'Champions', href: null },
-  { id: 'tiers', label: 'Tier list', href: '/tier-list' },
-  { id: 'live', label: 'Live game', href: null },
+const GROUPS = [
+  [
+    { id: 'champions', label: 'Champions', href: null },
+    { id: 'tiers', label: 'Tier list', href: '/tier-list' },
+  ],
+  [
+    { id: 'runes', label: 'Runes', href: '/runes' },
+    { id: 'items', label: 'Items', href: '/items' },
+  ],
+  [{ id: 'live', label: 'Live game', href: null }],
 ] as const
-export type Section = (typeof SECTIONS)[number]['id']
+export type Section = (typeof GROUPS)[number][number]['id']
 
 const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuItem =
@@ -46,31 +53,36 @@ export function TopNav({
     <header className="sticky top-0 z-20 bg-ground seam-b">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
         <Wordmark />
-        <nav aria-label="Sections" className="flex gap-1 max-lg:hidden">
-          {SECTIONS.map((s) =>
-            s.href ? (
-              <AppLink
-                key={s.id}
-                href={s.href}
-                onNavigate={onNavigate}
-                aria-current={current === s.id ? 'page' : undefined}
-                className={cn(
-                  'flex items-center px-3 py-2 label-caps text-13 transition-colors duration-150 hover:text-fg',
-                  current === s.id ? 'text-fg' : 'text-fg-faint',
-                )}
-              >
-                {s.label}
-              </AppLink>
-            ) : (
-              <span
-                key={s.id}
-                className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-13 text-fg-faint"
-              >
-                {s.label}
-                <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
-              </span>
-            ),
-          )}
+        <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
+          {GROUPS.map((group, gi) => (
+            <Fragment key={group[0].id}>
+              {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
+              {group.map((s) =>
+                s.href ? (
+                  <AppLink
+                    key={s.id}
+                    href={s.href}
+                    onNavigate={onNavigate}
+                    aria-current={current === s.id ? 'page' : undefined}
+                    className={cn(
+                      'flex items-center border-b-2 px-3 pt-2 pb-1.5 label-caps text-13 transition-colors duration-150 hover:text-fg',
+                      current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
+                    )}
+                  >
+                    {s.label}
+                  </AppLink>
+                ) : (
+                  <span
+                    key={s.id}
+                    className="flex cursor-default items-center gap-1.5 px-3 py-2 label-caps text-13 text-fg-faint"
+                  >
+                    {s.label}
+                    <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
+                  </span>
+                ),
+              )}
+            </Fragment>
+          ))}
         </nav>
         <RiotIdSearch onSearch={onOpenProfile} className="min-w-0 flex-1 lg:ml-auto lg:max-w-sm" />
         <AccountMenu account={account} onOpenProfile={onOpenProfile} />
@@ -166,20 +178,25 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
-          {SECTIONS.map((s) =>
-            s.href ? (
-              <DropdownMenu.Item key={s.id} asChild className={cn(menuItem, current === s.id && 'text-accent')}>
-                <AppLink href={s.href} onNavigate={onNavigate} aria-current={current === s.id ? 'page' : undefined}>
-                  {s.label}
-                </AppLink>
-              </DropdownMenu.Item>
-            ) : (
-              <DropdownMenu.Item key={s.id} disabled className={menuItem}>
-                {s.label}
-                <span className="ml-auto label-caps text-11">Soon</span>
-              </DropdownMenu.Item>
-            ),
-          )}
+          {GROUPS.map((group, gi) => (
+            <Fragment key={group[0].id}>
+              {gi > 0 && <DropdownMenu.Separator className="my-1 seam-t" />}
+              {group.map((s) =>
+                s.href ? (
+                  <DropdownMenu.Item key={s.id} asChild className={cn(menuItem, current === s.id && 'text-accent')}>
+                    <AppLink href={s.href} onNavigate={onNavigate} aria-current={current === s.id ? 'page' : undefined}>
+                      {s.label}
+                    </AppLink>
+                  </DropdownMenu.Item>
+                ) : (
+                  <DropdownMenu.Item key={s.id} disabled className={menuItem}>
+                    {s.label}
+                    <span className="ml-auto label-caps text-11">Soon</span>
+                  </DropdownMenu.Item>
+                ),
+              )}
+            </Fragment>
+          ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

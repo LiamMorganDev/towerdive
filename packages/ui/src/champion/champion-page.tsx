@@ -1,14 +1,19 @@
-import type { MergedBuild, Role } from '@towerdive/shared'
+import type { MergedBuild, PatchStat, Role } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
+import { Icon } from '../components/icon.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Art } from '../components/riot-art.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
-import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
+import { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
+import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
+import { ItemsPanel, SlotsPanel } from './stats-panels.tsx'
+import { type PatchStart, TrendPanel } from './trend-panel.tsx'
 
 type Skill = 'Q' | 'W' | 'E' | 'R'
 
@@ -34,25 +39,18 @@ export type ChampionPageProps = {
   /** The Matchups panel for `role`, shown full width under the build. */
   matchups?: ReactNode
   onNavigate?: Navigate | undefined
+  /** Games and wins per stored patch for every role (the newest two), from `/builds/:key`. */
+  patches?: PatchStat[] | undefined
+  /** When each patch went live, to mark the boundary on the trend charts. */
+  patchStarts?: PatchStart[] | undefined
 }
 
-const DISCLAIMER =
-  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 const SOURCE_NAME: Record<MergedBuild['sources'][number]['source'], string> = {
   ugg: 'u.gg',
   opgg: 'op.gg',
   blitz: 'Blitz',
   lolalytics: 'lolalytics',
   deeplol: 'deeplol',
-}
-const SHARD: Record<number, string> = {
-  5001: 'Health Scaling',
-  5005: 'Attack Speed',
-  5007: 'Ability Haste',
-  5008: 'Adaptive Force',
-  5010: 'Move Speed',
-  5011: 'Health',
-  5013: 'Tenacity and Slow Resist',
 }
 const CDN = 'https://ddragon.leagueoflegends.com/cdn'
 
@@ -78,41 +76,19 @@ function Wr({ wins, games, className }: { wins: number; games: number; className
   )
 }
 
-function Icon({
-  src,
-  name,
-  size = 32,
-  round,
-  className,
-}: {
-  src: string
-  name: string
-  size?: number
-  round?: boolean
-  className?: string | undefined
-}) {
-  return (
-    <span title={name} className="inline-flex shrink-0">
-      <Art
-        src={src}
-        fallback={name.slice(0, 2)}
-        size={size}
-        className={cn('bg-raised-2', round ? 'rounded-full' : 'rounded-[3px]', className)}
-      />
-      <span className="sr-only">{name}</span>
-    </span>
-  )
-}
+/** Keys an icon list by position: the same id can repeat (a starter of two Doran's Rings, two of one rune). */
+const keyed = (xs: ReactNode[]) =>
+  // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids repeat
+  xs.map((x, i) => <Fragment key={i}>{x}</Fragment>)
 
 function useArt(d: ChampionStatic) {
   const v = `${CDN}/${d.version}/img`
   return {
-    item: (id: number, size = 32) => (
-      <Icon key={id} src={`${v}/item/${id}.png`} name={d.items[id] ?? `Item ${id}`} size={size} />
+    item: (id: number, size = 32, decorative?: boolean) => (
+      <Icon src={`${v}/item/${id}.png`} name={d.items[id] ?? `Item ${id}`} size={size} decorative={decorative} />
     ),
     rune: (id: number, size = 32, className?: string) => (
       <Icon
-        key={id}
         className={className}
         src={`${CDN}/img/${d.runes[id]?.icon}`}
         name={d.runes[id]?.name ?? `Rune ${id}`}
@@ -120,8 +96,11 @@ function useArt(d: ChampionStatic) {
         round
       />
     ),
+    shard: (id: number, size = 32) => (
+      <Icon src={`${CDN}/img/${shardIconPath(id)}`} name={SHARD[id] ?? `Shard ${id}`} size={size} round />
+    ),
     spell: (id: number, size = 32) => (
-      <Icon key={id} src={`${v}/spell/${d.spells[id]?.image}`} name={d.spells[id]?.name ?? `Spell ${id}`} size={size} />
+      <Icon src={`${v}/spell/${d.spells[id]?.image}`} name={d.spells[id]?.name ?? `Spell ${id}`} size={size} />
     ),
     ability: (s: Skill, size = 24) => (
       <Icon key={s} src={`${v}/spell/${d.abilities[s].image}`} name={`${s}: ${d.abilities[s].name}`} size={size} />
@@ -232,29 +211,48 @@ function RoleCards({ builds, role, onRole }: { builds: MergedBuild[]; role: Role
 
 function RunesBody({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtFns }) {
   const top = b.runes[0]
-  if (!top) return <Empty />
+  if (!top) return <NoData />
   const v = top.value
+  // Win rate of each rune on its own, any page (lolalytics, Blitz). Without it the panel stays as it was.
+  const single = new Map(b.runeStats.filter((r) => !r.value.shard).map((r) => [r.value.id, r]))
+  const showWr = b.runeStats.length > 0
   const tree = (style: number, rows: number[][], keystones: boolean) => (
     <div>
       <div className="mb-2 flex items-center gap-2 text-13 font-semibold">
         {art.rune(style, 24)}
         {d.runes[style]?.name}
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className={cn('flex flex-col', showWr ? 'gap-1.5' : 'gap-2.5')}>
         {rows.map((row, i) => (
           <div key={row.join()} className="flex justify-around gap-1.5">
-            {row.map((id) => (
-              <span
-                key={id}
-                className={cn(
-                  'rounded-full',
-                  v.perks.includes(id) ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale',
-                )}
-              >
-                {/* Keystones drop to 32px on phones so four fit in half the panel. */}
-                {keystones && i === 0 ? art.rune(id, 40, 'max-sm:!size-8') : art.rune(id)}
-              </span>
-            ))}
+            {row.map((id) => {
+              const on = v.perks.includes(id)
+              const r = single.get(id)
+              return (
+                <span key={id} className="flex min-w-0 flex-col items-center gap-[3px] text-center">
+                  <span
+                    className={cn(
+                      'rounded-full',
+                      on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale',
+                    )}
+                  >
+                    {/* Keystones drop to 32px on phones so four fit in half the panel. */}
+                    {keystones && i === 0 ? art.rune(id, 40, 'max-sm:!size-8') : art.rune(id)}
+                  </span>
+                  {showWr && (
+                    <>
+                      <span
+                        className={cn('text-11 leading-tight', (!on || isStatsLow(r?.games ?? 0)) && 'text-fg-faint')}
+                      >
+                        {r?.games ? pc((100 * r.wins) / r.games) : '–'}
+                        <span className="sr-only">{r?.games ? ' win rate' : ' no data'}</span>
+                      </span>
+                      {r?.games && isStatsLow(r.games) ? <LowSampleTag short threshold={STATS_LOW_SAMPLE} /> : null}
+                    </>
+                  )}
+                </span>
+              )
+            })}
           </div>
         ))}
       </div>
@@ -271,25 +269,101 @@ function RunesBody({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtF
         {tree(v.primaryStyle, d.trees[v.primaryStyle] ?? [], true)}
         {tree(v.subStyle, (d.trees[v.subStyle] ?? []).slice(1), false)}
       </div>
-      <ul aria-label="Stat shards" className="mt-3 flex flex-wrap gap-1.5">
-        {v.shards.map((s, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: shards repeat (e.g. two Adaptive Force); position is identity
-          <li key={i} className="rounded-[3px] px-1.5 py-0.5 text-12 text-fg-sub seam">
-            {SHARD[s] ?? `Shard ${s}`}
-          </li>
-        ))}
-      </ul>
+      {showWr ? (
+        <RuneExtras b={b} d={d} art={art} />
+      ) : (
+        <ul aria-label="Stat shards" className="mt-3 flex flex-wrap gap-1.5">
+          {v.shards.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: shards repeat (e.g. two Adaptive Force); position is identity
+            <li key={i} className="rounded-[3px] px-1.5 py-0.5 text-12 text-fg-sub seam">
+              {SHARD[s] ?? `Shard ${s}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Under the two trees: the other keystones and every shard, each with its own win rate; the page's picks are ringed. */
+const OTHER_SHOWN = 3
+
+function RuneExtras({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtFns }) {
+  const [all, setAll] = useState(false)
+  const v = b.runes[0]?.value
+  if (!v) return null
+  const keystones = new Set(Object.values(d.trees).flatMap((rows) => rows[0] ?? []))
+  const singles = b.runeStats.filter((r) => !r.value.shard && keystones.has(r.value.id))
+  const total = singles.reduce((s, r) => s + r.games, 0)
+  const others = singles.filter((r) => !v.perks.includes(r.value.id)).sort((x, y) => y.games - x.games)
+  const cell = (r: MergedBuild['runeStats'][number], on: boolean, shard: boolean) => {
+    const name = shard
+      ? (SHARD[r.value.id] ?? `Shard ${r.value.id}`)
+      : (d.runes[r.value.id]?.name ?? `Rune ${r.value.id}`)
+    return (
+      <span
+        key={`${r.value.shard}${r.value.id}`}
+        title={`${name}: ${total ? pc((100 * r.games) / total) : '–'} pick, ${count(r.games)} sample`}
+        className="flex flex-col items-center gap-[3px] text-center"
+      >
+        <span className={cn('rounded-full', on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale')}>
+          {shard ? art.shard(r.value.id, 24) : art.rune(r.value.id, 24)}
+        </span>
+        <span className={cn('text-11 leading-tight', !on && 'text-fg-faint')}>
+          {r.games ? pc((100 * r.wins) / r.games) : '–'}
+          <span className="sr-only"> win rate{on ? ', on this page' : ''}</span>
+        </span>
+        {isStatsLow(r.games) && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
+      </span>
+    )
+  }
+  const row = (label: string, cells: ReactNode[], more?: ReactNode) =>
+    cells.length > 0 && (
+      <div key={label} className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2">
+        <span className="label-caps pt-1 text-11 text-fg-faint">{label}</span>
+        <div className="flex flex-wrap items-start gap-x-3.5 gap-y-2">
+          {cells}
+          {more}
+        </div>
+      </div>
+    )
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {row(
+        'Other',
+        others.slice(0, all ? undefined : OTHER_SHOWN).map((r) => cell(r, false, false)),
+        others.length > OTHER_SHOWN && (
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className="cursor-pointer self-center label-caps text-12 text-accent hover:text-fg"
+          >
+            {all ? 'Show fewer' : `Show all ${others.length}`}
+          </button>
+        ),
+      )}
+      {SHARD_ROWS.map((k, idx) =>
+        row(
+          k,
+          b.runeStats
+            .filter((r) => r.value.shard === k)
+            .sort((x, y) => y.games - x.games)
+            .map((r) => cell(r, v.shards[idx] === r.value.id, true)),
+        ),
+      )}
+      <p className="text-12 text-fg-faint">Under each rune: its win rate on its own, any page.</p>
     </div>
   )
 }
 
 function SpellsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
-  if (!b.spells.length) return <Empty />
+  if (!b.spells.length) return <NoData />
   return (
     <div>
       {b.spells.slice(0, 2).map((o) => (
         <div key={o.value.join()} className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 not-first:seam-t">
-          <div className="flex gap-1">{o.value.map((id) => art.spell(id))}</div>
+          <div className="flex gap-1">{keyed(o.value.map((id) => art.spell(id)))}</div>
           <Sample wins={o.wins} games={o.games} />
         </div>
       ))}
@@ -310,12 +384,16 @@ function ItemsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
         <div key={label} className="flex flex-col gap-2 rounded-fc bg-raised-2 p-3 seam">
           <span className="label-caps text-11 text-fg-faint">{label}</span>
           {opts.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
-          {itemOptions(opts).map((o) => {
+          {itemOptions(opts).map((o, oi) => {
             const ids = Array.isArray(o.value) ? o.value : [o.value]
             return (
               // Wraps so a Low sample tag drops to its own right-aligned line in narrow cards instead of squeezing.
-              <div key={ids.join()} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-13">
-                <div className="mr-auto flex gap-1">{ids.map((id) => art.item(id, 24))}</div>
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same starter items can repeat across options
+                key={`${oi}-${ids.join()}`}
+                className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-13"
+              >
+                <div className="mr-auto flex gap-1">{keyed(ids.map((id) => art.item(id, 24)))}</div>
                 <Wr wins={o.wins} games={o.games} />
                 <span
                   title={o.popular ? 'Played far more than the other options here' : undefined}
@@ -335,7 +413,7 @@ function ItemsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
 
 function SkillsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
   const o = b.skillOrder[0]
-  if (!o) return <Empty />
+  if (!o) return <NoData />
   const lv = o.value.levels
   return (
     <div className="flex flex-col gap-2.5 p-4">
@@ -343,8 +421,9 @@ function SkillsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
         <div
           role="img"
           aria-label={`Skill order by level: ${lv.join(' ')}`}
-          className="grid min-w-[330px] gap-[3px]"
-          style={{ gridTemplateColumns: `28px repeat(${lv.length}, minmax(18px, 1fr))` }}
+          className="grid gap-[3px]"
+          // Min width = label column + every level at 18px + gaps, so a long order scrolls instead of clipping.
+          style={{ gridTemplateColumns: `28px repeat(${lv.length}, minmax(13px, 1fr))`, minWidth: 28 + lv.length * 16 }}
         >
           <span />
           {lv.map((_, i) => (
@@ -396,17 +475,9 @@ function Glance({ b, art }: { b: MergedBuild; art: ArtFns }) {
   return (
     <Panel title="Build at a glance">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-4">
-        {rune && group('Runes', [art.rune(rune.perks[0] ?? rune.primaryStyle), art.rune(rune.subStyle, 24)])}
-        {b.spells[0] &&
-          group(
-            'Spells',
-            b.spells[0].value.map((id) => art.spell(id, 24)),
-          )}
-        {b.coreItems[0] &&
-          group(
-            'Core',
-            b.coreItems[0].value.map((id) => art.item(id)),
-          )}
+        {rune && group('Runes', keyed([art.rune(rune.perks[0] ?? rune.primaryStyle), art.rune(rune.subStyle, 24)]))}
+        {b.spells[0] && group('Spells', keyed(b.spells[0].value.map((id) => art.spell(id, 24))))}
+        {b.coreItems[0] && group('Core', keyed(b.coreItems[0].value.map((id) => art.item(id))))}
         {b.skillOrder[0] &&
           group(
             'Skills',
@@ -432,11 +503,17 @@ function Fold({ title, open, children }: { title: string; open?: boolean; childr
   )
 }
 
-function Empty() {
-  return <p className="p-4 text-13 text-fg-faint">No data for this yet.</p>
-}
-
-export function ChampionPage({ data, builds, role, onRole, onSearch, matchups, onNavigate }: ChampionPageProps) {
+export function ChampionPage({
+  data,
+  builds,
+  role,
+  onRole,
+  onSearch,
+  matchups,
+  onNavigate,
+  patches = [],
+  patchStarts,
+}: ChampionPageProps) {
   const art = useArt(data)
   const b = builds.find((x) => x.role === role)
   const runesAside = b?.runes[0]
@@ -492,6 +569,19 @@ export function ChampionPage({ data, builds, role, onRole, onSearch, matchups, o
               </Fold>
             </div>
           </>
+        )}
+        {b && (
+          <div className="flex flex-col gap-4 px-4 md:px-10 lg:gap-5">
+            <TrendPanel
+              patches={patches.filter((p) => p.role === role)}
+              history={b.history}
+              patchStarts={patchStarts}
+            />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
+              <SlotsPanel b={b} item={art.item} />
+              <ItemsPanel b={b} item={art.item} name={(id) => data.items[id] ?? `Item ${id}`} />
+            </div>
+          </div>
         )}
         {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
         <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">

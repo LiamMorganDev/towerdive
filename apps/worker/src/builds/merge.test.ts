@@ -98,7 +98,7 @@ test('item, slot and rune stats sum across sources, keep every option and keep s
     patch: '16.24',
     games: 400,
     itemSlots: [
-      { games: 100, wins: 55, value: { slot: 1, item: 6692 } },
+      { games: 100, wins: 55, value: { slot: 1, item: 6692, minute: 10 } },
       { games: 80, wins: 40, value: { slot: 2, item: 6692 } },
     ],
     items: Array.from({ length: 8 }, (_, i) => ({ games: 10 + i, wins: 5, value: 3000 + i })),
@@ -112,12 +112,15 @@ test('item, slot and rune stats sum across sources, keep every option and keep s
     source: 'blitz',
     patch: '16.24',
     games: 400,
-    itemSlots: [{ games: 50, wins: 25, value: { slot: 1, item: 6692 } }],
+    itemSlots: [{ games: 50, wins: 25, value: { slot: 1, item: 6692, minute: 25 } }],
     items: [{ games: 5, wins: 2, value: 3000 }],
     runeStats: [{ games: 100, wins: 40, value: { id: 5008, shard: 'offense' as const } }],
   })
   const m = mergeBuilds([lola, blitz])
   expect(m.itemSlots.find((s) => s.value.slot === 1)).toMatchObject({ games: 150, wins: 80 })
+  // buy minute: games-weighted over sources that have one (100 × 10 + 50 × 25) / 150 = 15; none → null
+  expect(m.itemSlots.find((s) => s.value.slot === 1)?.value.minute).toBeCloseTo(15)
+  expect(m.itemSlots.find((s) => s.value.slot === 2)?.value.minute).toBeNull()
   expect(m.itemSlots.find((s) => s.value.slot === 2)).toMatchObject({ games: 80, wins: 40 })
   expect(m.items).toHaveLength(8) // not cut to the top 6
   expect(m.items.find((i) => i.value === 3000)).toMatchObject({ games: 15, wins: 7 })

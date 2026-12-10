@@ -33,7 +33,7 @@ const build: MergedBuild = {
   boots: [],
   situationalItems: [],
   skillOrder: [],
-  itemSlots: [{ games: 6, wins: 4, score: 0.6, value: { slot: 1, item: 6692 } }],
+  itemSlots: [{ games: 6, wins: 4, score: 0.6, value: { slot: 1, item: 6692, minute: null } }],
   items: [{ games: 7, wins: 4, score: 0.7, value: 6692 }],
   runeStats: [{ games: 9, wins: 5, score: 0.9, value: { id: 5008, shard: 'flex' } }],
   history: { all: [{ date: '2026-12-01', wr: 50, pr: 5, br: 6, games: 1000 }], emerald_plus: [] },
@@ -130,9 +130,11 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
         : [],
     itemStats: async () => ({
       items: [{ item: 6692, games: 7, wins: 4 }],
-      slots: [{ slot: 1, item: 6692, games: 6, wins: 4 }],
+      slots: [{ slot: 1, item: 6692, games: 6, wins: 4, minute: 12.5 }],
     }),
     runeStats: async () => [{ id: 5008, shard: 'flex', games: 9, wins: 5 }],
+    itemChampions: async (item, slot) => [{ championKey: 266, role: 'TOP', games: item, wins: slot ?? 0 }],
+    runeChampions: async (id, shard) => [{ championKey: 266, role: 'TOP', games: id, wins: shard ? 1 : 0 }],
     getProfile: async (platform, id) =>
       platform === 'EUW1' && id.gameName === 'Some One' && id.tagLine === 'EUW' ? (opts.profile ?? null) : null,
     getMatchDetail: async (_p, id, matchId) =>
@@ -168,11 +170,29 @@ test('GET /builds/:championKey returns every role it has', async () => {
 test('GET /stats/items and /stats/runes return the all-champion tables', async () => {
   expect(await (await app.request('/stats/items')).json()).toEqual({
     items: [{ item: 6692, games: 7, wins: 4 }],
-    slots: [{ slot: 1, item: 6692, games: 6, wins: 4 }],
+    slots: [{ slot: 1, item: 6692, games: 6, wins: 4, minute: 12.5 }],
   })
   expect(await (await app.request('/stats/runes')).json()).toEqual({
     runes: [{ id: 5008, shard: 'flex', games: 9, wins: 5 }],
   })
+})
+
+test('GET /stats/items/:item/champions and /stats/runes/:id/champions pass params through and 400 on bad ones', async () => {
+  expect(await (await app.request('/stats/items/6692/champions?slot=2')).json()).toEqual({
+    champions: [{ championKey: 266, role: 'TOP', games: 6692, wins: 2 }],
+  })
+  expect(await (await app.request('/stats/items/6692/champions')).json()).toMatchObject({ champions: [{ wins: 0 }] })
+  expect(await (await app.request('/stats/runes/5008/champions?shard=flex')).json()).toMatchObject({
+    champions: [{ games: 5008, wins: 1 }],
+  })
+  for (const url of [
+    '/stats/items/abc/champions',
+    '/stats/items/6692/champions?slot=6',
+    '/stats/items/6692/champions?slot=x',
+    '/stats/runes/0/champions',
+    '/stats/runes/5008/champions?shard=top',
+  ])
+    expect((await app.request(url)).status).toBe(400)
 })
 
 test('GET /builds 400s on a bad champion key', async () => {
