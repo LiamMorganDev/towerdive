@@ -39,7 +39,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 
 - **Global top navbar** on every page, above page content, always available: wordmark, section links (**Champions**, **Tier list**, **Live game**), Riot ID **search**, and an **account menu** on the right (own linked profile, **favourite accounts** for quick access to friends' profiles, settings). Below `lg` the section links fold into a menu.
 - **Champions → champion page**: recommended builds and runes, win rates per patch and per role, builds/runes per role. **Tier list**: win rates per champion per role.
-- **Profile layout** (op.gg-style): header (icon + level, Riot ID, Update, Favourite), tabs Overview / Insights. Overview at `lg`+: sidebar (Ranked Solo/Duo card, season champion list) beside **match history, the hero**. Below `lg`: rank card, then match history; champions get their own tab. Win levers live in the Insights tab.
+- **Profile layout** (op.gg-style): header (icon + level, Riot ID, Update, Favourite), tabs Overview / Insights / Encounters. Overview at `lg`+: sidebar (Ranked Solo/Duo card, season champion list) beside **match history, the hero**. Below `lg`: rank card, then match history; champions get their own tab. Win levers live in the Insights tab.
 - Every UI is fully mobile compatible (phone 390 px) as well as desktop 1440 and the desktop app window.
 
 ### 3.1 Website + desktop (shared UI)
@@ -52,7 +52,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Tier lists | Per role / rank bracket / patch: win, pick, ban rate, tier. |
 | Matchups | Champion vs champion per role: win rate, lane stats, build adjustments. |
 | Insights (from BlitzBlock) | Win conditions, side split, champions & roles, best/worst lane matchups, win vs loss levers, habits & form (session fatigue, streaks, time of day), patch drift, season card, playstyle radar. Computed server-side, except time of day (bucketed in the viewer's browser for their timezone). Live: win levers, win conditions, side split, champions & roles, lane matchups, habits & form, patch drift, season card. **Season card** (Solo/Duo, own rank only): current rank + LP, season games and win rate, peak rank this season and rank/LP movement since towerdive started tracking (snapshots start the first time we see the player, so a new profile shows "tracking since" until a second snapshot), and last season's final rank. Unranked players see "Unranked" plus any peak already tracked this season. |
-| Encounters (from BlitzBlock) | Players met more than once: with/against records, last seen. Only from post-game data (no masked champ-select names). |
+| Encounters (from BlitzBlock) | Profile tab after Insights, labelled with the player count. Players met in **2+** of the profile's stored games (current + last season, all queues, remakes included), keyed by puuid (lowercased Riot ID when a scraped row has none; a name match joins the puuid player). Per player: games (remakes noted), the owner's win rate + W–L **with** them (same team) and **against** them (remakes not in W–L), their champions (top 3 + "+n"), last seen; their summoner icon before the name (initial when no source gave one); the name opens their profile. Filter All / With / Against (each needs 2+ games on that side), sorted by games then most recent, 50 per list. Top tiles: most played with, most faced, best duo (best with-win-rate, 3+ decided games together), each with the player's summoner icon and Solo/Duo rank (only known when they have a towerdive profile; else "Rank unknown"). Only from post-game data (no masked champ-select names). Live. |
 | Live game | Spectator-v5 lookup of a player's current game; both teams' public profiles/ranks/champ stats. |
 | Accounts | Discord / Google OAuth. Settings, favourites, followed players. |
 | Themes | Runeterra region themes, picked in settings (from BlitzBlock's Theme Picker). Champion auto-match is a future item (§8). |
@@ -94,6 +94,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | Mini-HUD objective timers + CS diff | **Verify** before shipping |
 | Champ-select scout (enemy champion picks only) | Expected OK |
 | Encounters in champ select | Not allowed (masked names) — post-game only |
+| Encounters (profile tab) | OK: own post-game records with/against other players; no rating |
 | Header summary line | OK: own post-game facts only (role share, streak, own best champion); no rank, placement, score or comparison with other players |
 | Season card (Insights) | OK: own Solo/Duo rank, W/L, peak seen by towerdive, movement since tracking started, last season's rank; no MMR, LP prediction or comparison with other players |
 | Per-game performance placement (MVP, 1st–10th) | Expected OK (post-game only, like op.gg / u.gg); **verify** it isn't read as an alternative ranking system |

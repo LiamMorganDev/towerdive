@@ -95,6 +95,13 @@ describe.skipIf(!url)('profiles store', () => {
       result: 'WIN',
     })
     expect(p?.summary?.parts[0]).toMatchObject({ kind: 'role', roles: ['MIDDLE'] })
+    // Encounters: the 9 others (null puuid, same names) met in all 3 games; the owner never listed.
+    expect(p?.encounters).toMatchObject({ games: 3, total: 9 })
+    expect(p?.encounters.players.find((x) => x.riotId.gameName === 'P7')).toMatchObject({
+      games: 3,
+      againstGames: 3,
+      against: { wins: 3, losses: 0 },
+    })
     expect((await storedMatches(db, 'OC1', ID)).map((s) => s.id).sort()).toEqual(['TEST_2', 'TEST_3', 'TEST_opgg:a'])
     const d = await getMatchDetail(db, 'OC1', ID, 'TEST_2')
     expect(d?.participants.filter((x) => x.isPlayer)).toHaveLength(1)

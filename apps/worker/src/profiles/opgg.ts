@@ -38,7 +38,7 @@ export type OpggSummary = {
   }
 }
 type OpggParticipant = {
-  summoner: Pick<Summoner, 'puuid' | 'game_name' | 'tagline'>
+  summoner: Pick<Summoner, 'puuid' | 'game_name' | 'tagline'> & Partial<Pick<Summoner, 'profile_image_url'>>
   champion_id: number
   team_key: 'BLUE' | 'RED'
   position: string | null
@@ -84,12 +84,19 @@ function rankOf(s: OpggSummary['data']['summoner']): Rank | null {
   }
 }
 
+/** op.gg only gives the icon as an image URL (".../profileIcon6498.jpg"). */
+const iconId = (url: string | undefined) => {
+  const n = /profileIcon(\d+)/.exec(url ?? '')?.[1]
+  return n ? Number(n) : null
+}
+
 function participant(p: OpggParticipant): ParticipantCandidate {
   const items = [...p.items, 0, 0, 0, 0, 0, 0].slice(0, 6)
   return {
     puuid: p.summoner.puuid || null,
     gameName: p.summoner.game_name,
     tagLine: p.summoner.tagline,
+    profileIconId: iconId(p.summoner.profile_image_url),
     championKey: p.champion_id,
     team: p.team_key,
     role: ROLE[p.position ?? ''] ?? null,

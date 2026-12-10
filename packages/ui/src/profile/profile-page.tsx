@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { cn } from '../lib/utils.ts'
 import { ChampionPool } from './champion-pool.tsx'
+import { Encounters } from './encounters.tsx'
 import { InsightSections } from './insights.tsx'
 import { InsightsShell } from './insights-shell.tsx'
 import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
@@ -63,12 +64,22 @@ export function ProfilePage({
 
         <Tabs.Root defaultValue="overview">
           <div className="flex items-center gap-6 px-4 seam-b md:px-10">
-            <Tabs.List aria-label="Profile sections" className="flex gap-6">
+            <Tabs.List aria-label="Profile sections" className="flex gap-5 sm:gap-6">
               <Tab value="overview">Overview</Tab>
               <Tab value="champions" className="lg:hidden">
                 Champions
               </Tab>
               <Tab value="insights">Insights</Tab>
+              <Tab value="encounters" className="flex items-center gap-1.5">
+                Encounters
+                {state.status === 'ready' && (
+                  <span className="rounded-[3px] bg-seam px-[5px] font-sans text-11 font-semibold tracking-normal text-fg-sub">
+                    <span className="sr-only">(</span>
+                    {state.profile.encounters.total}
+                    <span className="sr-only"> players)</span>
+                  </span>
+                )}
+              </Tab>
             </Tabs.List>
           </div>
           <Tabs.Content value="overview" className="focus-visible:outline-none">
@@ -116,6 +127,15 @@ export function ProfilePage({
                 </>
               )}
               <InsightsShell />
+            </div>
+          </Tabs.Content>
+          <Tabs.Content value="encounters" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
+            <div className="mx-auto flex max-w-4xl flex-col gap-4">
+              {state.status === 'loading' && <PanelSkeleton title="Encounters" rows={8} />}
+              {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
+              {state.status === 'ready' && (
+                <Encounters encounters={state.profile.encounters} asOf={state.profile.asOf} onOpenProfile={onSearch} />
+              )}
             </div>
           </Tabs.Content>
         </Tabs.Root>

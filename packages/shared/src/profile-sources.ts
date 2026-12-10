@@ -24,6 +24,8 @@ export const participantCandidateSchema = z.object({
   puuid: z.string().min(1).nullable(),
   gameName: z.string(),
   tagLine: z.string(),
+  /** Data Dragon profile icon; null when the source doesn't expose it (u.gg). */
+  profileIconId: z.number().int().min(0).nullable(),
   championKey: championKeySchema,
   team: teamSchema,
   /** null when the source didn't assign one (rare in Summoner's Rift). */

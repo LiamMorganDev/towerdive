@@ -39,6 +39,7 @@ export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
       puuid: p.puuid,
       gameName: p.riotIdGameName,
       tagLine: p.riotIdTagline,
+      profileIconId: p.profileIcon ?? null,
       championKey: p.championId,
       team: team(p.teamId),
       role: ROLE[p.teamPosition] ?? null,

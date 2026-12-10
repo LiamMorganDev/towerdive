@@ -1,5 +1,7 @@
 import type { MatchDetail, MatchSummary, Platform, Profile, RiotId } from '@towerdive/shared'
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
 import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
@@ -132,7 +134,33 @@ export async function getProfile(
         )
     : []
   const history = await db.select().from(rankHistory).where(eq(rankHistory.puuid, account.puuid))
-  return toProfile(account, mine, everyone, now, history)
+  // Encounters read every stored game (not the HISTORY window): the owner's rows joined to the other 9 players.
+  const other = alias(matchParticipants, 'other')
+  const met = await db
+    .select({
+      matchId: matches.id,
+      startedAt: matches.startedAt,
+      remake: matches.remake,
+      ownerTeam: matchParticipants.team,
+      ownerWin: matchParticipants.win,
+      rank: riotAccounts.rank,
+      p: {
+        puuid: other.puuid,
+        gameName: other.gameName,
+        tagLine: other.tagLine,
+        // Rows stored before icons were kept fall back to the player's own stored profile, when there is one.
+        profileIconId: sql<number | null>`coalesce(${other.profileIconId}, ${riotAccounts.profileIconId})`,
+        championId: other.championId,
+        championName: other.championName,
+        team: other.team,
+      },
+    })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .innerJoin(other, and(eq(other.matchId, matchParticipants.matchId), ne(other.slot, matchParticipants.slot)))
+    .leftJoin(riotAccounts, eq(riotAccounts.puuid, other.puuid))
+    .where(eq(matchParticipants.puuid, account.puuid))
+  return toProfile(account, mine, everyone, now, history, met)
 }
 
 /** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
@@ -142,6 +170,7 @@ export function toProfile(
   everyone: ParticipantRow[],
   now: Date,
   history: SnapshotRow[] = [],
+  met: EncounterRow[] = [],
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
   const sessionGame = sessionGames(mine.map((r) => r.m))
@@ -187,6 +216,7 @@ export function toProfile(
     insights: stats,
     summary: summaryLine(stats, account.championPool),
     season: seasonCard(account.rank ?? null, history, account.lastSeasonRank ?? null),
+    encounters: encounters(account.puuid, met),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),
