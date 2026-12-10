@@ -51,6 +51,8 @@ export type RiotParticipant = {
   puuid: string
   riotIdGameName: string
   riotIdTagline: string
+  /** Data Dragon profile icon (always sent by match-v5; optional for older fixtures). */
+  profileIcon?: number
   championId: number
   teamId: number
   teamPosition: string

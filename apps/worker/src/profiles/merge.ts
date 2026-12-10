@@ -139,6 +139,7 @@ export function mergeProfile(args: {
           puuid: p.puuid,
           gameName: p.gameName,
           tagLine: p.tagLine,
+          profileIconId: p.profileIconId,
           championId: champ.id,
           championName: champ.name,
           team: p.team,

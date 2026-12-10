@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T00:00:00Z",
+  "generatedAt": "2026-12-10T00:00:00Z",
   "title": "Design System: towerdive",
   "extensions": {
     "colorMeta": {
@@ -222,6 +222,30 @@
       "description": "Profile tabs Overview / Champions (below lg) / Insights; active is mauve with a 2px underline.",
       "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-selected=\"true\">Overview</button><button class=\"ds-tab\">Insights</button></div>",
       "css": ".ds-tabs { display: flex; gap: 24px; border-bottom: var(--seam, 1px) solid var(--fc-seam, #313244); } .ds-tab { position: relative; height: 48px; margin-bottom: -1px; padding: 0; border: none; background: none; cursor: pointer; font: 600 13px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: var(--fc-fg-faint, #9399b2); transition: color 150ms; } .ds-tab:hover { color: var(--fc-fg-sub, #a6adc8); } .ds-tab[aria-selected=true] { color: var(--fc-accent, #cba6f7); } .ds-tab[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--fc-accent, #cba6f7); } .ds-tab:focus-visible { outline: 2px solid var(--fc-accent, #cba6f7); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Filter",
+      "kind": "control",
+      "refersTo": "segmented",
+      "description": "All / With / Against in a Panel header (Encounters). One choice always on.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Show players\"><button role=\"radio\" aria-checked=\"true\">All</button><button role=\"radio\" aria-checked=\"false\">With</button><button role=\"radio\" aria-checked=\"false\">Against</button></div>",
+      "css": ".ds-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--fc-seam, #313244); border-radius: var(--fc-radius, 6px); } .ds-seg button { height: 28px; padding: 0 10px; border: 0; background: none; cursor: pointer; font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--fc-fg-sub, #a6adc8); transition: color 150ms; } .ds-seg button:hover { color: var(--fc-fg, #cdd6f4); } .ds-seg button[aria-checked=true] { background: var(--fc-seam, #313244); color: var(--fc-fg, #cdd6f4); }"
+    },
+    {
+      "name": "Win-rate Bar",
+      "kind": "data",
+      "refersTo": "winrate-bar",
+      "description": "Win rate, a win/loss split bar and the W–L; the numbers carry the value, the bar is decorative.",
+      "html": "<span class=\"ds-wr\"><b>71%</b><span class=\"ds-wr-bar\" aria-hidden=\"true\"><i style=\"width:71%\"></i><i style=\"width:29%\"></i></span><span class=\"ds-wr-wl\">5–2</span></span>",
+      "css": ".ds-wr { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-family: 'Barlow', sans-serif; font-size: 14px; color: var(--fc-fg, #cdd6f4); font-variant-numeric: tabular-nums; } .ds-wr b { font-weight: 600; } .ds-wr-bar { display: inline-flex; width: 44px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--fc-seam, #313244); } .ds-wr-bar i { display: block; height: 100%; } .ds-wr-bar i:first-child { background: var(--fc-win, #89b4fa); } .ds-wr-bar i:last-child { background: var(--fc-loss, #f38ba8); } .ds-wr-wl { font-size: 12px; color: var(--fc-fg-faint, #9399b2); }"
+    },
+    {
+      "name": "Tab Count Chip",
+      "kind": "chip",
+      "refersTo": "tab-count",
+      "description": "Count beside a tab label, e.g. Encounters 15.",
+      "html": "<span class=\"ds-tabcount\">15</span>",
+      "css": ".ds-tabcount { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--fc-seam, #313244); color: var(--fc-fg-sub, #a6adc8); font-family: 'Barlow', sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }"
     }
   ],
   "narrative": {

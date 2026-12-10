@@ -114,6 +114,7 @@ function match(platform: Platform, s: Summary, m: UggMatch): MatchCandidate {
       puuid: null,
       gameName: p.riotUserName,
       tagLine: p.riotTagLine,
+      profileIconId: null,
       championKey: p.championId,
       team: TEAM[p.teamId] as Team,
       role: ROLE[p.role] ?? null,

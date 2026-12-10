@@ -2,6 +2,8 @@
 import type {
   Account,
   ChampionPoolEntry,
+  Encounter,
+  Encounters,
   GameRecord,
   Insights,
   MatchDetail,
@@ -422,6 +424,162 @@ const SNAPSHOTS: RankSnapshot[] = [
 ]
 
 /** Synthetic profile fixtures for the profile UI's states. */
+/**
+ * Players met in 2+ games: [name, tag, meetings newest first, days since last seen, their champions].
+ * A meeting is side (w = your team, a = enemy) + your result (W, L, R = remake). Same rules as encounters() in
+ * @towerdive/db: remakes count as games, not in W–L; sorted games desc, then most recent.
+ */
+const MET: [string, string, string, number, [string, string][]][] = [
+  [
+    'Kaelith',
+    'EUW',
+    'wW wW wL wW wR wW wL aW',
+    0.1,
+    [
+      ['Thresh', 'Thresh'],
+      ['Nautilus', 'Nautilus'],
+      ['Rakan', 'Rakan'],
+    ],
+  ],
+  [
+    'Borovik',
+    '1337',
+    'aL aL aW aL aL',
+    1,
+    [
+      ['Darius', 'Darius'],
+      ['Garen', 'Garen'],
+    ],
+  ],
+  [
+    'lil pengu',
+    'EUW',
+    'wW wW wW wL wW',
+    0.4,
+    [
+      ['Lulu', 'Lulu'],
+      ['Nami', 'Nami'],
+    ],
+  ],
+  [
+    'Szymon Z',
+    'PL1',
+    'aW wL aW aW wW',
+    3,
+    [
+      ['Viego', 'Viego'],
+      ['LeeSin', 'Lee Sin'],
+      ['Kindred', 'Kindred'],
+      ['Graves', 'Graves'],
+    ],
+  ],
+  [
+    'DoubleTap Dan',
+    'EUW',
+    'wL wL aW wL',
+    5,
+    [
+      ['Jinx', 'Jinx'],
+      ['Caitlyn', 'Caitlyn'],
+    ],
+  ],
+  ['Méabh', 'IRL', 'aL aW aL aW', 9, [['Ahri', 'Ahri']]],
+  [
+    'TheRealZed',
+    'ZED',
+    'aW aW aW',
+    2,
+    [
+      ['Zed', 'Zed'],
+      ['Yasuo', 'Yasuo'],
+    ],
+  ],
+  [
+    'Night Owl',
+    '0300',
+    'wW wR wW',
+    14,
+    [
+      ['Sona', 'Sona'],
+      ['Seraphine', 'Seraphine'],
+    ],
+  ],
+  ['kappa kappa', '123', 'wL aL aW', 6, [['Teemo', 'Teemo']]],
+  [
+    'Arkadiusz',
+    'EUNE',
+    'aL aL aL',
+    21,
+    [
+      ['Nasus', 'Nasus'],
+      ['Mordekaiser', 'Mordekaiser'],
+    ],
+  ],
+  ['Fenn', 'EUW', 'wW wW', 1, [['Braum', 'Braum']]],
+  ['xX Shaco Xx', 'EUW', 'aW aL', 30, [['Shaco', 'Shaco']]],
+  [
+    'Sixteen Chars Ok',
+    'LONG',
+    'wL aW',
+    40,
+    [
+      ['Ezreal', 'Ezreal'],
+      ['Varus', 'Varus'],
+      ['Smolder', 'Smolder'],
+    ],
+  ],
+  ['Ralu', 'RO1', 'wW aL', 11, [['Leona', 'Leona']]],
+  ['Toothless', 'EUW', 'aR aW', 16, [['Malphite', 'Malphite']]],
+]
+
+/** Ranks for the players who have a stored profile (most don't: match rows carry no ranks). */
+const MET_RANKS: (PastRank | null)[] = [
+  { tier: 'EMERALD', division: 'III', lp: 22 },
+  { tier: 'DIAMOND', division: 'IV', lp: 61 },
+  { tier: 'PLATINUM', division: 'I', lp: 75 },
+]
+
+/** Data Dragon 14.24 profile icon ids, one per MET row. */
+const MET_ICONS = [5367, 4655, 3478, 6498, 4020, 3505, 29, 3381, 23, 0, 588, 6622, 1, 4884, 18]
+
+function buildEncounters(games: number): Encounters {
+  const players = MET.map(([gameName, tagLine, seq, days, champs], i): Encounter => {
+    const e: Encounter = {
+      // One u.gg-only player (no puuid), like real scraped rows.
+      puuid: i === 9 ? null : `synthetic-met-${i}`,
+      riotId: { gameName, tagLine },
+      // The u.gg-only player has no icon either: the UI shows its fallback.
+      profileIconId: i === 9 ? null : (MET_ICONS[i] ?? null),
+      rank: MET_RANKS[i] ?? null,
+      games: 0,
+      withGames: 0,
+      againstGames: 0,
+      remakes: 0,
+      with: { wins: 0, losses: 0 },
+      against: { wins: 0, losses: 0 },
+      lastSeen: new Date(Date.parse(AS_OF) - days * 86_400_000).toISOString(),
+      champions: [],
+    }
+    const counts = new Map<string, number>()
+    for (const [k, [side, res]] of seq.split(' ').map((t, j) => [j, t] as const)) {
+      e.games++
+      const same = side === 'w'
+      if (same) e.withGames++
+      else e.againstGames++
+      if (res === 'R') e.remakes++
+      else e[same ? 'with' : 'against'][res === 'W' ? 'wins' : 'losses']++
+      const [id] = champs[k % champs.length] as [string, string]
+      counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    e.champions = champs
+      .map(([championId, championName]) => ({ championId, championName, games: counts.get(championId) ?? 0 }))
+      .filter((c) => c.games > 0)
+      .sort((a, b) => b.games - a.games)
+    return e
+  }).sort((a, b) => b.games - a.games || b.lastSeen.localeCompare(a.lastSeen))
+  return { games, total: players.length, players }
+}
+
 export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const base = {
     puuid: `synthetic-${variant}`,
@@ -442,6 +600,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       insights: buildInsights([]),
       summary: null,
       season: buildSeason(null, [], null),
+      encounters: { games: 0, total: 0, players: [] },
       matches: [],
     }
   }
@@ -475,6 +634,8 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       insights,
       summary: buildSummary(insights, championPool),
       season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
+      // Placement games only: nobody met twice yet.
+      encounters: { games: matches.length, total: 0, players: [] },
       matches,
     }
   }
@@ -495,6 +656,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     insights,
     summary: buildSummary(insights, POOL),
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
+    encounters: buildEncounters(matches.length),
     matches,
   }
 }

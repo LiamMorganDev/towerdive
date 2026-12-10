@@ -122,6 +122,25 @@ components:
     textColor: "{colors.accent}"
     typography: "{typography.title}"
     height: "48px"
+  tab-count:
+    backgroundColor: "{colors.seam}"
+    textColor: "{colors.fg-sub}"
+    rounded: "{rounded.xs}"
+    padding: "0 5px"
+  segmented:
+    textColor: "{colors.fg-sub}"
+    typography: "{typography.label}"
+    rounded: "{rounded.fc}"
+    padding: "0 10px"
+    height: "28px"
+  segmented-on:
+    backgroundColor: "{colors.seam}"
+    textColor: "{colors.fg}"
+  winrate-bar:
+    backgroundColor: "{colors.seam}"
+    rounded: "{rounded.xs}"
+    width: "44px"
+    height: "6px"
 ---
 
 # Design System: towerdive
@@ -253,13 +272,18 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
 
 ### Navigation
 - **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "td" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
-- **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam.
+- **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam. Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
 
 ### Match row (signature)
 A table row tinted 6% win blue or loss pink-red (10% on hover) with: result mark and word; champion icon (28px) with name and role; K / D / A in semibold over the KDA ratio and the placement chip; CS over CS/min; items (24px, trinket set apart); duration over time ago; and a chevron toggle. Clicking anywhere on the row expands it in place to a mantle detail block: the player's stat grid (damage, gold, vision, kill share, CS/min) and items, "Against your own games" insight lines with trend arrows, and a two-team 10-player scoreboard with placement chips, the player's row tinted 8% mauve. Twenty rows per page with a ghost "Show N more" row.
 
 ### Win lever row (signature)
 A collapsible list row in the Insights tab: label and sample line on the left, the big figure (headline 24px, win rate or W–L) on the right, chevron last. Expanding (200ms ease-out-expo, 180ms close) shows the proving games as compact result-mark rows in mantle.
+
+### Encounters tab (signature)
+A centred 896px column like Insights. **Top 3 tiles** first (1 column on phone, 3 from md): raised tiles with a seam border, 12×14px padding, a faint caps 11px label (Most played with / Most faced / Best duo), a 36px summoner icon (initial square fallback) beside their Riot ID with a 16px rank emblem + fg-sub 12px rank under it (faint "Rank unknown" when none), then their champions (24px icons) and a fg-sub 13px line ("7 games · 4W 2L", "4W 1L together"); a tile without a candidate is dropped, the strip hides when none has one. Then an "Encounters" Panel whose header holds a **segmented filter** (All / With / Against): seam-bordered group, 6px corner, condensed caps 12px, 28px high, fg-sub; pressed = seam fill + fg text; Radix ToggleGroup, arrow keys move between options. The list is a compact table (6px row padding): Player (24px summoner icon, or their initial in a seam-bordered mantle square when no source gave an icon; Riot ID in fg 600 with the #tag faint, truncating, a button that opens their profile and underlines on hover) · Games (condensed 16px bold, right aligned, a faint 11px "games" or "incl. N remakes" under it) · With · Against · Champions (three 24px icons + faint "+n") · Last seen (faint 12px "3d ago"). Below md it sheds Champions and Last seen and fixes the columns at 1fr / 56 / 80 / 80px. A footer row in mantle reads "Read from N stored games · this + last season" (plus "· top 50 of N shown" when capped). Empty states (no games, no repeats, empty filter) are a centred condensed 20px heading over a 46ch fg-sub sentence that explains the 2-games rule; the filter and footer stay.
+
+**Win-rate bar:** the owner's win rate as "71%" (Barlow 600), a 44×6px bar on a seam track with a 3px corner, win-blue share then loss-pink share, then a faint 12px "5–2" carrying the real W–L (screen readers hear "5 wins, 2 losses"; the bar is aria-hidden, so colour is never the only signal). No decided games on that side → a faint "–". Below md the bar wraps under "71% 5–2".
 
 ### Insight sections
 **Season card** opens the Insights tab, above Win levers: a "Season" Panel (aside "Solo/Duo · since <first snapshot>"), a hero row like the rank card (72px emblem well, caps "Now", rank in headline 24px, LP under; "This season" win rate 20px with W–L · games and the Low sample tag under 10 games), then Peak (36px emblem well, rank, "LP · date") beside Movement ("▲ +244 LP" in win blue or "▼ −60 LP" in loss pink, "since <date> · N games, W L" faint) from sm, stacked on phone. Under 2 snapshots both cells show a faint "—" and a faint note says when tracking started; unranked shows a shield well, "Unranked" and a note. Last season's final rank is a faint footer line with a 20px emblem.

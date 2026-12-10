@@ -277,6 +277,50 @@ export type SummaryPart = z.infer<typeof summaryPartSchema>
 export const summarySchema = z.object({ parts: z.array(summaryPartSchema).min(1).max(3), text: z.string() }).nullable()
 export type Summary = z.infer<typeof summarySchema>
 
+/** Wins and losses on one side of an encounter, from the profile owner's view; remakes excluded. */
+const sideRecordSchema = z.object({ wins: z.number().int().min(0), losses: z.number().int().min(0) })
+
+/** One player the profile owner met in stored games (SPEC §3.1 Encounters). Post-game rows only. */
+export const encounterSchema = z.object({
+  /** null when only u.gg had the games (no puuid); then the lowercased Riot ID is the identity. */
+  puuid: z.string().nullable(),
+  /** From the player's most recent stored game. Not riotIdSchema: scraped rows aren't length-checked. */
+  riotId: z.object({ gameName: z.string(), tagLine: z.string() }),
+  /** Data Dragon profile icon from their newest game that has one; null when no source gave one. */
+  profileIconId: z.number().int().min(0).nullable(),
+  /** Solo/Duo rank from their own stored towerdive profile; null without one (match rows carry no ranks). */
+  rank: pastRankSchema.nullable(),
+  /** Games together, remakes included. */
+  games: z.number().int().min(1),
+  /** Games on the owner's team / the enemy team, remakes included. */
+  withGames: z.number().int().min(0),
+  againstGames: z.number().int().min(0),
+  remakes: z.number().int().min(0),
+  /** Owner's record: with = same team; against = owner's wins and losses vs this player. */
+  with: sideRecordSchema,
+  against: sideRecordSchema,
+  lastSeen: z.iso.datetime(),
+  /** Champions they played in these games, most games first. */
+  champions: z.array(
+    z.object({ championId: championIdSchema, championName: z.string(), games: z.number().int().min(1) }),
+  ),
+})
+export type Encounter = z.infer<typeof encounterSchema>
+
+/**
+ * Encounters tab: players met in 2+ of the owner's stored games (all queues, current + last season). `players` is the
+ * union of three lists (All: games ≥ 2, With: withGames ≥ 2, Against: againstGames ≥ 2), each sorted by games desc
+ * then lastSeen desc and capped at 50; sent in All order.
+ */
+export const encountersSchema = z.object({
+  /** Stored games read. */
+  games: z.number().int().min(0),
+  /** Size of the uncapped All list (tab count). */
+  total: z.number().int().min(0),
+  players: z.array(encounterSchema),
+})
+export type Encounters = z.infer<typeof encountersSchema>
+
 /** A Riot account reference: enough to link to and show a profile. */
 export const accountRefSchema = z.object({
   riotId: riotIdSchema,
@@ -307,6 +351,7 @@ export const profileSchema = z.object({
   insights: insightsSchema,
   summary: summarySchema,
   season: seasonCardSchema,
+  encounters: encountersSchema,
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),

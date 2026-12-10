@@ -19,7 +19,15 @@ test('decodes summary + games into a candidate', () => {
   expect(m).toMatchObject({ riotMatchId: null, queueId: 420, patch: '16.20', startedAt: '2026-10-16T16:36:23.000Z' })
   expect(m?.firstDragon).toBe('BLUE')
   const me = m?.participants.find((x) => x.puuid === 'puuid-subject')
-  expect(me).toMatchObject({ championKey: 3, team: 'RED', role: 'MIDDLE', win: true, kills: 7, cs: 123 })
+  expect(me).toMatchObject({
+    championKey: 3,
+    team: 'RED',
+    role: 'MIDDLE',
+    win: true,
+    kills: 7,
+    cs: 123,
+    profileIconId: 6,
+  })
   expect(me?.items).toEqual([3152, 3173, 2055, 4005, 1056, 1082, 3364])
 })
 

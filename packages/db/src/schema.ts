@@ -85,6 +85,8 @@ export const matchParticipants = pgTable(
     puuid: text('puuid'),
     gameName: text('game_name').notNull(),
     tagLine: text('tag_line').notNull(),
+    /** Data Dragon profile icon at the time of the game; null when the source didn't say (u.gg, rows stored before it was kept). */
+    profileIconId: integer('profile_icon_id'),
     championId: text('champion_id').notNull(),
     championName: text('champion_name').notNull(),
     team: text('team').$type<Team>().notNull(),
