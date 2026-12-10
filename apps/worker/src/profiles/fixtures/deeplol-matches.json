@@ -1,0 +1,867 @@
+{
+  "match_id_list": [
+    {
+      "match_id": "KR_8421752997",
+      "match_creation_time": 1792168583474
+    },
+    {
+      "match_id": "KR_8421721409",
+      "match_creation_time": 1792166869691
+    },
+    {
+      "match_id": "KR_8421541861",
+      "match_creation_time": 1792161453342
+    }
+  ],
+  "match_json_list": [
+    {
+      "match_basic_dict": {
+        "match_id": "KR_8421752997",
+        "queue_id": 420,
+        "creation_timestamp": 1792168583.474,
+        "game_duration": 1011,
+        "game_version": "16.20",
+        "blue_win": false,
+        "is_remake": false
+      },
+      "participants_list": [
+        {
+          "puu_id": "dl-puuid-1",
+          "riot_id_name": "Player 1",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 4020,
+          "champion_id": 799,
+          "side": "BLUE",
+          "position": "Top",
+          "is_win": false,
+          "total_damage_dealt": 12659,
+          "total_gold": 5430,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 3,
+            "assists": 1,
+            "cs": 142
+          },
+          "final_item_dict": {
+            "item_0": 1054,
+            "item_1": 6692,
+            "item_2": 1001,
+            "item_3": 3044,
+            "item_4": 1028,
+            "item_5": 0,
+            "item_6": 3340
+          }
+        },
+        {
+          "puu_id": "dl-puuid-2",
+          "riot_id_name": "Player 2",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 5962,
+          "champion_id": 121,
+          "side": "BLUE",
+          "position": "Jungle",
+          "is_win": false,
+          "total_damage_dealt": 14251,
+          "total_gold": 9192,
+          "final_stat_dict": {
+            "kills": 7,
+            "deaths": 7,
+            "assists": 1,
+            "cs": 119
+          },
+          "final_item_dict": {
+            "item_0": 1001,
+            "item_1": 3179,
+            "item_2": 2520,
+            "item_3": 3134,
+            "item_4": 1037,
+            "item_5": 0,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-3",
+          "riot_id_name": "Player 3",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 29,
+          "champion_id": 13,
+          "side": "BLUE",
+          "position": "Middle",
+          "is_win": false,
+          "total_damage_dealt": 11130,
+          "total_gold": 5738,
+          "final_stat_dict": {
+            "kills": 1,
+            "deaths": 6,
+            "assists": 6,
+            "cs": 111
+          },
+          "final_item_dict": {
+            "item_0": 1056,
+            "item_1": 2031,
+            "item_2": 6657,
+            "item_3": 3170,
+            "item_4": 3070,
+            "item_5": 1052,
+            "item_6": 3340
+          }
+        },
+        {
+          "puu_id": "dl-puuid-4",
+          "riot_id_name": "Player 4",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7,
+          "champion_id": 42,
+          "side": "BLUE",
+          "position": "Bot",
+          "is_win": false,
+          "total_damage_dealt": 16471,
+          "total_gold": 8871,
+          "final_stat_dict": {
+            "kills": 4,
+            "deaths": 5,
+            "assists": 5,
+            "cs": 135
+          },
+          "final_item_dict": {
+            "item_0": 3078,
+            "item_1": 3004,
+            "item_2": 0,
+            "item_3": 1086,
+            "item_4": 1083,
+            "item_5": 0,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-5",
+          "riot_id_name": "Player 5",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 3152,
+          "champion_id": 127,
+          "side": "BLUE",
+          "position": "Supporter",
+          "is_win": false,
+          "total_damage_dealt": 7617,
+          "total_gold": 5448,
+          "final_stat_dict": {
+            "kills": 2,
+            "deaths": 8,
+            "assists": 5,
+            "cs": 28
+          },
+          "final_item_dict": {
+            "item_0": 2031,
+            "item_1": 3152,
+            "item_2": 3869,
+            "item_3": 3047,
+            "item_4": 1052,
+            "item_5": 0,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-6",
+          "riot_id_name": "Player 6",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6622,
+          "champion_id": 58,
+          "side": "RED",
+          "position": "Top",
+          "is_win": true,
+          "total_damage_dealt": 12529,
+          "total_gold": 6632,
+          "final_stat_dict": {
+            "kills": 2,
+            "deaths": 1,
+            "assists": 1,
+            "cs": 146
+          },
+          "final_item_dict": {
+            "item_0": 1054,
+            "item_1": 2021,
+            "item_2": 2031,
+            "item_3": 6692,
+            "item_4": 1028,
+            "item_5": 3047,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-7",
+          "riot_id_name": "Player 7",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7246,
+          "champion_id": 107,
+          "side": "RED",
+          "position": "Jungle",
+          "is_win": true,
+          "total_damage_dealt": 15119,
+          "total_gold": 8905,
+          "final_stat_dict": {
+            "kills": 10,
+            "deaths": 5,
+            "assists": 6,
+            "cs": 110
+          },
+          "final_item_dict": {
+            "item_0": 0,
+            "item_1": 3179,
+            "item_2": 3077,
+            "item_3": 3158,
+            "item_4": 1028,
+            "item_5": 3134,
+            "item_6": 3513
+          }
+        },
+        {
+          "puu_id": "deeplol-puuid-subject",
+          "riot_id_name": "Hide on bush",
+          "riot_id_tag_line": "KR1",
+          "profile_icon": 6,
+          "champion_id": 3,
+          "side": "RED",
+          "position": "Middle",
+          "is_win": true,
+          "total_damage_dealt": 13660,
+          "total_gold": 8205,
+          "final_stat_dict": {
+            "kills": 7,
+            "deaths": 4,
+            "assists": 6,
+            "cs": 123
+          },
+          "final_item_dict": {
+            "item_0": 3152,
+            "item_1": 3173,
+            "item_2": 2055,
+            "item_3": 4005,
+            "item_4": 1056,
+            "item_5": 1082,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-8",
+          "riot_id_name": "Player 8",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 3151,
+          "champion_id": 18,
+          "side": "RED",
+          "position": "Bot",
+          "is_win": true,
+          "total_damage_dealt": 17019,
+          "total_gold": 11266,
+          "final_stat_dict": {
+            "kills": 10,
+            "deaths": 2,
+            "assists": 5,
+            "cs": 150
+          },
+          "final_item_dict": {
+            "item_0": 1086,
+            "item_1": 3032,
+            "item_2": 2055,
+            "item_3": 6675,
+            "item_4": 2523,
+            "item_5": 1018,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-9",
+          "riot_id_name": "Player 9",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6498,
+          "champion_id": 902,
+          "side": "RED",
+          "position": "Supporter",
+          "is_win": true,
+          "total_damage_dealt": 4566,
+          "total_gold": 6002,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 2,
+            "assists": 19,
+            "cs": 16
+          },
+          "final_item_dict": {
+            "item_0": 2031,
+            "item_1": 3870,
+            "item_2": 3067,
+            "item_3": 3158,
+            "item_4": 6620,
+            "item_5": 4642,
+            "item_6": 3364
+          }
+        }
+      ]
+    },
+    {
+      "match_basic_dict": {
+        "match_id": "KR_8421721409",
+        "queue_id": 420,
+        "creation_timestamp": 1792166869.691,
+        "game_duration": 1452,
+        "game_version": "16.20",
+        "blue_win": false,
+        "is_remake": false
+      },
+      "participants_list": [
+        {
+          "puu_id": "dl-puuid-1",
+          "riot_id_name": "Player 1",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 23,
+          "champion_id": 427,
+          "side": "BLUE",
+          "position": "Top",
+          "is_win": false,
+          "total_damage_dealt": 15822,
+          "total_gold": 9026,
+          "final_stat_dict": {
+            "kills": 5,
+            "deaths": 3,
+            "assists": 0,
+            "cs": 165
+          },
+          "final_item_dict": {
+            "item_0": 3152,
+            "item_1": 1056,
+            "item_2": 1028,
+            "item_3": 4642,
+            "item_4": 3118,
+            "item_5": 3158,
+            "item_6": 3340
+          }
+        },
+        {
+          "puu_id": "dl-puuid-2",
+          "riot_id_name": "Player 2",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 23,
+          "champion_id": 64,
+          "side": "BLUE",
+          "position": "Jungle",
+          "is_win": false,
+          "total_damage_dealt": 10346,
+          "total_gold": 8659,
+          "final_stat_dict": {
+            "kills": 1,
+            "deaths": 7,
+            "assists": 3,
+            "cs": 190
+          },
+          "final_item_dict": {
+            "item_0": 3111,
+            "item_1": 2520,
+            "item_2": 0,
+            "item_3": 0,
+            "item_4": 6692,
+            "item_5": 0,
+            "item_6": 3340
+          }
+        },
+        {
+          "puu_id": "deeplol-puuid-subject",
+          "riot_id_name": "Hide on bush",
+          "riot_id_tag_line": "KR1",
+          "profile_icon": 6,
+          "champion_id": 7,
+          "side": "BLUE",
+          "position": "Middle",
+          "is_win": false,
+          "total_damage_dealt": 13606,
+          "total_gold": 8370,
+          "final_stat_dict": {
+            "kills": 2,
+            "deaths": 6,
+            "assists": 2,
+            "cs": 208
+          },
+          "final_item_dict": {
+            "item_0": 4645,
+            "item_1": 2503,
+            "item_2": 3175,
+            "item_3": 1082,
+            "item_4": 1056,
+            "item_5": 0,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-3",
+          "riot_id_name": "Player 3",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 4,
+          "champion_id": 235,
+          "side": "BLUE",
+          "position": "Bot",
+          "is_win": false,
+          "total_damage_dealt": 16286,
+          "total_gold": 9486,
+          "final_stat_dict": {
+            "kills": 2,
+            "deaths": 4,
+            "assists": 1,
+            "cs": 210
+          },
+          "final_item_dict": {
+            "item_0": 0,
+            "item_1": 3087,
+            "item_2": 3071,
+            "item_3": 1120,
+            "item_4": 1018,
+            "item_5": 1036,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-4",
+          "riot_id_name": "Player 4",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 3381,
+          "champion_id": 12,
+          "side": "BLUE",
+          "position": "Supporter",
+          "is_win": false,
+          "total_damage_dealt": 4988,
+          "total_gold": 5795,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 6,
+            "assists": 3,
+            "cs": 36
+          },
+          "final_item_dict": {
+            "item_0": 3050,
+            "item_1": 3876,
+            "item_2": 3067,
+            "item_3": 1033,
+            "item_4": 0,
+            "item_5": 3158,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-5",
+          "riot_id_name": "Player 5",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 1597,
+          "champion_id": 805,
+          "side": "RED",
+          "position": "Top",
+          "is_win": true,
+          "total_damage_dealt": 19111,
+          "total_gold": 11915,
+          "final_stat_dict": {
+            "kills": 10,
+            "deaths": 1,
+            "assists": 10,
+            "cs": 186
+          },
+          "final_item_dict": {
+            "item_0": 3111,
+            "item_1": 4646,
+            "item_2": 0,
+            "item_3": 3157,
+            "item_4": 4645,
+            "item_5": 1082,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-6",
+          "riot_id_name": "Player 6",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6376,
+          "champion_id": 234,
+          "side": "RED",
+          "position": "Jungle",
+          "is_win": true,
+          "total_damage_dealt": 15521,
+          "total_gold": 13762,
+          "final_stat_dict": {
+            "kills": 8,
+            "deaths": 2,
+            "assists": 10,
+            "cs": 196
+          },
+          "final_item_dict": {
+            "item_0": 0,
+            "item_1": 6672,
+            "item_2": 6676,
+            "item_3": 3036,
+            "item_4": 6673,
+            "item_5": 1001,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-7",
+          "riot_id_name": "Player 7",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 4026,
+          "champion_id": 105,
+          "side": "RED",
+          "position": "Middle",
+          "is_win": true,
+          "total_damage_dealt": 12861,
+          "total_gold": 10229,
+          "final_stat_dict": {
+            "kills": 5,
+            "deaths": 1,
+            "assists": 9,
+            "cs": 179
+          },
+          "final_item_dict": {
+            "item_0": 3157,
+            "item_1": 1082,
+            "item_2": 3108,
+            "item_3": 3171,
+            "item_4": 3100,
+            "item_5": 1056,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-8",
+          "riot_id_name": "Player 8",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 3151,
+          "champion_id": 18,
+          "side": "RED",
+          "position": "Bot",
+          "is_win": true,
+          "total_damage_dealt": 12831,
+          "total_gold": 11719,
+          "final_stat_dict": {
+            "kills": 3,
+            "deaths": 4,
+            "assists": 8,
+            "cs": 214
+          },
+          "final_item_dict": {
+            "item_0": 1086,
+            "item_1": 3032,
+            "item_2": 2523,
+            "item_3": 0,
+            "item_4": 6675,
+            "item_5": 0,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-9",
+          "riot_id_name": "Player 9",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7050,
+          "champion_id": 57,
+          "side": "RED",
+          "position": "Supporter",
+          "is_win": true,
+          "total_damage_dealt": 8926,
+          "total_gold": 6616,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 2,
+            "assists": 16,
+            "cs": 38
+          },
+          "final_item_dict": {
+            "item_0": 2524,
+            "item_1": 3111,
+            "item_2": 3876,
+            "item_3": 3916,
+            "item_4": 3067,
+            "item_5": 0,
+            "item_6": 3364
+          }
+        }
+      ]
+    },
+    {
+      "match_basic_dict": {
+        "match_id": "KR_8421541861",
+        "queue_id": 420,
+        "creation_timestamp": 1792161453.342,
+        "game_duration": 1478,
+        "game_version": "16.20",
+        "blue_win": true,
+        "is_remake": false
+      },
+      "participants_list": [
+        {
+          "puu_id": "deeplol-puuid-subject",
+          "riot_id_name": "Hide on bush",
+          "riot_id_tag_line": "KR1",
+          "profile_icon": 6,
+          "champion_id": 68,
+          "side": "BLUE",
+          "position": "Top",
+          "is_win": true,
+          "total_damage_dealt": 25531,
+          "total_gold": 11359,
+          "final_stat_dict": {
+            "kills": 8,
+            "deaths": 4,
+            "assists": 9,
+            "cs": 189
+          },
+          "final_item_dict": {
+            "item_0": 3152,
+            "item_1": 1058,
+            "item_2": 2420,
+            "item_3": 4645,
+            "item_4": 1056,
+            "item_5": 3020,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-1",
+          "riot_id_name": "Player 1",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 5237,
+          "champion_id": 254,
+          "side": "BLUE",
+          "position": "Jungle",
+          "is_win": true,
+          "total_damage_dealt": 12035,
+          "total_gold": 11078,
+          "final_stat_dict": {
+            "kills": 5,
+            "deaths": 3,
+            "assists": 7,
+            "cs": 209
+          },
+          "final_item_dict": {
+            "item_0": 1037,
+            "item_1": 3111,
+            "item_2": 2021,
+            "item_3": 1028,
+            "item_4": 3071,
+            "item_5": 6610,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-2",
+          "riot_id_name": "Player 2",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6913,
+          "champion_id": 163,
+          "side": "BLUE",
+          "position": "Middle",
+          "is_win": true,
+          "total_damage_dealt": 16527,
+          "total_gold": 12158,
+          "final_stat_dict": {
+            "kills": 7,
+            "deaths": 1,
+            "assists": 7,
+            "cs": 235
+          },
+          "final_item_dict": {
+            "item_0": 3116,
+            "item_1": 2503,
+            "item_2": 2420,
+            "item_3": 3171,
+            "item_4": 1056,
+            "item_5": 3041,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-3",
+          "riot_id_name": "Player 3",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7249,
+          "champion_id": 18,
+          "side": "BLUE",
+          "position": "Bot",
+          "is_win": true,
+          "total_damage_dealt": 29717,
+          "total_gold": 16161,
+          "final_stat_dict": {
+            "kills": 8,
+            "deaths": 3,
+            "assists": 11,
+            "cs": 254
+          },
+          "final_item_dict": {
+            "item_0": 1083,
+            "item_1": 1018,
+            "item_2": 1086,
+            "item_3": 3032,
+            "item_4": 3031,
+            "item_5": 6675,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-4",
+          "riot_id_name": "Player 4",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7259,
+          "champion_id": 117,
+          "side": "BLUE",
+          "position": "Supporter",
+          "is_win": true,
+          "total_damage_dealt": 7919,
+          "total_gold": 7463,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 3,
+            "assists": 16,
+            "cs": 18
+          },
+          "final_item_dict": {
+            "item_0": 0,
+            "item_1": 3870,
+            "item_2": 3222,
+            "item_3": 0,
+            "item_4": 3158,
+            "item_5": 3504,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-5",
+          "riot_id_name": "Player 5",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 5494,
+          "champion_id": 126,
+          "side": "RED",
+          "position": "Top",
+          "is_win": false,
+          "total_damage_dealt": 17258,
+          "total_gold": 10975,
+          "final_stat_dict": {
+            "kills": 5,
+            "deaths": 7,
+            "assists": 1,
+            "cs": 219
+          },
+          "final_item_dict": {
+            "item_0": 3142,
+            "item_1": 3009,
+            "item_2": 6695,
+            "item_3": 3042,
+            "item_4": 1055,
+            "item_5": 1036,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-6",
+          "riot_id_name": "Player 6",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 7259,
+          "champion_id": 5,
+          "side": "RED",
+          "position": "Jungle",
+          "is_win": false,
+          "total_damage_dealt": 10425,
+          "total_gold": 7437,
+          "final_stat_dict": {
+            "kills": 1,
+            "deaths": 5,
+            "assists": 7,
+            "cs": 89
+          },
+          "final_item_dict": {
+            "item_0": 3748,
+            "item_1": 3071,
+            "item_2": 2055,
+            "item_3": 0,
+            "item_4": 2422,
+            "item_5": 0,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-7",
+          "riot_id_name": "Player 7",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6624,
+          "champion_id": 103,
+          "side": "RED",
+          "position": "Middle",
+          "is_win": false,
+          "total_damage_dealt": 21277,
+          "total_gold": 12605,
+          "final_stat_dict": {
+            "kills": 7,
+            "deaths": 2,
+            "assists": 3,
+            "cs": 252
+          },
+          "final_item_dict": {
+            "item_0": 3157,
+            "item_1": 3100,
+            "item_2": 3118,
+            "item_3": 1058,
+            "item_4": 3171,
+            "item_5": 1082,
+            "item_6": 3364
+          }
+        },
+        {
+          "puu_id": "dl-puuid-8",
+          "riot_id_name": "Player 8",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 6893,
+          "champion_id": 69,
+          "side": "RED",
+          "position": "Bot",
+          "is_win": false,
+          "total_damage_dealt": 11817,
+          "total_gold": 9321,
+          "final_stat_dict": {
+            "kills": 1,
+            "deaths": 7,
+            "assists": 4,
+            "cs": 213
+          },
+          "final_item_dict": {
+            "item_0": 1056,
+            "item_1": 2503,
+            "item_2": 3157,
+            "item_3": 3916,
+            "item_4": 1052,
+            "item_5": 0,
+            "item_6": 3363
+          }
+        },
+        {
+          "puu_id": "dl-puuid-9",
+          "riot_id_name": "Player 9",
+          "riot_id_tag_line": "ANON",
+          "profile_icon": 5997,
+          "champion_id": 12,
+          "side": "RED",
+          "position": "Supporter",
+          "is_win": false,
+          "total_damage_dealt": 3719,
+          "total_gold": 6458,
+          "final_stat_dict": {
+            "kills": 0,
+            "deaths": 7,
+            "assists": 9,
+            "cs": 28
+          },
+          "final_item_dict": {
+            "item_0": 3869,
+            "item_1": 2031,
+            "item_2": 3009,
+            "item_3": 3067,
+            "item_4": 1031,
+            "item_5": 3050,
+            "item_6": 3364
+          }
+        }
+      ]
+    }
+  ]
+}

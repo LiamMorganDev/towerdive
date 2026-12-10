@@ -11,8 +11,11 @@ import {
   type Role,
 } from '@towerdive/shared'
 
-/** Field winner on ties: op.gg (has puuids + all 10 players in its list), then u.gg, then Riot (gap-fill only). */
-const PRIORITY: ProfileSourceId[] = ['opgg', 'ugg', 'riot']
+/**
+ * Field winner on ties: op.gg (has puuids + all 10 players in its list), then u.gg, then the other scrapers, then Riot (gap-fill only).
+ * Only op.gg's and Riot's puuids are ever used: every other site's is its own (Riot encrypts them per key), so it never reaches `puuid` or a match row.
+ */
+const PRIORITY: ProfileSourceId[] = ['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot']
 /** Sources' start times for one game differ by < 1 s; anything within a minute is the same game. */
 const SAME_GAME_MS = 60_000
 const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
@@ -61,7 +64,7 @@ const sameId = (p: ParticipantCandidate, a: { gameName: string; tagLine: string 
   p.gameName.toLowerCase() === a.gameName.toLowerCase() && p.tagLine.toLowerCase() === a.tagLine.toLowerCase()
 
 /**
- * Merge every source's candidate for one player into what gets stored. Field-by-field rules: docs/PROFILE_SOURCES.md#merge.
+ * Merge every source's candidate for one player into what gets stored. Field-by-field rules: docs/PROFILE_SOURCES.md#merge-field-by-field.
  * `candidates` may include Riot's gap-fill candidate; it only wins where no scraper had a value.
  */
 export function mergeProfile(args: {
@@ -83,26 +86,39 @@ export function mergeProfile(args: {
   const riotId = lead.riotId
 
   // Rank: the snapshot with the most games is the most recent one. Stable sort keeps PRIORITY on ties.
+  // xdx's can be a whole split old (it only refreshes when its page is viewed), so it only counts when nobody else has an opinion.
   const games = (c: ProfileCandidate) => (c.rank ? c.rank.wins + c.rank.losses : 0)
-  const rank = cs.filter((c) => c.rank !== undefined).sort((a, b) => games(b) - games(a))[0]?.rank ?? null
+  const ranked = cs.filter((c) => c.rank !== undefined)
+  const rank =
+    (ranked.some((c) => c.source !== 'xdx') ? ranked.filter((c) => c.source !== 'xdx') : ranked).sort(
+      (a, b) => games(b) - games(a),
+    )[0]?.rank ?? null
 
-  // Matches: cluster every source's copy of a game by start time, newest first.
-  const all = cs.flatMap((c) => c.matches).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
-  const clusters: MatchCandidate[][] = []
-  for (const m of all) {
+  // Matches: cluster every source's copy of a game by start time, newest first. `cs` is priority-ordered, so `rank` is too.
+  const all = cs
+    .flatMap((c, rank) => c.matches.map((m) => ({ m, rank })))
+    .sort((a, b) => Date.parse(b.m.startedAt) - Date.parse(a.m.startedAt))
+  const clusters: { m: MatchCandidate; rank: number }[][] = []
+  for (const x of all) {
     const near = clusters.find(
-      (g) => Math.abs(Date.parse(g[0]?.startedAt ?? '') - Date.parse(m.startedAt)) <= SAME_GAME_MS,
+      (g) => Math.abs(Date.parse(g[0]?.m.startedAt ?? '') - Date.parse(x.m.startedAt)) <= SAME_GAME_MS,
     )
-    if (near) near.push(m)
-    else clusters.push([m])
+    if (near) near.push(x)
+    else clusters.push([x])
   }
+  // Ids without detail (Blitz, xdx) never make a match; a timed one only names a game another source detailed.
+  const refs = cs.flatMap((c) => c.matchRefs ?? []).filter((r) => r.startedAt)
   const out: ProfileWrite['matches'] = []
-  for (const g of clusters) {
-    // all is priority-ordered within equal times only by chance; pick the base explicitly.
+  for (const cluster of clusters) {
+    // Base = the highest-priority copy; one with puuids (op.gg, Riot) beats the rest.
+    const g = cluster.sort((a, b) => a.rank - b.rank).map((x) => x.m)
     const base = g.find((m) => m.participants.some((p) => p.puuid)) ?? (g[0] as MatchCandidate)
-    const riotMatchId = g.find((m) => m.riotMatchId)?.riotMatchId ?? null
-    const firstDragon = g.map((m) => m.firstDragon).find((d) => d !== undefined)
     const start = Date.parse(base.startedAt)
+    const riotMatchId =
+      g.find((m) => m.riotMatchId)?.riotMatchId ??
+      refs.find((r) => Math.abs(Date.parse(r.startedAt ?? '') - start) <= SAME_GAME_MS)?.riotMatchId ??
+      null
+    const firstDragon = g.map((m) => m.firstDragon).find((d) => d !== undefined)
     const storedIds = args.stored
       .filter((s) => Math.abs(Date.parse(s.startedAt) - start) <= SAME_GAME_MS)
       .map((s) => s.id)

@@ -81,7 +81,8 @@ export async function riotGapFill(
   const summoner = needSummoner ? await riot.summonerByPuuid(p, puuid) : null
 
   let rank: Rank | null | undefined
-  if (scraped.every((c) => c.rank === undefined)) {
+  // xdx rank can be a split old: don't let it stop Riot's fresh fetch.
+  if (scraped.every((c) => c.source === 'xdx' || c.rank === undefined)) {
     const solo = (await riot.leagueEntriesByPuuid(p, puuid)).find((e) => e.queueType === 'RANKED_SOLO_5x5')
     rank = solo
       ? {
@@ -95,7 +96,11 @@ export async function riotGapFill(
       : null
   }
 
-  const have = new Set([...knownMatchIds, ...scraped.flatMap((c) => c.matches.flatMap((m) => m.riotMatchId ?? []))])
+  // deeplol's detail has no puuids and no vision score: Riot still fetches (and so upgrades) those games.
+  const have = new Set([
+    ...knownMatchIds,
+    ...scraped.flatMap((c) => (c.source === 'deeplol' ? [] : c.matches.flatMap((m) => m.riotMatchId ?? []))),
+  ])
   const lists = await Promise.all(
     (['ranked', 'normal'] as const).map((type) => riot.matchIdsByPuuid(p, puuid, { type, count: 20 })),
   )

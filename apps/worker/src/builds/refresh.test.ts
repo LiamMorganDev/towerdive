@@ -10,7 +10,7 @@ const cand = (source: BuildCandidate['source'], role: BuildCandidate['role']): B
   games: 10,
   wins: 5,
   runes: [],
-  spells: [],
+  spells: [{ games: 10, wins: 5, value: [4, 14] }],
   starterItems: [],
   coreItems: [],
   boots: [],
@@ -49,4 +49,27 @@ test('all sources down throws so the job retries', async () => {
   await expect(refreshChampionBuilds(266, async () => {}, [broken('ugg'), broken('opgg')])).rejects.toThrow(
     /all build sources failed/,
   )
+})
+
+const totalsOnly = (role: BuildCandidate['role']): BuildSource => ({
+  id: 'deeplol',
+  fetchChampion: async () => [{ ...cand('deeplol', role), spells: [] }],
+})
+
+test('a totals-only source alone does not count as success, so the job retries', async () => {
+  const saved: MergedBuild[] = []
+  await expect(
+    refreshChampionBuilds(266, async (b) => void saved.push(b), [broken('ugg'), broken('opgg'), totalsOnly('TOP')]),
+  ).rejects.toThrow(/no build source returned options/)
+  expect(saved).toEqual([])
+})
+
+test('a role only a totals-only source has is not saved', async () => {
+  const saved: MergedBuild[] = []
+  const r = await refreshChampionBuilds(266, async (b) => void saved.push(b), [
+    ok('ugg', ['TOP']),
+    totalsOnly('JUNGLE'),
+  ])
+  expect(saved.map((b) => b.role)).toEqual(['TOP'])
+  expect(r.roles).toBe(1)
 })

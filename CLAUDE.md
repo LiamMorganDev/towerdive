@@ -62,4 +62,4 @@ Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
 1. Scrapers live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the Riot crawler / API swaps in as one more adapter. Profiles: scrape first, Riot API fills gaps (PoC only).
 2. They run only on a private/unlisted deploy (`noindex`, no public links).
 3. They must be fully replaced by the Riot crawler **before** any public launch or production-key application; scraped data never appears in the key application.
-4. Start with u.gg + op.gg; add Blitz / xdx.gg / deeplol only after merging works.
+4. All six sites in the PoC from the start: u.gg, op.gg, Blitz, lolalytics, deeplol, xdx.gg.

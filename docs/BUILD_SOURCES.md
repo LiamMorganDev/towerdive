@@ -3,7 +3,7 @@
 > Research spike, probed 2026-12-09 (live patch 16.24). PoC only; SPEC §2 rules apply: each source is one `BuildSource` adapter, private deploy only, fully replaced by the Riot crawler before public launch.
 > These are undocumented internal endpoints. They can change without notice; adapters must validate every response with Zod and fail loud.
 
-Both sources key everything by Riot ids (champion `key`, item, rune, summoner-spell ids), so no name mapping is needed beyond Data Dragon (`https://ddragon.leagueoflegends.com/api/versions.json`, `/cdn/{v}/data/en_US/champion.json` for key → name).
+All five sources key everything by Riot ids (champion `key`, item, rune, summoner-spell ids), so no name mapping is needed beyond Data Dragon (lolalytics also needs its own champion slugs, see below) (`https://ddragon.leagueoflegends.com/api/versions.json`, `/cdn/{v}/data/en_US/champion.json` for key → name).
 
 ## u.gg
 
@@ -52,9 +52,58 @@ No auth, nginx behind CloudFront, `cache-control: no-cache`. One fetch per champ
 
 op.gg is on the live patch from day 1, but samples are tiny early (Aatrox top, GLOBAL emerald+: 2.7k games on 16.24 day 2).
 
+## Blitz
+
+> Probed 2026-12-10 (patch 16.24). No auth, plain GETs; send `origin: https://blitz.gg`.
+
+Base `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/`. Champion ids are Riot keys (as strings); `queue_id=RANKED_SOLO_5X5`, `individual_position` = `TOP JUNGLE MIDDLE BOTTOM UTILITY`. Builds send no `tier`.
+
+1. **Builds:** `champion_builds_tags?champion_id={key}&queue_id=RANKED_SOLO_5X5&individual_position={POS}` (~200 KB; `&is_otp=true` = one-trick builds). `data[]` = several named builds, each with `runes`, `shards`, `keystone`, `summonerSpells`, `startingItems`, `coreItems`, `itemOrders`, `itemsAfterCore`, `situationalItems`, `skillOrders`, `games`, `wins`, `win_rate`, `pick_rate`, `previous_patch_stats`, `patch`.
+2. **Item stats:** not used. `champion_item_stats?champion_id={key}&individual_position={POS}&queue_id=RANKED_SOLO_5X5&tier=EMERALD%2B[&item_slot=N]`. Without `item_slot` = every item overall; with it = items bought as the Nth completed item. Each row: `item_id`, `item_slot`, `num_games`, `num_wins`, `win_rate`, `bayesian_win_rate`, `pick_rate`, `pre_buy_wr` (win rate of the same games before buying), `wpa` (win-probability added), `patch`.
+
+## lolalytics
+
+> Probed 2026-12-10 (patch 16.24). No auth. The richest source: per-slot item win rates, per-rune win rates, daily win-rate history.
+
+The page is Qwik City; its route data is served at **`https://lolalytics.com/lol/{champion}/build/q-data.json?lane={lane}&tier={tier}&patch={patch}`** (~220 KB). `{champion}` = lower-case name without spaces/punctuation (`aatrox`, `drmundo`, `nunu`); lane `top jungle middle bottom support`; tier `emerald_plus`, `diamond_plus`, `all`, ...; patch `16.24` (omit = current).
+
+**Qwik serialisation:** body is `{ _entry, _objs[] }`. Every value in an object/array is a base-36 index into `_objs`; resolve recursively from `_entry`. Strings starting with a control char (`\u0001`, `\u0002` ...) are Qwik specials (undefined, QRLs) and are ignored. The build data is the loader object holding `header` (others hold nav/i18n).
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `header` | `{ patch, lane, cid, wr, avgWr, pr, br, n, rank, rankTotal, tier }` | champion win/pick/ban rate, games, lolalytics tier |
+| `graph` | `{ dates[35], wr/wrs/pr/br/n: { all, diamond_plus, emerald, platinum, gold, silver, bronze, iron: [35] } }` | daily win/pick/ban rate history per rank (~5 weeks, spans patches) |
+| `item1`…`item5` | `[[itemId, wr, pickRate, games, avgMinute]]` | win rate of each item **bought as 1st, 2nd, … completed item** |
+| `popularItem`, `winningItem`, `item`, `earlyItem`, `boots` | same row shape | item win rate overall (any slot) |
+| `startItem`, `startSet` | `[[id or "id_id", wr, pickRate, games]]` | starting items |
+| `runes.stats` | `{ runeId: [[pickRate, wr, games]] }` | **win rate per rune** (keystones, minors, shards) |
+| `summary.pick` / `summary.win` | runes page, spells, skill order, start/core items, `item4..6` options | most-picked vs highest-win build |
+| `spells` | `[["4_14", wr, pickRate, games]]` | summoner spells |
+| `skillOrder`, `skill6/10/15`, `skillEarly` | `[[order, wr, pickRate, games]]` | skill priority / order by level |
+| `builtBootSet3`, `itemSets` | item paths | full 3-item paths |
+| `enemy` (+ `enemy_h` header) | `{ lane: [[cid, wr, d1, d2, pr, n]] }` | matchups |
+
+Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|build-earlyset|build-team&v=1&patch=30&c={champion}&lane={lane}&tier={tier}&queue=ranked&region=all` (`patch=30` = last 30 days). `ep=build-itemset` → `itemSets.itemSetN` = N-item paths `[path, games, wins]`. Not needed when q-data is used.
+
+## deeplol
+
+> Probed 2026-12-10 (patch 16.24). FastAPI with a public OpenAPI spec at `https://b2c-api-cdn.deeplol.gg/openapi.json` (81 paths). No auth.
+
+1. **Patch:** `GET /champion/version?cnt=1` → `{ recent_version: "16.24", game_version_list }` (cached 10 min).
+2. **Builds:** `GET /champion/build?champion_id={key}&tier=Emerald%2B&platform_id=KR&game_version=16.24`. Per platform only (`platform_id=ALL` returns `{}`). `build_by_lane.{Top|Jungle|Middle|Bot|Supporter|Aram}` → `games`, `win_rate`, `pick_rate`, `ban_rate`, `match_up` (strong/weak against), `build_lst[]` (a few complete builds: `rune { main_build, sub_build, stat_build }`, `item { build, detail }`, `spell`, `start_item`, `skill`, `boots`, `games`, `win_rate`). Small samples (Aatrox top, KR emerald+: ~1k games); per-option win rates inside a build are often `0`. Adapter reads only `games` and `win_rate` per lane.
+3. **Tier list:** not used.
+
 ## Implications for the adapters
 
 - **Patch mismatch:** early in a patch, op.gg has the new patch on thin samples and u.gg still has the old one. The merge must handle per-source patch and weight by sample size, not assume both sources share a patch.
 - **Fetch budget:** u.gg ≈ 170 requests/patch (+ refresh every ~4 h); op.gg ≈ 170 × 5 roles × tiers × regions, so start with GLOBAL + `emerald_plus` only (~850 requests) and throttle (e.g. 1 req/s via BullMQ limiter).
-- **Normalise to one shape:** both reduce to `{ games, wins, ids }` per block; skill order, runes (primary/sub style + 6 perks + 3 shards), items (starter / core / situational) and spells map cleanly.
+- **Normalise to one shape:** all reduce to `{ games, wins, ids }` per block; skill order, runes (primary/sub style + 6 perks + 3 shards), items (starter / core / situational) and spells map cleanly.
+- **Weights per block:** a source's weight counts only in blocks it has, so totals-only sources don't dilute the rest. Boots come from op.gg and lolalytics only (u.gg has none; Blitz lists boots in the core path).
+- **Patch label:** the merged patch comes from option-bearing sources only, so deeplol (KR, can be a patch ahead) never labels a build.
+- **deeplol:** champion games only (KR, Emerald+). They add to the merged `games` total but never to an option.
+- **Roles:** a role is saved only if some source has options for it. No option source at all for a champion throws, so BullMQ retries (3×).
+- **Off-roles:** Blitz, lolalytics and deeplol drop roles under 5% of their busiest role (`mainRoles`); u.gg and op.gg don't.
+- **Blitz:** newest patch only (across its roles). Tags are disjoint slices of a position's games; sum them. Sends no tier filter.
+- **lolalytics:** `emerald_plus`. Champion slug map from `champPath` on Aatrox's q-data, cached 1 h. A lane whose q-data fails is skipped.
+- **Failures:** a failing source is skipped; the others still save. Blitz and lolalytics skip a bad role only; op.gg fails whole.
 - **Fixtures:** adapters test against trimmed saved responses (one champion, one region/rank/role), not live calls.

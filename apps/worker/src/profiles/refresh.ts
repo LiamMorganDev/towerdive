@@ -1,12 +1,15 @@
 import type { ProfileWrite } from '@towerdive/db'
 import type { RiotClient } from '@towerdive/riot'
 import type { Platform, ProfileCandidate, ProfileRefreshJob, ProfileSource, RiotId } from '@towerdive/shared'
+import { blitz } from './blitz.ts'
+import { deeplol } from './deeplol.ts'
 import { type ChampionLookup, mergeProfile, type StoredMatchRef } from './merge.ts'
 import { opgg } from './opgg.ts'
 import { riotGapFill } from './riot.ts'
 import { ugg } from './ugg.ts'
+import { xdx } from './xdx.ts'
 
-export const PROFILE_SOURCES: ProfileSource[] = [opgg, ugg]
+export const PROFILE_SOURCES: ProfileSource[] = [opgg, ugg, blitz, deeplol, xdx]
 
 /** No scraper and no Riot lookup knows this Riot ID: don't retry. */
 export class PlayerNotFound extends Error {}

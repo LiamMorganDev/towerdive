@@ -7,6 +7,17 @@ const TOP_N = 6
 
 type Block = 'runes' | 'spells' | 'starterItems' | 'coreItems' | 'boots' | 'situationalItems' | 'skillOrder'
 
+/** True when a candidate carries any option list (deeplol only has champion totals). */
+export const hasOptions = (c: BuildCandidate) =>
+  c.runes.length +
+    c.spells.length +
+    c.starterItems.length +
+    c.coreItems.length +
+    c.boots.length +
+    c.situationalItems.length +
+    c.skillOrder.length >
+  0
+
 const sortedIds = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',')
 /** Identity of an option across sources; order-free where sources disagree on order. */
 const KEYS: { [B in Block]: (v: BuildCandidate[B][number]['value']) => string } = {
@@ -33,18 +44,22 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
   if (candidates.some((c) => c.championKey !== first.championKey || c.role !== first.role)) {
     throw new Error('mergeBuilds: candidates must share champion and role')
   }
-  const patch = candidates.map((c) => c.patch).reduce((a, b) => (newer(a, b) >= 0 ? a : b))
+  // The label follows sources that carry options: deeplol (KR) can be a patch ahead of the rest.
+  const labelled = candidates.some(hasOptions) ? candidates.filter(hasOptions) : candidates
+  const patch = labelled.map((c) => c.patch).reduce((a, b) => (newer(a, b) >= 0 ? a : b))
   const weighted = candidates
     .filter((c) => c.games > 0)
     // op.gg first: its rune perks keep keystone-first order, so its value wins when sources agree.
     .sort((a, b) => (a.source === 'opgg' ? -1 : b.source === 'opgg' ? 1 : 0))
     .map((c) => ({ c, weight: Math.sqrt(c.games) * (c.patch === patch ? 1 : STALE_PATCH_WEIGHT) }))
-  const totalWeight = weighted.reduce((s, w) => s + w.weight, 0)
 
   const mergeBlock = <B extends Block>(block: B) => {
     const key = KEYS[block] as (v: unknown) => string
     const out = new Map<string, { games: number; wins: number; score: number; value: unknown }>()
-    for (const { c, weight } of weighted) {
+    // Only sources that have this block share the weight: one with no options (deeplol, u.gg boots) must not dilute the rest.
+    const withBlock = weighted.filter(({ c }) => c[block].length > 0)
+    const totalWeight = withBlock.reduce((s, w) => s + w.weight, 0)
+    for (const { c, weight } of withBlock) {
       for (const o of c[block]) {
         const k = key(o.value)
         const m = out.get(k) ?? { games: 0, wins: 0, score: 0, value: o.value }

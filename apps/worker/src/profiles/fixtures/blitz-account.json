@@ -1,0 +1,21 @@
+{
+  "account": {
+    "game_name": "Hide on bush",
+    "puuid": "blitz-puuid-subject",
+    "tag_line": "KR1"
+  },
+  "league_lol": [
+    {
+      "league_points": 75,
+      "losses": 371,
+      "queue_type": "RANKED_SOLO_5x5",
+      "rank": "I",
+      "tier": "DIAMOND",
+      "wins": 448
+    }
+  ],
+  "summoner": {
+    "profile_icon_id": 6,
+    "summoner_level": 946
+  }
+}
