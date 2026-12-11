@@ -14,16 +14,25 @@ export function itemCategory(item: DdItem): ItemCategory | null {
 }
 
 /**
- * Core paths with boots taken out (u.gg and Blitz put boots in the core path). Drops paths that were only boots,
- * and sums paths that become equal.
+ * Core paths with each boot swapped for a real item: the top non-boot item bought in that slot, else the most-bought
+ * non-boot item. Paths that end up equal are summed. shortcut: a path with no free replacement keeps the gap.
  */
-export function coreWithoutBoots<T extends { games: number; wins: number; score: number; value: number[] }>(
+export function coreReplacingBoots<T extends { games: number; wins: number; score: number; value: number[] }>(
   core: T[],
-  isBoots: (id: number) => boolean,
+  opts: { isBoots: (id: number) => boolean; slotItems: (slot: number) => number[]; anyItems: number[] },
 ): T[] {
   const out = new Map<string, T>()
   for (const o of core) {
-    const value = o.value.filter((id) => !isBoots(id))
+    const value: number[] = []
+    o.value.forEach((id, pos) => {
+      if (!opts.isBoots(id)) {
+        value.push(id)
+        return
+      }
+      const taken = (c: number) => o.value.includes(c) || value.includes(c)
+      const pick = [...opts.slotItems(pos + 1), ...opts.anyItems].find((c) => !opts.isBoots(c) && !taken(c))
+      if (pick !== undefined) value.push(pick)
+    })
     if (!value.length) continue
     const k = value.join()
     const m = out.get(k)
