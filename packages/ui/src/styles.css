@@ -306,6 +306,20 @@
     width: 0;
   }
 }
+/* Route loading bar (web __root): fades in after a short delay so fast page switches don't flash it. */
+@keyframes fc-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fc-route-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
 @keyframes fc-skeleton {
   50% {
     opacity: 0.55;

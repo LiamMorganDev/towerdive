@@ -29,7 +29,8 @@ function useNav() {
 
 function ItemsRoute() {
   const { items, slots, data } = Route.useLoaderData()
-  const pending = useRouterState({ select: (s) => s.status === 'pending' })
+  // Only this page's own reloads: leaving it shows the global loading bar, not these skeletons.
+  const pending = useRouterState({ select: (s) => s.status === 'pending' && s.location.pathname === '/items' })
   return (
     <ItemsPage
       state={{ status: 'ready', items, slots }}
