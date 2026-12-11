@@ -1,0 +1,55 @@
+{
+  "stats": {
+    "cid": 266,
+    "lane": "top",
+    "vsLane": "top",
+    "avgWr": 51.36
+  },
+  "counters": [
+    {
+      "cid": 77,
+      "vsWr": 61.76,
+      "n": 102,
+      "d1": 8.42,
+      "d2": 6.04,
+      "allWr": 53.34,
+      "defaultLane": "jungle"
+    },
+    {
+      "cid": 36,
+      "vsWr": 57.63,
+      "n": 583,
+      "d1": 9.89,
+      "d2": 7.5,
+      "allWr": 47.74,
+      "defaultLane": "top"
+    },
+    {
+      "cid": 31,
+      "vsWr": 55.25,
+      "n": 295,
+      "d1": 6.84,
+      "d2": 4.45,
+      "allWr": 48.41,
+      "defaultLane": "jungle"
+    },
+    {
+      "cid": 82,
+      "vsWr": 54.41,
+      "n": 930,
+      "d1": 6.03,
+      "d2": 3.64,
+      "allWr": 48.38,
+      "defaultLane": "top"
+    },
+    {
+      "cid": 27,
+      "vsWr": 48.94,
+      "n": 284,
+      "d1": 1.19,
+      "d2": -1.2,
+      "allWr": 47.75,
+      "defaultLane": "top"
+    }
+  ]
+}
