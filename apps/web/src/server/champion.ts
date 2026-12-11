@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { type MergedBuild, mergedBuildSchema, type PatchStat } from '@towerdive/shared'
 import type { ChampionStatic, PatchStart } from '@towerdive/ui'
-import { type DdItem, patchesBack, patchStart } from './pure.ts'
+import { coreWithoutBoots, type DdItem, itemCategory, patchesBack, patchStart } from './pure.ts'
 
 export type { DdItem }
 
@@ -80,7 +80,12 @@ export const getChampionPage = createServerFn({ method: 'GET' })
         `${DD}/cdn/${dd.version}/data/en_US/champion/${c.id}.json`,
       ),
     ])
-    const builds = res.builds.map((b) => mergedBuildSchema.parse(b))
+    // Boots stay in their own block; u.gg and Blitz also list them in the core path, so strip them here.
+    const isBoots = (id: number) => itemCategory(dd.items[String(id)] ?? { name: '' }) === 'boots'
+    const builds = res.builds.map((b) => {
+      const build = mergedBuildSchema.parse(b)
+      return { ...build, coreItems: coreWithoutBoots(build.coreItems, isBoots) }
+    })
     const patches = res.patches ?? []
     const patchStarts = [...new Set(patches.flatMap((p) => patchesBack(p.patch)))].flatMap((patch) => {
       const date = patchStart(patch)
