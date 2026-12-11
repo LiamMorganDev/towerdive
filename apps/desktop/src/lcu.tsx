@@ -1,0 +1,72 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { type LcuAccount, type LcuStatus, lcuStatusSchema } from '@towerdive/shared'
+import { type DesktopNav, DesktopNavContext } from '@towerdive/ui'
+import { type ReactNode, useEffect, useState } from 'react'
+
+const AUTO_IMPORT_KEY = 'towerdive.autoImport'
+
+/** Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, offline, error. */
+const fakeAccount: LcuAccount = {
+  gameName: 'Velvetfang',
+  tagLine: 'EUW',
+  puuid: 'fake',
+  platform: 'EUW1',
+  summonerId: 1,
+  summonerLevel: 312,
+  profileIconId: 588,
+}
+function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
+  const k = new URLSearchParams(window.location.search).get('lcu')
+  if (k === 'connecting' || k === 'error') return { lcu: { state: k }, last: null }
+  if (k === 'connected') return { lcu: { state: 'connected', account: fakeAccount, phase: 'Lobby' }, last: null }
+  if (k === 'champ') return { lcu: { state: 'connected', account: fakeAccount, phase: 'ChampSelect' }, last: null }
+  return { lcu: { state: 'notRunning' }, last: k === 'offline' ? fakeAccount : null }
+}
+
+const parse = (raw: unknown): LcuStatus | null => {
+  const r = lcuStatusSchema.safeParse(raw)
+  if (!r.success) console.warn('lcu: unexpected status payload', r.error)
+  return r.success ? r.data : null
+}
+
+/** League client status from the Tauri LCU link (`lcu_status` + `lcu://status`), plus the local auto-import setting. */
+export function useLcu(): DesktopNav {
+  const [{ lcu, last }, setState] = useState(() =>
+    isTauri() ? { lcu: { state: 'notRunning' } as LcuStatus, last: null as LcuAccount | null } : fakeStatus(),
+  )
+  const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+
+  useEffect(() => {
+    if (!isTauri()) return
+    // shortcut: the last account lives for this app session only; slice 4 (D10 "me") persists it.
+    const apply = (s: LcuStatus | null) => s && setState((p) => ({ lcu: s, last: s.account ?? p.last }))
+    let evented = false // an event that lands before the initial fetch resolves is newer: keep it
+    const unlisten = listen('lcu://status', (e) => {
+      evented = true
+      apply(parse(e.payload))
+    })
+    invoke('lcu_status').then((s) => evented || apply(parse(s)), console.error)
+    return () => {
+      unlisten.then((f) => f())
+    }
+  }, [])
+
+  return {
+    lcu,
+    lastAccount: last,
+    autoImport,
+    setAutoImport: (on) => {
+      localStorage.setItem(AUTO_IMPORT_KEY, on ? '1' : '0')
+      setAuto(on)
+    },
+    reconnect: () => {
+      if (isTauri()) invoke('lcu_reconnect').catch(console.error)
+    },
+  }
+}
+
+/** Feeds the client status to the navbar (TopNav reads it from context; the web has no provider). */
+export function LcuProvider({ children }: { children: ReactNode }) {
+  return <DesktopNavContext value={useLcu()}>{children}</DesktopNavContext>
+}

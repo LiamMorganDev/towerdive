@@ -1,5 +1,6 @@
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
+export { type DesktopNav, DesktopNavContext } from './client/lcu-status.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'

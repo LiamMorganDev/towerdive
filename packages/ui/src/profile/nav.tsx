@@ -2,6 +2,13 @@ import type { Account, AccountRef, RiotId } from '@towerdive/shared'
 import { ChevronDown, LogIn, Menu, Search, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
+import {
+  AccountLcuBadge,
+  LcuClientSection,
+  LcuStatusButton,
+  NameOverPhase,
+  useDesktopNav,
+} from '../client/lcu-status.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
@@ -135,39 +142,66 @@ function AccountMenu({
   account?: Account | null | undefined
   onOpenProfile?: ((id: RiotId) => void) | undefined
 }) {
+  const desktop = useDesktopNav()
   if (!account) {
     return (
-      <Button variant="outline" size="sm" disabled title="Sign-in is coming soon">
-        <LogIn aria-hidden="true" />
-        <span className="max-sm:sr-only">Sign in</span>
-      </Button>
+      <>
+        {desktop && <LcuStatusButton {...desktop} />}
+        <Button variant="outline" size="sm" disabled title="Sign-in is coming soon">
+          <LogIn aria-hidden="true" />
+          <span className="max-sm:sr-only">Sign in</span>
+        </Button>
+      </>
     )
   }
   const open = (ref: AccountRef) => onOpenProfile?.(ref.riotId)
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        aria-label={`Account: ${account.displayName}`}
-        className="flex h-10 items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised"
-      >
-        {account.linked ? (
-          <ProfileIcon iconId={account.linked.profileIconId} size={30} className="rounded-full!" />
-        ) : (
-          <User className="size-5" aria-hidden="true" />
+        aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}` : ''}`}
+        className={cn(
+          'group flex items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
+          desktop ? 'h-11' : 'h-10',
         )}
-        <span className="max-w-32 truncate text-13 max-md:hidden">{account.displayName}</span>
+      >
+        <span className="relative inline-flex">
+          {account.linked ? (
+            <ProfileIcon iconId={account.linked.profileIconId} size={30} className="rounded-full!" />
+          ) : (
+            <User className="size-5" aria-hidden="true" />
+          )}
+          {desktop && <AccountLcuBadge view={desktop.view} />}
+        </span>
+        {desktop ? (
+          <NameOverPhase name={account.displayName} phase={desktop.view.phaseText} />
+        ) : (
+          <span className="max-w-32 truncate text-13 max-md:hidden">{account.displayName}</span>
+        )}
         <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          className={cn(menuContent, desktop && 'w-[300px] max-w-[calc(100vw-16px)]')}
+        >
+          {desktop && (
+            <>
+              <LcuClientSection {...desktop} />
+              <DropdownMenu.Separator className="my-1 seam-t" />
+            </>
+          )}
           {account.linked && (
             <DropdownMenu.Item className={menuItem} onSelect={() => account.linked && open(account.linked)}>
               <ProfileIcon iconId={account.linked.profileIconId} size={24} className="rounded-full!" />
               <span className="min-w-0">
                 <span className="block text-13 font-semibold">My profile</span>
-                <span className="block truncate text-12 text-fg-faint">
-                  {account.linked.riotId.gameName}#{account.linked.riotId.tagLine}
-                </span>
+                {/* The client section above already shows the Riot ID once League reports it. */}
+                {!desktop?.view.account && (
+                  <span className="block truncate text-12 text-fg-faint">
+                    {account.linked.riotId.gameName}#{account.linked.riotId.tagLine}
+                  </span>
+                )}
               </span>
             </DropdownMenu.Item>
           )}
