@@ -1,5 +1,22 @@
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
+export {
+  type LcuBuild,
+  type LcuItemSet,
+  orderSpells,
+  pickBuild,
+  toLcuBuild,
+} from './client/import-map.ts'
+export {
+  type ChampPick,
+  type DesktopImport,
+  DesktopImportContext,
+  IMPORT_PARTS,
+  type ImportPart,
+  type ImportRun,
+  ImportToast,
+  type PartState,
+} from './client/import-ui.tsx'
 export { type DesktopNav, DesktopNavContext } from './client/lcu-status.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'

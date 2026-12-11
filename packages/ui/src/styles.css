@@ -365,6 +365,12 @@
     animation-delay: calc(min(sibling-index() - 1, 6) * 45ms);
   }
 }
+/* Import toast: the 8 s auto-close bar empties (stays full under reduced motion via motion-reduce:animate-none). */
+@keyframes fc-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
 @keyframes fc-skeleton {
   50% {
     opacity: 0.55;

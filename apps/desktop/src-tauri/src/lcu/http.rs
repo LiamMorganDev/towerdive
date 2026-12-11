@@ -9,7 +9,6 @@ use super::discovery::Credentials;
 use super::tls;
 
 /// `(method, path pattern)`. `{id}` matches one all-digit segment. No query strings.
-/// Slice E adds its write endpoints (perks pages, item sets, my-selection spells) here.
 pub const ALLOWLIST: &[(&str, &str)] = &[
     ("GET", "/lol-gameflow/v1/gameflow-phase"),
     ("GET", "/lol-champ-select/v1/session"),
@@ -19,6 +18,12 @@ pub const ALLOWLIST: &[(&str, &str)] = &[
     ("GET", "/lol-perks/v1/currentpage"),
     ("GET", "/lol-perks/v1/inventory"),
     ("GET", "/lol-item-sets/v1/item-sets/{id}/sets"),
+    // Build import (lcu/import.rs)
+    ("POST", "/lol-perks/v1/pages"),
+    ("DELETE", "/lol-perks/v1/pages/{id}"),
+    ("PUT", "/lol-perks/v1/currentpage"),
+    ("PUT", "/lol-item-sets/v1/item-sets/{id}/sets"),
+    ("PATCH", "/lol-champ-select/v1/session/my-selection"),
 ];
 
 pub fn is_allowed(method: &str, path: &str) -> bool {
@@ -52,6 +57,8 @@ pub enum LcuError {
     Http { status: u16, body: Value },
     /// Transport failure (client closed mid-request, bad JSON, …).
     Network { message: String },
+    /// An import we won't send (bad payload, no editable rune page).
+    Rejected { message: String },
 }
 
 impl std::fmt::Display for LcuError {
@@ -163,6 +170,12 @@ mod tests {
         assert!(!is_allowed("GET", "/lol-gameflow/v1/gameflow-phase?x=1"));
         assert!(!is_allowed("GET", "/lol-gameflow/v1"));
         assert!(!is_allowed("DELETE", "/lol-perks/v1/pages"));
+        assert!(is_allowed("DELETE", "/lol-perks/v1/pages/42"));
+        assert!(is_allowed(
+            "PATCH",
+            "/lol-champ-select/v1/session/my-selection"
+        ));
+        assert!(!is_allowed("PUT", "/lol-perks/v1/pages/42"));
         assert!(!is_allowed("GET", "/lol-login/v1/session"));
     }
 

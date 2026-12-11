@@ -100,8 +100,13 @@ Rust module `apps/desktop/src-tauri/src/lcu/` keeps a connection to the local Le
 | `lcu_reconnect` | – | nothing; drops the connection and rediscovers now |
 | `lcu_champ_select` | – | `ChampSelect \| null` (detailed, see below) |
 | `lcu_request` | `method`, `path`, `body?` | client JSON, or rejects with `LcuError` |
+| `lcu_import_runes` | `page: { name, primaryStyleId, subStyleId, selectedPerkIds }` | `{ replaced: string \| null }` (name of the player's page overwritten because pages were full) |
+| `lcu_import_item_set` | `championKey`, `set` (LCU item set JSON) | nothing |
+| `lcu_import_spells` | `spell1Id`, `spell2Id` | nothing (champ select only) |
 
-`lcu_request` only allows the endpoints in `ALLOWLIST` (`src/lcu/http.rs`, mirrored in SPEC §5); `{id}` = one all-digit segment, no query strings. The import slice adds its write endpoints there. `LcuError` (tagged by `kind`): `{kind:"notConnected"}`, `{kind:"notAllowed",method,path}`, `{kind:"http",status,body}`, `{kind:"network",message}`.
+`lcu_request` only allows the endpoints in `ALLOWLIST` (`src/lcu/http.rs`, mirrored in SPEC §5); `{id}` = one all-digit segment, no query strings. `LcuError` (tagged by `kind`): `{kind:"notConnected"}`, `{kind:"notAllowed",method,path}`, `{kind:"http",status,body}`, `{kind:"network",message}`, `{kind:"rejected",message}` (an import we won't send: bad payload, or no editable rune page).
+
+**Build import** (`src/lcu/import.rs`). One command per part, so the toast shows each landing and retries only the failed one. The UI maps the build (`packages/ui/src/client/import-map.ts`: `toLcuBuild`, `orderSpells`, `pickBuild`); Rust owns the client rules. Names must start with `towerdive · ` (else `rejected`). Runes: GET pages + inventory → delete towerdive's own page, else (pages full) the selected editable page, else create → POST the page → PUT `currentpage`. Item set: GET the summoner's sets, drop towerdive sets for that champion, append ours, PUT the whole doc back. Spells: PATCH `my-selection`. Desktop wiring: `apps/desktop/src/import.tsx` (`ImportProvider`: Runes-panel Import, champ-select banner, auto-import on lock-in, toast); outside Tauri it fakes the commands (`?fail=itemSet`, `?full=1`, `?nobuild=1`) and `?lcu=champ&pick=<key>&pos=<position>&hover=1` fakes champ select.
 
 ### Events (`listen`)
 

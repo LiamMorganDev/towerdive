@@ -2,6 +2,7 @@ import type { Account, AccountRef, RiotId } from '@towerdive/shared'
 import { ChevronDown, LogIn, Menu, Search, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
+import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
   AccountLcuBadge,
   LcuClientSection,
@@ -131,6 +132,7 @@ export function TopNav({
         <AccountMenu account={account} onOpenProfile={onOpenProfile} />
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
+      <ChampSelectBanner />
     </header>
   )
 }
@@ -156,7 +158,7 @@ function AccountMenu({
   }
   const open = (ref: AccountRef) => onOpenProfile?.(ref.riotId)
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
       <DropdownMenu.Trigger
         aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}` : ''}`}
         className={cn(

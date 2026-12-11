@@ -9,6 +9,7 @@ export function Panel({
   children,
   className,
   busy,
+  headClassName,
 }: {
   id?: string | undefined
   title: string
@@ -16,6 +17,7 @@ export function Panel({
   children: ReactNode
   className?: string | undefined
   busy?: boolean | undefined
+  headClassName?: string | undefined
 }) {
   return (
     <section
@@ -28,7 +30,12 @@ export function Panel({
         className,
       )}
     >
-      <div className="flex min-h-11 items-center justify-between gap-4 bg-raised-2 panel-head px-4 seam-b">
+      <div
+        className={cn(
+          'flex min-h-11 items-center justify-between gap-4 bg-raised-2 panel-head px-4 seam-b',
+          headClassName,
+        )}
+      >
         <h2 id={id} className="label-caps text-13 text-fg">
           {title}
         </h2>

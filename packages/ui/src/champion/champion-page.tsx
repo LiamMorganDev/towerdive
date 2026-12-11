@@ -1,6 +1,7 @@
 import type { MergedBuild, PatchStat, Role } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
+import { useRunesImport } from '../client/import-ui.tsx'
 import { CountUp } from '../components/count-up.tsx'
 import { Icon } from '../components/icon.tsx'
 import { IconLink } from '../components/icon-link.tsx'
@@ -551,12 +552,25 @@ function Glance({ b, art }: { b: MergedBuild; art: ArtFns }) {
 }
 
 /** Phone: a panel whose header row folds its body. */
-function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+function Fold({
+  title,
+  open,
+  aside,
+  children,
+}: {
+  title: string
+  open?: boolean
+  aside?: ReactNode
+  children: ReactNode
+}) {
   return (
     <details open={open} className="group overflow-hidden rounded-fc bg-raised seam">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 bg-raised-2 px-4 label-caps text-13 seam-b [&::-webkit-details-marker]:hidden">
         {title}
-        <ChevronDown aria-hidden="true" className="size-4 text-fg-faint transition-transform group-open:rotate-180" />
+        <span className="flex items-center gap-2.5">
+          {aside}
+          <ChevronDown aria-hidden="true" className="size-4 text-fg-faint transition-transform group-open:rotate-180" />
+        </span>
       </summary>
       {children}
     </details>
@@ -575,9 +589,19 @@ export function ChampionPage({
 }: ChampionPageProps) {
   const art = useArt(data, onNavigate)
   const b = builds.find((x) => x.role === role)
-  const runesAside = b?.runes[0]
+  const styles = b?.runes[0]
     ? `${data.runes[b.runes[0].value.primaryStyle]?.name} · ${data.runes[b.runes[0].value.subStyle]?.name}`
     : undefined
+  // Desktop only: Import + helper row (null on the web, or without a build).
+  const imp = useRunesImport(b, data)
+  const runesAside = imp ? (
+    <span className="flex items-center gap-3">
+      {styles}
+      {imp.button}
+    </span>
+  ) : (
+    styles
+  )
   return (
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
@@ -599,7 +623,8 @@ export function ChampionPage({
           <>
             {/* lg+: Runes | Items | Skills + spells */}
             <div className="grid grid-cols-3 items-start gap-5 px-10 pb-6 max-lg:hidden">
-              <Panel title="Runes" aside={runesAside}>
+              <Panel title="Runes" aside={runesAside} headClassName={imp ? 'pr-2' : undefined}>
+                {imp?.row}
                 <RunesBody b={b} d={data} art={art} />
               </Panel>
               <Panel title="Items">
@@ -617,7 +642,8 @@ export function ChampionPage({
             {/* below lg: the answer first, details fold */}
             <div className="flex flex-col gap-4 px-4 pb-4 md:px-10 lg:hidden">
               <Glance b={b} art={art} />
-              <Fold title="Runes" open>
+              <Fold title="Runes" open aside={imp?.button}>
+                {imp?.row}
                 <RunesBody b={b} d={data} art={art} />
               </Fold>
               <Fold title="Spells">
