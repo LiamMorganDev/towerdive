@@ -5,7 +5,7 @@
 
 ## 1. Goals
 
-- Fast, ad-free, non-bloated alternative to Blitz / op.gg / u.gg / xdx.gg / deeplol.
+- Fast, ad-free, non-bloated alternative to Blitz / op.gg / u.gg / xdx.gg / deeplol / Porofessor.
 - Profiles, match history, live-game scouting, one-click rune/build/item-set import, tier lists and matchups.
 - Carry over the best of BlitzBlock (personal Insights, Encounters, champ-select scout, debrief, LCU automations, region themes).
 - Modern, bleeding-edge stack on both the app and the site.
