@@ -253,10 +253,10 @@ test('GET match detail', async () => {
   expect((await app.request('/profiles/euw/Some%20One-EUW/matches/EUW1_1')).status).toBe(404)
 })
 
-test('GET /tiers: defaults to Emerald+ Global All, newest patch', async () => {
+test('GET /tiers: defaults to All ranks Global All, newest patch', async () => {
   const { app, calls } = setup()
   const body = tiersResponseSchema.parse(await (await app.request('/tiers')).json())
-  expect(calls[0]).toEqual({ role: 'ALL', bracket: 'EMERALD_PLUS', region: 'GLOBAL' })
+  expect(calls[0]).toEqual({ role: 'ALL', bracket: 'ALL', region: 'GLOBAL' })
   expect(body.rows).toEqual([tierRow])
   expect(body.meta).toMatchObject({ patch: '16.24', notFetched: false, games: 300 })
   expect(body.you).toBeNull()
