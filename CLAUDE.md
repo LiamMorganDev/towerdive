@@ -36,6 +36,7 @@ pnpm --filter @towerdive/api dev
 pnpm --filter @towerdive/worker dev
 pnpm --filter @towerdive/web dev       # :3001
 pnpm --filter desktop tauri dev
+pnpm --filter desktop check:rust      # cargo fmt/clippy/test (not in pnpm check; pre-push + CI run it)
 pnpm --filter @towerdive/db db:generate   # after schema changes
 pnpm --filter @towerdive/db db:migrate
 docker compose -f docker-compose.prod.yml build
