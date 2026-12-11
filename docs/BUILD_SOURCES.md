@@ -163,7 +163,7 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 
 ## Tier list + matchups (built, curl-verified 2026-12-10)
 
-Corrects the spike above where they differ. Adapters: `apps/worker/src/tiers/{ugg,opgg}.ts` behind `TierSource` (`packages/shared/src/tiers.ts`); fixtures under `apps/worker/src/tiers/fixtures/`.
+Corrects the spike above where they differ. Adapters: `apps/worker/src/tiers/{ugg,opgg,blitz,lolalytics,deeplol}.ts` behind `TierSource` (`packages/shared/src/tiers.ts`); fixtures under `apps/worker/src/tiers/fixtures/`.
 
 ### u.gg `rankings` file
 
@@ -189,10 +189,33 @@ The adapter flips each record to the champion's side: wins = games − opponentW
 `https://lol-api-champion.op.gg/api/{GLOBAL|KR|EUW|NA|EUNE}/champions/ranked?tier={all|emerald_plus|diamond_plus|master_plus}&version={patch}`. Always send `version`: without it regional endpoints answer the previous patch while GLOBAL answers the current one. An unknown version answers op.gg's default patch (`meta.version` ≠ asked → skipped); a region that hasn't opened the patch answers 422 (skipped, the rest kept).
 `meta { version, cached_at, match_count }`; `data[].positions[] { name TOP|JUNGLE|MID|ADC|SUPPORT, stats { play, win_rate, pick_rate (= play / (match_count/10)), role_rate, ban_rate, kda, tier_data { tier, rank, rank_prev, rank_prev_patch } }, counters[3] { champion_id, play, win } }` — `win` is this champion's wins. Used: play, win_rate, pick_rate, ban_rate, counters (as matchups without lane stats). op.gg's own tier/rank are not used.
 
+### lolalytics `ep=list` + `ep=counter` (curl-verified 2026-12-11)
+
+Plain JSON on `https://a1.lolalytics.com/mega/?v=1&queue=ranked`. Params: tier `all|emerald_plus|diamond_plus|master_plus`, region `all|kr|euw|na|eune`, lane `top|jungle|middle|bottom|support`, `patch=16.24`. Previous patches work; an unknown patch answers HTTP 200 `{ "status": 404 }`.
+1. **Tier rows:** `&ep=list&patch=&lane=&tier=&region=` → `{ avgWr, analysed, cid: { [championKey]: { games, wr, pr, br, pctLane, tier, rank, … } } }`: every champion in that lane. Rates are percents; `pctLane` = share of the champion's games in the lane. 5 lanes × 4 brackets × 5 regions = 100 calls per patch.
+2. **Matchups:** `&ep=counter&patch=&c={slug}&lane=&tier=&region=` → `stats { avgWr, … }`, `counters[] { cid, vsWr, n, d1, d2, allWr }`: same-lane opponents (`vslane` changes the opponent lane); `vsWr` = the asked champion's win rate over `n` games. `c` takes the slug (`aatrox`), not the key; slugs come from the build adapter's lookup. Pulled for **GLOBAL only** (decided 2026-12-11; u.gg covers the regions), and only for lanes at ≥ 5% of the champion's games in that bracket: ≈ 230 champion-lanes × 4 brackets ≈ 920 calls per patch (all regions would be ≈ 4 600). No lane @15 stats.
+3. **Win-rate shift:** lolalytics' average win rate sits above 50% (`avgWr` 51.36 in Emerald+ on 16.24; its sample leans to the bracket's own players). Every rate is shifted down by `avgWr − 50` before it becomes wins, for tier rows and matchups alike, so it doesn't lift the merged win rates.
+
+### Blitz `champion_postmatch_stats` (curl-verified 2026-12-11)
+
+`https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/champion_postmatch_stats?queue_id=RANKED_SOLO_5X5&region={WORLD|KR|EUW|NA|EUNE}&columns=…`: the call blitz.gg's tier list page makes in the browser. Without a `tier` filter, one call answers every rank of the region (5 calls per run). Rows: `champion_id`, `individual_position` (TOP JUNGLE MIDDLE BOTTOM UTILITY, plus ALL), `patch`, `tier`, `filters`, `games`, `win_rate`, `pick_rate`, `champion_ban_rate`, plus postmatch stat blobs (trimmed with `columns`).
+- Regional calls suffix every `filters` value with `_region` (`rank_plus_individual_position_region`); WORLD doesn't.
+- `filters = rank_plus_individual_position` rows with tier `EMERALD+` / `DIAMOND+` / `MASTER+` map to those brackets as they are (`PLATINUM+` unused).
+- **ALL** = the 10 single-rank rows (`rank_individual_position`, IRON … CHALLENGER) summed per champion × role; pick/ban rate null there. `tier=ALL` itself has only role-less rows.
+- **Newest patch only:** a `patch` filter is refused (`invalid_filter_combination`), so the previous patch gets no Blitz rows. No matchups.
+
+### deeplol (curl-verified 2026-12-11)
+
+`/champion/rank?tier=&platform_id=KR&game_version=` lists tier and win/pick/ban rate per lane, but `games` is always 0 and every platform except KR answers 500, so it isn't used. The tier adapter reads `/champion/build` (KR only) → `build_by_lane.{Top|Jungle|Middle|Bot|Supporter}.games / win_rate`: one call per champion × bracket, brackets `Emerald%2B`, `Diamond%2B`, `Master%2B` only (`All` has no lane rows), ≈ 510 calls per patch. Patches from `/champion/version?cnt=3` → `game_version_list`. Matchups: `/matchup/matchup_stats?champion_id=&enemy_champion_id=` is per pair with tiny samples (Aatrox vs Singed: 43 games); not used.
+
+### xdx.gg
+
+No tier list of its own: `xdx.gg/lol/tierlist` is a 404 page and the site nav links to lolalytics' tier list. No tier adapter.
+
 ### Merge + tier formula (`apps/worker/src/tiers/merge.ts`)
 
 Per champion × role × bracket × region × patch:
-1. **Games-weighted merge:** games and wins add up across sources; pick/ban rate come from op.gg only (null when only u.gg has the row); lane @15 from u.gg only. Roles under 5% of a champion's games in a source are off-role picks and dropped.
+1. **Games-weighted merge:** games and wins add up across sources; pick/ban rate come from op.gg only (null when op.gg doesn't have the row); lane @15 from u.gg only. Roles under 5% of a champion's games in a source are off-role picks and dropped.
 2. **Score** = 100 · (shrunk WR − 0.5) + 15 · pick share + 5 · ban rate. Shrunk WR = (wins + 500) / (games + 1000) (every champion gets 1000 extra games at 50%, so 400-game off-role picks can't top the list). Pick share = games / matches in the role (Σ role games / 2). Ban rate 0 without op.gg.
 3. **Tier** by percentile of score within the role: top 3% S+, then <15% S, <35% A, <65% B, <85% C, rest D.
 4. **Rank** = order by tier, then win rate (the table's default sort). **Rank change** = previous patch's rank − this rank from our own stored previous patch (null when it wasn't stored).
@@ -201,4 +224,4 @@ Per champion × role × bracket × region × patch:
 
 Low-sample tags: tier row < 1000 games (dimmed + "Low"), matchup < 100 games (Best/Worst rank only matchups with 100+ unless none have), a player's own record < 10 games.
 
-Refresh: one `tiers:all` job every 24 h (queue `tiers`, 1 request/s shared across sources). Previous patch first, fetched only while not stored (then frozen), then the current patch; each patch replaces its rows in one transaction. Keeps the 2 newest Data Dragon patches. ≈ 2 × 170 u.gg files + 20 op.gg calls per patch, ~13 min per run.
+Refresh: one `tiers:all` job every 24 h (queue `tiers`, 1 request/s shared across sources). Previous patch first, fetched only while not stored (then frozen), then the current patch; each patch replaces its rows in one transaction. Keeps the 2 newest Data Dragon patches. Calls per patch: u.gg ≈ 2 × 170, op.gg 20, Blitz 5 (newest patch only), lolalytics 100 + ≈ 920, deeplol ≈ 510; ≈ 1 900 in all, ~32 min per patch at 1 request/s (a run that also pulls the previous patch takes ~1 h).

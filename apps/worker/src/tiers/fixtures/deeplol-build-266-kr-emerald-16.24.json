@@ -1,0 +1,16 @@
+{
+  "build_by_lane": {
+    "Jungle": {
+      "games": 320,
+      "win_rate": 0.484
+    },
+    "Top": {
+      "games": 2494,
+      "win_rate": 0.493
+    },
+    "Aram": {
+      "games": null,
+      "win_rate": 0.489
+    }
+  }
+}

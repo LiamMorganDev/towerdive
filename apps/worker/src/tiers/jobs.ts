@@ -3,7 +3,10 @@ import type { MatchupRow, TierRow, TierSource } from '@towerdive/shared'
 import type { Job } from 'bullmq'
 import { championKeys } from '../builds/refresh.ts'
 import { championLookup } from '../profiles/champions.ts'
+import { createBlitz } from './blitz.ts'
+import { createDeeplol } from './deeplol.ts'
 import { getJson, throttled } from './fetch.ts'
+import { createLolalytics } from './lolalytics.ts'
 import { type ChampionIds, mergeTiers, type PrevRanks, prevRankKey } from './merge.ts'
 import { createOpgg } from './opgg.ts'
 import { createUgg } from './ugg.ts'
@@ -85,13 +88,23 @@ export function dbTierStore(db: Db): TierStore {
 export function tiersProcessor(db: Db) {
   return async (job: Job) => {
     if (job.name !== 'tiers:all') throw new Error(`unknown tiers job ${job.name}`)
-    // One gate for both sources: at most one request a second.
+    // One gate for every source: at most one request a second.
     const fetchJson = throttled(getJson, 1000)
     const [patches, lookup, keys] = await Promise.all([livePatches(), championLookup(), championKeys()])
-    return refreshTiers(dbTierStore(db), [createOpgg(fetchJson), createUgg(fetchJson)], {
-      patches,
-      championKeys: keys,
-      championId: (key) => lookup(key).id,
-    })
+    return refreshTiers(
+      dbTierStore(db),
+      [
+        createOpgg(fetchJson),
+        createUgg(fetchJson),
+        createBlitz(fetchJson),
+        createLolalytics(fetchJson),
+        createDeeplol(fetchJson),
+      ],
+      {
+        patches,
+        championKeys: keys,
+        championId: (key) => lookup(key).id,
+      },
+    )
   }
 }

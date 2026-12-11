@@ -217,10 +217,10 @@ export function parseLolalytics(championKey: number, role: Role, b: LolalyticsBu
 export const lolalyticsUrl = (slug: string, lane: string) =>
   `https://lolalytics.com/lol/${slug}/build/q-data.json?lane=${lane}&tier=emerald_plus`
 
-export function createLolalytics(fetchJson: (url: string) => Promise<unknown> = getJson): BuildSource {
+/** Champion key → lolalytics slug, cached for an hour. Any champion page lists every slug; Aatrox is the bootstrap. */
+export function lolalyticsSlugs(fetchJson: (url: string) => Promise<unknown> = getJson) {
   let slugs: { at: number; map: Promise<Record<string, string>> } | undefined
-  // Any champion page lists every champion's slug; Aatrox is just the bootstrap.
-  const slugFor = async (championKey: number) => {
+  return async (championKey: number) => {
     if (!slugs || Date.now() - slugs.at > 3_600_000) {
       const map = fetchJson(lolalyticsUrl('aatrox', 'top')).then((q) => champSlugs(decodeQwik(q as never)))
       slugs = { at: Date.now(), map }
@@ -230,6 +230,10 @@ export function createLolalytics(fetchJson: (url: string) => Promise<unknown> = 
     if (!slug) throw new Error(`lolalytics: no slug for champion ${championKey}`)
     return slug
   }
+}
+
+export function createLolalytics(fetchJson: (url: string) => Promise<unknown> = getJson): BuildSource {
+  const slugFor = lolalyticsSlugs(fetchJson)
   return {
     id: 'lolalytics',
     async fetchChampion(championKey) {
