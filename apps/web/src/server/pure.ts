@@ -14,6 +14,30 @@ export function itemCategory(item: DdItem): ItemCategory | null {
 }
 
 /**
+ * Core paths with boots taken out (u.gg and Blitz put boots in the core path). Drops paths that were only boots,
+ * and sums paths that become equal.
+ */
+export function coreWithoutBoots<T extends { games: number; wins: number; score: number; value: number[] }>(
+  core: T[],
+  isBoots: (id: number) => boolean,
+): T[] {
+  const out = new Map<string, T>()
+  for (const o of core) {
+    const value = o.value.filter((id) => !isBoots(id))
+    if (!value.length) continue
+    const k = value.join()
+    const m = out.get(k)
+    out.set(
+      k,
+      m
+        ? { ...m, games: m.games + o.games, wins: m.wins + o.wins, score: Math.min(1, m.score + o.score) }
+        : { ...o, value },
+    )
+  }
+  return [...out.values()].sort((a, b) => b.score - a.score)
+}
+
+/**
  * When a patch went live, for the chart boundary line. shortcut: no source gives patch dates, so this assumes
  * Riot's two-week cadence counted back from 16.24 (2026-12-03); only season 16 is known. Store the date with the patch instead.
  */
