@@ -6,7 +6,10 @@ import { type ReactNode, useEffect, useState } from 'react'
 
 const AUTO_IMPORT_KEY = 'towerdive.autoImport'
 
-/** Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, offline, error. */
+/**
+ * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, offline, error.
+ * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
+ */
 const fakeAccount: LcuAccount = {
   gameName: 'Velvetfang',
   tagLine: 'EUW',
@@ -20,7 +23,17 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
   const k = new URLSearchParams(window.location.search).get('lcu')
   if (k === 'connecting' || k === 'error') return { lcu: { state: k }, last: null }
   if (k === 'connected') return { lcu: { state: 'connected', account: fakeAccount, phase: 'Lobby' }, last: null }
-  if (k === 'champ') return { lcu: { state: 'connected', account: fakeAccount, phase: 'ChampSelect' }, last: null }
+  if (k === 'champ') {
+    const q = new URLSearchParams(window.location.search)
+    const champSelect = {
+      championId: Number(q.get('pick') ?? 103),
+      assignedPosition: q.get('pos'),
+      locked: !q.get('hover'),
+      spell1Id: 14,
+      spell2Id: 4,
+    }
+    return { lcu: { state: 'connected', account: fakeAccount, phase: 'ChampSelect', champSelect }, last: null }
+  }
   return { lcu: { state: 'notRunning' }, last: k === 'offline' ? fakeAccount : null }
 }
 
@@ -36,6 +49,7 @@ export function useLcu(): DesktopNav {
     isTauri() ? { lcu: { state: 'notRunning' } as LcuStatus, last: null as LcuAccount | null } : fakeStatus(),
   )
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!isTauri()) return
@@ -60,6 +74,8 @@ export function useLcu(): DesktopNav {
       localStorage.setItem(AUTO_IMPORT_KEY, on ? '1' : '0')
       setAuto(on)
     },
+    menuOpen,
+    setMenuOpen,
     reconnect: () => {
       if (isTauri()) invoke('lcu_reconnect').catch(console.error)
     },

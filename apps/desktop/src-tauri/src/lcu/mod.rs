@@ -5,6 +5,7 @@
 pub mod discovery;
 pub mod events;
 pub mod http;
+pub mod import;
 mod tls;
 
 use std::net::Ipv4Addr;
@@ -174,6 +175,16 @@ impl Lcu {
     ) -> Result<Value, LcuError> {
         let http = self.lock().http.clone().ok_or(LcuError::NotConnected)?;
         http.request(method, path, body).await
+    }
+
+    /// The connected client's HTTPS link, for the import commands.
+    pub fn http(&self) -> Result<LcuHttp, LcuError> {
+        self.lock().http.clone().ok_or(LcuError::NotConnected)
+    }
+
+    /// The logged-in summoner's id (item sets are stored per summoner).
+    pub fn summoner_id(&self) -> Option<i64> {
+        self.lock().account.as_ref().map(|a| a.summoner_id)
     }
 
     /// Starts the background connection loop (runs for the app's lifetime).

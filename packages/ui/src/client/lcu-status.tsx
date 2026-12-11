@@ -16,6 +16,9 @@ export type DesktopNav = {
   setAutoImport: (on: boolean) => void
   /** Retry the client link after an error. */
   reconnect: () => void
+  /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
+  menuOpen: boolean
+  setMenuOpen: (open: boolean) => void
 }
 
 /** Null on the web: the navbar then shows no client status at all. */
@@ -58,7 +61,7 @@ export const navPopover =
 /** Signed out: the client status gets its own button (before Sign in) with a popover. */
 export function LcuStatusButton({ nav, view }: { nav: DesktopNav; view: LcuView }) {
   return (
-    <Popover.Root>
+    <Popover.Root open={nav.menuOpen} onOpenChange={nav.setMenuOpen}>
       <Popover.Trigger aria-label={`League client: ${view.phaseText}`} className={cn(navButton, 'gap-2.5 px-2.5')}>
         <span className="grid w-3.5 place-items-center">
           <LcuDot kind={view.dot} />

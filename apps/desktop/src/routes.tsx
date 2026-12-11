@@ -57,6 +57,7 @@ import {
   VsPage,
 } from '@towerdive/ui'
 import { useEffect, useMemo, useState } from 'react'
+import { ImportProvider } from './import.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
 const api = createClient({ apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000' })
@@ -138,7 +139,9 @@ function Root() {
         </div>
       )}
       <SearchEnvContext value={env}>
-        <Outlet />
+        <ImportProvider api={api}>
+          <Outlet />
+        </ImportProvider>
       </SearchEnvContext>
     </>
   )

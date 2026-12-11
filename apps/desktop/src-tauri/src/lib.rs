@@ -7,6 +7,7 @@ use tauri::{Emitter, Manager, State};
 
 use lcu::events::ChampSelect;
 use lcu::http::LcuError;
+use lcu::import::{RunePageInput, RunesResult};
 use lcu::{Lcu, LcuStatus};
 
 #[tauri::command]
@@ -34,6 +35,33 @@ async fn lcu_request(
     lcu.request(&method, &path, body).await
 }
 
+#[tauri::command]
+async fn lcu_import_runes(
+    lcu: State<'_, Lcu>,
+    page: RunePageInput,
+) -> Result<RunesResult, LcuError> {
+    lcu::import::import_runes(&lcu.http()?, page).await
+}
+
+#[tauri::command]
+async fn lcu_import_item_set(
+    lcu: State<'_, Lcu>,
+    champion_key: i64,
+    set: Value,
+) -> Result<(), LcuError> {
+    let summoner = lcu.summoner_id().ok_or(LcuError::NotConnected)?;
+    lcu::import::import_item_set(&lcu.http()?, summoner, champion_key, set).await
+}
+
+#[tauri::command]
+async fn lcu_import_spells(
+    lcu: State<'_, Lcu>,
+    spell1_id: i64,
+    spell2_id: i64,
+) -> Result<(), LcuError> {
+    lcu::import::import_spells(&lcu.http()?, spell1_id, spell2_id).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -51,7 +79,10 @@ pub fn run() {
             lcu_status,
             lcu_reconnect,
             lcu_champ_select,
-            lcu_request
+            lcu_request,
+            lcu_import_runes,
+            lcu_import_item_set,
+            lcu_import_spells
         ])
         .run(tauri::generate_context!())
         .expect("error while running towerdive");

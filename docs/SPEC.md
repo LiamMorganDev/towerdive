@@ -67,7 +67,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 | Feature | Notes |
 |---|---|
 | LCU connection | Finds the client's port + token from its `lockfile` (install dirs from `RiotClientInstalls.json` + the default dir), else from the `LeagueClientUx.exe` command line. HTTPS + WAMP websocket to 127.0.0.1 only, trusting only Riot's public LCU root cert (bundled `riotgames.pem`, pinned); no blanket cert bypass. Contract: [ARCHITECTURE.md](ARCHITECTURE.md#desktop-lcu). |
-| Rune / item-set / summoner-spell import | One click, or auto on lock-in. |
+| Rune / item-set / summoner-spell import | Import in the champion page's Runes panel header, enabled only in champ select on your locked/hovered champion's page (else a helper line says why). Writes three parts, each reported live in a toast with Retry per failed part: a rune page `towerdive · <Champion> <Role>` (reuses towerdive's page; pages full → overwrites your selected page, and the toast says so), an item set with the same name (replaces only towerdive's set for that champion), and summoner spells (champ select only; Flash keeps its current key). **Auto-import on lock-in** (off by default, toggle in the League client popover, stored locally) uses the assigned position, else the champion's most-played role (the toast says so); no towerdive build → a failure toast, nothing changed. A champ-select banner offers Open build + Import while you're off the locked champion's build page. Web shows none of it. |
 | LCU automations | Auto-accept, auto-requeue, auto-hover per role, auto-mute app in game. |
 | Champ-select scout | Your personal record vs each enemy champion pick. |
 | Post-game debrief | Finished match vs your top Insights win/loss levers. Triggers a server refresh of your matches. |
@@ -94,7 +94,8 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - LCU is unsupported for third parties: register the product and list every LCU endpoint used in the key application.
 - Since 2026-10-06 Riot blocks unapproved memory access; towerdive uses only official API + LCU HTTP, never memory reading.
 - LCU discovery fallback reads the `LeagueClientUx.exe` (client UI) **command line** via a Windows WMI `Win32_Process` query (Windows answers; towerdive never opens the process or reads its memory, and never touches the game process).
-- LCU endpoints used (keep in step with `ALLOWLIST` in `apps/desktop/src-tauri/src/lcu/http.rs`; list them all in the key application): `GET /lol-gameflow/v1/gameflow-phase`, `GET /lol-champ-select/v1/session`, `GET /lol-summoner/v1/current-summoner`, `GET /riotclient/region-locale`, `GET /lol-perks/v1/pages`, `GET /lol-perks/v1/currentpage`, `GET /lol-perks/v1/inventory`, `GET /lol-item-sets/v1/item-sets/{summonerId}/sets`; WAMP subscriptions `OnJsonApiEvent` for the first three.
+- LCU endpoints used (keep in step with `ALLOWLIST` in `apps/desktop/src-tauri/src/lcu/http.rs`; list them all in the key application): `GET /lol-gameflow/v1/gameflow-phase`, `GET /lol-champ-select/v1/session`, `GET /lol-summoner/v1/current-summoner`, `GET /riotclient/region-locale`, `GET /lol-perks/v1/pages`, `GET /lol-perks/v1/currentpage`, `GET /lol-perks/v1/inventory`, `GET /lol-item-sets/v1/item-sets/{summonerId}/sets`; build import writes: `POST /lol-perks/v1/pages`, `DELETE /lol-perks/v1/pages/{id}`, `PUT /lol-perks/v1/currentpage`, `PUT /lol-item-sets/v1/item-sets/{summonerId}/sets`, `PATCH /lol-champ-select/v1/session/my-selection` (spells only); WAMP subscriptions `OnJsonApiEvent` for the first three.
+- Build import policy check: OK. Same feature class as Blitz/u.gg/op.gg apps; it writes only the player's own rune pages, item sets and own champ-select spells, only on the player's click or their opt-in auto-import (off by default); it never hovers/locks/bans a champion, never reads other players' champ-select data, and never touches the game process.
 
 | Feature | Status |
 |---|---|
@@ -141,6 +142,6 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
   - **B. Build → LCU mapping**: *ready for pickup*. Pure TS + Vitest in `packages/shared`. Turns the amalgamated build into a rune page, item set and summoner spell payloads, named "towerdive · {Champ} {Role}".
   - **C. Desktop shell**: *ready for pickup*. `apps/desktop/src`: a shared browser-safe fetch module (web server functions wrap it; the api gets CORS for the Tauri origin), the shared routes from `packages/ui`, and the Riot disclaimer.
   - **D. LCU UI**: blocked until the desktop mock is approved and A, B and C are merged. Covers the account-button status, the champ select banner, Import in the Runes panel, toasts, the auto-import toggle and the "You" tag.
-  - **E. Import writes + auto-import on lock-in**: blocked on A and B.
+  - **E. Import writes + auto-import on lock-in**: *built* (slice 3: Import in the Runes header, champ-select banner, toast, auto-import on lock-in); live check in a real champ select still pending.
   - Not desktop: *ready for pickup*. Live game page (spectator-v5); OAuth accounts + favourites.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
