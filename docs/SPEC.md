@@ -66,7 +66,7 @@ Known risk (accepted): competitor ToS forbid scraping and UK database right prot
 
 | Feature | Notes |
 |---|---|
-| LCU connection | Reads `lockfile`, HTTPS to 127.0.0.1 with loopback-scoped cert bypass. |
+| LCU connection | Finds the client's port + token from its `lockfile` (install dirs from `RiotClientInstalls.json` + the default dir), else from the `LeagueClientUx.exe` command line. HTTPS + WAMP websocket to 127.0.0.1 only, trusting only Riot's public LCU root cert (bundled `riotgames.pem`, pinned); no blanket cert bypass. Contract: [ARCHITECTURE.md](ARCHITECTURE.md#desktop-lcu). |
 | Rune / item-set / summoner-spell import | One click, or auto on lock-in. |
 | LCU automations | Auto-accept, auto-requeue, auto-hover per role, auto-mute app in game. |
 | Champ-select scout | Your personal record vs each enemy champion pick. |
@@ -93,6 +93,8 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - A free tier is required; must show "towerdive isn't endorsed by Riot Games…" disclaimer on site and app.
 - LCU is unsupported for third parties: register the product and list every LCU endpoint used in the key application.
 - Since 2026-10-06 Riot blocks unapproved memory access; towerdive uses only official API + LCU HTTP, never memory reading.
+- LCU discovery fallback reads the `LeagueClientUx.exe` (client UI) **command line** via a Windows WMI `Win32_Process` query (Windows answers; towerdive never opens the process or reads its memory, and never touches the game process).
+- LCU endpoints used (keep in step with `ALLOWLIST` in `apps/desktop/src-tauri/src/lcu/http.rs`; list them all in the key application): `GET /lol-gameflow/v1/gameflow-phase`, `GET /lol-champ-select/v1/session`, `GET /lol-summoner/v1/current-summoner`, `GET /riotclient/region-locale`, `GET /lol-perks/v1/pages`, `GET /lol-perks/v1/currentpage`, `GET /lol-perks/v1/inventory`, `GET /lol-item-sets/v1/item-sets/{summonerId}/sets`; WAMP subscriptions `OnJsonApiEvent` for the first three.
 
 | Feature | Status |
 |---|---|

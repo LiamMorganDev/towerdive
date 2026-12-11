@@ -49,9 +49,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter desktop check:rust
       # Compile check only (no bundle, no signing).
       - run: pnpm --filter desktop tauri build --no-bundle
