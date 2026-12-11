@@ -21,7 +21,7 @@ import {
 import type { ItemCategory } from './items-page.tsx'
 
 export type ItemRef = { id: number; slug: string; name: string; cost: number }
-/** What `getItemPage` returns (apps/web/src/server/stats.ts). */
+/** What `getItemPage` returns (packages/client/src/client.ts). */
 export type ItemPageData = {
   /** Data Dragon version for art URLs. */
   version: string

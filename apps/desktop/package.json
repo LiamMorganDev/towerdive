@@ -10,9 +10,12 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@towerdive/ui": "workspace:*",
+    "@tanstack/react-router": "^1.171.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "@towerdive/client": "workspace:*",
+    "@towerdive/shared": "workspace:*",
+    "@towerdive/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -6,14 +6,14 @@
     "dev": "vite dev --port 3001",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsc",
-    "test": "vitest run"
+    "typecheck": "tsc"
   },
   "dependencies": {
-    "@towerdive/shared": "workspace:*",
-    "@towerdive/ui": "workspace:*",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
+    "@towerdive/client": "workspace:*",
+    "@towerdive/shared": "workspace:*",
+    "@towerdive/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

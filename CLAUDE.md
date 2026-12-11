@@ -19,6 +19,7 @@ pnpm + Turborepo, Node 26 (`.nvmrc`; pnpm downloads it for scripts via `devEngin
 | `apps/web`        | TanStack Start (React 19, React Compiler, Tailwind 4), Nitro Node server at `.output/server/index.mjs`.            |
 | `apps/desktop`    | Tauri 2 (`src-tauri/`) + React 19 + Vite. Windows only. Package name `desktop`.                                    |
 | `packages/shared` | Zod schemas + inferred types.                                                                                      |
+| `packages/client` | Browser-safe data layer (`createClient({ apiUrl })`): api calls + Data Dragon shaping for web server fns and desktop. |
 | `packages/db`     | Drizzle schema + migrations (`drizzle/`), `src/migrate.ts` = deploy gate.                                          |
 | `packages/ui`     | Shared React components (shadcn base, `components.json`) + Tailwind theme (`@towerdive/ui/styles.css`).            |
 | `packages/riot`   | Typed Riot API client (server only).                                                                               |

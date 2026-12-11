@@ -1,0 +1,589 @@
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  type ErrorComponentProps,
+  notFound,
+  Outlet,
+  redirect,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
+import { createClient, parseEntityId } from '@towerdive/client'
+import {
+  DEFAULT_BRACKET,
+  DEFAULT_REGION,
+  type ProfileResponse,
+  patchSchema,
+  platformSlugSchema,
+  type RiotId,
+  type Role,
+  roleSchema,
+  type SearchIndexEntry,
+  tierBracketSchema,
+  tierRegionSchema,
+  tierRoleFilterSchema,
+  type VsResponse,
+  type YouChampion,
+  type YouMatchup,
+} from '@towerdive/shared'
+import {
+  ChampionPage,
+  type DemoState,
+  demoStates,
+  EntityMessagePage,
+  HomePage,
+  ItemPage,
+  ItemsPage,
+  MatchupsPanel,
+  markHydrated,
+  meParam,
+  ProfilePage,
+  type ProfileState,
+  RunePage,
+  RunesPage,
+  type SearchEnv,
+  SearchEnvContext,
+  ShardPage,
+  setDdragonVersion,
+  setEntityNamesLoader,
+  type TierListFilters,
+  TierListPage,
+  type TierListSort,
+  useDemoProfile,
+  useMe,
+  VsPage,
+} from '@towerdive/ui'
+import { useEffect, useMemo, useState } from 'react'
+
+// The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
+const api = createClient({ apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000' })
+
+// ─── Shared bits (mirror apps/web/src/routes) ───
+
+const useNav = () => {
+  const navigate = useNavigate()
+  return { onNavigate: (href: string) => navigate({ href }) }
+}
+const roleSearch = (search: Record<string, unknown>): { role?: Role | undefined } => {
+  const r = roleSchema.safeParse(String(search.role ?? '').toUpperCase())
+  return { role: r.success ? r.data : undefined }
+}
+const apiDown = (error: unknown) =>
+  `The stats server didn't answer (${error instanceof Error ? error.message : String(error)}). Nothing is lost; try again in a minute.`
+
+/** Runs `load(me)` when there's a "This is me" profile; `null` until it answers. */
+function useYou<T>(load: (me: string) => Promise<T>, deps: unknown[]): T | null {
+  const me = useMe()
+  const [you, setYou] = useState<T | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are the caller's inputs to `load`
+  useEffect(() => {
+    setYou(null)
+    const m = meParam(me)
+    if (!m) return
+    let stop = false
+    load(m).then(
+      (r) => !stop && setYou(r),
+      () => {},
+    )
+    return () => {
+      stop = true
+    }
+  }, [me, ...deps])
+  return you
+}
+
+// ─── Root ───
+
+let indexLoad: Promise<SearchIndexEntry[]> | null = null
+const loadIndex = () =>
+  (indexLoad ??= api.getSearchIndex().catch((e) => {
+    indexLoad = null
+    throw e
+  }))
+
+const rootRoute = createRootRoute({
+  // Art URLs must use the live Data Dragon patch; a failed lookup keeps the pin.
+  loader: () => api.getDdVersion().catch(() => undefined),
+  staleTime: Number.POSITIVE_INFINITY,
+  component: Root,
+})
+
+function Root() {
+  const navigate = useNavigate()
+  const env = useMemo<SearchEnv>(
+    () => ({
+      navigate: (href) => navigate({ href }),
+      loadIndex,
+      lookup: (platform, q) => api.searchProfiles(platform, q),
+      lookupMe: (platform, gameName, tagLine) => api.getMeSuggestion(platform, gameName, tagLine),
+    }),
+    [navigate],
+  )
+  setDdragonVersion(rootRoute.useLoaderData())
+  // Same as the web root: the first page shows its figures as-is, later pages count up.
+  useEffect(markHydrated, [])
+  const loading = useRouterState({ select: (s) => s.status === 'pending' })
+  return (
+    <>
+      {loading && (
+        <div
+          role="progressbar"
+          aria-label="Loading page"
+          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden animate-[fc-appear_200ms_150ms_both]"
+        >
+          <div className="h-full w-1/3 bg-accent animate-[fc-route-bar_1.1s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none" />
+        </div>
+      )}
+      <SearchEnvContext value={env}>
+        <Outlet />
+      </SearchEnvContext>
+    </>
+  )
+}
+
+// ─── Home ───
+
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  staleTime: Number.POSITIVE_INFINITY,
+  loader: async () => {
+    const [index, splash] = await Promise.all([
+      loadIndex().catch((): SearchIndexEntry[] => []),
+      api.getHomeSplash().catch(() => null),
+    ])
+    return { index, splash }
+  },
+  component: function Home() {
+    const { index, splash } = homeRoute.useLoaderData()
+    return <HomePage index={index} splash={splash} />
+  },
+})
+
+// ─── Champion + vs ───
+
+const championRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/champions/$champion',
+  validateSearch: roleSearch,
+  loaderDeps: ({ search }) => ({ role: search.role }),
+  loader: async ({ params, deps }) => {
+    const page = await api.getChampionPage(params.champion)
+    if (!page) throw notFound()
+    const role = deps.role ?? [...page.builds].sort((a, b) => b.games - a.games)[0]?.role ?? 'TOP'
+    // Matchups are extra: the build page still renders when the stats api is down.
+    const matchups = await api.getMatchups({ championKey: page.data.champion.key, role }).catch(() => null)
+    return { ...page, role, matchups }
+  },
+  component: ChampionRoute,
+})
+
+function ChampionRoute() {
+  const { data, builds, role, matchups, patches, patchStarts } = championRoute.useLoaderData()
+  const navigate = useNavigate({ from: championRoute.fullPath })
+  const key = data.champion.key
+  const you = useYou<YouMatchup[] | null>(
+    (me) => api.getMatchups({ championKey: key, role, me }).then((r) => r.res.you),
+    [key, role],
+  )
+  const { onNavigate } = useNav()
+  return (
+    <ChampionPage
+      data={data}
+      builds={builds}
+      patches={patches}
+      patchStarts={patchStarts}
+      role={role}
+      onRole={(r) => navigate({ search: { role: r }, replace: true })}
+      onNavigate={onNavigate}
+      matchups={
+        matchups && (
+          <MatchupsPanel
+            champion={{ id: data.champion.id, name: data.champion.name }}
+            role={role}
+            rows={matchups.res.rows}
+            you={you}
+            names={matchups.names}
+            onNavigate={onNavigate}
+          />
+        )
+      }
+    />
+  )
+}
+
+const vsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/champions/$champion/vs/$opponent',
+  validateSearch: roleSearch,
+  loaderDeps: ({ search }) => ({ role: search.role }),
+  loader: async ({ params, deps }) => {
+    const page = await api.getVs({ champion: params.champion, opponent: params.opponent, role: deps.role })
+    if (!page) throw notFound()
+    return page
+  },
+  component: VsRoute,
+})
+
+function VsRoute() {
+  const { vs, a, b } = vsRoute.useLoaderData()
+  const { champion, opponent } = vsRoute.useParams()
+  const navigate = useNavigate({ from: vsRoute.fullPath })
+  const role = vs.role ?? undefined
+  const you = useYou<VsResponse['you']>(
+    (me) => api.getVs({ champion, opponent, role, me }).then((r) => r?.vs.you ?? { games: 0, wins: 0, matches: [] }),
+    [champion, opponent, role],
+  )
+  return (
+    <VsPage
+      a={a}
+      b={b}
+      vs={vs}
+      me={useMe()}
+      you={you}
+      onRole={(r) => navigate({ search: { role: r }, replace: true })}
+      {...useNav()}
+    />
+  )
+}
+
+// ─── Tier list ───
+
+const SORTS: TierListSort[] = ['tier', 'win', 'games', 'pick', 'ban', 'you']
+const parseTiers = (s: Record<string, unknown>): TierListFilters => {
+  const up = (v: unknown) => String(v ?? '').toUpperCase()
+  return {
+    role: tierRoleFilterSchema.catch('TOP').parse(up(s.role)),
+    bracket: tierBracketSchema.catch(DEFAULT_BRACKET).parse(up(s.rank)),
+    region: tierRegionSchema.catch(DEFAULT_REGION).parse(up(s.region)),
+    patch: patchSchema.safeParse(String(s.patch ?? '')).data,
+    sort: SORTS.find((x) => x === s.sort) ?? 'tier',
+  }
+}
+const tierSearch = (f: TierListFilters) => ({
+  role: f.role,
+  rank: f.bracket,
+  region: f.region,
+  patch: f.patch,
+  sort: f.sort,
+})
+
+const tierListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/tier-list',
+  validateSearch: (s: Record<string, unknown>) => tierSearch(parseTiers(s)),
+  loaderDeps: ({ search }) => ({ rank: search.rank, region: search.region, patch: search.patch }),
+  loader: ({ deps }) => {
+    const f = parseTiers(deps)
+    return api.getTierList({ bracket: f.bracket, region: f.region, patch: f.patch })
+  },
+  component: TierListRoute,
+  errorComponent: TierListError,
+})
+
+function TierListRoute() {
+  const data = tierListRoute.useLoaderData()
+  const filters = parseTiers(tierListRoute.useSearch())
+  const navigate = useNavigate({ from: tierListRoute.fullPath })
+  const pending = useRouterState({ select: (s) => s.status === 'pending' && s.location.pathname === '/tier-list' })
+  const me = useMe()
+  const { bracket, region, patch } = filters
+  const you = useYou<YouChampion[] | null>(
+    (m) => api.getTierList({ bracket, region, patch, me: m }).then((r) => r.res.you),
+    [bracket, region, patch],
+  )
+  return (
+    <TierListPage
+      state={{ status: 'ready', res: data.res, names: data.names }}
+      filters={filters}
+      // A new rank/region keeps the patch only if the user picked one; "You" sort needs me.
+      onFilters={(f) => {
+        const n = { ...filters, ...f }
+        navigate({ search: tierSearch({ ...n, sort: n.sort === 'you' && !me ? 'tier' : n.sort }) })
+      }}
+      pending={pending}
+      me={me}
+      you={you}
+      {...useNav()}
+    />
+  )
+}
+
+function TierListError({ error }: ErrorComponentProps) {
+  const router = useRouter()
+  const filters = parseTiers(tierListRoute.useSearch())
+  const navigate = useNavigate({ from: tierListRoute.fullPath })
+  return (
+    <TierListPage
+      state={{ status: 'error', message: apiDown(error) }}
+      filters={filters}
+      onFilters={(f) => navigate({ search: tierSearch({ ...filters, ...f }) })}
+      me={useMe()}
+      you={null}
+      onRetry={() => router.invalidate()}
+      {...useNav()}
+    />
+  )
+}
+
+// ─── Items + runes ───
+
+const itemsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/items',
+  loader: () => api.getItemsPage(),
+  component: function ItemsRoute() {
+    const { items, slots, data } = itemsRoute.useLoaderData()
+    const pending = useRouterState({ select: (s) => s.status === 'pending' && s.location.pathname === '/items' })
+    return <ItemsPage state={{ status: 'ready', items, slots }} data={data} pending={pending} {...useNav()} />
+  },
+  errorComponent: function ItemsError({ error }: ErrorComponentProps) {
+    const router = useRouter()
+    return (
+      <ItemsPage
+        state={{ status: 'error', message: apiDown(error) }}
+        data={{ version: '', items: {} }}
+        onRetry={() => router.invalidate()}
+        {...useNav()}
+      />
+    )
+  },
+})
+
+const runesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/runes',
+  loader: () => api.getRunesPage(),
+  component: function RunesRoute() {
+    const { runes, data } = runesRoute.useLoaderData()
+    const pending = useRouterState({ select: (s) => s.status === 'pending' && s.location.pathname === '/runes' })
+    return <RunesPage state={{ status: 'ready', runes }} data={data} pending={pending} {...useNav()} />
+  },
+  errorComponent: function RunesError({ error }: ErrorComponentProps) {
+    const router = useRouter()
+    return (
+      <RunesPage
+        state={{ status: 'error', message: apiDown(error) }}
+        data={{ runes: {} }}
+        onRetry={() => router.invalidate()}
+        {...useNav()}
+      />
+    )
+  },
+})
+
+/** Not-found + error pages for the item / rune / shard detail routes. */
+const entityMessages = (current: 'items' | 'runes', kind: 'item' | 'rune' | 'shard') => ({
+  notFoundComponent: () => <EntityMessagePage current={current} kind={kind} state="not-found" {...useNav()} />,
+  errorComponent: function EntityError() {
+    const router = useRouter()
+    return (
+      <EntityMessagePage
+        current={current}
+        kind={kind}
+        state="error"
+        onRetry={() => router.invalidate()}
+        {...useNav()}
+      />
+    )
+  },
+})
+
+const itemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/items/$id',
+  loader: async ({ params }) => {
+    const id = parseEntityId(params.id)
+    const page = id && (await api.getItemPage(id))
+    if (!page) throw notFound()
+    // "3031" and a stale slug both land on the canonical "3031-infinity-edge".
+    if (params.id !== page.slug) throw redirect({ to: '/items/$id', params: { id: page.slug }, replace: true })
+    return page
+  },
+  component: () => <ItemPage data={itemRoute.useLoaderData()} {...useNav()} />,
+  ...entityMessages('items', 'item'),
+})
+
+const runeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/runes/$id',
+  loader: async ({ params }) => {
+    const id = parseEntityId(params.id)
+    const page = id && (await api.getRunePage(id))
+    if (!page) throw notFound()
+    if (params.id !== page.slug) throw redirect({ to: '/runes/$id', params: { id: page.slug }, replace: true })
+    return page
+  },
+  component: () => <RunePage data={runeRoute.useLoaderData()} {...useNav()} />,
+  ...entityMessages('runes', 'rune'),
+})
+
+const shardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/runes/shards/$id',
+  loader: async ({ params }) => {
+    const id = parseEntityId(params.id)
+    const page = id && (await api.getShardPage(id))
+    if (!page) throw notFound()
+    return page
+  },
+  component: () => <ShardPage data={shardRoute.useLoaderData()} {...useNav()} />,
+  ...entityMessages('runes', 'shard'),
+})
+
+// ─── Profile ───
+
+/** "Name-TAG" in the URL; the tag is everything after the last dash. */
+function parseSlug(slug: string) {
+  const i = slug.lastIndexOf('-')
+  return i > 0 ? { gameName: slug.slice(0, i), tagLine: slug.slice(i + 1) } : undefined
+}
+const toSlug = (id: RiotId) => `${id.gameName}-${id.tagLine}`
+/** The synthetic demo profile keeps its own page (and ?state= previews of loading/error/empty/thin/long). */
+const isDemo = (platform: string, slug: string, state?: DemoState) =>
+  !!state || (platform === 'euw' && slug.toLowerCase() === 'nightlane-euw')
+const POLL_MS = 2000
+
+const profileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/$platform/$riotId',
+  validateSearch: (search: Record<string, unknown>): { state?: DemoState | undefined } => ({
+    state: demoStates.find((s) => s === search.state),
+  }),
+  loaderDeps: ({ search }) => ({ state: search.state }),
+  loader: ({ params, deps }) => {
+    const ok = platformSlugSchema.safeParse(params.platform).success && parseSlug(params.riotId)
+    if (!ok || isDemo(params.platform, params.riotId, deps.state)) return null
+    return api.getProfile({ platform: params.platform, riotId: params.riotId })
+  },
+  component: ProfileRoute,
+})
+
+function ProfileRoute() {
+  const { platform, riotId } = profileRoute.useParams()
+  const { state } = profileRoute.useSearch()
+  const initial = profileRoute.useLoaderData()
+  const key = `${platform}/${riotId}/${state}`
+  if (isDemo(platform, riotId, state))
+    return <DemoProfile key={key} platform={platform} slug={riotId} state={state ?? 'ready'} />
+  return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
+}
+
+function useSearchNav(platform: string) {
+  const navigate = useNavigate()
+  return (id: RiotId) =>
+    navigate({
+      to: '/profile/$platform/$riotId',
+      params: { platform: platformSlugSchema.safeParse(platform).success ? platform : 'euw', riotId: toSlug(id) },
+    })
+}
+
+function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
+  const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
+  return <ProfilePage {...props} {...useNav()} />
+}
+
+/** Real data from the api; polls while a refresh is queued, then shows the new copy. */
+function LiveProfile({ platform, slug, initial }: { platform: string; slug: string; initial: ProfileResponse | null }) {
+  const onSearch = useSearchNav(platform)
+  const id = parseSlug(slug)
+  const region = platformSlugSchema.safeParse(platform)
+  const [res, setRes] = useState(initial)
+  const [failed, setFailed] = useState(false)
+  const player = { platform, riotId: slug }
+
+  useEffect(() => {
+    if (res && res.refresh !== 'queued') return
+    let stop = false
+    const t = setTimeout(
+      () =>
+        api.getProfile({ platform, riotId: slug }).then(
+          (r) => {
+            if (stop) return
+            setRes(r)
+            setFailed(false)
+          },
+          () => {
+            if (!stop) setFailed(true)
+          },
+        ),
+      res ? POLL_MS : 0,
+    )
+    return () => {
+      stop = true
+      clearTimeout(t)
+    }
+  }, [res, platform, slug])
+
+  const retry = () =>
+    api.refreshProfile(player).then(
+      () => {
+        setFailed(false)
+        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued' }))
+      },
+      () => setFailed(true),
+    )
+  const name = id ? `${id.gameName}#${id.tagLine}` : slug
+  const where = platform.toUpperCase()
+  const state: ProfileState =
+    !id || !region.success
+      ? { status: 'error', message: `"${slug}" isn't a Riot ID on a known region. Search for one as Name#TAG.` }
+      : res?.profile
+        ? { status: 'ready', profile: res.profile }
+        : res?.refresh === 'not_found'
+          ? {
+              status: 'error',
+              riotId: id,
+              message: `No player called ${name} on ${where}. Check the spelling and region.`,
+            }
+          : failed || res?.refresh === 'failed'
+            ? {
+                status: 'error',
+                riotId: id,
+                message: "op.gg, u.gg and Riot's API didn't answer. Nothing is lost; try again in a minute.",
+              }
+            : { status: 'loading' }
+
+  return (
+    <ProfilePage
+      state={state}
+      account={null}
+      updating={!!res?.profile && res.refresh === 'queued'}
+      onUpdate={retry}
+      onRetry={retry}
+      onSearch={onSearch}
+      loadDetail={(m) => api.getMatchDetail({ ...player, matchId: m.id })}
+      {...useNav()}
+    />
+  )
+}
+
+// ─── Router ───
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  championRoute,
+  vsRoute,
+  tierListRoute,
+  itemsRoute,
+  itemRoute,
+  runesRoute,
+  runeRoute,
+  shardRoute,
+  profileRoute,
+])
+
+// Match-row item icons name themselves from these (tip + link).
+setEntityNamesLoader(() => api.getEntityNames())
+
+/** Hash history: Tauri production serves static files, so paths live after `#`. */
+export const router = createRouter({ routeTree, history: createHashHistory(), scrollRestoration: true })
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router
+  }
+}

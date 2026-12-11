@@ -19,7 +19,7 @@ import {
 import { pc } from './parts.tsx'
 import { perkArt } from './rune-page.tsx'
 
-/** What `getShardPage` returns (apps/web/src/server/stats.ts). */
+/** What `getShardPage` returns (packages/client/src/client.ts). */
 export type ShardPageData = {
   id: number
   name: string
