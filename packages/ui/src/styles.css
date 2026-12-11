@@ -127,12 +127,14 @@
 
 /*
  * ─── Theme layer ───
- * A theme is a [data-theme] block that sets every --fc-* var below. Region themes (SPEC §3.1) restyle
- * more than colour: --fc-texture is a surface texture slot (header backdrop), --fc-radius the corner language.
- * Only the default (Catppuccin Mocha, "mocha") ships now.
+ * A theme is a [data-theme] block (on <html>, or on any element to scope it, e.g. picker previews) that sets
+ * every --fc-* var below. Ids and names live in src/themes/registry.ts; themes.test.ts checks every block
+ * (contrast, hue gaps, all vars set). Region themes restyle more than colour: --fc-band paints the navbar,
+ * --fc-texture (+ -size) the profile header backdrop (region gradient + accent motif), --fc-radius the corners.
+ * The default, "towerdive" (Catppuccin Mocha), stays plain: no band, no texture.
  */
 :root,
-[data-theme="mocha"] {
+[data-theme="towerdive"] {
   color-scheme: dark;
   --fc-ground: #11111b; /* crust: page ground */
   --fc-raised: #1e1e2e; /* base: panels, inputs */
@@ -148,8 +150,379 @@
   --fc-loss: #f38ba8;
   --fc-accent: #cba6f7; /* nav, selection, focus, primary action */
   --fc-accent-ink: #11111b;
-  --fc-texture: none; /* default theme: plain; region themes may set an image */
+  --fc-band: none; /* navbar backdrop; region themes set their gradient */
+  --fc-texture: none; /* profile header backdrop; region themes set gradient + motif */
+  --fc-texture-size: auto;
   --fc-radius: 6px;
+}
+
+/* ─── Region themes (SPEC §3.1). Generated from the approved mock's palettes; fg tones tuned to ≥4.5:1. ─── */
+[data-theme="bandle"] {
+  /* Bandle City: Fey twilight & firefly green */
+  --fc-ground: #110a15;
+  --fc-raised: #251a2e;
+  --fc-raised-2: #1b1222;
+  --fc-seam: #3e2d4d;
+  --fc-seam-strong: #4d3e5b;
+  --fc-fg: #e9ede9;
+  --fc-fg-sub: #bebfc0;
+  --fc-fg-faint: #97949a;
+  --fc-warn: #ffd27a;
+  --fc-win: #8ec5ff;
+  --fc-loss: #ff8fb8;
+  --fc-accent: #bfe543;
+  --fc-accent-ink: #110a15;
+  --fc-band: linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 10px;
+}
+
+[data-theme="bilgewater"] {
+  /* Bilgewater: Harbor slate & hull copper */
+  --fc-ground: #0a1014;
+  --fc-raised: #19242a;
+  --fc-raised-2: #121a1f;
+  --fc-seam: #2c3d44;
+  --fc-seam-strong: #3d4d53;
+  --fc-fg: #ece8ea;
+  --fc-fg-sub: #bebdc0;
+  --fc-fg-faint: #939699;
+  --fc-warn: #f3d98b;
+  --fc-win: #7cc7e8;
+  --fc-loss: #ff8fa3;
+  --fc-accent: #e8894a;
+  --fc-accent-ink: #0a1014;
+  --fc-band: linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%23e8894a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 4px;
+}
+
+[data-theme="blessed-isles"] {
+  /* Blessed Isles: Moonlit stone & healing light */
+  --fc-ground: #0b1416;
+  --fc-raised: #172628;
+  --fc-raised-2: #111d1f;
+  --fc-seam: #2a4043;
+  --fc-seam-strong: #3b4f52;
+  --fc-fg: #e7eef2;
+  --fc-fg-sub: #b9c2c6;
+  --fc-fg-faint: #909a9d;
+  --fc-warn: #f3d98b;
+  --fc-win: #8cc8ff;
+  --fc-loss: #f59ab0;
+  --fc-accent: #9fe8d4;
+  --fc-accent-ink: #0b1416;
+  --fc-band: linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%239fe8d4' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 8px;
+}
+
+[data-theme="camavor"] {
+  /* Camavor: Iron dusk & royal gold */
+  --fc-ground: #0a0c0a;
+  --fc-raised: #181c19;
+  --fc-raised-2: #111412;
+  --fc-seam: #2e3530;
+  --fc-seam-strong: #3f4541;
+  --fc-fg: #ebeaeb;
+  --fc-fg-sub: #bdbdbd;
+  --fc-fg-faint: #929393;
+  --fc-warn: #f5e7a1;
+  --fc-win: #7fd6a8;
+  --fc-loss: #f08f8f;
+  --fc-accent: #d4b25a;
+  --fc-accent-ink: #0a0c0a;
+  --fc-band: linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23d4b25a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 2px;
+}
+
+[data-theme="demacia"] {
+  /* Demacia: Sapphire night & gilded petricite */
+  --fc-ground: #090d1b;
+  --fc-raised: #161f36;
+  --fc-raised-2: #101629;
+  --fc-seam: #2c3858;
+  --fc-seam-strong: #3d4865;
+  --fc-fg: #ebebed;
+  --fc-fg-sub: #bcbec5;
+  --fc-fg-faint: #9295a0;
+  --fc-warn: #f5e7a1;
+  --fc-win: #86b2ff;
+  --fc-loss: #f2939c;
+  --fc-accent: #e3c477;
+  --fc-accent-ink: #090d1b;
+  --fc-band: linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23e3c477' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 6px;
+}
+
+[data-theme="freljord"] {
+  /* Freljord: Glacial navy & True Ice */
+  --fc-ground: #09111a;
+  --fc-raised: #182635;
+  --fc-raised-2: #111c28;
+  --fc-seam: #274053;
+  --fc-seam-strong: #384f61;
+  --fc-fg: #e4ecf4;
+  --fc-fg-sub: #b7c0ca;
+  --fc-fg-faint: #8e99a4;
+  --fc-warn: #f3d98b;
+  --fc-win: #9be0b0;
+  --fc-loss: #f7a08a;
+  --fc-accent: #68d2f8;
+  --fc-accent-ink: #09111a;
+  --fc-band: linear-gradient(180deg, #143248 0%, #09111a 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2368d2f8' stroke-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #143248 0%, #09111a 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 4px;
+}
+
+[data-theme="ionia"] {
+  /* Ionia: Sakura twilight & spirit pink */
+  --fc-ground: #180b17;
+  --fc-raised: #321b2e;
+  --fc-raised-2: #251323;
+  --fc-seam: #4d2d47;
+  --fc-seam-strong: #5b3e56;
+  --fc-fg: #ede8f0;
+  --fc-fg-sub: #c4bbc5;
+  --fc-fg-faint: #9e929f;
+  --fc-warn: #f3d98b;
+  --fc-win: #8fc4ff;
+  --fc-loss: #ffa45c;
+  --fc-accent: #f88cb3;
+  --fc-accent-ink: #180b17;
+  --fc-band: linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 10px;
+}
+
+[data-theme="ixtal"] {
+  /* Ixtal: Rainforest canopy & jade */
+  --fc-ground: #07120d;
+  --fc-raised: #152d21;
+  --fc-raised-2: #0e2017;
+  --fc-seam: #274938;
+  --fc-seam-strong: #385848;
+  --fc-fg: #e1eded;
+  --fc-fg-sub: #b4c3c0;
+  --fc-fg-faint: #8b9c97;
+  --fc-warn: #f3d98b;
+  --fc-win: #8cc4ff;
+  --fc-loss: #ff9b8f;
+  --fc-accent: #38dc84;
+  --fc-accent-ink: #07120d;
+  --fc-band: linear-gradient(125deg, #07120d 45%, #123624 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2338dc84' stroke-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #07120d 45%, #123624 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 8px;
+}
+
+[data-theme="noxus"] {
+  /* Noxus: Bastion iron & blood crimson */
+  --fc-ground: #0f0b0a;
+  --fc-raised: #261e1c;
+  --fc-raised-2: #1b1513;
+  --fc-seam: #42312e;
+  --fc-seam-strong: #51413f;
+  --fc-fg: #ece5ea;
+  --fc-fg-sub: #c0b9bd;
+  --fc-fg-faint: #999193;
+  --fc-warn: #f3d98b;
+  --fc-win: #93c0ff;
+  --fc-loss: #e3a3ff;
+  --fc-accent: #ee574f;
+  --fc-accent-ink: #0f0b0a;
+  --fc-band: linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%23ee574f' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 0px;
+}
+
+[data-theme="piltover"] {
+  /* Piltover: Hextech navy & brass */
+  --fc-ground: #030c16;
+  --fc-raised: #0e2234;
+  --fc-raised-2: #091725;
+  --fc-seam: #2b3d52;
+  --fc-seam-strong: #3c4d60;
+  --fc-fg: #ebeaea;
+  --fc-fg-sub: #babec2;
+  --fc-fg-faint: #8e969e;
+  --fc-warn: #f5e7a1;
+  --fc-win: #7fc0ff;
+  --fc-loss: #ff8f9a;
+  --fc-accent: #d5aa4d;
+  --fc-accent-ink: #030c16;
+  --fc-band: linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23d5aa4d' stroke-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 3px;
+}
+
+[data-theme="runeterra"] {
+  /* Runeterra: Ancient slate & World Rune */
+  --fc-ground: #0b0d14;
+  --fc-raised: #1b1f2c;
+  --fc-raised-2: #131620;
+  --fc-seam: #2e3348;
+  --fc-seam-strong: #3f4357;
+  --fc-fg: #e6e8f4;
+  --fc-fg-sub: #b9bcc8;
+  --fc-fg-faint: #9194a0;
+  --fc-warn: #f3d98b;
+  --fc-win: #7fd3e6;
+  --fc-loss: #f597b4;
+  --fc-accent: #8787f7;
+  --fc-accent-ink: #0b0d14;
+  --fc-band: linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%238787f7' stroke-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 6px;
+}
+
+[data-theme="shadow-isles"] {
+  /* Shadow Isles: Black Mist & spectral teal */
+  --fc-ground: #080f12;
+  --fc-raised: #17262b;
+  --fc-raised-2: #101b1f;
+  --fc-seam: #263b40;
+  --fc-seam-strong: #374b4f;
+  --fc-fg: #e0edf1;
+  --fc-fg-sub: #b4c1c5;
+  --fc-fg-faint: #8c999e;
+  --fc-warn: #f3d98b;
+  --fc-win: #8fb6ff;
+  --fc-loss: #f59ab8;
+  --fc-accent: #28e2c6;
+  --fc-accent-ink: #080f12;
+  --fc-band: linear-gradient(180deg, #080f12 45%, #123331 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%2328e2c6' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #080f12 45%, #123331 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 4px;
+}
+
+[data-theme="shurima"] {
+  /* Shurima: Sandstone dusk & Sun Disc gold */
+  --fc-ground: #120c07;
+  --fc-raised: #2d2115;
+  --fc-raised-2: #20170e;
+  --fc-seam: #534027;
+  --fc-seam-strong: #614f38;
+  --fc-fg: #edece9;
+  --fc-fg-sub: #c3bfba;
+  --fc-fg-faint: #9c9790;
+  --fc-warn: #ffe6a8;
+  --fc-win: #86c0ff;
+  --fc-loss: #ff9480;
+  --fc-accent: #f7d13b;
+  --fc-accent-ink: #120c07;
+  --fc-band: linear-gradient(125deg, #36280f 0%, #120c07 70%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23f7d13b' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #36280f 0%, #120c07 70%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 5px;
+}
+
+[data-theme="targon"] {
+  /* Targon: Lunari cosmos & Solari amber */
+  --fc-ground: #0b0916;
+  --fc-raised: #1a1830;
+  --fc-raised-2: #131123;
+  --fc-seam: #2f2c4e;
+  --fc-seam-strong: #403d5c;
+  --fc-fg: #edeae9;
+  --fc-fg-sub: #bfbcc0;
+  --fc-fg-faint: #94929b;
+  --fc-warn: #f3d98b;
+  --fc-win: #93b8ff;
+  --fc-loss: #f597c8;
+  --fc-accent: #fba441;
+  --fc-accent-ink: #0b0916;
+  --fc-band: linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 8px;
+}
+
+[data-theme="void"] {
+  /* The Void: True black & Void violet */
+  --fc-ground: #000000;
+  --fc-raised: #170f1a;
+  --fc-raised-2: #0c080d;
+  --fc-seam: #34203c;
+  --fc-seam-strong: #44324c;
+  --fc-fg: #ebe6f4;
+  --fc-fg-sub: #bcb7c4;
+  --fc-fg-faint: #928c98;
+  --fc-warn: #f3d98b;
+  --fc-win: #7fd0ff;
+  --fc-loss: #ff9f7a;
+  --fc-accent: #e36af6;
+  --fc-accent-ink: #000000;
+  --fc-band: linear-gradient(125deg, #000000 68%, #281034 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%23e36af6' stroke-opacity='0.13'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #000000 68%, #281034 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 12px;
+}
+
+[data-theme="zaun"] {
+  /* Zaun: Undercity soot & chem-green */
+  --fc-ground: #0a0f0e;
+  --fc-raised: #19241f;
+  --fc-raised-2: #121a17;
+  --fc-seam: #2c3f35;
+  --fc-seam-strong: #3d4e45;
+  --fc-fg: #e4eee9;
+  --fc-fg-sub: #b7c2bd;
+  --fc-fg-faint: #8f9994;
+  --fc-warn: #f3d98b;
+  --fc-win: #7fc8ff;
+  --fc-loss: #ff8fb0;
+  --fc-accent: #60ea3e;
+  --fc-accent-ink: #0a0f0e;
+  --fc-band: linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%2360ea3e' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
+  --fc-texture-size: 24px 24px, cover;
+  --fc-radius: 2px;
 }
 
 /* One device pixel for every seam, whatever the display scale. */
@@ -290,6 +663,24 @@
   }
   a {
     text-underline-offset: 0.2em;
+  }
+  /* Theme switch: colours crossfade for 200ms while <html data-theme-fading> is set (themes/theme.tsx). */
+  html[data-theme-fading] *,
+  html[data-theme-fading] *::before,
+  html[data-theme-fading] *::after {
+    transition:
+      background-color 200ms ease-out,
+      border-color 200ms ease-out,
+      color 200ms ease-out,
+      fill 200ms ease-out,
+      stroke 200ms ease-out !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-theme-fading] *,
+    html[data-theme-fading] *::before,
+    html[data-theme-fading] *::after {
+      transition: none !important;
+    }
   }
   /* Pages with a sticky filter bar under the navbar: keep keyboard focus clear of both. */
   html:has([data-sticky-filters]) {

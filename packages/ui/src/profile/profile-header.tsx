@@ -9,7 +9,8 @@ import { cn } from '../lib/utils.ts'
 import { FavouriteButton } from './nav.tsx'
 
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
-const shellStyle = { backgroundImage: 'var(--fc-texture)' }
+// Region themes paint the header backdrop: their gradient plus a faint accent motif (styles.css --fc-texture).
+const shellStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
 
 export function ProfileHeader({
   profile,
@@ -31,7 +32,7 @@ export function ProfileHeader({
     undefined,
   )
   return (
-    <section aria-label="Player" data-enter="" className={cn(shell, 'relative isolate bg-cover')} style={shellStyle}>
+    <section aria-label="Player" data-enter="" className={cn(shell, 'relative isolate')} style={shellStyle}>
       {top && <SplashBand championId={top.championId} position="50% 30%" />}
       <div className="relative shrink-0 self-start">
         <ProfileIcon iconId={profile.profileIconId} className="size-16! md:size-22!" />
