@@ -8,6 +8,7 @@ import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { ago, duration, games, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import type { Navigate } from '../tiers/parts.tsx'
 import { Items, MatchDetailView, type OpenProfile } from './match-detail.tsx'
 
 const PAGE = 20
@@ -22,11 +23,13 @@ export function MatchHistory({
   asOf,
   loadDetail,
   onOpenProfile,
+  onNavigate,
 }: {
   matches: MatchSummary[]
   asOf: string
   loadDetail?: LoadMatchDetail | undefined
   onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
 }) {
   const [count, setCount] = useState(PAGE)
   const shown = matches.slice(0, count)
@@ -71,6 +74,7 @@ export function MatchHistory({
                   window={matches}
                   loadDetail={loadDetail}
                   onOpenProfile={onOpenProfile}
+                  onNavigate={onNavigate}
                 />
               ))}
             </tbody>
@@ -92,12 +96,14 @@ function Row({
   window,
   loadDetail,
   onOpenProfile,
+  onNavigate,
 }: {
   m: MatchSummary
   asOf: string
   window: MatchSummary[]
   loadDetail?: LoadMatchDetail | undefined
   onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
 }) {
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<MatchDetail | null>(null)
@@ -157,7 +163,7 @@ function Row({
           <span className="block text-12 text-fg-faint">{(m.cs / min).toFixed(1)}/min</span>
         </td>
         <td className={`${td} max-xl:hidden`}>
-          <Items items={m.items} size={24} />
+          <Items items={m.items} size={24} onNavigate={onNavigate} tabIndex={-1} />
         </td>
         <td className={`${td} text-right leading-tight`}>
           <span className="block">{duration(m.durationSec)}</span>
@@ -202,7 +208,13 @@ function Row({
                 </button>
               </p>
             ) : (
-              <MatchDetailView match={m} detail={detail} window={window} onOpenProfile={onOpenProfile} />
+              <MatchDetailView
+                match={m}
+                detail={detail}
+                window={window}
+                onOpenProfile={onOpenProfile}
+                onNavigate={onNavigate}
+              />
             )}
           </td>
         </tr>

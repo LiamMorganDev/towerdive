@@ -106,6 +106,7 @@ export function ProfilePage({
                     asOf={state.profile.asOf}
                     loadDetail={loadDetail}
                     onOpenProfile={onSearch}
+                    onNavigate={onNavigate}
                   />
                 }
                 pool={<ChampionPool pool={state.profile.championPool} />}

@@ -9,6 +9,7 @@ export function Icon({
   round,
   className,
   decorative,
+  title = true,
 }: {
   src: string
   name: string
@@ -17,9 +18,11 @@ export function Icon({
   className?: string | undefined
   /** The name is already written next to the icon: keep it out of the accessibility tree. */
   decorative?: boolean | undefined
+  /** The native hover title; off when a name tip already shows it (`IconLink`). */
+  title?: boolean | undefined
 }) {
   return (
-    <span title={name} aria-hidden={decorative || undefined} className="inline-flex shrink-0">
+    <span title={title ? name : undefined} aria-hidden={decorative || undefined} className="inline-flex shrink-0">
       <Art
         src={src}
         fallback={name.slice(0, 2)}

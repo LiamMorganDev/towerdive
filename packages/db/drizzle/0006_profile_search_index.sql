@@ -1,0 +1,1 @@
+CREATE INDEX "riot_accounts_riot_id_key_prefix" ON "riot_accounts" USING btree ("platform","riot_id_key" text_pattern_ops);

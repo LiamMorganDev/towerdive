@@ -1,4 +1,4 @@
-import type { RiotId, Role, VsResponse } from '@towerdive/shared'
+import type { Role, VsResponse } from '@towerdive/shared'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
@@ -29,7 +29,6 @@ export type VsPageProps = {
   you: VsResponse['you']
   onRole: (role: Role) => void
   onNavigate?: Navigate | undefined
-  onSearch?: ((id: RiotId) => void) | undefined
 }
 
 const DISCLAIMER =
@@ -42,12 +41,12 @@ const LANE = [
 ] as const
 
 /** Champion vs champion in one lane: who wins, how the lane goes at 15, and the player's own games. */
-export function VsPage({ a, b, vs, me, you, onRole, onNavigate, onSearch }: VsPageProps) {
+export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
   const m = vs.matchup
   const role = vs.role
   return (
     <div className="min-h-dvh">
-      <TopNav onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <TopNav onNavigate={onNavigate} />
       <main className="mx-auto flex max-w-[896px] min-w-0 flex-col gap-4 px-4 pt-4 pb-6 md:px-10 md:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AppLink

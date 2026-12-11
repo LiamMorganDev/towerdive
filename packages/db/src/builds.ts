@@ -82,8 +82,8 @@ const newest = sql`select distinct on (champion_key, role) data from merged_buil
   order by champion_key, role, string_to_array(patch, '.')::int[] desc`
 
 /** Item win rates over all champions: overall and per buy slot. Rows saved before these blocks existed add nothing. */
-export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: ItemSlotStat[] }> {
-  const [items, slots] = await Promise.all([
+export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: ItemSlotStat[]; patch: string | null }> {
+  const [items, slots, patch] = await Promise.all([
     db.execute<ItemStat>(sql`with latest as (${newest})
       select (e->>'value')::int as item, sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
       from latest, jsonb_array_elements(data->'items') e group by 1 order by games desc`),
@@ -93,8 +93,11 @@ export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: Ite
         (sum((e->'value'->>'minute')::float * (e->>'games')::int) filter (where e->'value'->>'minute' is not null)
           / nullif(sum((e->>'games')::int) filter (where e->'value'->>'minute' is not null), 0)) as minute
       from latest, jsonb_array_elements(data->'itemSlots') e group by 1, 2 order by slot, games desc`),
+    db.execute<{ patch: string }>(
+      sql`select patch from merged_builds order by string_to_array(patch, '.')::int[] desc limit 1`,
+    ),
   ])
-  return { items: [...items], slots: [...slots] }
+  return { items: [...items], slots: [...slots], patch: patch[0]?.patch ?? null }
 }
 
 /** Rune and shard win rates over all champions; `shard` is null for keystones and minor runes. */

@@ -22,6 +22,7 @@ export {
   type ProfileWrite,
   riotIdKey,
   saveProfile,
+  searchProfiles,
   storedMatches,
   toProfile,
 } from './profiles.ts'

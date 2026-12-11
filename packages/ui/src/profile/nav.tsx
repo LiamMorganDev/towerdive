@@ -1,15 +1,16 @@
 import type { Account, AccountRef, RiotId } from '@towerdive/shared'
-import { ChevronDown, LogIn, Menu, Settings, Star, User } from 'lucide-react'
+import { ChevronDown, LogIn, Menu, Search, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
+import { SearchOverlay } from '../search/search-overlay.tsx'
+import { useSearchShortcut } from '../search/shortcut.ts'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
-import { RiotIdSearch } from './search.tsx'
 
 /** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
-const GROUPS = [
+export const SECTION_GROUPS = [
   [
     { id: 'champions', label: 'Champions', href: null },
     { id: 'tiers', label: 'Tier list', href: '/tier-list' },
@@ -20,7 +21,7 @@ const GROUPS = [
   ],
   [{ id: 'live', label: 'Live game', href: null }],
 ] as const
-export type Section = (typeof GROUPS)[number][number]['id']
+export type Section = (typeof SECTION_GROUPS)[number][number]['id']
 
 const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuItem =
@@ -35,7 +36,7 @@ function Wordmark() {
   )
 }
 
-/** Global navbar: always on top of every page. Sections, Riot ID search, account. */
+/** Global navbar: always on top of every page. Sections, universal search (Ctrl K palette, full-screen on a phone), account. */
 export function TopNav({
   account,
   onOpenProfile,
@@ -49,12 +50,14 @@ export function TopNav({
   /** Routes section links in-app; without it they are plain links. */
   onNavigate?: Navigate | undefined
 }) {
+  const [searching, setSearching] = useState(false)
+  useSearchShortcut(() => setSearching(true))
   return (
     <header className="sticky top-0 z-20 bg-ground seam-b">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
         <Wordmark />
         <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
-          {GROUPS.map((group, gi) => (
+          {SECTION_GROUPS.map((group, gi) => (
             <Fragment key={group[0].id}>
               {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
               {group.map((s) =>
@@ -84,7 +87,29 @@ export function TopNav({
             </Fragment>
           ))}
         </nav>
-        <RiotIdSearch onSearch={onOpenProfile} className="min-w-0 flex-1 lg:ml-auto lg:max-w-sm" />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K /"
+          onClick={() => setSearching(true)}
+          className="ml-auto flex h-9 w-[300px] cursor-pointer items-center gap-2 rounded-fc bg-raised px-2.5 text-14 text-fg-faint seam hover:border-seam-strong max-md:hidden"
+        >
+          <Search aria-hidden="true" className="size-4" />
+          Search…
+          <kbd className="ml-auto rounded-[4px] px-1.5 text-12 leading-5 font-semibold seam border-seam-strong">
+            Ctrl K
+          </kbd>
+        </button>
+        <button
+          type="button"
+          aria-label="Search"
+          aria-haspopup="dialog"
+          onClick={() => setSearching(true)}
+          className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub seam hover:border-seam-strong hover:text-fg md:hidden"
+        >
+          <Search aria-hidden="true" className="size-5" />
+        </button>
+        {searching && <SearchOverlay onClose={() => setSearching(false)} />}
         <AccountMenu account={account} onOpenProfile={onOpenProfile} />
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
@@ -178,7 +203,7 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
-          {GROUPS.map((group, gi) => (
+          {SECTION_GROUPS.map((group, gi) => (
             <Fragment key={group[0].id}>
               {gi > 0 && <DropdownMenu.Separator className="my-1 seam-t" />}
               {group.map((s) =>

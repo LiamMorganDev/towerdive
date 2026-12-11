@@ -47,6 +47,16 @@ typography:
     fontSize: "11px"
     fontWeight: 600
     letterSpacing: "0.1em"
+  wordmark:
+    fontFamily: "Barlow Condensed, Barlow, ui-sans-serif, sans-serif"
+    fontSize: "72px"
+    fontWeight: 700
+    lineHeight: 0.95
+    letterSpacing: "-0.01em"
+  search-home:
+    fontFamily: "Barlow, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
 rounded:
   xs: "3px"
   sm: "4px"
@@ -153,7 +163,7 @@ towerdive looks like the stats sites its players already know (op.gg, u.gg, Blit
 
 The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
-The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme.
+The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme. The one exception is Home's splash: a random champion's default splash behind a crust gradient, on Home only (user-approved 2026-12-11; see Home below). No other page shows art behind its content.
 
 **Key Characteristics:**
 - Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.
@@ -208,9 +218,11 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Body** (Barlow 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
 - **Body small** (Barlow 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
 - **Label** (Barlow Condensed 600, 11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags. Never below 11px for text that carries meaning.
+- **Wordmark** (Barlow Condensed 700, 52px phone / 72px md+, line-height 0.95, mauve): "towerdive" on Home only.
+- **Home search text** (Barlow 400, 17px): the Home search box only; the navbar palette uses 14px, the phone full-screen search 16px.
 
 ### Named Rules
-**The Type Scale Rule.** Sizes come only from the `text-10` … `text-40` tokens in `styles.css` (never `text-[Npx]`). At 1600px wide and up every token steps up about 7% (body 14 → 15px) so a 1920×1080 screen doesn't read small; phones, the 1200x800 desktop window and 1440 are unchanged. Sizes in this section are the base values.
+**The Type Scale Rule.** Sizes come only from the `text-N` tokens in `styles.css` (never `text-[Npx]`): 10, 11, 12, 13, 14, 16, 17, 20, 22, 24, 30, 40, 52, 72. At 1600px wide and up every token steps up about 7% (body 14 → 15px) so a 1920×1080 screen doesn't read small; phones, the 1200x800 desktop window and 1440 are unchanged. Sizes in this section are the base values.
 
 **The Tabular Rule.** `font-variant-numeric: tabular-nums` is set on the body and never switched off. Every KDA, CS, LP, percentage and duration aligns in its column.
 
@@ -222,7 +234,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 
 - **Frame:** content max width 1440px, centred. Side gutters 16px on phone, 40px from md (768px). Vertical section padding 16px phone, 24px md+.
 - **Breakpoints:** Tailwind defaults: sm 640, md 768, lg 1024, xl 1280. lg is the structural switch.
-- **Site structure (SPEC §3.0):** a global sticky top navbar (56px, ground fill, bottom seam) sits on every page except Home (`/`, a navbar-free branded landing page with one universal search; look still to be prototyped): wordmark left, the Champions / Tier list / Live game sections (marked "Soon" until they exist), the Riot ID search, and the account menu on the right (own profile, favourites, settings). Below lg the sections fold into a menu button beside the account menu; the search fills the remaining width.
+- **Site structure (SPEC §3.0):** a global sticky top navbar (56px, ground fill, bottom seam) sits on every page except Home (`/`, a navbar-free landing page built around the universal search, see Home below): wordmark left, the Champions / Tier list / Live game sections (marked "Soon" until they exist), the universal search button, and the account menu on the right (own profile, favourites, settings). Below lg the sections fold into a menu button beside the account menu; the search fills the remaining width.
 - **Profile:** header (icon with level, Riot ID, region · summary line, Update and Favourite). The summary line sits inline after the region in the 13px fg-sub meta row: key facts (role, streak, champion) in fg 600, the streak in win blue / loss pink with a ▲/▼ shape, an 18px champion icon before the champion name, the whole line in fg-faint under 10 games, each clause kept whole so the line breaks only between clauses, and "No games stored yet" (fg-faint) without games, then tabs Overview / Insights, plus a Champions tab below lg only.
   - **lg+:** a two-column grid, sidebar `minmax(300px, 340px)` and main `minmax(0, 1fr)`, gap 20px. The sidebar (Ranked Solo/Duo card, then the season champion list) is sticky at 72px from the top, under the navbar. Match history fills the main column and is the hero.
   - **Below lg:** one column: rank card, then match history. Champions move to their own tab. Win levers live in the Insights tab at every width.
@@ -271,10 +283,24 @@ Compact, caps-labelled, no lift.
 The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44px header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
 
 ### Inputs / Fields
-- **Riot ID search:** raised fill, seam border, 6px corner, 36px high, 16px search icon inset left, placeholder "Riot ID, e.g. Name#EUW". Hover border seam-strong, focus border mauve (no ring). Invalid: loss border plus a small message panel below that says what is missing.
+- **Universal search (combobox):** one search for players, champions, items, runes and shards. Raised fill, seam border, 6px corner, hover seam-strong, focus mauve border (no ring). Home: 56px high, 17px text, search icon inset left, placeholder "Search a player, champion, item or rune". Navbar palette: 36px in the box, 14px text. Phone compact (full-screen search): 40px, 16px text so iOS doesn't zoom. Invalid Riot ID: loss border plus a small message panel that says what is missing ("Add the tag, like Name#EUW").
+  - **Region chip:** a region picker inside the box on the left, a native select dressed as a chip (seam fill, condensed caps, ▾). It appears only once the text has `#` or a Players group is listed.
+  - **Dropdown:** one flat list in rank order (not grouped), a faint type tag at the right of each row (Champion / Item / Rune / Shard / Player). The first row is highlighted. Row: 28px icon, name (600), faint meta line (champion role; item cost · category; rune tree · row; shard "Stat shard"; player region · level · rank), min height 44px. Desktop footer in faint 12px: "↑ ↓ move · Enter open · Esc close".
+  - **You card** (when "This is me" is set): a bordered card first, a 44px round profile icon, caps "You", the Riot ID in condensed 20px with a faint #tag, "Emerald II · 58 LP · 54% this season", and "Open ›". Then **Recent** rows (up to 5, each with a × to remove it; the × is 44px on phone). With neither, no dropdown on focus.
+  - **No match:** condensed 20px "Nothing in the brush." over a faint sentence that names the search and says to add the tag for a player.
+  - **Motion:** the list fades in over 150ms with a 4px drop. None under reduced motion.
+
+### Home (landing)
+- **Layout:** a centred stack, vertically centred in the viewport: wordmark, the Try line, the search box, the section links. The Riot disclaimer is the footer (faint 12px, seam top). Gutters 16px phone, 40px md+.
+- **Wordmark:** "towerdive" in condensed 700, mauve, 72px (52px phone), line-height 0.95.
+- **Try line:** "Try" in fg-sub 13px, then chips (Ahri · Infinity Edge · Name#EUW): seam border, 4px corner, fg text; a hover turns the border mauve. Each chip fills the box and runs that search (on phone it opens the full-screen search with it).
+- **Section links:** under the search, in the navbar's groups: condensed caps 13px fg-sub, "Soon" tags, a seam separator between groups from sm up.
+- **Splash (the one exception to "no texture", approved 2026-12-11, Home only):** a random champion's default splash, picked per visit on the server (the route loader), `object-cover object-top` across the page, behind a gradient from the ground colour at 70% opacity at the top to solid ground at 78%. No splash on any other page.
+- **Keyboard:** the "/" keycap sits at the right of the empty box (hidden under 640px). "/" and Ctrl K focus the box.
 
 ### Navigation
 - **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "td" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
+- **Search:** desktop shows a "Search…" button with a "Ctrl K" hint, 300px wide, raised fill, seam border, 36px high; it opens a 600px palette 90px from the top, centred, raised fill, seam border, 6px corner, over a 72% crust scrim (no blur, no shadow). The palette's Escape or scrim click closes it. Phone: a 44px search icon button opens the full-screen search: a back arrow, the compact box, then the list.
 - **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam. Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
 
 ### Segmented control and filter selects
@@ -301,6 +327,20 @@ A centred 896px column like Insights. **Top 3 tiles** first (1 column on phone, 
 
 **Win-rate bar:** the owner's win rate as "71%" (Barlow 600), a 44×6px bar on a seam track with a 3px corner, win-blue share then loss-pink share, then a faint 12px "5–2" carrying the real W–L (screen readers hear "5 wins, 2 losses"; the bar is aria-hidden, so colour is never the only signal). No decided games on that side → a faint "–". Below md the bar wraps under "71% 5–2".
 
+### Item, rune and shard pages (signature)
+Shared shell: the entity header (icon, name condensed 700 30px phone / 40px md+, one meta line 13px fg-sub (item: "cost · rarity · category"; rarity is the shop tier Legendary / Epic / Basic / Starter / Boots), the game's own description as plain text with bold stat values), then the three big figures.
+- **Layout:** lg+ is a 340px sidebar (header, figures, build path) beside a main column (buy-slot chart, top champions). Below lg one column in that order.
+- **Stat strip:** win rate, pick share and games as condensed 700 30px figures. Under the win rate, "▲ +1.2 vs avg" (or "▼ −1.2 vs avg") in win blue / loss pink with the shape; hidden when the delta is 0. Under 100 games the figures dim and carry the "Low" tag.
+- **Win rate by buy slot (item):** a column chart, five columns (1st–5th), the win rate above each, the slot label under it, then "games · bought at" in fg-sub. The best slot is win blue with its figure printed (never colour alone; "best slot" is screen-reader text). "—" when there is no buy time. Panel aside: "Emerald+ · <patch>" (the newest stored patch; "Emerald+" alone before one is stored).
+- **Build path (item):** a "Build path" Panel: From (component icons with names and costs) → this item (40px) → into (or "Finished item"). The arrow is a lucide arrow icon. Every icon opens its item page.
+- **Same-row runes (rune):** cards in one row, one per rune: icon, win rate, name, "pick · games". This rune has a mauve border; the others open their page.
+- **Shard table:** Offense / Flex / Defense rows with Shard row, Win, Pick, Games. A row where the shard can't be taken reads "Not offered in this row".
+- **Most built on:** a Panel (aside "Top 10 · Emerald+") with a table: Champion (icon, name, role under) · Win · Games. Each row links to that champion's page at that role. Under 100 games a row is dimmed with a "Low" tag.
+- **States:** no games → the static info stays and one Panel reads "No games stored yet"; Data Dragon or the api down → a panel with "Try again"; unknown id → not found.
+
+### Icon links
+Item and rune icons that open their page (champion page build and rune panels, match rows, scoreboard): a pointer cursor, a 2px mauve outline with a 2px offset on hover and focus, and a small name tip above (raised fill, seam, 12px) on hover or focus. The name is the accessible label. On phone the hit area is 44px tall and the icon's width plus 2px a side, so packed icons (match-row items) don't overlap; approved 2026-12-11. Dense match rows keep these out of the tab order.
+
 ### Insight sections
 **Season card** opens the Insights tab, above Win levers: a "Season" Panel (aside "Solo/Duo · since <first snapshot>"), a hero row like the rank card (72px emblem well, caps "Now", rank in headline 24px, LP under; "This season" win rate 20px with W–L · games and the Low sample tag under 10 games), then Peak (36px emblem well, rank, "LP · date") beside Movement ("▲ +244 LP" in win blue or "▼ −60 LP" in loss pink, "since <date> · N games, W L" faint) from sm, stacked on phone. Under 2 snapshots both cells show a faint "—" and a faint note says when tracking started; unranked shows a shield well, "Unranked" and a note. Last season's final rank is a faint footer line with a 20px emblem.
 
@@ -315,7 +355,7 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 - **Do** draw every border and rule with the seam utilities (one device pixel).
 - **Do** keep figures tabular and set big figures in Barlow Condensed 700.
 - **Do** order roles Top, Jungle, Mid, Bottom, Support everywhere.
-- **Do** keep the global sticky top navbar on every page except the Home landing page: wordmark, Champions / Tier list / Live game, Riot ID search, account menu (own profile, favourites, settings).
+- **Do** keep the global sticky top navbar on every page except the Home landing page: wordmark, Champions / Tier list / Live game, the universal search (Ctrl K palette on desktop, full-screen icon on phone), account menu (own profile, favourites, settings).
 - **Do** keep match history the hero of a profile, with rank and champions in a sticky lg+ sidebar; on phone show rank then history, and give champions their own tab.
 - **Do** show the MVP/placement chip on every match row and let rows expand in place to detail and insights.
 - **Do** state sample size as plain text ("12 games") and add the "Low sample" tag under 10 games.
@@ -325,6 +365,8 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 - **Don't** add drop shadows, glows, blurs or lift effects.
 - **Don't** add a constellation, star-map or lit-map motif; that direction was rejected.
 - **Don't** set `--fc-texture` in the default theme or make any layout depend on it.
+- **Don't** put a splash, photo or other art behind any page but Home (the approved exception). Don't use a splash or gradient in the navbar, palette or results.
+- **Don't** set search input text under 16px on phone (iOS zooms the page).
 - **Don't** show win/loss, blue/red side or better/worse with colour alone.
 - **Don't** use a hard-coded `1px` border for a seam.
 - **Don't** use proportional numerals in data.

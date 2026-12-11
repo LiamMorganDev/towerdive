@@ -52,12 +52,6 @@ function VsRoute() {
       you={you}
       onRole={(r) => navigate({ search: { role: r }, replace: true })}
       onNavigate={(href) => navigate({ href })}
-      onSearch={(id) =>
-        navigate({
-          to: '/profile/$platform/$riotId',
-          params: { platform: 'euw', riotId: `${id.gameName}-${id.tagLine}` },
-        })
-      }
     />
   )
 }

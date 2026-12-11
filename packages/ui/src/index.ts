@@ -4,12 +4,18 @@ export { Button, buttonVariants } from './components/button.tsx'
 export { LowSampleTag } from './components/low-sample.tsx'
 export { Panel } from './components/panel.tsx'
 export { ResultMark } from './components/result-mark.tsx'
-export { ChampionIcon, ProfileIcon, RankEmblem } from './components/riot-art.tsx'
+export { ChampionIcon, ProfileIcon, RankEmblem, setDdragonVersion } from './components/riot-art.tsx'
 export { Skeleton } from './components/skeleton.tsx'
+export { HomePage } from './home/home-page.tsx'
+export { type EntityNames, setEntityNamesLoader } from './lib/item-names.ts'
 export { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from './lib/sample.ts'
 export { cn } from './lib/utils.ts'
 export { type DemoState, demoStates, useDemoProfile } from './profile/demo.ts'
 export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile/profile-page.tsx'
+export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
+export { readRegion } from './search/region.ts'
+export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
+export { ItemPage, type ItemPageData, type ItemPageProps } from './stats/item-page.tsx'
 export {
   type ItemCategory,
   ItemsPage,
@@ -17,7 +23,9 @@ export {
   type ItemsState,
   type ItemsStatic,
 } from './stats/items-page.tsx'
+export { RunePage, type RunePageData, type RunePageProps } from './stats/rune-page.tsx'
 export { RunesPage, type RunesPageProps, type RunesState, type RunesStatic } from './stats/runes-page.tsx'
+export { ShardPage, type ShardPageData, type ShardPageProps } from './stats/shard-page.tsx'
 export { MatchupsPanel, type MatchupsPanelProps } from './tiers/matchups-panel.tsx'
 export { isMe, type Me, meParam, setMe, useMe } from './tiers/me.ts'
 export { AppLink, type Navigate, Segmented, TierChip, WinRate } from './tiers/parts.tsx'

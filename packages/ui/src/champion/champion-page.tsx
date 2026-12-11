@@ -2,12 +2,14 @@ import type { MergedBuild, PatchStat, Role } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Icon } from '../components/icon.tsx'
+import { IconLink } from '../components/icon-link.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Art } from '../components/riot-art.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from '../lib/sample.ts'
 import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
+import { itemHref, runeHref, shardHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
@@ -35,7 +37,6 @@ export type ChampionPageProps = {
   builds: MergedBuild[]
   role: Role
   onRole: (role: Role) => void
-  onSearch?: ((id: { gameName: string; tagLine: string }) => void) | undefined
   /** The Matchups panel for `role`, shown full width under the build. */
   matchups?: ReactNode
   onNavigate?: Navigate | undefined
@@ -81,23 +82,72 @@ const keyed = (xs: ReactNode[]) =>
   // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids repeat
   xs.map((x, i) => <Fragment key={i}>{x}</Fragment>)
 
-function useArt(d: ChampionStatic) {
+function useArt(d: ChampionStatic, onNavigate?: Navigate) {
   const v = `${CDN}/${d.version}/img`
   return {
-    item: (id: number, size = 32, decorative?: boolean) => (
-      <Icon src={`${v}/item/${id}.png`} name={d.items[id] ?? `Item ${id}`} size={size} decorative={decorative} />
-    ),
-    rune: (id: number, size = 32, className?: string) => (
-      <Icon
-        className={className}
-        src={`${CDN}/img/${d.runes[id]?.icon}`}
-        name={d.runes[id]?.name ?? `Rune ${id}`}
-        size={size}
-        round
-      />
-    ),
+    // Items, runes and shards open their stats page (ring + name tip); tree icons and spells don't.
+    item: (id: number, size = 32, decorative?: boolean) => {
+      const name = d.items[id]
+      const icon = (
+        <Icon
+          src={`${v}/item/${id}.png`}
+          name={name ?? `Item ${id}`}
+          size={size}
+          decorative={decorative}
+          title={!name}
+        />
+      )
+      return name ? (
+        <IconLink href={itemHref(id, name)} name={name} size={size} onNavigate={onNavigate}>
+          {icon}
+        </IconLink>
+      ) : (
+        icon
+      )
+    },
+    rune: (id: number, size = 32, className?: string) => {
+      const rune = d.runes[id]
+      const isTree = id in d.trees
+      const icon = (
+        <Icon
+          className={className}
+          src={`${CDN}/img/${rune?.icon}`}
+          name={rune?.name ?? `Rune ${id}`}
+          size={size}
+          round
+          title={!rune || isTree}
+        />
+      )
+      return rune && !isTree ? (
+        <IconLink
+          href={runeHref(id, rune.name)}
+          name={rune.name}
+          size={size}
+          onNavigate={onNavigate}
+          className="rounded-full"
+        >
+          {icon}
+        </IconLink>
+      ) : (
+        icon
+      )
+    },
     shard: (id: number, size = 32) => (
-      <Icon src={`${CDN}/img/${shardIconPath(id)}`} name={SHARD[id] ?? `Shard ${id}`} size={size} round />
+      <IconLink
+        href={shardHref(id)}
+        name={SHARD[id] ?? `Shard ${id}`}
+        size={size}
+        onNavigate={onNavigate}
+        className="rounded-full"
+      >
+        <Icon
+          src={`${CDN}/img/${shardIconPath(id)}`}
+          name={SHARD[id] ?? `Shard ${id}`}
+          size={size}
+          round
+          title={false}
+        />
+      </IconLink>
     ),
     spell: (id: number, size = 32) => (
       <Icon src={`${v}/spell/${d.spells[id]?.image}`} name={d.spells[id]?.name ?? `Spell ${id}`} size={size} />
@@ -508,20 +558,19 @@ export function ChampionPage({
   builds,
   role,
   onRole,
-  onSearch,
   matchups,
   onNavigate,
   patches = [],
   patchStarts,
 }: ChampionPageProps) {
-  const art = useArt(data)
+  const art = useArt(data, onNavigate)
   const b = builds.find((x) => x.role === role)
   const runesAside = b?.runes[0]
     ? `${data.runes[b.runes[0].value.primaryStyle]?.name} · ${data.runes[b.runes[0].value.subStyle]?.name}`
     : undefined
   return (
     <div className="min-h-dvh">
-      <TopNav onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <TopNav onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-4">
         <Header d={data} build={b} />
         <RoleCards builds={builds} role={role} onRole={onRole} />
