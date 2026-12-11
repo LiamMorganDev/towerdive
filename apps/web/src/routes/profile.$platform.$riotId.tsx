@@ -37,7 +37,8 @@ function ProfileRoute() {
   const { state } = Route.useSearch()
   const initial = Route.useLoaderData()
   const key = `${platform}/${riotId}/${state}`
-  if (isDemo(platform, riotId, state)) return <DemoProfile key={key} slug={riotId} state={state ?? 'ready'} />
+  if (isDemo(platform, riotId, state))
+    return <DemoProfile key={key} platform={platform} slug={riotId} state={state ?? 'ready'} />
   return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
 }
 
@@ -55,8 +56,8 @@ function useSearchNav(platform: string) {
     })
 }
 
-function DemoProfile({ slug, state }: { slug: string; state: DemoState }) {
-  const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav('euw') })
+function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
+  const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
   return <ProfilePage {...props} onNavigate={useNavHref()} />
 }
 

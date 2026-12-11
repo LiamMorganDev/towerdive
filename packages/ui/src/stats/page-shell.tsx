@@ -1,10 +1,9 @@
-import type { RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { TopNav } from '../profile/nav.tsx'
-import type { Navigate } from '../tiers/parts.tsx'
+import { AppLink, type Navigate } from '../tiers/parts.tsx'
 import { DISCLAIMER } from './parts.tsx'
 
 /** Runes / Items page frame: navbar, title, sticky filter bar with search, the table, the Riot disclaimer. */
@@ -16,7 +15,6 @@ export function StatsShell({
   q,
   onQ,
   searchLabel,
-  onSearch,
   onNavigate,
   children,
 }: {
@@ -27,13 +25,12 @@ export function StatsShell({
   q: string
   onQ: (q: string) => void
   searchLabel: string
-  onSearch?: ((id: RiotId) => void) | undefined
   onNavigate?: Navigate | undefined
   children: ReactNode
 }) {
   return (
     <div className="min-h-dvh">
-      <TopNav current={current} onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <TopNav current={current} onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col px-4 pt-4 md:px-10 md:pt-6">
         <header>
           <h1 className="font-label text-30 leading-[1.05] font-bold">{title}</h1>
@@ -57,10 +54,16 @@ export function StatsShell({
         </div>
         <div className="mt-1 mb-6">{children}</div>
       </main>
-      <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
-        <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
-      </footer>
+      <StatsFooter />
     </div>
+  )
+}
+
+export function StatsFooter() {
+  return (
+    <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+      <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
+    </footer>
   )
 }
 
@@ -90,7 +93,8 @@ export function StatsMessage({
 }: {
   title: string
   body: string
-  action?: { label: string; onClick: () => void } | undefined
+  /** A button, or a link when `href` is set (routed in-app with `onNavigate`). */
+  action?: { label: string; onClick?: () => void; href?: string; onNavigate?: Navigate | undefined } | undefined
   error?: boolean
 }) {
   return (
@@ -98,11 +102,18 @@ export function StatsMessage({
       {error && <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />}
       <h2 className="mb-1.5 font-label text-20 font-bold">{title}</h2>
       <p className="mx-auto mb-3 max-w-[46ch] text-fg-sub">{body}</p>
-      {action && (
-        <Button variant="outline" size="sm" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
+      {action &&
+        (action.href ? (
+          <Button asChild variant="outline" size="sm">
+            <AppLink href={action.href} onNavigate={action.onNavigate}>
+              {action.label}
+            </AppLink>
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        ))}
     </div>
   )
 }

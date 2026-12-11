@@ -52,11 +52,6 @@ function useNav() {
   const navigate = useNavigate()
   return {
     onNavigate: (href: string) => navigate({ href }),
-    onSearch: (id: { gameName: string; tagLine: string }) =>
-      navigate({
-        to: '/profile/$platform/$riotId',
-        params: { platform: 'euw', riotId: `${id.gameName}-${id.tagLine}` },
-      }),
   }
 }
 

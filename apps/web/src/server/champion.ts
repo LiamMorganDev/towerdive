@@ -7,8 +7,8 @@ export type { DdItem }
 
 const DD = 'https://ddragon.leagueoflegends.com'
 
-export async function json<T>(url: string): Promise<T> {
-  const res = await fetch(url)
+export async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, signal ? { signal } : {})
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return res.json() as Promise<T>
 }
@@ -18,7 +18,7 @@ type DdRuneStyle = {
   id: number
   name: string
   icon: string
-  slots: { runes: { id: number; name: string; icon: string }[] }[]
+  slots: { runes: { id: number; name: string; icon: string; longDesc: string }[] }[]
 }
 type DdStatic = {
   version: string

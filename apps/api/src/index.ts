@@ -13,6 +13,7 @@ import {
   latestMergedBuilds,
   runeChampions,
   runeStats,
+  searchProfiles,
   youRows,
 } from '@towerdive/db'
 import { Redis } from 'ioredis'
@@ -32,6 +33,7 @@ const app = createApp({
   itemChampions: (item, slot) => itemChampions(db, item, slot),
   runeChampions: (id, shard) => runeChampions(db, id, shard),
   getProfile: (platform, riotId) => getProfile(db, platform, riotId),
+  searchProfiles: (platform, prefix, limit) => searchProfiles(db, platform, prefix, limit),
   getMatchDetail: (platform, riotId, matchId) => getMatchDetail(db, platform, riotId, matchId),
   profiles: createProfileQueue(new Redis(redisUrl, { maxRetriesPerRequest: null })),
   tiers: {

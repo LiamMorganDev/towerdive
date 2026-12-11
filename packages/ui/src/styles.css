@@ -198,7 +198,7 @@
 
 /*
  * ─── Type scale ───
- * One token per size in use (text-10 … text-40). Wide screens (≥1600px) step every size up ~7%
+ * One token per size in use (text-10 … text-72). Wide screens (≥1600px) step every size up ~7%
  * (body 14 → 15px) so 1920×1080 doesn't read small; phones and the 1200px desktop window are unchanged.
  */
 :root {
@@ -216,11 +216,14 @@
   --text-13: calc(13px * var(--fs));
   --text-14: calc(14px * var(--fs));
   --text-16: calc(16px * var(--fs));
+  --text-17: calc(17px * var(--fs));
   --text-20: calc(20px * var(--fs));
   --text-22: calc(22px * var(--fs));
   --text-24: calc(24px * var(--fs));
   --text-30: calc(30px * var(--fs));
   --text-40: calc(40px * var(--fs));
+  --text-52: calc(52px * var(--fs));
+  --text-72: calc(72px * var(--fs));
 }
 
 @utility seam {
@@ -280,6 +283,13 @@
 @keyframes fc-fade-in {
   from {
     opacity: 0.25;
+  }
+}
+/* Search dropdown / overlay open: quick fade with a 4px drop. */
+@keyframes fc-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
   }
 }
 @keyframes fc-expand {

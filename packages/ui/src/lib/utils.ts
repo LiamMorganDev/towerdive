@@ -5,7 +5,9 @@ import { extendTailwindMerge } from 'tailwind-merge'
 // colour and drops it whenever a text colour follows (e.g. `text-24` + `text-fg`).
 const twMerge = extendTailwindMerge({
   extend: {
-    classGroups: { 'font-size': [{ text: ['10', '11', '12', '13', '14', '16', '20', '22', '24', '30', '40'] }] },
+    classGroups: {
+      'font-size': [{ text: ['10', '11', '12', '13', '14', '16', '17', '20', '22', '24', '30', '40', '52', '72'] }],
+    },
   },
 })
 

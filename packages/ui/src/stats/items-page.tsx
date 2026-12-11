@@ -1,10 +1,11 @@
-import type { ChampionStat, ItemSlotStat, ItemStat, RiotId } from '@towerdive/shared'
+import type { ItemSlotStat, ItemStat } from '@towerdive/shared'
 import { useMemo, useState } from 'react'
 import { Icon } from '../components/icon.tsx'
+import { itemHref } from '../lib/slug.ts'
 import { compact, type Navigate, Segmented } from '../tiers/parts.tsx'
 import { StatsMessage, StatsShell, TableSkeleton } from './page-shell.tsx'
 import { avgWr } from './parts.tsx'
-import { type ChampionNames, type StatRow, type StatSort, StatTable, sortStatRows } from './stat-table.tsx'
+import { type StatRow, type StatSort, StatTable, sortStatRows } from './stat-table.tsx'
 
 export type ItemCategory = 'ad' | 'ap' | 'def' | 'boots'
 export type ItemsStatic = {
@@ -12,7 +13,6 @@ export type ItemsStatic = {
   version: string
   /** Every item: name, shop category (from Data Dragon tags) and total gold, for "Shop order". */
   items: Record<number, { name: string; cat: ItemCategory | null; gold: number }>
-  champions: ChampionNames
 }
 export type ItemsState =
   | { status: 'loading' }
@@ -22,10 +22,7 @@ export type ItemsState =
 export type ItemsPageProps = {
   state: ItemsState
   data: ItemsStatic
-  /** `slot` is null for any slot. */
-  loadChampions: (item: number, slot: number | null) => Promise<ChampionStat[]>
   onRetry?: (() => void) | undefined
-  onSearch?: ((id: RiotId) => void) | undefined
   onNavigate?: Navigate | undefined
   /** Reloading: show skeleton rows. */
   pending?: boolean | undefined
@@ -45,7 +42,7 @@ const SLOT_LABELS = [1, 2, 3, 4, 5].map((n) => ({
 }))
 
 export function ItemsPage(props: ItemsPageProps) {
-  const { state, data, loadChampions, onRetry, onSearch, onNavigate, pending } = props
+  const { state, data, onRetry, onNavigate, pending } = props
   const [cat, setCat] = useState<'all' | ItemCategory>('all')
   const [view, setView] = useState<'any' | 'slot'>('any')
   const [slot, setSlot] = useState('1')
@@ -75,8 +72,7 @@ export function ItemsPage(props: ItemsPageProps) {
       if (needle && !name.toLowerCase().includes(needle)) continue
       out.push({
         key: `${s.item}-${bySlot ? slot : 'any'}`,
-        id: s.item,
-        variant: bySlot ? slot : null,
+        href: itemHref(s.item, meta?.name),
         name,
         icon: (
           <Icon
@@ -105,7 +101,6 @@ export function ItemsPage(props: ItemsPageProps) {
       q={q}
       onQ={setQ}
       searchLabel="Find an item"
-      onSearch={onSearch}
       onNavigate={onNavigate}
       filters={
         <>
@@ -143,8 +138,6 @@ export function ItemsPage(props: ItemsPageProps) {
             sort={sort}
             onSort={setSort}
             bought={view === 'slot'}
-            loadChampions={(r) => loadChampions(r.id, r.variant ? Number(r.variant) : null)}
-            names={data.champions}
             onNavigate={onNavigate}
             empty={q ? `No item matches "${q}".` : 'No items in this filter. Try All.'}
           />

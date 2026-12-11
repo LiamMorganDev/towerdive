@@ -5,8 +5,11 @@ import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, ItemIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ROLE_ORDER } from '../lib/format.ts'
+import { useItemNames } from '../lib/item-names.ts'
 import { type MatchInsight, matchInsights } from '../lib/match-insights.ts'
+import { itemHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
+import type { Navigate } from '../tiers/parts.tsx'
 
 export type OpenProfile = (id: RiotId) => void
 
@@ -17,11 +20,13 @@ export function MatchDetailView({
   detail,
   window,
   onOpenProfile,
+  onNavigate,
 }: {
   match: MatchSummary
   detail: MatchDetail | null
   window: MatchSummary[]
   onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
 }) {
   if (!detail) return <DetailSkeleton />
   const me = detail.participants.find((p) => p.isPlayer)
@@ -42,7 +47,7 @@ export function MatchDetailView({
             />
             <Stat label="CS/min" value={(me.cs / (detail.durationSec / 60)).toFixed(1)} />
           </dl>
-          <Items items={me.items} size={28} />
+          <Items items={me.items} size={28} onNavigate={onNavigate} />
         </div>
       )}
       <div className="flex flex-col gap-3">
@@ -65,6 +70,7 @@ export function MatchDetailView({
             won={detail.winningTeam === team}
             players={detail.participants}
             onOpenProfile={onOpenProfile}
+            onNavigate={onNavigate}
           />
         ))}
       </div>
@@ -101,13 +107,29 @@ function InsightLine({ insight }: { insight: MatchInsight }) {
   )
 }
 
-export function Items({ items, size }: { items: number[]; size: number }) {
+/** Item icons that open each item's stats page; names come from Data Dragon once loaded. */
+export function Items({
+  items,
+  size,
+  onNavigate,
+  tabIndex,
+}: {
+  items: number[]
+  size: number
+  onNavigate?: Navigate | undefined
+  tabIndex?: number | undefined
+}) {
+  const names = useItemNames()
   return (
     <ul aria-label="Items" className="flex gap-1">
       {items.map((id, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: item slots are positional
         <li key={i} className={cn(i === 6 && 'ml-1.5')}>
-          <ItemIcon itemId={id} size={size} />
+          <ItemIcon
+            itemId={id}
+            size={size}
+            link={{ href: itemHref(id, names[id]), name: names[id] ?? `Item ${id}`, onNavigate, tabIndex }}
+          />
         </li>
       ))}
     </ul>
@@ -119,11 +141,13 @@ function Team({
   won,
   players,
   onOpenProfile,
+  onNavigate,
 }: {
   team: 'BLUE' | 'RED'
   won: boolean
   players: MatchParticipant[]
   onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
 }) {
   const rows = players
     .filter((p) => p.team === team)
@@ -189,7 +213,7 @@ function Team({
             </td>
             <td className="py-1.5 pr-3 text-right text-fg-sub">{k(p.damage)}</td>
             <td className="py-1.5 pr-3 max-sm:hidden">
-              <Items items={p.items} size={18} />
+              <Items items={p.items} size={18} onNavigate={onNavigate} />
             </td>
           </tr>
         ))}

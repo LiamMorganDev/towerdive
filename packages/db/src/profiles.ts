@@ -1,5 +1,5 @@
-import type { MatchDetail, MatchSummary, Platform, Profile, RiotId } from '@towerdive/shared'
-import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
+import type { MatchDetail, MatchSummary, Platform, Profile, ProfileSuggestion, RiotId } from '@towerdive/shared'
+import { and, desc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
@@ -32,6 +32,40 @@ const HISTORY = 100
 const SESSION_GAP_MS = 60 * 60_000
 
 export const riotIdKey = (id: RiotId) => `${id.gameName}#${id.tagLine}`.toLowerCase()
+
+/** LIKE pattern for a typed prefix: lower-cased like `riotIdKey`, with `\`, `%` and `_` escaped so they match literally. */
+export const likePrefix = (prefix: string) => `${prefix.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
+
+/** Stored profiles on one platform whose Riot ID starts with `prefix`, most recently refreshed first. */
+export async function searchProfiles(
+  db: Db,
+  platform: Platform,
+  prefix: string,
+  limit = 5,
+): Promise<ProfileSuggestion[]> {
+  // shortcut: a generic prepared-statement plan may skip the prefix index; fine at this table size, re-check with real data.
+  const rows = await db
+    .select()
+    .from(riotAccounts)
+    .where(and(eq(riotAccounts.platform, platform), like(riotAccounts.riotIdKey, likePrefix(prefix))))
+    .orderBy(desc(riotAccounts.refreshedAt))
+    .limit(Math.min(limit, 5))
+  return rows.map((r) => ({
+    platform: r.platform,
+    gameName: r.gameName,
+    tagLine: r.tagLine,
+    profileIconId: r.profileIconId,
+    summonerLevel: r.level,
+    rank: r.rank && {
+      tier: r.rank.tier,
+      division: r.rank.division,
+      lp: r.rank.lp,
+      wins: r.rank.wins,
+      losses: r.rank.losses,
+    },
+    refreshedAt: r.refreshedAt.toISOString(),
+  }))
+}
 
 async function findAccount(db: Db, platform: Platform, riotId: RiotId) {
   const [row] = await db

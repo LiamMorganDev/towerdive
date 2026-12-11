@@ -9,6 +9,7 @@ import {
   mockProfile,
   type Profile,
   profileResponseSchema,
+  profileSuggestionSchema,
   type RefreshState,
   type TierRow,
   tiersResponseSchema,
@@ -93,6 +94,7 @@ const myGame = (o: Partial<YouRow>): YouRow => ({
 function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const enqueued: string[] = []
   const calls: unknown[] = []
+  const searches: string[] = []
   const app = createApp({
     tiers: {
       get: async (q) => {
@@ -137,6 +139,22 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     runeChampions: async (id, shard) => [{ championKey: 266, role: 'TOP', games: id, wins: shard ? 1 : 0 }],
     getProfile: async (platform, id) =>
       platform === 'EUW1' && id.gameName === 'Some One' && id.tagLine === 'EUW' ? (opts.profile ?? null) : null,
+    searchProfiles: async (platform, prefix, limit) => {
+      searches.push(`${platform} ${prefix} ${limit}`)
+      return platform === 'EUW1' && 'some one#euw'.startsWith(prefix.toLowerCase())
+        ? [
+            {
+              platform,
+              gameName: 'Some One',
+              tagLine: 'EUW',
+              profileIconId: 12,
+              summonerLevel: 200,
+              rank: { tier: 'EMERALD', division: 'II', lp: 58, wins: 54, losses: 46 },
+              refreshedAt: minutesAgo(5),
+            },
+          ]
+        : []
+    },
     getMatchDetail: async (_p, id, matchId) =>
       opts.profile && matchId === opts.profile.matches[0]?.id ? mockMatchDetail(opts.profile.matches[0], id) : null,
     profiles: {
@@ -145,7 +163,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     },
     now: () => NOW,
   })
-  return { app, enqueued, calls }
+  return { app, enqueued, calls, searches }
 }
 const { app } = setup()
 
@@ -301,4 +319,30 @@ test('GET /matchups/:a/:b: the pair, its roles and own games vs them', async () 
   const none = vsResponseSchema.parse(await (await app.request('/matchups/266/1')).json())
   expect(none).toMatchObject({ matchup: null, you: null })
   expect((await app.request('/matchups/266/122?role=MID')).status).toBe(400)
+})
+
+test('GET /search/profiles: prefix suggestions on one platform, trimmed q, top 5', async () => {
+  const { app, searches } = setup()
+  const res = await app.request('/search/profiles?platform=euw&q=%20Some%20')
+  expect(res.status).toBe(200)
+  expect(profileSuggestionSchema.array().parse(await res.json())).toHaveLength(1)
+  expect(searches).toEqual(['EUW1 Some 5'])
+  expect(await (await app.request('/search/profiles?platform=na&q=Some')).json()).toEqual([])
+})
+
+test('GET /search/profiles 400s on a bad platform or q, and passes wildcards through for the db to escape', async () => {
+  const { app, searches } = setup()
+  for (const q of [
+    'platform=mars&q=Some',
+    'q=Some',
+    'platform=euw',
+    'platform=euw&q=S',
+    'platform=euw&q=%20a%20',
+    `platform=euw&q=${'x'.repeat(31)}`,
+  ]) {
+    expect((await app.request(`/search/profiles?${q}`)).status, q).toBe(400)
+  }
+  expect(searches).toEqual([])
+  expect((await app.request('/search/profiles?platform=euw&q=%25_%5C')).status).toBe(200)
+  expect(searches).toEqual(['EUW1 %_\\ 5'])
 })

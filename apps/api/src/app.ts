@@ -15,8 +15,10 @@ import {
   type Platform,
   type Profile,
   type ProfileResponse,
+  type ProfileSuggestion,
   platformBySlug,
   platformSlugSchema,
+  profileSearchQuerySchema,
   type RefreshState,
   type RiotId,
   type Role,
@@ -53,6 +55,8 @@ export type AppDeps = {
   /** Top 10 champion + roles by games with a rune (optionally in a shard row). */
   runeChampions: (id: number, shard?: string) => Promise<ChampionStatsResponse['champions']>
   getProfile: (platform: Platform, riotId: RiotId) => Promise<Profile | null>
+  /** Stored profiles on one platform whose Riot ID starts with `prefix`, newest refresh first. */
+  searchProfiles: (platform: Platform, prefix: string, limit: number) => Promise<ProfileSuggestion[]>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
   profiles: ProfileRefresher
   tiers: TierDeps
@@ -181,6 +185,11 @@ export function createApp(deps: AppDeps) {
       const q = runeChampionsQuerySchema.safeParse(c.req.query())
       if (!id.success || !q.success) return c.json({ error: 'bad rune or shard' }, 400)
       return c.json({ champions: await deps.runeChampions(id.data, q.data.shard) } satisfies ChampionStatsResponse)
+    })
+    .get('/search/profiles', async (c) => {
+      const q = profileSearchQuerySchema.safeParse(c.req.query())
+      if (!q.success) return c.json({ error: 'bad platform or query' }, 400)
+      return c.json(await deps.searchProfiles(platformBySlug[q.data.platform], q.data.q, 5))
     })
     .get('/profiles/:platform/:riotId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

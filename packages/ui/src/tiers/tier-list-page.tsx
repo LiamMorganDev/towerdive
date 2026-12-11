@@ -1,12 +1,4 @@
-import type {
-  RiotId,
-  TierBracket,
-  TierRegion,
-  TierRoleFilter,
-  TierRow,
-  TiersResponse,
-  YouChampion,
-} from '@towerdive/shared'
+import type { TierBracket, TierRegion, TierRoleFilter, TierRow, TiersResponse, YouChampion } from '@towerdive/shared'
 import { ChevronDown, CloudOff } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Button } from '../components/button.tsx'
@@ -58,7 +50,6 @@ export type TierListPageProps = {
   /** The player's own record per champion × role (client-side, needs `me`). */
   you: YouChampion[] | null
   onRetry?: (() => void) | undefined
-  onSearch?: ((id: RiotId) => void) | undefined
   onNavigate?: Navigate | undefined
 }
 
@@ -95,13 +86,13 @@ function sortRows(rows: TierRow[], sort: TierListSort, you: (r: TierRow) => YouC
 }
 
 export function TierListPage(props: TierListPageProps) {
-  const { state, filters, onFilters, me, onSearch, onNavigate } = props
+  const { state, filters, onFilters, me, onNavigate } = props
   const res = state.status === 'ready' ? state.res : null
   const patches = res?.meta.patches.length ? res.meta.patches : res?.meta.patch ? [res.meta.patch] : []
   const patch = res?.meta.patch ?? filters.patch
   return (
     <div className="min-h-dvh">
-      <TopNav current="tiers" onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <TopNav current="tiers" onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col px-4 pt-4 md:px-10 md:pt-6">
         <header className="mb-3">
           <h1 className="font-label text-30 leading-[1.05] font-bold">Tier list</h1>

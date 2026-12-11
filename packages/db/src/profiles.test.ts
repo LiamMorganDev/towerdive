@@ -2,7 +2,15 @@ import type { Role } from '@towerdive/shared'
 import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
 import { createDb } from './index.ts'
-import { getMatchDetail, getProfile, type ProfileWrite, saveProfile, storedMatches } from './profiles.ts'
+import {
+  getMatchDetail,
+  getProfile,
+  likePrefix,
+  type ProfileWrite,
+  saveProfile,
+  searchProfiles,
+  storedMatches,
+} from './profiles.ts'
 import { matches, rankHistory, riotAccounts } from './schema.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
@@ -64,6 +72,11 @@ const write = (ms: ProfileWrite['matches']): ProfileWrite => ({
   matches: ms,
 })
 
+test('likePrefix lower-cases and escapes LIKE wildcards', () => {
+  expect(likePrefix('Test Pl')).toBe('test pl%')
+  expect(likePrefix('100%_a\\b')).toBe('100\\%\\_a\\\\b%')
+})
+
 describe.skipIf(!url)('profiles store', () => {
   const db = createDb(url ?? '')
   afterAll(async () => {
@@ -105,6 +118,14 @@ describe.skipIf(!url)('profiles store', () => {
     expect((await storedMatches(db, 'OC1', ID)).map((s) => s.id).sort()).toEqual(['TEST_2', 'TEST_3', 'TEST_opgg:a'])
     const d = await getMatchDetail(db, 'OC1', ID, 'TEST_2')
     expect(d?.participants.filter((x) => x.isPlayer)).toHaveLength(1)
+  })
+
+  test('searchProfiles: prefix within one platform, wildcards literal', async () => {
+    await saveProfile(db, write([match('TEST_1', '2026-12-09T10:00:00Z')]))
+    expect((await searchProfiles(db, 'OC1', 'Test P')).map((s) => s.gameName)).toEqual(['Test Player'])
+    expect(await searchProfiles(db, 'EUW1', 'Test P')).toEqual([])
+    expect(await searchProfiles(db, 'OC1', 'T%')).toEqual([])
+    expect(await searchProfiles(db, 'OC1', '_est')).toEqual([])
   })
 
   test('a Riot id replaces the stored opgg row; seasons older than current - 1 are pruned', async () => {

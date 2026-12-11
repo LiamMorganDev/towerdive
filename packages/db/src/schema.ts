@@ -64,7 +64,11 @@ export const riotAccounts = pgTable(
     sources: jsonb('sources').$type<ProfileSourceId[]>().notNull(),
     refreshedAt: timestamp('refreshed_at', { withTimezone: true }).notNull(),
   },
-  (t) => [uniqueIndex('riot_accounts_platform_riot_id_key').on(t.platform, t.riotIdKey)],
+  (t) => [
+    uniqueIndex('riot_accounts_platform_riot_id_key').on(t.platform, t.riotIdKey),
+    // Serves the search-as-you-type prefix match (`like 'abc%'`), which a plain btree can't under a non-C collation.
+    index('riot_accounts_riot_id_key_prefix').on(t.platform, t.riotIdKey.op('text_pattern_ops')),
+  ],
 )
 
 /** A finished Summoner's Rift match (derived; raw payloads are never stored). */

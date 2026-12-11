@@ -1,4 +1,8 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Outlet, Scripts, useNavigate, useRouterState } from '@tanstack/react-router'
+import type { SearchIndexEntry } from '@towerdive/shared'
+import { type SearchEnv, SearchEnvContext, setDdragonVersion } from '@towerdive/ui'
+import { useMemo } from 'react'
+import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import styles from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -12,10 +16,37 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: 'stylesheet', href: styles }],
   }),
+  // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
+  loader: () => getDdVersion().catch(() => undefined),
+  staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
 })
 
+// One fetch of the static search index per page load; a failure is retried on the next try.
+let indexLoad: Promise<SearchIndexEntry[]> | null = null
+const loadIndex = () =>
+  (indexLoad ??= getSearchIndex().catch((e) => {
+    indexLoad = null
+    throw e
+  }))
+
+/** What the universal search needs: in-app routing, the static index and the stored-profile lookup. */
+function useSearchEnv(): SearchEnv {
+  const navigate = useNavigate()
+  return useMemo(
+    () => ({
+      navigate: (href) => navigate({ href }),
+      loadIndex,
+      lookup: (platform, q) => searchProfiles({ data: { platform, q } }),
+      lookupMe: (platform, gameName, tagLine) => getMeSuggestion({ data: { platform, gameName, tagLine } }),
+    }),
+    [navigate],
+  )
+}
+
 function RootDocument() {
+  const env = useSearchEnv()
+  setDdragonVersion(Route.useLoaderData())
   return (
     <html lang="en">
       <head>
@@ -23,7 +54,9 @@ function RootDocument() {
       </head>
       <body>
         <RouteProgress />
-        <Outlet />
+        <SearchEnvContext value={env}>
+          <Outlet />
+        </SearchEnvContext>
         <Scripts />
       </body>
     </html>
