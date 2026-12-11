@@ -64,7 +64,8 @@ function TierListRoute() {
   const data = Route.useLoaderData()
   const filters = parse(Route.useSearch())
   const navigate = useNavigate({ from: Route.fullPath })
-  const pending = useRouterState({ select: (s) => s.status === 'pending' })
+  // Only this page's own reloads: leaving it shows the global loading bar, not these skeletons.
+  const pending = useRouterState({ select: (s) => s.status === 'pending' && s.location.pathname === '/tier-list' })
   const me = useMe()
   const [you, setYou] = useState<YouChampion[] | null>(null)
   const { bracket, region, patch } = filters

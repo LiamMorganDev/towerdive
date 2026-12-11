@@ -265,6 +265,7 @@ Compact, caps-labelled, no lift.
 - **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
 - **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 11px, 18px high. Shown next to any stat backed by fewer than 10 games.
 - **Soon tag:** fg-sub on seam, 11px, for sections and settings that do not exist yet.
+- **Route loading bar (web):** a 2px mauve sliver sweeping across the very top of the window while a page or its filters load; fades in after 150ms so quick switches don't flash it. Full-width and static under reduced motion. The page being left keeps its content; only a page reloading its own data shows skeleton rows.
 
 ### Cards / Containers (Panel)
 The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44px header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
