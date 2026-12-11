@@ -66,7 +66,7 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
           )}
         </div>
 
-        <section aria-labelledby="vs-h">
+        <section aria-labelledby="vs-h" data-enter="">
           <div className="mb-1.5 flex items-center justify-between gap-3">
             <ChampionIcon championId={a.id} name={a.name} size={40} />
             <h1 id="vs-h" className="text-center font-label text-22 leading-tight font-bold">
@@ -139,10 +139,7 @@ function SplitBar({ a, b, wins, games }: { a: Side; b: Side; wins: number; games
       aria-label={`${a.name} wins ${pa.toFixed(1)}%, ${b.name} wins ${(100 - pa).toFixed(1)}%`}
       className="flex h-7 overflow-hidden rounded-fc font-label text-14 font-bold text-accent-ink"
     >
-      <span
-        className="flex items-center gap-1.5 bg-win px-2.5 motion-safe:animate-[fc-grow_600ms_cubic-bezier(0.16,1,0.3,1)]"
-        style={{ width: `${pa}%` }}
-      >
+      <span className="flex items-center gap-1.5 bg-win px-2.5 grow-in" style={{ width: `${pa}%` }}>
         {pa.toFixed(1)}% <span className="inline-block size-2 shrink-0 rounded-full bg-current" />
       </span>
       <span className="flex flex-1 items-center justify-end gap-1.5 bg-loss px-2.5">
@@ -163,12 +160,12 @@ function LaneRow({ stat, value, a, b }: { stat: (typeof LANE)[number]; value: nu
       <b className={cn('font-semibold', even ? 'text-fg-faint' : value >= 0 ? 'text-win' : 'text-loss')}>{shown}</b>
       <span aria-hidden="true" className="relative h-2.5 rounded-[3px] bg-seam">
         {value !== null && value < 0 && (
-          <span className="absolute inset-y-0 right-0 rounded-[3px] bg-loss" style={{ width: `${w}%` }} />
+          <span className="absolute inset-y-0 right-0 rounded-[3px] bg-loss grow-in" style={{ width: `${w}%` }} />
         )}
       </span>
       <span aria-hidden="true" className="relative h-2.5 rounded-[3px] bg-seam">
         {value !== null && value > 0 && (
-          <span className="absolute inset-y-0 left-0 rounded-[3px] bg-win" style={{ width: `${w}%` }} />
+          <span className="absolute inset-y-0 left-0 rounded-[3px] bg-win grow-in" style={{ width: `${w}%` }} />
         )}
       </span>
       <span className="text-right text-12 text-fg-faint">

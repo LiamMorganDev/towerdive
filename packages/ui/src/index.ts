@@ -1,6 +1,8 @@
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
+export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
+export { markHydrated } from './components/count-up.tsx'
 export { LowSampleTag } from './components/low-sample.tsx'
 export { Panel } from './components/panel.tsx'
 export { ResultMark } from './components/result-mark.tsx'

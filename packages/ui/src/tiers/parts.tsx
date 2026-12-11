@@ -1,6 +1,7 @@
 import type { TierBracket, TierLetter, TierRegion } from '@towerdive/shared'
 import { ToggleGroup } from 'radix-ui'
 import type { ComponentProps, MouseEvent } from 'react'
+import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 
 /** Accent mix per tier, strongest first; the letter is always shown so tier never rests on colour alone. */
@@ -30,10 +31,7 @@ export function WinRate({ wins, games, className }: { wins: number; games: numbe
     <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', className)}>
       {games ? `${wr.toFixed(1)}%` : '–'}
       <span aria-hidden="true" className="inline-block h-1.5 w-11 overflow-hidden rounded-[3px] bg-seam">
-        <span
-          className="block h-full bg-win motion-safe:animate-[fc-grow_600ms_cubic-bezier(0.16,1,0.3,1)]"
-          style={{ width: `${wr}%` }}
-        />
+        <span className="block h-full bg-win grow-in" style={{ width: `${wr}%` }} />
       </span>
     </span>
   )
@@ -75,19 +73,24 @@ export function Segmented<T extends string>({
   label: string
   className?: string
 }) {
+  const { ref, box } = useIndicator<HTMLDivElement>('[data-state=on]')
   return (
     <ToggleGroup.Root
+      ref={ref}
       type="single"
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className={cn('inline-flex max-w-full overflow-x-auto rounded-fc seam', className)}
+      data-slide={box ? '' : undefined}
+      className={cn('group relative inline-flex max-w-full overflow-x-auto rounded-fc seam', className)}
     >
+      {/* The seam fill slides to the pressed option; before it is measured the option paints its own. */}
+      <Indicator box={box} className="inset-y-0 bg-seam" />
       {options.map((o) => (
         <ToggleGroup.Item
           key={o.value}
           value={o.value}
-          className="h-7 shrink-0 cursor-pointer px-2.5 label-caps text-12 text-fg-sub transition-colors duration-150 hover:text-fg data-[state=on]:bg-seam data-[state=on]:text-fg"
+          className="relative h-7 shrink-0 cursor-pointer px-2.5 label-caps text-12 text-fg-sub transition-colors duration-150 hover:text-fg data-[state=on]:bg-seam data-[state=on]:text-fg group-data-[slide]:data-[state=on]:bg-transparent"
         >
           {o.label}
         </ToggleGroup.Item>

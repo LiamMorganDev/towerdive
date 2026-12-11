@@ -94,7 +94,7 @@ export function TierListPage(props: TierListPageProps) {
     <div className="min-h-dvh">
       <TopNav current="tiers" onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col px-4 pt-4 md:px-10 md:pt-6">
-        <header className="mb-3">
+        <header data-enter="" className="mb-3">
           <h1 className="font-label text-30 leading-[1.05] font-bold">Tier list</h1>
           <p className="text-12 text-fg-faint">
             {res?.meta.patch ? (

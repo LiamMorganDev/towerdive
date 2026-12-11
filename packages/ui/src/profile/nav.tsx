@@ -1,7 +1,8 @@
 import type { Account, AccountRef, RiotId } from '@towerdive/shared'
 import { ChevronDown, LogIn, Menu, Search, Settings, Star, User } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
@@ -28,12 +29,16 @@ const menuItem =
   'flex cursor-pointer items-center gap-3 rounded-[4px] px-3 py-2 text-fg outline-none data-[disabled]:cursor-default data-[disabled]:text-fg-faint data-[highlighted]:bg-seam [&_svg]:size-4 [&_svg]:text-fg-faint'
 const menuLabel = 'px-3 pt-2 pb-1 label-caps text-11 text-fg-faint'
 
-function Wordmark() {
-  return (
-    <span className="font-label text-22 leading-none font-bold text-accent">
-      td<span className="sr-only"> towerdive</span>
-    </span>
-  )
+/** True once the page has scrolled off the top: the navbar turns frosted so content reads as passing under it. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
+  return scrolled
 }
 
 /** Global navbar: always on top of every page. Sections, universal search (Ctrl K palette, full-screen on a phone), account. */
@@ -52,8 +57,14 @@ export function TopNav({
 }) {
   const [searching, setSearching] = useState(false)
   useSearchShortcut(() => setSearching(true))
+  const scrolled = useScrolled()
   return (
-    <header className="sticky top-0 z-20 bg-ground seam-b">
+    <header
+      className={cn(
+        'sticky top-0 z-20 seam-b transition-[background-color] duration-300 ease-out-expo',
+        scrolled ? 'bg-ground/72 backdrop-blur-[14px] backdrop-saturate-150' : 'bg-ground',
+      )}
+    >
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
         <Wordmark />
         <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">

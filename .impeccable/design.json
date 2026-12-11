@@ -253,7 +253,7 @@
     "overview": "towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.\n\nThe palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the \"Low sample\" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Onest for everything you read. Every figure is tabular so columns line up.\n\nThe density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation \"Earth at Night\" world; there is no glow, no map motif and no texture in the default theme.",
     "keyCharacteristics": [
       "Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.",
-      "Catppuccin Mocha palette, flat tonal layering, zero shadows.",
+      "Catppuccin Mocha palette, tonal layering, no drop shadows (only a 6% top rim on panels).",
       "One-device-pixel seams on every rule and border.",
       "Win/loss carried by shape first (round vs diamond), colour second.",
       "Condensed caps for labels and figures, Onest for reading text, tabular numerals everywhere.",
@@ -302,7 +302,7 @@
       },
       {
         "name": "The No-Lift Rule",
-        "body": "No `box-shadow`, no `drop-shadow`, no glow, no blur. Menus float on a seam border and a raised fill.",
+        "body": "No drop shadow, no glow, no lift. Menus float on a seam border and a raised fill. Two approved finishes (2026-12-11), and nothing else: the Panel's top rim (an inset 1px line of fg at 6%, `panel-rim`) and the navbar's frost once the page scrolls (72% ground, 14px backdrop blur). Popovers, the search palette and its scrim stay unblurred.",
         "section": "elevation"
       }
     ],
@@ -320,7 +320,7 @@
       "**Do** put new colours in the `[data-theme]` block as `--fc-*` variables so region themes can replace them."
     ],
     "donts": [
-      "**Don't** add drop shadows, glows, blurs or lift effects.",
+      "**Don't** add drop shadows, glows or lift effects, or blur anything but the scrolled navbar.",
       "**Don't** add a constellation, star-map or lit-map motif; that direction was rejected.",
       "**Don't** set `--fc-texture` in the default theme or make any layout depend on it.",
       "**Don't** show win/loss, blue/red side or better/worse with colour alone.",

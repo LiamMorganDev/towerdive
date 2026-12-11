@@ -94,7 +94,11 @@ export function RunesPage(props: RunesPageProps) {
       ) : state.runes.length === 0 ? (
         <StatsMessage title="No rune stats yet" body="They arrive with the next build refresh, every 4 hours." />
       ) : (
-        <section aria-label="Rune win rates" className="overflow-hidden rounded-fc bg-raised seam">
+        <section
+          aria-label="Rune win rates"
+          data-enter=""
+          className="overflow-hidden rounded-fc bg-raised seam panel-rim"
+        >
           <StatTable
             rows={rows}
             noun="Rune"

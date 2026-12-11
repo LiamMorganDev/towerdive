@@ -114,7 +114,10 @@ export function ItemsPanel({ b, item, name }: { b: MergedBuild; item: ItemArt; n
                 </span>
                 <span className="grid grid-cols-[1fr_44px] items-center gap-2">
                   <span aria-hidden="true" className="h-2 overflow-hidden rounded-[3px] bg-seam">
-                    <span className="block h-full bg-fg-sub" style={{ width: `${(100 * (picks[i] ?? 0)) / max}%` }} />
+                    <span
+                      className="block h-full bg-fg-sub grow-in"
+                      style={{ width: `${(100 * (picks[i] ?? 0)) / max}%` }}
+                    />
                   </span>
                   <span className="text-12 text-fg-sub">
                     <span className="sr-only">Bought in </span>

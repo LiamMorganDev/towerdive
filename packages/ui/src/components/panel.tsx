@@ -22,9 +22,13 @@ export function Panel({
       aria-labelledby={id}
       aria-label={id ? undefined : title}
       aria-busy={busy || undefined}
-      className={cn('overflow-hidden rounded-fc bg-raised seam', className)}
+      data-enter=""
+      className={cn(
+        'overflow-hidden rounded-fc bg-raised seam panel-rim transition-colors duration-200 hover:border-seam-strong',
+        className,
+      )}
     >
-      <div className="flex min-h-11 items-center justify-between gap-4 bg-raised-2 px-4 seam-b">
+      <div className="flex min-h-11 items-center justify-between gap-4 bg-raised-2 panel-head px-4 seam-b">
         <h2 id={id} className="label-caps text-13 text-fg">
           {title}
         </h2>

@@ -2,7 +2,7 @@ import type { Profile, Summary } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
-import { ChampionIcon, ProfileIcon } from '../components/riot-art.tsx'
+import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -25,8 +25,14 @@ export function ProfileHeader({
   /** "This is me": this browser shows this player's own record on the tier list and matchups. */
   me?: { on: boolean; onToggle: () => void } | undefined
 }) {
+  // The header art is the player's most-played champion.
+  const top = profile.championPool.reduce<Profile['championPool'][number] | undefined>(
+    (a, c) => (!a || c.games > a.games ? c : a),
+    undefined,
+  )
   return (
-    <section aria-label="Player" className={cn(shell, 'bg-cover')} style={shellStyle}>
+    <section aria-label="Player" data-enter="" className={cn(shell, 'relative isolate bg-cover')} style={shellStyle}>
+      {top && <SplashBand championId={top.championId} position="50% 30%" />}
       <div className="relative shrink-0 self-start">
         <ProfileIcon iconId={profile.profileIconId} className="size-16! md:size-22!" />
         <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[3px] bg-ground px-1.5 py-0.5 text-11 leading-none font-semibold seam">

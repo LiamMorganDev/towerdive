@@ -1,11 +1,12 @@
 import type { MergedBuild, PatchStat, Role } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
+import { CountUp } from '../components/count-up.tsx'
 import { Icon } from '../components/icon.tsx'
 import { IconLink } from '../components/icon-link.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
-import { Art } from '../components/riot-art.tsx'
+import { Art, SplashBand } from '../components/riot-art.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from '../lib/sample.ts'
 import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
@@ -173,7 +174,11 @@ function Sample({ wins, games }: { wins: number; games: number }) {
 
 function Header({ d, build }: { d: ChampionStatic; build: MergedBuild | undefined }) {
   return (
-    <section aria-label="Champion" className="flex flex-wrap items-center gap-4 px-4 pt-4 md:px-10 md:pt-6">
+    <section
+      aria-label="Champion"
+      data-enter=""
+      className="flex flex-wrap items-center gap-4 px-4 pt-6 md:px-10 md:pt-10"
+    >
       <Art
         src={`${CDN}/${d.version}/img/champion/${d.champion.id}.png`}
         fallback={d.champion.name.slice(0, 2)}
@@ -195,11 +200,15 @@ function Header({ d, build }: { d: ChampionStatic; build: MergedBuild | undefine
           <dl className="ml-auto flex flex-wrap gap-5">
             <div>
               <dt className="label-caps text-11 text-fg-faint">Win rate</dt>
-              <dd className="font-label text-24 leading-tight font-bold">{winRate(build.wins, build.games)}</dd>
+              <dd className="font-label text-24 leading-tight font-bold">
+                <CountUp value={winRate(build.wins, build.games)} />
+              </dd>
             </div>
             <div>
               <dt className="label-caps text-11 text-fg-faint">Games</dt>
-              <dd className="font-label text-24 leading-tight font-bold">{count(build.games)}</dd>
+              <dd className="font-label text-24 leading-tight font-bold">
+                <CountUp value={count(build.games)} />
+              </dd>
             </div>
           </dl>
           <ul aria-label="Data sources" className="flex basis-full flex-wrap gap-1.5">
@@ -223,6 +232,7 @@ function RoleCards({ builds, role, onRole }: { builds: MergedBuild[]; role: Role
   return (
     <nav
       aria-label="Role"
+      data-enter=""
       className="grid grid-cols-5 gap-2 px-4 max-sm:auto-cols-[120px] max-sm:grid-flow-col max-sm:grid-cols-none max-sm:overflow-x-auto md:px-10"
     >
       {ROLE_ORDER.map((r) => {
@@ -237,7 +247,7 @@ function RoleCards({ builds, role, onRole }: { builds: MergedBuild[]; role: Role
             onClick={() => onRole(r)}
             // Inline so the accent border always beats the seam utility's border shorthand.
             style={on ? { borderColor: 'var(--color-accent)' } : undefined}
-            className="flex cursor-pointer flex-col gap-0.5 rounded-fc bg-raised px-3 py-2.5 text-left seam transition-colors duration-150 hover:bg-raised-2 disabled:cursor-default disabled:opacity-50"
+            className="flex cursor-pointer flex-col gap-0.5 rounded-fc bg-raised px-3 py-2.5 text-left seam panel-rim transition-colors duration-150 hover:border-seam-strong hover:bg-raised-2 disabled:cursor-default disabled:opacity-50"
           >
             <span className={cn('label-caps text-13', on && 'text-accent')}>{roleLabel[r]}</span>
             {b ? (
@@ -572,8 +582,11 @@ export function ChampionPage({
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-4">
-        <Header d={data} build={b} />
-        <RoleCards builds={builds} role={role} onRole={onRole} />
+        <div className="relative isolate flex flex-col gap-4 pb-2">
+          <SplashBand championId={data.champion.id} />
+          <Header d={data} build={b} />
+          <RoleCards builds={builds} role={role} onRole={onRole} />
+        </div>
         {!b ? (
           <div className="px-4 md:px-10">
             <Panel title="Builds">
