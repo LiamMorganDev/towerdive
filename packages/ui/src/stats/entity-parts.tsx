@@ -1,5 +1,6 @@
 import type { Role } from '@towerdive/shared'
 import type { ReactNode } from 'react'
+import { CountUp } from '../components/count-up.tsx'
 import { Icon } from '../components/icon.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
@@ -75,7 +76,7 @@ export function EntityHeader({
   description?: string | TextPart[] | undefined
 }) {
   return (
-    <header className="flex items-start gap-4">
+    <header data-enter="" className="flex items-start gap-4">
       {icon}
       <div className="min-w-0 flex-1">
         <h1 className="font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">{name}</h1>
@@ -135,17 +136,19 @@ export function StatStrip({ stat }: { stat: PageStat }) {
           )}
         </dt>
         <dd className={cn(figure, 'flex items-center gap-2')}>
-          {stat.win != null ? pc(stat.win) : '–'}
+          {stat.win != null ? <CountUp value={pc(stat.win)} /> : '–'}
           {low && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
         </dd>
       </div>
       <div className="flex flex-col-reverse">
         <dt className={label}>Pick share</dt>
-        <dd className={figure}>{stat.pick != null ? pc(stat.pick) : '–'}</dd>
+        <dd className={figure}>{stat.pick != null ? <CountUp value={pc(stat.pick)} /> : '–'}</dd>
       </div>
       <div className="flex flex-col-reverse">
         <dt className={label}>Games</dt>
-        <dd className={figure}>{compact(stat.games)}</dd>
+        <dd className={figure}>
+          <CountUp value={compact(stat.games)} />
+        </dd>
       </div>
     </dl>
   )

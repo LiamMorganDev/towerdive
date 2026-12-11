@@ -3,6 +3,7 @@ import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
+import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 import { isMe, setMe, useMe } from '../tiers/me.ts'
 import type { Navigate } from '../tiers/parts.tsx'
@@ -39,6 +40,22 @@ export type ProfilePageProps = {
 const DISCLAIMER =
   "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 
+/** The profile tab bar: the mauve underline slides to the active tab. */
+function TabBar({ children }: { children: ReactNode }) {
+  const { ref, box } = useIndicator<HTMLDivElement>('[data-state=active]')
+  return (
+    <Tabs.List
+      ref={ref}
+      aria-label="Profile sections"
+      data-slide={box ? '' : undefined}
+      className="group relative flex gap-5 sm:gap-6"
+    >
+      {children}
+      <Indicator box={box} className="bottom-0 -mb-px h-0.5 bg-accent" />
+    </Tabs.List>
+  )
+}
+
 export function ProfilePage({
   state,
   onSearch,
@@ -70,7 +87,7 @@ export function ProfilePage({
 
         <Tabs.Root defaultValue="overview">
           <div className="flex items-center gap-6 px-4 seam-b md:px-10">
-            <Tabs.List aria-label="Profile sections" className="flex gap-5 sm:gap-6">
+            <TabBar>
               <Tab value="overview">Overview</Tab>
               <Tab value="champions" className="lg:hidden">
                 Champions
@@ -86,7 +103,7 @@ export function ProfilePage({
                   </span>
                 )}
               </Tab>
-            </Tabs.List>
+            </TabBar>
           </div>
           <Tabs.Content value="overview" className="focus-visible:outline-none">
             {state.status === 'loading' && (
@@ -161,7 +178,7 @@ function Tab({ value, className, children }: { value: string; className?: string
       value={value}
       className={cn(
         className,
-        'relative -mb-px h-12 label-caps text-13 text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent',
+        'relative -mb-px h-12 label-caps text-13 text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent group-data-[slide]:after:hidden',
       )}
     >
       {children}

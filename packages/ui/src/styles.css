@@ -194,6 +194,8 @@
   --radius-fc: var(--fc-radius);
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-label: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+  /* One easing for every arrival (expands, bars, entrances, indicators). */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /*
@@ -237,6 +239,21 @@
 }
 @utility seam-r {
   border-right: var(--seam) solid var(--color-seam);
+}
+/* Panel finish: a light rim on the top edge and a faint lift in the header row (approved 2026-12-11). */
+@utility panel-rim {
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-fg) 6%, transparent);
+}
+@utility panel-head {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-raised-2), var(--color-fg) 3%),
+    var(--color-raised-2)
+  );
+}
+/* Bars that show a share (win rate, picks) grow in from their start. */
+@utility grow-in {
+  animation: fc-grow 600ms var(--ease-out-expo) backwards;
 }
 /* Condensed caps: labels, figures, headings. */
 @utility label-caps {
@@ -330,6 +347,24 @@
     transform: translateX(300%);
   }
 }
+/*
+ * Page entrance: page headers and Panels rise 8px into place. Siblings step 45ms apart (up to 6) where the browser can
+ * count them (sibling-index); elsewhere they rise together. Plays from the server HTML, so no script is needed.
+ */
+@keyframes fc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+[data-enter] {
+  animation: fc-rise 420ms var(--ease-out-expo) backwards;
+}
+@supports (animation-delay: calc(sibling-index() * 1ms)) {
+  [data-enter] {
+    animation-delay: calc(min(sibling-index() - 1, 6) * 45ms);
+  }
+}
 @keyframes fc-skeleton {
   50% {
     opacity: 0.55;
@@ -340,6 +375,7 @@
   *::before,
   *::after {
     animation-duration: 0s !important;
+    animation-delay: 0s !important;
     transition-duration: 0s !important;
   }
 }

@@ -163,11 +163,11 @@ towerdive looks like the stats sites its players already know (op.gg, u.gg, Blit
 
 The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
-The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme. The one exception is Home's splash: a random champion's splash (random skin) behind a crust gradient, on Home only (user-approved 2026-12-11; see Home below). No other page shows art behind its content.
+The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme. The exceptions are champion art behind a header: Home's splash (a random champion, random skin) and the faded header band on the champion page and the profile (user-approved 2026-12-11; see Home and Header art below). No other page shows art behind its content.
 
 **Key Characteristics:**
 - Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.
-- Catppuccin Mocha palette, flat tonal layering, zero shadows.
+- Catppuccin Mocha palette, tonal layering, no drop shadows (only a 6% top rim on panels).
 - One-device-pixel seams on every rule and border.
 - Win/loss carried by shape first (round vs diamond), colour second.
 - Condensed caps for labels and figures, Barlow for reading text, tabular numerals everywhere.
@@ -255,7 +255,7 @@ Flat. There are no drop shadows anywhere, including menus and popovers. Depth is
 ### Named Rules
 **The One Device Pixel Rule.** Every seam is exactly one physical pixel. The `--seam` width is 1px at 1x and shrinks to 0.8 / 0.667 / 0.5 / 0.334 CSS px at 1.25 / 1.5 / 2 / 3 dppx. Use the seam utilities for all rules and borders; a hard-coded `1px` border is a bug.
 
-**The No-Lift Rule.** No `box-shadow`, no `drop-shadow`, no glow, no blur. Menus float on a seam border and a raised fill.
+**The No-Lift Rule.** No drop shadow, no glow, no lift. Menus float on a seam border and a raised fill. Two approved finishes (2026-12-11), and nothing else: the Panel's top rim (an inset 1px line of fg at 6%, `panel-rim`) and the navbar's frost once the page scrolls (72% ground, 14px backdrop blur). Popovers, the search palette and its scrim stay unblurred.
 
 ## Shapes
 
@@ -273,14 +273,14 @@ Compact, caps-labelled, no lift.
 
 ### Chips and Tags
 - **Tier chip:** the tier letter (S+, S, A, B, C, D) in condensed 700 13px, 28px min wide, 3px corner, on mauve mixed at 100 / 70 / 45 / 28 / 16 / 8% for S+ → D; crust ink on S+ and S, fg on the rest. The letter is always there, so tier never rests on colour.
-- **Win-rate bar:** the figure, then a 44×6 bar (seam track, win-blue fill, 3px corner, aria-hidden). Grows from 0 over 600ms ease-out-expo on load; static under reduced motion.
+- **Win-rate bar:** the figure, then a 44×6 bar (seam track, win-blue fill, 3px corner, aria-hidden). Grows from 0 over 600ms ease-out-expo on load (`grow-in`, used by every share bar: tier list, encounters, vs page, item buy share); static under reduced motion.
 - **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
 - **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 11px, 18px high. Shown next to any stat backed by fewer than 10 games.
 - **Soon tag:** fg-sub on seam, 11px, for sections and settings that do not exist yet.
 - **Route loading bar (web):** a 2px mauve sliver sweeping across the very top of the window while a page or its filters load; fades in after 150ms so quick switches don't flash it. Full-width and static under reduced motion. The page being left keeps its content; only a page reloading its own data shows skeleton rows.
 
 ### Cards / Containers (Panel)
-The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44px header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
+The one container. Raised fill, seam border, 6px corner, overflow clipped, a 6% fg rim on the top edge; on hover the border steps to seam-strong (200ms). A 44px header row in mantle (lifted by a 3% fg gradient at its top) with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
 
 ### Inputs / Fields
 - **Universal search (combobox):** one search for players, champions, items, runes and shards. Raised fill, seam border, 6px corner, hover seam-strong, focus mauve border (no ring). Home: 56px high, 17px text, search icon inset left, placeholder "Search a player, champion, item or rune". Navbar palette: 36px in the box, 14px text. Phone compact (full-screen search): 40px, 16px text so iOS doesn't zoom. Invalid Riot ID: loss border plus a small message panel that says what is missing ("Add the tag, like Name#EUW").
@@ -289,6 +289,16 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
   - **You card** (when "This is me" is set): a bordered card first, a 44px round profile icon, caps "You", the Riot ID in condensed 20px with a faint #tag, "Emerald II · 58 LP · 54% this season", and "Open ›". Then **Recent** rows (up to 5, each with a × to remove it; the × is 44px on phone). With neither, no dropdown on focus.
   - **No match:** condensed 20px "Nothing in the brush." over a faint sentence that names the search and says to add the tag for a player.
   - **Motion:** the list fades in over 150ms with a 4px drop. None under reduced motion.
+
+### Motion
+One easing for every arrival: `ease-out-expo` (cubic-bezier(0.16, 1, 0.3, 1)). Everything is off under reduced motion (durations and delays to 0).
+- **Page entrance:** page headers and every Panel (`data-enter`) rise 8px and fade in over 420ms; siblings step 45ms apart (capped at 6 steps) where the browser supports `sibling-index()`, otherwise together. It plays from the server HTML, no script.
+- **Hero figures:** the champion header's win rate and games and the item/rune/shard stat strip count up from 0 over 800ms when a page opens in-app. The first server-rendered page shows its final figures (no flash of zero).
+- **Press:** buttons scale to 97% while pressed.
+- **Indicators:** tab underline and segmented fill slide (300ms). Expands keep 200ms open / 180ms close.
+
+### Header art
+On the champion page (behind the header and role cards) and the profile header (the player's most-played champion): the champion's default splash, `object-cover` (50% 22% champion, 50% 30% profile), at 55% opacity under two gradients: ground left to right (solid at 8%, 55% mix at 50%, 80% mix at the right) and ground rising from the bottom. Fades in over 700ms once loaded; a failed image leaves the plain ground. Decorative (aria-hidden). Item, rune, shard, tier list and vs pages have none.
 
 ### Home (landing)
 - **Layout:** a centred stack, vertically centred in the viewport: wordmark, the Try line, the search box, the section links. The Riot disclaimer is the footer (faint 12px, seam top). Gutters 16px phone, 40px md+.
@@ -299,12 +309,12 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
 - **Keyboard:** the "/" keycap sits at the right of the empty box (hidden under 640px). "/" and Ctrl K focus the box.
 
 ### Navigation
-- **Top navbar:** sticky, 56px, ground fill, bottom seam. Wordmark "td" in condensed 700 22px mauve. Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
+- **Top navbar:** sticky, 56px, ground fill, bottom seam; once the page scrolls past 4px it turns frosted (ground at 72%, 14px backdrop blur, 150% saturate, 300ms). Brand: the tower mark (a mauve turret with a ground-coloured chevron diving through it, 22×26; also the favicon) then the wordmark "tower" in fg + "dive" in mauve, condensed 700 20px; below sm only the mark shows (the name stays as screen-reader text). Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
 - **Search:** desktop shows a "Search…" button with a "Ctrl K" hint, 300px wide, raised fill, seam border, 36px high; it opens a 600px palette 90px from the top, centred, raised fill, seam border, 6px corner, over a 72% crust scrim (no blur, no shadow). The palette's Escape or scrim click closes it. Phone: a 44px search icon button opens the full-screen search: a back arrow, the compact box, then the list.
-- **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam. Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
+- **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam; the underline slides to the new tab (300ms ease-out-expo). Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
 
 ### Segmented control and filter selects
-- **Segmented:** Radix ToggleGroup in a seam-bordered 6px box; items condensed caps 12px, 28px high, fg-sub; on = seam fill + fg. Used for role filters (tier list, vs page, Encounters). Roles in Role Order with "All" first.
+- **Segmented:** Radix ToggleGroup in a seam-bordered 6px box; items condensed caps 12px, 28px high, fg-sub; on = seam fill + fg. The seam fill slides between options (300ms ease-out-expo). The Encounters filter uses the same control. Used for role filters (tier list, vs page, Encounters). Roles in Role Order with "All" first.
 - **Filter select:** native select dressed as a chip: raised fill, seam, 32px, faint label ("Rank") then the value, ▾ glyph; focus border mauve.
 
 ### Tier list (signature)
@@ -362,10 +372,10 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 - **Do** put new colours in the `[data-theme]` block as `--fc-*` variables so region themes can replace them.
 
 ### Don't:
-- **Don't** add drop shadows, glows, blurs or lift effects.
+- **Don't** add drop shadows, glows or lift effects, or blur anything but the scrolled navbar.
 - **Don't** add a constellation, star-map or lit-map motif; that direction was rejected.
 - **Don't** set `--fc-texture` in the default theme or make any layout depend on it.
-- **Don't** put a splash, photo or other art behind any page but Home (the approved exception). Don't use a splash or gradient in the navbar, palette or results.
+- **Don't** put a splash, photo or other art behind any page but Home and the champion and profile headers (the approved exceptions). Don't use a splash or gradient in the navbar, palette or results.
 - **Don't** set search input text under 16px on phone (iOS zooms the page).
 - **Don't** show win/loss, blue/red side or better/worse with colour alone.
 - **Don't** use a hard-coded `1px` border for a seam.

@@ -32,7 +32,7 @@ export function StatsShell({
     <div className="min-h-dvh">
       <TopNav current={current} onNavigate={onNavigate} />
       <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col px-4 pt-4 md:px-10 md:pt-6">
-        <header>
+        <header data-enter="">
           <h1 className="font-label text-30 leading-[1.05] font-bold">{title}</h1>
           <p className="mt-0.5 text-12 text-fg-faint">{sub}</p>
         </header>

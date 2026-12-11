@@ -1,10 +1,10 @@
 import type { Encounter, Encounters as EncountersData } from '@towerdive/shared'
-import { ToggleGroup } from 'radix-ui'
 import { useState } from 'react'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
 import { ago, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import { Segmented } from '../tiers/parts.tsx'
 import type { OpenProfile } from './match-detail.tsx'
 
 type Filter = 'all' | 'with' | 'against'
@@ -60,23 +60,17 @@ export function Encounters({
         id="encounters-h"
         title="Encounters"
         aside={
-          <ToggleGroup.Root
-            type="single"
+          <Segmented
             value={filter}
-            onValueChange={(v) => v && setFilter(v as Filter)}
-            aria-label="Show players"
-            className="my-1.5 inline-flex overflow-hidden rounded-fc seam"
-          >
-            {(['all', 'with', 'against'] as const).map((f) => (
-              <ToggleGroup.Item
-                key={f}
-                value={f}
-                className="h-7 cursor-pointer px-2.5 label-caps text-12 text-fg-sub transition-colors duration-150 hover:text-fg data-[state=on]:bg-seam data-[state=on]:text-fg"
-              >
-                {f === 'all' ? 'All' : f === 'with' ? 'With' : 'Against'}
-              </ToggleGroup.Item>
-            ))}
-          </ToggleGroup.Root>
+            onChange={setFilter}
+            label="Show players"
+            className="my-1.5"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'with', label: 'With' },
+              { value: 'against', label: 'Against' },
+            ]}
+          />
         }
       >
         {empty ? (
@@ -270,8 +264,8 @@ function Rec({ wins, losses, games }: { wins: number; losses: number; games: num
         aria-hidden="true"
         className="inline-flex h-1.5 w-11 shrink-0 overflow-hidden rounded-[3px] bg-seam max-md:order-3"
       >
-        <span className="h-full bg-win" style={{ width: `${p}%` }} />
-        <span className="h-full bg-loss" style={{ width: `${100 - p}%` }} />
+        <span className="h-full bg-win grow-in" style={{ width: `${p}%` }} />
+        <span className="h-full bg-loss grow-in" style={{ width: `${100 - p}%` }} />
       </span>
       <span aria-hidden="true" className="basis-full max-md:order-2 md:hidden" />
       <span className="text-12 text-fg-faint max-md:order-1">

@@ -132,3 +132,36 @@ export function ItemIcon({
     art
   )
 }
+
+/**
+ * A champion's splash behind a page header (champion page, profile), faded into the ground so text on it keeps its
+ * contrast. Decorative: hidden from assistive tech; fades in once loaded and disappears if the CDN fails. The parent
+ * must be `relative isolate`.
+ */
+export function SplashBand({ championId, position = '50% 22%' }: { championId: string; position?: string }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  if (state === 'failed') return null
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <img
+        // Keyed so a new champion starts its fade from zero.
+        key={championId}
+        src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_0.jpg`}
+        alt=""
+        decoding="async"
+        // The server-rendered image can finish before hydration, when React would miss its load event.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth) setState('ready')
+        }}
+        onLoad={() => setState('ready')}
+        onError={() => setState('failed')}
+        style={{ objectPosition: position }}
+        className={cn(
+          'size-full object-cover transition-opacity duration-700 ease-out-expo',
+          state === 'ready' ? 'opacity-55' : 'opacity-0',
+        )}
+      />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
+    </div>
+  )
+}

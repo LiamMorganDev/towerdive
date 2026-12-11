@@ -1,7 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useNavigate, useRouterState } from '@tanstack/react-router'
 import type { SearchIndexEntry } from '@towerdive/shared'
-import { type SearchEnv, SearchEnvContext, setDdragonVersion } from '@towerdive/ui'
-import { useMemo } from 'react'
+import { markHydrated, type SearchEnv, SearchEnvContext, setDdragonVersion } from '@towerdive/ui'
+import { useEffect, useMemo } from 'react'
 import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import styles from '../styles.css?url'
 
@@ -14,7 +14,10 @@ export const Route = createRootRoute({
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
     ],
-    links: [{ rel: 'stylesheet', href: styles }],
+    links: [
+      { rel: 'stylesheet', href: styles },
+      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+    ],
   }),
   // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
   loader: () => getDdVersion().catch(() => undefined),
@@ -47,6 +50,8 @@ function useSearchEnv(): SearchEnv {
 function RootDocument() {
   const env = useSearchEnv()
   setDdragonVersion(Route.useLoaderData())
+  // Children's effects run first, so the first page keeps its server-rendered figures; later pages count up.
+  useEffect(markHydrated, [])
   return (
     <html lang="en">
       <head>
