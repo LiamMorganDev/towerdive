@@ -346,3 +346,19 @@ test('GET /search/profiles 400s on a bad platform or q, and passes wildcards thr
   expect((await app.request('/search/profiles?platform=euw&q=%25_%5C')).status).toBe(200)
   expect(searches).toEqual(['EUW1 %_\\ 5'])
 })
+
+test('CORS: desktop webview origins are allowed, preflight included; others get no allow-origin', async () => {
+  for (const origin of ['http://tauri.localhost', 'http://localhost:1420']) {
+    const res = await app.request('/health', { headers: { Origin: origin } })
+    expect(res.headers.get('Access-Control-Allow-Origin'), origin).toBe(origin)
+  }
+  const pre = await app.request('/profiles/euw/Some%20One-EUW/refresh', {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://tauri.localhost', 'Access-Control-Request-Method': 'POST' },
+  })
+  expect(pre.status).toBe(204)
+  expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('http://tauri.localhost')
+  expect(pre.headers.get('Access-Control-Allow-Methods')).toContain('POST')
+  const evil = await app.request('/health', { headers: { Origin: 'https://evil.example' } })
+  expect(evil.headers.get('Access-Control-Allow-Origin')).toBeNull()
+})

@@ -20,7 +20,7 @@ import {
 import { pc } from './parts.tsx'
 
 export type RuneSibling = { id: number; name: string; icon: string; current: boolean } & PageStat
-/** What `getRunePage` returns (apps/web/src/server/stats.ts). */
+/** What `getRunePage` returns (packages/client/src/client.ts). */
 export type RunePageData = {
   id: number
   name: string

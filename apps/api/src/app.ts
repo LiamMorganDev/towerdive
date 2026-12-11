@@ -34,6 +34,7 @@ import {
   vsQuerySchema,
 } from '@towerdive/shared'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 
 export type ProfileRefresher = {
   status(platform: Platform, riotId: RiotId): Promise<RefreshState>
@@ -109,7 +110,13 @@ export function createApp(deps: AppDeps) {
   const now = () => deps.now?.() ?? new Date()
   const you = async (me: ReturnType<typeof parseMe>, patch: string | null) =>
     me && patch ? deps.tiers.youRows(me.platform, me.riotId, seasonOf(patch)) : null
+  // The desktop app's webview calls the api directly: Tauri prod origin + Vite dev origin only.
+  const desktopCors = cors({
+    origin: ['http://tauri.localhost', 'http://localhost:1420'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+  })
   return new Hono()
+    .use(desktopCors)
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
     .get('/builds/:championKey', async (c) => {
       const key = championKeySchema.safeParse(Number(c.req.param('championKey')))

@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
+import { parseEntityId } from '@towerdive/client'
 import { EntityMessagePage, ShardPage } from '@towerdive/ui'
-import { parseEntityId } from '../server/pure.ts'
 import { getShardPage } from '../server/stats.ts'
 import { useEntityNav } from './-entity-nav.ts'
 

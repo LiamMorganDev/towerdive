@@ -5,9 +5,13 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/ui/package.json packages/ui/
+COPY packages/shared/package.json packages/shared/
+COPY packages/client/package.json packages/client/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @towerdive/web...
 COPY tsconfig.base.json tsconfig.react.json ./
 COPY packages/ui packages/ui
+COPY packages/shared packages/shared
+COPY packages/client packages/client
 COPY apps/web apps/web
 
 RUN pnpm --filter @towerdive/web build
