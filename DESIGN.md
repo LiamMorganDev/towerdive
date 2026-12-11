@@ -163,7 +163,7 @@ towerdive looks like the stats sites its players already know (op.gg, u.gg, Blit
 
 The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
-The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme. The one exception is Home's splash: a random champion's default splash behind a crust gradient, on Home only (user-approved 2026-12-11; see Home below). No other page shows art behind its content.
+The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow, no map motif and no texture in the default theme. The one exception is Home's splash: a random champion's splash (random skin) behind a crust gradient, on Home only (user-approved 2026-12-11; see Home below). No other page shows art behind its content.
 
 **Key Characteristics:**
 - Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.
@@ -295,7 +295,7 @@ The one container. Raised fill, seam border, 6px corner, overflow clipped. A 44p
 - **Wordmark:** "towerdive" in condensed 700, mauve, 72px (52px phone), line-height 0.95.
 - **Try line:** "Try" in fg-sub 13px, then chips (Ahri · Infinity Edge · Name#EUW): seam border, 4px corner, fg text; a hover turns the border mauve. Each chip fills the box and runs that search (on phone it opens the full-screen search with it).
 - **Section links:** under the search, in the navbar's groups: condensed caps 13px fg-sub, "Soon" tags, a seam separator between groups from sm up.
-- **Splash (the one exception to "no texture", approved 2026-12-11, Home only):** a random champion's default splash, picked per visit on the server (the route loader), `object-cover object-top` across the page, behind a gradient from the ground colour at 70% opacity at the top to solid ground at 78%. No splash on any other page.
+- **Splash (the one exception to "no texture", approved 2026-12-11, Home only):** a random champion's splash in a random skin (Data Dragon skins without `parentSkin`, so no chromas; falls back to the default splash if the skin image fails), picked per visit on the server (`getHomeSplash` in the route loader), `object-cover object-top` across the page, behind a gradient from the ground colour at 70% opacity at the top to solid ground at 78%. No splash on any other page.
 - **Keyboard:** the "/" keycap sits at the right of the empty box (hidden under 640px). "/" and Ctrl K focus the box.
 
 ### Navigation

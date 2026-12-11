@@ -26,6 +26,7 @@ import {
   richText,
   runeStats,
   shardStats,
+  splashSkins,
   topChampions,
 } from './pure.ts'
 
@@ -92,6 +93,33 @@ export const getSearchIndex = createServerFn({ method: 'GET' }).handler((): Prom
   data.catch(() => (indexCache = undefined))
   return data
 })
+// shortcut: per-process cache like ddStatic (skins only change on a patch); move to Redis if we scale out.
+const skinCache = new Map<string, Promise<number[]>>()
+function skinsOf(version: string, id: string): Promise<number[]> {
+  const key = `${version}/${id}`
+  let p = skinCache.get(key)
+  if (!p) {
+    p = json<{ data: Record<string, { skins: { num: number; parentSkin?: number }[] }> }>(
+      `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion/${id}.json`,
+      AbortSignal.timeout(1500),
+    ).then((r) => splashSkins(Object.values(r.data)[0]?.skins ?? []))
+    p.catch(() => skinCache.delete(key))
+    skinCache.set(key, p)
+  }
+  return p
+}
+
+/** Home's splash: a random champion and a random one of its skins (default only when the skin list fails). */
+export const getHomeSplash = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ id: string; skin: number } | null> => {
+    const dd = await ddStatic()
+    const c = dd.champions[Math.floor(Math.random() * dd.champions.length)]
+    if (!c) return null
+    const skins = await skinsOf(dd.version, c.id).catch(() => [0])
+    return { id: c.id, skin: skins[Math.floor(Math.random() * skins.length)] ?? 0 }
+  },
+)
+
 // shortcut: per-process cache like ddStatic; move to Redis if we scale out.
 let indexCache: { at: number; degraded: { on: boolean }; data: Promise<SearchIndexEntry[]> } | undefined
 

@@ -12,31 +12,38 @@ const TRY = ['Ahri', 'Infinity Edge', 'Name#EUW']
 const isPhone = () => window.matchMedia('(max-width: 767px)').matches
 
 /**
- * Home (`/`): a navbar-free landing page. A random champion's splash under a crust gradient (the one place DESIGN.md
+ * Home (`/`): a navbar-free landing page. A random champion's splash (random skin) under a crust gradient (the one place DESIGN.md
  * allows art behind a page; picked in the route loader so server and client render the same one), the wordmark, Try
  * chips, the universal search and the section links. On a phone, focusing the box opens the full-screen search.
  */
-export function HomePage({ splash, index }: { splash: string | null; index: SearchIndexEntry[] }) {
+export function HomePage({
+  splash,
+  index,
+}: {
+  splash: { id: string; skin: number } | null
+  index: SearchIndexEntry[]
+}) {
   const env = useSearchEnv()
   const search = useRef<SearchHandle>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const [overlay, setOverlay] = useState<{ q: string } | null>(null)
-  const [splashFailed, setSplashFailed] = useState(false)
+  // A skin splash that fails falls back to the default splash once, then to the plain ground.
+  const [skin, setSkin] = useState<number | null>(splash?.skin ?? null)
   useSearchShortcut(() => search.current?.focus())
 
   const fill = (q: string) => (isPhone() ? setOverlay({ q }) : search.current?.fill(q))
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
-      {splash && !splashFailed && (
+      {splash && skin !== null && (
         <img
-          src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${splash}_0.jpg`}
+          src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${splash.id}_${skin}.jpg`}
           alt=""
           width={1215}
           height={717}
           fetchPriority="high"
           decoding="async"
-          onError={() => setSplashFailed(true)}
+          onError={() => setSkin((s) => (s ? 0 : null))}
           className="absolute inset-0 -z-20 size-full object-cover object-top"
         />
       )}
