@@ -5,7 +5,7 @@ import { roleSchema } from './profile.ts'
 /** Rank brackets the tier list offers (docs/BUILD_SOURCES.md "Tier list + matchups" has each source's id). */
 export const tierBracketSchema = z.enum(['ALL', 'EMERALD_PLUS', 'DIAMOND_PLUS', 'MASTER_PLUS'])
 export type TierBracket = z.infer<typeof tierBracketSchema>
-export const DEFAULT_BRACKET: TierBracket = 'EMERALD_PLUS'
+export const DEFAULT_BRACKET: TierBracket = 'ALL'
 
 /** Regions the tier list offers. GLOBAL = every region the source tracks. */
 export const tierRegionSchema = z.enum(['GLOBAL', 'KR', 'EUW', 'NA', 'EUNE'])
