@@ -44,8 +44,8 @@ The clean one: no ads, no Overwolf, tiny and fast. The reason to stay is persona
 
 - Name: towerdive.
 - Voice: gamer-native and a little cheeky ("you facechecked a 0/5 Darius, 3 games running"), playful in empty states and debriefs, plain and exact in data and errors. Never toxic, never mocks a player's rank or skill.
-- Default colour theme follows the Dracula / Catppuccin family (soft dark ground with a violet cast, pastel accents); region themes are alternatives to it.
-- 16 Runeterra region themes with optional auto-match to the hovered/locked champion are a committed feature carried over from BlitzBlock.
+- Default colour theme, named **towerdive**, follows the Dracula / Catppuccin family (soft dark ground with a violet cast, pastel accents); region themes are alternatives to it.
+- 16 Runeterra region themes (14 champion regions + Blessed Isles and Camavor) ship, picked in Settings; optional auto-match to the hovered/locked champion (champion regions only) is the next slice. Carried over from BlitzBlock.
 
 ## Evidence on Hand
 

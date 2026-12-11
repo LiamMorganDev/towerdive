@@ -1,19 +1,29 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useNavigate, useRouterState } from '@tanstack/react-router'
 import type { SearchIndexEntry } from '@towerdive/shared'
-import { markHydrated, type SearchEnv, SearchEnvContext, setDdragonVersion } from '@towerdive/ui'
+import {
+  cookieThemeBackend,
+  markHydrated,
+  type SearchEnv,
+  SearchEnvContext,
+  setDdragonVersion,
+  ThemeProvider,
+  themeGround,
+} from '@towerdive/ui'
 import { useEffect, useMemo } from 'react'
 import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
+import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
-      { name: 'theme-color', content: '#11111b' },
+      // The theme's ground colour; theme.tsx updates it on a switch.
+      { name: 'theme-color', content: loaderData?.themeColor ?? '#11111b' },
     ],
     links: [
       { rel: 'stylesheet', href: styles },
@@ -25,7 +35,10 @@ export const Route = createRootRoute({
     ],
   }),
   // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
-  loader: () => getDdVersion().catch(() => undefined),
+  loader: async () => {
+    const [dd, theme] = await Promise.all([getDdVersion().catch(() => undefined), getThemeCookie()])
+    return { dd, theme, themeColor: themeGround(theme) }
+  },
   staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
 })
@@ -54,19 +67,22 @@ function useSearchEnv(): SearchEnv {
 
 function RootDocument() {
   const env = useSearchEnv()
-  setDdragonVersion(Route.useLoaderData())
+  const { dd, theme } = Route.useLoaderData()
+  setDdragonVersion(dd)
   // Children's effects run first, so the first page keeps its server-rendered figures; later pages count up.
   useEffect(markHydrated, [])
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme}>
       <head>
         <HeadContent />
       </head>
       <body>
         <RouteProgress />
-        <SearchEnvContext value={env}>
-          <Outlet />
-        </SearchEnvContext>
+        <ThemeProvider initial={theme} backend={cookieThemeBackend}>
+          <SearchEnvContext value={env}>
+            <Outlet />
+          </SearchEnvContext>
+        </ThemeProvider>
         <Scripts />
       </body>
     </html>

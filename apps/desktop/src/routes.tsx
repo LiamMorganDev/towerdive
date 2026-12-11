@@ -46,6 +46,7 @@ import {
   RunesPage,
   type SearchEnv,
   SearchEnvContext,
+  SettingsPage,
   ShardPage,
   setDdragonVersion,
   setEntityNamesLoader,
@@ -54,6 +55,7 @@ import {
   type TierListSort,
   useDemoProfile,
   useMe,
+  useSettingsSections,
   VsPage,
 } from '@towerdive/ui'
 import { useEffect, useMemo, useState } from 'react'
@@ -566,6 +568,16 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
 
 // ─── Router ───
 
+// ─── Settings ───
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  component: function SettingsRoute() {
+    return <SettingsPage sections={useSettingsSections()} {...useNav()} />
+  },
+})
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   championRoute,
@@ -577,6 +589,7 @@ const routeTree = rootRoute.addChildren([
   runeRoute,
   shardRoute,
   profileRoute,
+  settingsRoute,
 ])
 
 // Match-row item icons name themselves from these (tip + link).

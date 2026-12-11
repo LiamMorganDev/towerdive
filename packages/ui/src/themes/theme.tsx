@@ -1,0 +1,98 @@
+import { createContext, type ReactNode, use, useCallback, useMemo, useRef, useState } from 'react'
+import { DEFAULT_THEME, parseThemeId, type ThemeId } from './registry.ts'
+
+/**
+ * Where the chosen theme is kept. Signed out: a cookie on the web (the server reads it, so the first paint is
+ * already themed) and localStorage in the desktop app. Accounts can pass a backend that also syncs the user's
+ * settings; nothing else reads or writes the theme.
+ */
+export type ThemeBackend = { load: () => ThemeId | null; save: (id: ThemeId) => void }
+
+export const THEME_KEY = 'towerdive.theme'
+const YEAR = 60 * 60 * 24 * 365
+
+export const cookieThemeBackend: ThemeBackend = {
+  load: () => {
+    const m = document.cookie.match(new RegExp(`(?:^|; )${THEME_KEY.replace('.', '\\.')}=([^;]*)`))
+    return m ? parseThemeId(decodeURIComponent(m[1] ?? '')) : null
+  },
+  save: (id) => {
+    document.cookie = `${THEME_KEY}=${id}; path=/; max-age=${YEAR}; samesite=lax`
+  },
+}
+
+export const localThemeBackend: ThemeBackend = {
+  load: () => {
+    try {
+      const v = localStorage.getItem(THEME_KEY)
+      return v === null ? null : parseThemeId(v)
+    } catch {
+      return null
+    }
+  },
+  save: (id) => {
+    try {
+      localStorage.setItem(THEME_KEY, id)
+    } catch {
+      // Storage blocked: the theme still applies for this session.
+    }
+  },
+}
+
+const FADE_MS = 220
+
+/** Paints `id` on <html>; colours crossfade for 200ms (instant under reduced motion, see styles.css). */
+function paint(id: ThemeId) {
+  const html = document.documentElement
+  if (html.dataset.theme === id) return
+  html.dataset.themeFading = ''
+  html.dataset.theme = id
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', getComputedStyle(html).getPropertyValue('--fc-ground').trim())
+  clearTimeout(fadeTimer)
+  fadeTimer = setTimeout(() => delete html.dataset.themeFading, FADE_MS)
+}
+let fadeTimer: ReturnType<typeof setTimeout> | undefined
+
+type ThemeCtx = {
+  /** The saved theme. */
+  theme: ThemeId
+  /** Save and apply a theme. */
+  setTheme: (id: ThemeId) => void
+  /** Show a theme without saving it (picker hover/focus); `null` goes back to the saved one. */
+  preview: (id: ThemeId | null) => void
+}
+
+const ThemeContext = createContext<ThemeCtx | null>(null)
+
+/** Holds the theme for the app. `initial` is what the server/shell already painted on <html>. */
+export function ThemeProvider({
+  initial,
+  backend,
+  children,
+}: {
+  initial: ThemeId
+  backend: ThemeBackend
+  children: ReactNode
+}) {
+  const [theme, setState] = useState(initial)
+  // `preview` stays one function for the app's life, so effects can depend on it; it reads the saved theme here.
+  const saved = useRef(initial)
+  const setTheme = useCallback(
+    (id: ThemeId) => {
+      saved.current = id
+      setState(id)
+      backend.save(id)
+      paint(id)
+    },
+    [backend],
+  )
+  const preview = useCallback((id: ThemeId | null) => paint(id ?? saved.current), [])
+  const value = useMemo(() => ({ theme, setTheme, preview }), [theme, setTheme, preview])
+  return <ThemeContext value={value}>{children}</ThemeContext>
+}
+
+/** The theme API; outside a provider it reads as the default and changes nothing. */
+export function useTheme(): ThemeCtx {
+  return use(ThemeContext) ?? { theme: DEFAULT_THEME, setTheme: () => {}, preview: () => {} }
+}

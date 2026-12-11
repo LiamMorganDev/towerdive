@@ -34,6 +34,15 @@ export { type DemoState, demoStates, useDemoProfile } from './profile/demo.ts'
 export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile/profile-page.tsx'
 export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
 export { readRegion } from './search/region.ts'
+export {
+  SettingsPage,
+  SettingsRow,
+  type SettingsRowDef,
+  type SettingsSection,
+  useDesktopSettingsRows,
+  useSettingsSections,
+} from './settings/settings-page.tsx'
+export { ThemePicker } from './settings/theme-picker.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
 export { ItemPage, type ItemPageData, type ItemPageProps } from './stats/item-page.tsx'
 export {
@@ -46,6 +55,24 @@ export {
 export { RunePage, type RunePageData, type RunePageProps } from './stats/rune-page.tsx'
 export { RunesPage, type RunesPageProps, type RunesState, type RunesStatic } from './stats/runes-page.tsx'
 export { ShardPage, type ShardPageData, type ShardPageProps } from './stats/shard-page.tsx'
+export {
+  DEFAULT_THEME,
+  isThemeId,
+  parseThemeId,
+  THEME_GROUPS,
+  THEMES,
+  type ThemeId,
+  themeGround,
+  themeName,
+} from './themes/registry.ts'
+export {
+  cookieThemeBackend,
+  localThemeBackend,
+  THEME_KEY,
+  type ThemeBackend,
+  ThemeProvider,
+  useTheme,
+} from './themes/theme.tsx'
 export { MatchupsPanel, type MatchupsPanelProps } from './tiers/matchups-panel.tsx'
 export { isMe, type Me, meParam, setMe, useMe } from './tiers/me.ts'
 export { AppLink, type Navigate, Segmented, TierChip, WinRate } from './tiers/parts.tsx'

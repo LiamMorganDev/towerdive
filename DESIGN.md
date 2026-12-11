@@ -198,7 +198,9 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Overlay2** (fg-faint): meta lines, table headers, placeholders, disabled items. Chosen over darker overlays because it holds 4.5:1 on panels and on the win/loss row tints.
 
 ### Named Rules
-**The Theme Slot Rule.** Colours live in `--fc-*` variables inside a `[data-theme]` block; components only ever use the semantic names above. Region themes (SPEC §3.1) will redefine the whole set, including `--fc-radius` and `--fc-texture`. The texture slot stays `none` in Mocha and no component may depend on it being set.
+**The Theme Slot Rule.** Colours live in `--fc-*` variables inside a `[data-theme]` block; components only ever use the semantic names above. The default is `towerdive` (this Catppuccin Mocha palette). The 16 region themes (SPEC §3.1; ids and names in `packages/ui/src/themes/registry.ts`) redefine the whole set, including their own win/loss pair, plus `--fc-band` (navbar gradient), `--fc-texture` / `--fc-texture-size` (profile header: region gradient + a 13%-opacity accent motif of chevrons, hexes, waves, dots, diagonals or a grid) and `--fc-radius` (0 Noxus, 2 Zaun/Camavor, 3 Piltover, 4 Bilgewater/Freljord/Shadow Isles, 5 Shurima, 6 Demacia/Runeterra/default, 8 Ixtal/Targon/Blessed Isles, 10 Bandle/Ionia, 12 The Void). Band and texture stay `none` in towerdive and no component may depend on them being set. `data-theme` also works on any element to scope a theme (the picker's swatches).
+
+**The Theme Guard Rule.** `themes.test.ts` fails the build if any theme block misses a var, if fg, fg-sub, fg-faint, win or loss drops under 4.5:1 on panels or the 6% win/loss row tints, if accent-ink on accent drops under 4.5:1, or if accent, win and loss sit closer than 30° in hue. Per-theme win/loss is allowed because the shapes carry the meaning.
 
 **The One Job Rule.** Each pastel means one thing. Mauve is action and focus, blue is win, pink-red is loss, yellow is MVP or caution. Never use win blue for a link or mauve for a result.
 
@@ -259,7 +261,7 @@ Flat. There are no drop shadows anywhere, including menus and popovers. Depth is
 
 ## Shapes
 
-Gently rounded and consistent. The theme corner (`--fc-radius`, 6px) goes on panels, buttons, inputs, menus, the profile icon and nested stat grids; region themes may change it in one place. Smaller pieces step down: 4px for champion icons and menu items, 3px for chips, tags, item icons and skeletons. Fully round only for account avatars and the rank emblem well. The loss diamond and win circle are the only decorative geometry. Champion art is scaled 110% inside its frame to crop Riot's baked-in border; a failed image becomes a dashed-seam box with the champion's initials so a CDN miss never leaves a hole.
+Gently rounded and consistent. The theme corner (`--fc-radius`, 6px) goes on panels, buttons, inputs, menus, the profile icon and nested stat grids; each region theme sets its own (0–12px, see the Theme Slot Rule). Smaller pieces step down: 4px for champion icons and menu items, 3px for chips, tags, item icons and skeletons. Fully round only for account avatars and the rank emblem well. The loss diamond and win circle are the only decorative geometry. Champion art is scaled 110% inside its frame to crop Riot's baked-in border; a failed image becomes a dashed-seam box with the champion's initials so a CDN miss never leaves a hole.
 
 ## Components
 
@@ -309,9 +311,14 @@ On the champion page (behind the header and role cards) and the profile header (
 - **Keyboard:** the "/" keycap sits at the right of the empty box (hidden under 640px). "/" and Ctrl K focus the box.
 
 ### Navigation
-- **Top navbar:** sticky, 56px, ground fill, bottom seam; once the page scrolls past 4px it turns frosted (ground at 72%, 14px backdrop blur, 150% saturate, 300ms). Brand: the tower mark (a mauve turret with a ground-coloured chevron diving through it, 22×26; also the favicon) then the wordmark "tower" in fg + "dive" in mauve, condensed 700 20px; below sm only the mark shows (the name stays as screen-reader text). Section links in condensed caps 13px fg-faint with a "Soon" tag; below lg they fold into a menu button. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
+- **Top navbar:** sticky, 56px, ground fill, bottom seam; once the page scrolls past 4px it turns frosted (ground at 72%, 14px backdrop blur, 150% saturate, 300ms). Brand: the tower mark (a mauve turret with a ground-coloured chevron diving through it, 22×26; also the favicon) then the wordmark "tower" in fg + "dive" in mauve, condensed 700 20px; below sm only the mark shows (the name stays as screen-reader text). Section links in condensed caps 13px fg-faint with a "Soon" tag, never wrapping; below lg they fold into a menu button. The search button shrinks (to 150px) before anything else does in the 1200px desktop window. Unscrolled, a region theme paints its `--fc-band` gradient behind the bar. Signed out, a seam-bordered gear button (36px, 44px below md, `aria-label` "Settings") sits before the disabled Sign in; signed in, Settings is an item in the account menu. The account trigger shows the linked profile icon (round, 30px) and display name from md. Menus: raised fill, seam border, 6px corner, 240px min, 150ms fade in; items 4px corner, seam highlight, faint 16px icons.
 - **Search:** desktop shows a "Search…" button with a "Ctrl K" hint, 300px wide, raised fill, seam border, 36px high; it opens a 600px palette 90px from the top, centred, raised fill, seam border, 6px corner, over a 72% crust scrim (no blur, no shadow). The palette's Escape or scrim click closes it. Phone: a 44px search icon button opens the full-screen search: a back arrow, the compact box, then the list.
 - **Tabs:** condensed caps 13px, 48px high, fg-faint, hover fg-sub; active is mauve text with a 2px mauve underline sitting on the tab bar's bottom seam; the underline slides to the new tab (300ms ease-out-expo). Profile tabs: Overview, Champions (below lg), Insights, Encounters; 24px apart, 20px below sm so all four fit at 360. A tab may carry a **count chip** (Barlow 11px semibold, fg-sub on a seam fill, 3px corner, 5px side padding), e.g. "Encounters 15".
+
+### Settings and theme picker
+- **Page (`/settings`):** navbar, "Settings" in condensed 700 30px, then a 200px section nav beside the section panels at lg (active: raised fill, fg text) or a tab row above them below lg (active: 2px accent underline). Content max 1200px, centred. Each section is a Panel; sections are an array (`SettingsSection`) so others append theirs. Riot disclaimer footer.
+- **Theme picker:** a radio group of swatch cards in groups (label caps 11px fg-faint): Default · Champion regions · Lore regions. Cards: raised-2 fill, seam border, theme corner, 8px padding; a 64px mini app drawn in that theme (band strip with an accent pill, a panel with a win dot row, a loss diamond row and an accent bar); name in condensed 700 16px, flavour line Barlow 12px fg-sub. Selected: accent border + 1px inset accent ring + a 20px accent ✓ badge top-right. Grid: `auto-fill minmax(164px, 1fr)`, two columns below sm. Mouse hover or keyboard focus previews the theme on the whole app; click/arrow keys save it; leaving the group restores the saved one.
+- **Switch rows:** label Barlow 14px semibold, description 12px fg-sub (60ch), optional hint 12px fg-faint, the app's 36×20 switch on the right; rows split by seams. A "Soon" row is dimmed to 60%, disabled, with a "Soon" tag.
 
 ### Segmented control and filter selects
 - **Segmented:** Radix ToggleGroup in a seam-bordered 6px box; items condensed caps 12px, 28px high, fg-sub; on = seam fill + fg. The seam fill slides between options (300ms ease-out-expo). The Encounters filter uses the same control. Used for role filters (tier list, vs page, Encounters). Roles in Role Order with "All" first.
@@ -374,8 +381,8 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 ### Don't:
 - **Don't** add drop shadows, glows or lift effects, or blur anything but the scrolled navbar.
 - **Don't** add a constellation, star-map or lit-map motif; that direction was rejected.
-- **Don't** set `--fc-texture` in the default theme or make any layout depend on it.
-- **Don't** put a splash, photo or other art behind any page but Home and the champion and profile headers (the approved exceptions). Don't use a splash or gradient in the navbar, palette or results.
+- **Don't** set `--fc-band` or `--fc-texture` in the default theme or make any layout depend on them.
+- **Don't** put a splash, photo or other art behind any page but Home and the champion and profile headers (the approved exceptions). Don't use a splash or gradient in the navbar, palette or results, except a region theme's `--fc-band` gradient on the unscrolled navbar (approved 2026-12-11; scrolled, the navbar is frosted ground as usual).
 - **Don't** set search input text under 16px on phone (iOS zooms the page).
 - **Don't** show win/loss, blue/red side or better/worse with colour alone.
 - **Don't** use a hard-coded `1px` border for a seam.
