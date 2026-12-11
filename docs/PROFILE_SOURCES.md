@@ -80,6 +80,14 @@ Other fields seen, not used: `fetchPlayerLpTimeline(patchVersion)` (per-patch LP
 2. **Stats:** `GET /statssingle/1/{puuid}/` not used (returned `[]` outside the browser when probed, not decoded).
 3. Freshness: `modified-matches` can be weeks old; xdx refreshes when a page is viewed.
 
+## Porofessor (not a source)
+
+> Probed 2026-12-11. Reference site only (live-game scouting UI); **no adapter**.
+
+- Only the homepage answers a plain GET (200). Every data URL is a Cloudflare managed challenge (`403 Just a moment…`) outside a browser: `/live/{region}/{name}-{tag}`, `/pregame/{region}/…`, `/partial/…` (the server-rendered HTML fragments its JS `fetch`es), and its profile backend League of Graphs (`leagueofgraphs.com/summoner/{region}/{name}-{tag}`).
+- No JSON API: bundles (`/dist/*.js`) only call same-origin `/partial/…`; `cdn2.porofessor.gg` serves static assets.
+- Its unique data is the live game (current-game players), which belongs to the Live game feature (Riot spectator-v5), not profiles. Getting past the challenge would need a headless browser, so it is left out. Revisit only if an unchallenged endpoint turns up.
+
 ## Riot API (gap-fill, `packages/riot`)
 
 Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source is skipped and the profile is scrapers-only.

@@ -159,7 +159,7 @@ components:
 
 **Creative North Star: "The Familiar Scoreboard"**
 
-towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
+towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol, Porofessor): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
 
 The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and the "Low sample" tag. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
@@ -350,7 +350,7 @@ Below Win levers in the Insights tab, in this order, all full width unless noted
 
 ### Do:
 - **Do** build at 390px first and verify every change at 390, 1200x800 and 1440, with no horizontal page scroll.
-- **Do** style new surfaces like the reference apps (op.gg, u.gg, Blitz, xdx.gg, deeplol): familiar structure, cleaner finish.
+- **Do** style new surfaces like the reference apps (op.gg, u.gg, Blitz, xdx.gg, deeplol, Porofessor): familiar structure, cleaner finish.
 - **Do** pair every win/loss colour with its shape: blue round mark for a win, red diamond for a loss, plus the word.
 - **Do** draw every border and rule with the seam utilities (one device pixel).
 - **Do** keep figures tabular and set big figures in Barlow Condensed 700.
