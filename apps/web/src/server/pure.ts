@@ -169,6 +169,12 @@ const ROLE_SHORT: Record<Role, string> = {
   UTILITY: 'Support',
 }
 
+/** Data Dragon skin nums that have their own splash art: chromas (they carry `parentSkin`) have none. Always includes 0. */
+export function splashSkins(skins: { num: number; parentSkin?: number }[]): number[] {
+  const nums = skins.filter((s) => s.parentSkin === undefined).map((s) => s.num)
+  return nums.includes(0) ? nums : [0, ...nums]
+}
+
 /** Per champion id its main role (most games) plus the second when it has at least a quarter of that champion's games. */
 export function mainRoles(rows: { championId: string; role: Role; games: number }[]): Record<string, Role[]> {
   const by = new Map<string, { role: Role; games: number }[]>()

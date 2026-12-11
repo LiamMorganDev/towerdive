@@ -1,19 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router'
 import type { SearchIndexEntry } from '@towerdive/shared'
 import { HomePage } from '@towerdive/ui'
-import { getSearchIndex } from '../server/stats.ts'
+import { getHomeSplash, getSearchIndex } from '../server/stats.ts'
 
 const SPLASH = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash'
 
 export const Route = createFileRoute('/')({
-  // The splash champion is picked here, once per visit, so the server HTML and hydration show the same one.
+  // The splash (random champion, random skin) is picked here, once per visit, so the server HTML and hydration show the same one.
   // Data Dragon down: no index and a plain ground; the search then loads the index on first focus.
   // One index fetch (and one splash pick) per page load: client navs back to `/` reuse it instead of refetching ~50KB.
   staleTime: Number.POSITIVE_INFINITY,
   loader: async () => {
-    const index: SearchIndexEntry[] = await getSearchIndex().catch(() => [])
-    const champions = index.filter((e) => e.type === 'champion')
-    return { index, splash: champions[Math.floor(Math.random() * champions.length)]?.id ?? null }
+    const [index, splash] = await Promise.all([
+      getSearchIndex().catch((): SearchIndexEntry[] => []),
+      getHomeSplash().catch(() => null),
+    ])
+    return { index, splash }
   },
   head: ({ loaderData }) => ({
     meta: [{ title: 'towerdive' }],
@@ -25,7 +27,7 @@ export const Route = createFileRoute('/')({
             {
               rel: 'preload',
               as: 'image',
-              href: `${SPLASH}/${loaderData.splash}_0.jpg`,
+              href: `${SPLASH}/${loaderData.splash.id}_${loaderData.splash.skin}.jpg`,
               fetchPriority: 'high',
             } as const,
           ]
