@@ -83,3 +83,60 @@ Insights and Encounters are computed on read from `match_participants`. Encounte
 - All Riot API calls are server-side; the desktop never holds a Riot key.
 - Pages: the desktop webview runs the same `packages/ui` pages as the web, with data from `@towerdive/client` called in the browser: the api at `VITE_API_URL` (repo-root `.env`, baked in by Vite; dev `http://localhost:3000`) and Data Dragon directly. Routes (`apps/desktop/src/routes.tsx`): `/`, `/champions/$champion`, `/champions/$champion/vs/$opponent`, `/tier-list`, `/items`, `/items/$id`, `/runes`, `/runes/$id`, `/runes/shards/$id`, `/profile/$platform/$riotId`, on hash history (Tauri production serves static files).
 - CORS: the api allows only the desktop webview origins `http://tauri.localhost` (Tauri production) and `http://localhost:1420` (Vite dev), methods GET/POST (`apps/api/src/app.ts`). The web never needs it (its server fns call the api server-side).
+
+## Desktop LCU
+
+Rust module `apps/desktop/src-tauri/src/lcu/` keeps a connection to the local League client (LCU) for the app's lifetime. The UI reads only the `lcu://status` event + `lcu_status` command; the rest is for the import slice.
+
+**Connection loop.** Every 2 s: look for `lockfile` in each `associated_client` dir of `C:/ProgramData/Riot Games/RiotClientInstalls.json` + `C:/Riot Games/League of Legends` (`LeagueClient:<pid>:<port>:<token>:https`); every 5th poll also ask WMI for `LeagueClientUx.exe`'s command line (`--app-port`, `--remoting-auth-token`). Found → TLS to `127.0.0.1:<port>` trusting only the bundled `certs/riotgames.pem` → WAMP websocket (basic auth `riot:<token>`), subscribe, then GET the three topics once for initial state. The socket closing, or the lockfile changing/vanishing (checked every 5 s), drops back to discovery (state `connecting`, account/phase/champSelect cleared), so a client restart reconnects by itself and a closed client reads `notRunning` within ~2 s.
+
+**States** (`state`): `notRunning` (no client; also a stale lockfile nothing listens on after 15 s) → `connecting` → `connected`; `error` = a client was found but TLS/auth keeps failing for 15 s (retries continue).
+
+### Commands (`invoke`)
+
+| Command | Args | Returns |
+|---|---|---|
+| `lcu_status` | – | `LcuStatus` (current; same as the last `lcu://status`) |
+| `lcu_reconnect` | – | nothing; drops the connection and rediscovers now |
+| `lcu_champ_select` | – | `ChampSelect \| null` (detailed, see below) |
+| `lcu_request` | `method`, `path`, `body?` | client JSON, or rejects with `LcuError` |
+
+`lcu_request` only allows the endpoints in `ALLOWLIST` (`src/lcu/http.rs`, mirrored in SPEC §5); `{id}` = one all-digit segment, no query strings. The import slice adds its write endpoints there. `LcuError` (tagged by `kind`): `{kind:"notConnected"}`, `{kind:"notAllowed",method,path}`, `{kind:"http",status,body}`, `{kind:"network",message}`.
+
+### Events (`listen`)
+
+| Event | Payload | When |
+|---|---|---|
+| `lcu://status` | full `LcuStatus` | any field changes |
+| `lcu://champ-select` | `ChampSelect \| null` | the champ select session changes (null = left champ select) |
+
+```ts
+type LcuStatus = {
+  state: "notRunning" | "connecting" | "connected" | "error";
+  account: {
+    gameName: string; tagLine: string; puuid: string;
+    platform: string | null;        // Riot platform id (platformSchema: "EUW1", "NA1", …); null if unknown/unsupported
+    summonerId: number; summonerLevel: number; profileIconId: number;
+  } | null;                         // null = not connected / logged out
+  phase: string | null;             // raw gameflow phase: "None" "Lobby" "Matchmaking" "ReadyCheck" "ChampSelect" "InProgress" "EndOfGame" …
+  champSelect: {                    // own cell only; non-null only while phase === "ChampSelect"
+    championId: number;             // locked, else hovered; 0 = none
+    assignedPosition: "top" | "jungle" | "middle" | "bottom" | "utility" | null;
+    locked: boolean;
+    spell1Id: number; spell2Id: number; // 0 = none
+  } | null;
+};
+
+type ChampSelect = {
+  localPlayerCellId: number; assignedPosition: string | null;
+  pickIntentChampionId: number | null; championId: number | null; locked: boolean;
+  timerPhase: string | null; spell1Id: number | null; spell2Id: number | null;
+  queueId: number | null; isCustomGame: boolean;
+  allies: { cellId: number; championId: number | null; pickIntentChampionId: number | null; assignedPosition: string | null }[];
+  enemies: { cellId: number; championId: number | null }[];
+};
+```
+
+Champ select data never carries other players' names, puuids or summoner ids (SPEC §5: ranked masks non-party allies).
+
+Dev probe without the window: `cargo run --example lcu_probe` in `apps/desktop/src-tauri` prints every event.
