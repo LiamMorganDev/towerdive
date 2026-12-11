@@ -17,6 +17,7 @@ import { Route as TierListRouteImport } from './routes/tier-list'
 import { Route as ChampionsChampionRouteImport } from './routes/champions.$champion'
 import { Route as ItemsIdRouteImport } from './routes/items_.$id'
 import { Route as RunesIdRouteImport } from './routes/runes_.$id'
+import { Route as LivePlatformRiotIdRouteImport } from './routes/live.$platform.$riotId'
 import { Route as ProfilePlatformRiotIdRouteImport } from './routes/profile.$platform.$riotId'
 import { Route as RunesShardsIdRouteImport } from './routes/runes_.shards.$id'
 import { Route as ChampionsChampionVsOpponentRouteImport } from './routes/champions.$champion_.vs.$opponent'
@@ -61,6 +62,11 @@ const RunesIdRoute = RunesIdRouteImport.update({
   path: '/runes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LivePlatformRiotIdRoute = LivePlatformRiotIdRouteImport.update({
+  id: '/live/$platform/$riotId',
+  path: '/live/$platform/$riotId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfilePlatformRiotIdRoute = ProfilePlatformRiotIdRouteImport.update({
   id: '/profile/$platform/$riotId',
   path: '/profile/$platform/$riotId',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
+  '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes/shards/$id': typeof RunesShardsIdRoute
   '/champions/$champion/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
+  '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes/shards/$id': typeof RunesShardsIdRoute
   '/champions/$champion/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items_/$id': typeof ItemsIdRoute
   '/runes_/$id': typeof RunesIdRoute
+  '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes_/shards/$id': typeof RunesShardsIdRoute
   '/champions/$champion_/vs/$opponent': typeof ChampionsChampionVsOpponentRoute
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/champions/$champion'
     | '/items/$id'
     | '/runes/$id'
+    | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes/shards/$id'
     | '/champions/$champion/vs/$opponent'
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/champions/$champion'
     | '/items/$id'
     | '/runes/$id'
+    | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes/shards/$id'
     | '/champions/$champion/vs/$opponent'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/champions/$champion'
     | '/items_/$id'
     | '/runes_/$id'
+    | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes_/shards/$id'
     | '/champions/$champion_/vs/$opponent'
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   ChampionsChampionRoute: typeof ChampionsChampionRoute
   ItemsIdRoute: typeof ItemsIdRoute
   RunesIdRoute: typeof RunesIdRoute
+  LivePlatformRiotIdRoute: typeof LivePlatformRiotIdRoute
   ProfilePlatformRiotIdRoute: typeof ProfilePlatformRiotIdRoute
   RunesShardsIdRoute: typeof RunesShardsIdRoute
   ChampionsChampionVsOpponentRoute: typeof ChampionsChampionVsOpponentRoute
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/$platform/$riotId': {
+      id: '/live/$platform/$riotId'
+      path: '/live/$platform/$riotId'
+      fullPath: '/live/$platform/$riotId'
+      preLoaderRoute: typeof LivePlatformRiotIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/$platform/$riotId': {
       id: '/profile/$platform/$riotId'
       path: '/profile/$platform/$riotId'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChampionsChampionRoute: ChampionsChampionRoute,
   ItemsIdRoute: ItemsIdRoute,
   RunesIdRoute: RunesIdRoute,
+  LivePlatformRiotIdRoute: LivePlatformRiotIdRoute,
   ProfilePlatformRiotIdRoute: ProfilePlatformRiotIdRoute,
   RunesShardsIdRoute: RunesShardsIdRoute,
   ChampionsChampionVsOpponentRoute: ChampionsChampionVsOpponentRoute,

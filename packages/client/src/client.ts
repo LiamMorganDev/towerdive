@@ -3,6 +3,8 @@ import {
   entitySlug,
   type ItemSlotStat,
   type ItemStat,
+  type LiveResponse,
+  liveResponseSchema,
   type MatchDetail,
   type MatchupsResponse,
   type MergedBuild,
@@ -30,6 +32,7 @@ import type {
   ChampionStatic,
   ItemPageData,
   ItemsStatic,
+  LiveStatic,
   PatchStart,
   RunePageData,
   RunesStatic,
@@ -115,6 +118,19 @@ export function createClient({ apiUrl }: ClientConfig) {
     } catch {
       return []
     }
+  }
+
+  /** Spell and rune names/art for the live page (Data Dragon only). */
+  async function liveArt(): Promise<LiveStatic> {
+    const dd = await ddStatic()
+    const runes: LiveStatic['runes'] = {}
+    for (const st of dd.styles) {
+      runes[st.id] = { name: st.name, icon: st.icon }
+      for (const r of st.slots[0]?.runes ?? []) runes[r.id] = { name: r.name, icon: r.icon }
+    }
+    const spells = Object.fromEntries(dd.spells.map((sp) => [Number(sp.key), { name: sp.name, image: sp.image.full }]))
+    const champions = Object.fromEntries(dd.champions.map((c) => [Number(c.key), { id: c.id, name: c.name }]))
+    return { version: dd.version, spells, runes, champions }
   }
 
   return {
@@ -406,6 +422,30 @@ export function createClient({ apiUrl }: ClientConfig) {
       if (res.status === 429) return false
       if (!res.ok) throw new Error(`refresh → ${res.status}`)
       return true
+    },
+
+    /** Is this player in a game (profile button)? One cached spectator check via the worker. null on any failure. */
+    async getLiveStatus(d: Player): Promise<LiveResponse | null> {
+      try {
+        const res = await fetch(`${api}/live/${encodeURIComponent(d.platform)}/${encodeURIComponent(d.riotId)}`)
+        return res.ok ? liveResponseSchema.parse(await res.json()) : null
+      } catch {
+        return null
+      }
+    },
+
+    /** Spell and rune names/art for the live page (Data Dragon only). */
+    getLiveArt: liveArt,
+
+    /** The live game page: the full check (ranks, records, mastery) + art. Throws when the api is down. */
+    async getLiveGame(d: Player): Promise<{ res: LiveResponse; art: LiveStatic }> {
+      const [res, art] = await Promise.all([
+        get(`/live/${encodeURIComponent(d.platform)}/${encodeURIComponent(d.riotId)}?full=1`, (x) =>
+          liveResponseSchema.parse(x),
+        ),
+        liveArt(),
+      ])
+      return { res, art }
     },
 
     async getMatchDetail(d: Player & { matchId: string }): Promise<MatchDetail> {

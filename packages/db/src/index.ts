@@ -15,6 +15,7 @@ export {
   runeStats,
   upsertMergedBuild,
 } from './builds.ts'
+export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
 export {
   getMatchDetail,
   getProfile,

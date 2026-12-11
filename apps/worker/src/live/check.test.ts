@@ -1,0 +1,123 @@
+import type { RiotClient, RiotLiveGame } from '@towerdive/riot'
+import type { Role } from '@towerdive/shared'
+import { expect, test } from 'vitest'
+import { PlayerNotFound } from '../profiles/refresh.ts'
+import { checkLive, type LiveDeps } from './check.ts'
+import game from './fixtures/active-game.json' with { type: 'json' }
+import { guessRoles } from './roles.ts'
+
+const NAMES: Record<number, string> = {
+  516: 'Ornn',
+  234: 'Viego',
+  103: 'Ahri',
+  222: 'Jinx',
+  201: 'Braum',
+  122: 'Darius',
+  64: 'LeeSin',
+  134: 'Syndra',
+  145: 'Kaisa',
+  412: 'Thresh',
+}
+const ROLE_GAMES: Record<number, Role> = {
+  516: 'TOP',
+  234: 'JUNGLE',
+  103: 'MIDDLE',
+  222: 'BOTTOM',
+  201: 'UTILITY',
+  122: 'TOP',
+  64: 'JUNGLE',
+  134: 'MIDDLE',
+  145: 'BOTTOM',
+  412: 'UTILITY',
+}
+const riotId = { gameName: 'Player Me', tagLine: 'ANON' }
+const job = { platform: 'EUW1' as const, riotId, full: true }
+
+function deps(over: Partial<RiotClient> = {}, calls: string[] = []): LiveDeps {
+  const riot = {
+    accountByRiotId: async () => ({ puuid: 'puuid-me', gameName: 'Player Me', tagLine: 'ANON' }),
+    activeGame: async () => game as RiotLiveGame,
+    leagueEntriesByPuuid: async (_p: string, puuid: string) => {
+      calls.push(`rank ${puuid}`)
+      return puuid === 'puuid-5'
+        ? []
+        : [{ queueType: 'RANKED_SOLO_5x5', tier: 'EMERALD', rank: 'II', leaguePoints: 45, wins: 60, losses: 56 }]
+    },
+    mastery: async (_p: string, puuid: string) => {
+      calls.push(`mastery ${puuid}`)
+      return { championLevel: 5, championPoints: 41_000 }
+    },
+    ...over,
+  } as unknown as RiotClient
+  return {
+    riot,
+    champions: async () => (key) => ({ id: NAMES[key] ?? String(key), name: NAMES[key] ?? 'Unknown champion' }),
+    findPuuid: async () => null,
+    // puuid-4 has no towerdive profile; puuid-6 has one but no games on Darius.
+    records: async (ps) =>
+      new Map(
+        ps.map((p) => [p.puuid, p.puuid === 'puuid-4' ? null : { games: p.puuid === 'puuid-6' ? 0 : 20, wins: 12 }]),
+      ),
+    roleGames: async (keys) => new Map(keys.map((k) => [k, { [ROLE_GAMES[k] ?? 'TOP']: 100 }])),
+    now: () => new Date('2026-12-11T20:00:00Z'),
+  }
+}
+
+test('not in a game', async () => {
+  const s = await checkLive(job, deps({ activeGame: async () => null }))
+  expect(s).toEqual({ inGame: false, checkedAt: '2026-12-11T20:00:00.000Z' })
+})
+
+test('unknown Riot ID throws PlayerNotFound', async () => {
+  await expect(checkLive(job, deps({ accountByRiotId: async () => null }))).rejects.toBeInstanceOf(PlayerNotFound)
+})
+
+test('status check: one spectator call, no game details', async () => {
+  const calls: string[] = []
+  const s = await checkLive({ ...job, full: false }, deps({}, calls))
+  expect(s).toMatchObject({ inGame: true, championKey: 103, championName: 'Ahri', queueId: 420, game: null })
+  expect(calls).toEqual([])
+})
+
+test('full check: roles, ranks, records, mastery only where no record, hidden player, bans', async () => {
+  const calls: string[] = []
+  const s = await checkLive(job, deps({}, calls))
+  if (!s.inGame || !s.game) throw new Error('expected a game')
+  const g = s.game
+  expect(g.bans.map((b) => b.championKey)).toEqual([238, 157, 233, 901])
+  expect(g.startedAt).toBe('2026-12-11T17:26:40.000Z')
+  expect(g.participants.map((p) => `${p.team} ${p.role} ${p.championId}`)).toEqual([
+    'BLUE TOP Ornn',
+    'BLUE JUNGLE Viego',
+    'BLUE MIDDLE Ahri',
+    'BLUE BOTTOM Jinx',
+    'BLUE UTILITY Braum',
+    'RED TOP Darius',
+    'RED JUNGLE LeeSin',
+    'RED MIDDLE Syndra',
+    'RED BOTTOM Kaisa',
+    'RED UTILITY Thresh',
+  ])
+  const by = (c: string) => g.participants.find((p) => p.championId === c)
+  expect(by('Ahri')).toMatchObject({ subject: true, riotId, keystone: 8112, subStyle: 8200 })
+  expect(by('Braum')?.rank).toBeNull()
+  expect(by('Ornn')?.rank).toMatchObject({ tier: 'EMERALD', division: 'II', lp: 45 })
+  expect(by('Thresh')).toMatchObject({ hidden: true, riotId: null, rank: null, record: null, mastery: null })
+  expect(by('Jinx')).toMatchObject({ record: null, mastery: { level: 5, points: 41_000 } })
+  expect(by('Darius')).toMatchObject({ record: { games: 0, wins: 12 }, mastery: { level: 5 } })
+  expect(by('Ornn')?.mastery).toBeNull()
+  expect(calls.filter((c) => c.startsWith('mastery')).sort()).toEqual(['mastery puuid-4', 'mastery puuid-6'])
+  expect(calls.filter((c) => c.startsWith('rank'))).toHaveLength(9)
+})
+
+test('guessRoles: Smite is jungle, the rest by role share', () => {
+  const games = new Map<number, Partial<Record<Role, number>>>([
+    [1, { MIDDLE: 80, TOP: 20 }],
+    [2, { MIDDLE: 60, BOTTOM: 40 }],
+    [3, { UTILITY: 100 }],
+    [4, { TOP: 50, MIDDLE: 50 }],
+  ])
+  const t = [1, 2, 3, 4, 5].map((k) => ({ championKey: k, spells: [4, k === 5 ? 11 : 14] as [number, number] }))
+  expect(guessRoles(t, games)).toEqual(['MIDDLE', 'BOTTOM', 'UTILITY', 'TOP', 'JUNGLE'])
+  expect(guessRoles(t.slice(0, 4), games)).toEqual([null, null, null, null])
+})

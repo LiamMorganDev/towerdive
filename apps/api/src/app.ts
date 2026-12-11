@@ -6,6 +6,7 @@ import {
   type ItemSlotStat,
   type ItemStat,
   itemChampionsQuerySchema,
+  type LiveResponse,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
@@ -42,6 +43,11 @@ export type ProfileRefresher = {
   enqueue(platform: Platform, riotId: RiotId, renew: boolean): Promise<void>
 }
 
+/** Spectator checks via the worker, cached (see live-queue.ts). `full` = the live page's ranks, records, mastery. */
+export type LiveChecker = {
+  check(platform: Platform, riotId: RiotId, full: boolean): Promise<LiveResponse>
+}
+
 export type AppDeps = {
   /** Newest-patch build per role for one champion. */
   latestMergedBuilds: (championKey: number) => Promise<MergedBuild[]>
@@ -60,6 +66,7 @@ export type AppDeps = {
   searchProfiles: (platform: Platform, prefix: string, limit: number) => Promise<ProfileSuggestion[]>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
   profiles: ProfileRefresher
+  live: LiveChecker
   tiers: TierDeps
   now?: () => Date
 }
@@ -224,6 +231,12 @@ export function createApp(deps: AppDeps) {
       }
       await deps.profiles.enqueue(who.platform, who.riotId, true)
       return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
+    })
+    .get('/live/:platform/:riotId', async (c) => {
+      const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
+      if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
+      const full = c.req.query('full') === '1'
+      return c.json((await deps.live.check(who.platform, who.riotId, full)) satisfies LiveResponse)
     })
     .get('/profiles/:platform/:riotId/matches/:matchId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

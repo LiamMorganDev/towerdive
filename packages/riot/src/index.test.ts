@@ -47,3 +47,20 @@ test('throttles to 20 calls per second per host', async () => {
   for (let i = 0; i < 21; i++) await riot.leagueEntriesByPuuid('kr', 'p')
   expect(slept.length).toBeGreaterThan(0)
 })
+
+test('spectator and mastery hit the platform host; 404 means not in game / never played', async () => {
+  const urls: string[] = []
+  const riot = createRiotClient({
+    apiKey: 'k',
+    fetch: (async (url: string) => {
+      urls.push(url)
+      return json(404, {})
+    }) as typeof fetch,
+  })
+  expect(await riot.activeGame('euw1', 'p')).toBeNull()
+  expect(await riot.mastery('euw1', 'p', 103)).toBeNull()
+  expect(urls).toEqual([
+    'https://euw1.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/p',
+    'https://euw1.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/p/by-champion/103',
+  ])
+})

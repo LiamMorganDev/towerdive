@@ -10,9 +10,11 @@ import {
   NameOverPhase,
   useDesktopNav,
 } from '../client/lcu-status.tsx'
+import { LiveGameBanner } from '../client/live-banner.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
+import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { SearchOverlay } from '../search/search-overlay.tsx'
 import { useSearchShortcut } from '../search/shortcut.ts'
@@ -31,6 +33,17 @@ export const SECTION_GROUPS = [
   [{ id: 'live', label: 'Live game', href: null }],
 ] as const
 export type Section = (typeof SECTION_GROUPS)[number][number]['id']
+type SectionLink = { id: Section; label: string; href: string | null }
+
+/** The section links, with Live game pointing at your own game; it's left out while towerdive doesn't know who you are. */
+export function useSectionGroups(): SectionLink[][] {
+  const me = useMyAccount()
+  return SECTION_GROUPS.map((g) =>
+    g.flatMap((s): SectionLink[] =>
+      s.id !== 'live' ? [s] : me ? [{ ...s, href: liveHref(me.platform, me.riotId) }] : [],
+    ),
+  ).filter((g) => g.length > 0)
+}
 
 const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuItem =
@@ -64,6 +77,7 @@ export function TopNav({
   onNavigate?: Navigate | undefined
 }) {
   const [searching, setSearching] = useState(false)
+  const groups = useSectionGroups()
   useSearchShortcut(() => setSearching(true))
   const scrolled = useScrolled()
   return (
@@ -78,8 +92,8 @@ export function TopNav({
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
         <Wordmark />
         <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
-          {SECTION_GROUPS.map((group, gi) => (
-            <Fragment key={group[0].id}>
+          {groups.map((group, gi) => (
+            <Fragment key={group[0]?.id ?? gi}>
               {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
               {group.map((s) =>
                 s.href ? (
@@ -135,6 +149,7 @@ export function TopNav({
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
       <ChampSelectBanner />
+      <LiveGameBanner current={current} onNavigate={onNavigate} />
     </header>
   )
 }
@@ -256,6 +271,7 @@ function AccountMenu({
 
 /** Below lg the section links fold into a menu. */
 function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; onNavigate?: Navigate | undefined }) {
+  const groups = useSectionGroups()
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
@@ -266,8 +282,8 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
-          {SECTION_GROUPS.map((group, gi) => (
-            <Fragment key={group[0].id}>
+          {groups.map((group, gi) => (
+            <Fragment key={group[0]?.id ?? gi}>
               {gi > 0 && <DropdownMenu.Separator className="my-1 seam-t" />}
               {group.map((s) =>
                 s.href ? (

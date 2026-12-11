@@ -1,8 +1,16 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { type ProfileResponse, platformSlugSchema, type RiotId } from '@towerdive/shared'
-import { type DemoState, demoStates, ProfilePage, type ProfileState, useDemoProfile } from '@towerdive/ui'
+import { type ProfileResponse, platformBySlug, platformSlugSchema, type RiotId } from '@towerdive/shared'
+import {
+  type DemoState,
+  demoLiveStatus,
+  demoStates,
+  type LoadLiveStatus,
+  ProfilePage,
+  type ProfileState,
+  useDemoProfile,
+} from '@towerdive/ui'
 import { useEffect, useState } from 'react'
-import { getMatchDetail, getProfile, refreshProfile } from '../server/profile.ts'
+import { getLiveStatus, getMatchDetail, getProfile, refreshProfile } from '../server/profile.ts'
 
 /** "Name-TAG" in the URL; the tag is everything after the last dash. */
 function parseSlug(slug: string) {
@@ -14,6 +22,13 @@ const toSlug = (id: RiotId) => `${id.gameName}-${id.tagLine}`
 const isDemo = (platform: string, slug: string, state?: DemoState) =>
   !!state || (platform === 'euw' && slug.toLowerCase() === 'nightlane-euw')
 const POLL_MS = 2000
+/** Module-level so the profile's live check runs once per view, not on every render. */
+const loadLiveStatus: LoadLiveStatus = ({ platform, riotId }) => {
+  const slug = Object.entries(platformBySlug).find(([, p]) => p === platform)?.[0] ?? 'euw'
+  return getLiveStatus({ data: { platform: slug, riotId: toSlug(riotId) } }).catch(() => null)
+}
+/** The demo player is always in a game. */
+const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLiveStatus() })
 
 export const Route = createFileRoute('/profile/$platform/$riotId')({
   validateSearch: (search: Record<string, unknown>): { state?: DemoState | undefined } => ({
@@ -58,7 +73,7 @@ function useSearchNav(platform: string) {
 
 function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
   const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
-  return <ProfilePage {...props} onNavigate={useNavHref()} />
+  return <ProfilePage {...props} onNavigate={useNavHref()} loadLiveStatus={loadDemoLive} />
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
@@ -133,6 +148,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       onSearch={onSearch}
       onNavigate={useNavHref()}
       loadDetail={(m) => getMatchDetail({ data: { ...player, matchId: m.id } })}
+      loadLiveStatus={loadLiveStatus}
     />
   )
 }
