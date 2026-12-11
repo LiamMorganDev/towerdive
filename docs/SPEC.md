@@ -131,6 +131,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - Riot policy check on mini-HUD timers (§5).
 - **Per-matchup build adjustments** (vs page "Build adjustments", Soon): needs per-opponent item/rune data no PoC source gives.
 - More tier/matchup sources (Blitz, lolalytics, deeplol, xdx.gg) as extra `TierSource` adapters: their build/profile adapters exist, but their tier and matchup endpoints are still unmapped ([BUILD_SOURCES.md](BUILD_SOURCES.md) spike gaps).
+- **Live game** (§3.1, not built; only the navbar link exists): spectator-v5 lookup of a player's current game via the BullMQ worker, both teams' Riot IDs, ranks and champion stats. Desktop can auto-open it on game start (LCU). Needs the Riot key (spectator has no PoC scrape source).
 - Apply for Riot **personal** API key now; production key at public launch.
 - Future: **auto-match theme to current champion** (desktop, behind an off-by-default setting, like BlitzBlock's "Auto-match champion region"). When on, the theme switches to the region of the champion you hover/lock in champ select (LCU), holds through loading screen and game, then fades back to your own theme after the game, in lobby or on a dodge. Settings shows a live `Auto · <Region>` badge.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
