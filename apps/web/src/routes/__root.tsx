@@ -13,10 +13,15 @@ export const Route = createRootRoute({
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
+      { name: 'theme-color', content: '#11111b' },
     ],
     links: [
       { rel: 'stylesheet', href: styles },
+      { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#cba6f7' },
+      { rel: 'manifest', href: '/site.webmanifest' },
     ],
   }),
   // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
