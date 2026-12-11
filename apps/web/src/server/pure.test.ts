@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coreWithoutBoots, itemCategory, patchesBack, patchStart } from './pure.ts'
+import { coreReplacingBoots, itemCategory, patchesBack, patchStart } from './pure.ts'
 
 describe('itemCategory', () => {
   it('puts boots first, then AP, attack, defense', () => {
@@ -31,20 +31,35 @@ describe('patchesBack', () => {
   })
 })
 
-describe('coreWithoutBoots', () => {
-  const isBoots = (id: number) => id === 3047
-  it('takes boots out of a core path and drops paths that were only boots', () => {
-    const core = [
-      { games: 10, wins: 6, score: 0.5, value: [6692, 3047, 6610] },
-      { games: 4, wins: 2, score: 0.2, value: [3047] },
-    ]
-    expect(coreWithoutBoots(core, isBoots)).toEqual([{ games: 10, wins: 6, score: 0.5, value: [6692, 6610] }])
+describe('coreReplacingBoots', () => {
+  const isBoots = (id: number) => id === 3047 || id === 3020
+  const none = { isBoots, slotItems: () => [], anyItems: [] }
+  it('swaps a boot for the top non-boot item bought in that slot', () => {
+    const core = [{ games: 10, wins: 6, score: 0.5, value: [6692, 3047, 6610] }]
+    const slotItems = (slot: number) => (slot === 2 ? [3020, 6655, 6692] : [])
+    expect(coreReplacingBoots(core, { ...none, slotItems })).toEqual([
+      { games: 10, wins: 6, score: 0.5, value: [6692, 6655, 6610] },
+    ])
   })
-  it('sums paths that become equal once boots are removed', () => {
+  it('falls back to the most-bought non-boot item when the slot has none', () => {
+    const core = [{ games: 10, wins: 6, score: 0.5, value: [6692, 3047, 6610] }]
+    expect(coreReplacingBoots(core, { ...none, anyItems: [3047, 6610, 3089] })).toEqual([
+      { games: 10, wins: 6, score: 0.5, value: [6692, 3089, 6610] },
+    ])
+  })
+  it('never repeats an item already in the path', () => {
+    const core = [{ games: 10, wins: 6, score: 0.5, value: [6692, 3047, 6610] }]
+    expect(coreReplacingBoots(core, { ...none, slotItems: () => [6692, 6610, 6655] })[0]?.value).toEqual([
+      6692, 6655, 6610,
+    ])
+  })
+  it('sums paths that become equal after replacement', () => {
     const core = [
       { games: 10, wins: 6, score: 0.3, value: [6692, 3047, 6610] },
-      { games: 5, wins: 2, score: 0.2, value: [6692, 6610] },
+      { games: 5, wins: 2, score: 0.2, value: [6692, 6655, 6610] },
     ]
-    expect(coreWithoutBoots(core, isBoots)).toEqual([{ games: 15, wins: 8, score: 0.5, value: [6692, 6610] }])
+    expect(coreReplacingBoots(core, { ...none, slotItems: () => [6655] })).toEqual([
+      { games: 15, wins: 8, score: 0.5, value: [6692, 6655, 6610] },
+    ])
   })
 })
