@@ -114,3 +114,6 @@ export const linkPatchSchema = z.object({ primary: z.literal(true) })
 /** `POST /auth/desktop/exchange` body / reply. */
 export const desktopExchangeSchema = z.object({ code: z.string().min(16).max(200) })
 export const sessionTokenSchema = z.object({ token: z.string() })
+
+/** `GET /auth/providers`: the sign-in options this server has OAuth keys for (empty = sign-in off). */
+export const authProvidersSchema = z.object({ providers: z.array(authProviderSchema) })

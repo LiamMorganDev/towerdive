@@ -1,7 +1,13 @@
 import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie } from '@tanstack/react-start/server'
 import { createAccountClient, SignedOutError } from '@towerdive/client'
-import { type Account, favouriteInputSchema, type UserSettings, userSettingsPatchSchema } from '@towerdive/shared'
+import {
+  type Account,
+  type AuthProvider,
+  favouriteInputSchema,
+  type UserSettings,
+  userSettingsPatchSchema,
+} from '@towerdive/shared'
 
 /** Set by the api's OAuth callback on COOKIE_DOMAIN (shared by web + api); read here and forwarded as Bearer. */
 const SESSION_COOKIE = 'td_session'
@@ -27,19 +33,29 @@ async function withToken<T>(f: (token: string) => Promise<T>): Promise<T> {
 
 export type WebAccountState =
   | { status: 'in'; account: Account }
-  /** `expired` = a cookie was there but the api rejected it; `down` = the api didn't answer. */
-  | { status: 'out'; expired?: boolean; down?: boolean }
+  /**
+   * `expired` = a cookie was there but the api rejected it; `down` = the api didn't answer; `providers` = sign-in
+   * options the api has keys for.
+   */
+  | { status: 'out'; expired?: boolean; down?: boolean; providers?: AuthProvider[] }
 
 /** The signed-in account for the root loader. Never throws. */
 export const getAccountState = createServerFn({ method: 'GET' }).handler(async (): Promise<WebAccountState> => {
+  const out = async (extra: { expired?: boolean } = {}): Promise<WebAccountState> => {
+    try {
+      return { status: 'out', ...extra, providers: await accounts().getProviders() }
+    } catch {
+      return { status: 'out', ...extra, down: true }
+    }
+  }
   const token = getCookie(SESSION_COOKIE)
-  if (!token) return { status: 'out' }
+  if (!token) return out()
   try {
     return { status: 'in', account: await accounts().getAccount(token) }
   } catch (e) {
     if (e instanceof SignedOutError) {
       clearSession()
-      return { status: 'out', expired: true }
+      return out({ expired: true })
     }
     return { status: 'out', down: true }
   }

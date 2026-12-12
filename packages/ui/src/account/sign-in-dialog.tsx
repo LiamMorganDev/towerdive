@@ -5,10 +5,18 @@ import { PROVIDER_NAME, ProviderMark } from './provider-marks.tsx'
 const PROVIDERS: AuthProvider[] = ['discord', 'google']
 
 /** Two big provider tiles side by side (decision 2 D): the real mark above the name. */
-export function ProviderTiles({ onPick }: { onPick: (p: AuthProvider) => void }) {
+export function ProviderTiles({
+  onPick,
+  providers = PROVIDERS,
+}: {
+  onPick: (p: AuthProvider) => void
+  /** Only the ones the server has keys for; one left fills the row. */
+  providers?: AuthProvider[] | undefined
+}) {
+  const shown = PROVIDERS.filter((p) => providers.includes(p))
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {PROVIDERS.map((p) => (
+    <div className={shown.length > 1 ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+      {shown.map((p) => (
         <button
           key={p}
           type="button"
@@ -34,11 +42,13 @@ export function SignInDialog({
   onOpenChange,
   target,
   onPick,
+  providers,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   target?: FavouriteInput | undefined
   onPick: (p: AuthProvider) => void
+  providers?: AuthProvider[] | undefined
 }) {
   return (
     <AppDialog
@@ -59,7 +69,7 @@ export function SignInDialog({
           : 'Favourites and settings on every device.'
       }
     >
-      <ProviderTiles onPick={onPick} />
+      <ProviderTiles onPick={onPick} providers={providers} />
       <p className="mt-2 text-12 text-fg-faint">{FINE}</p>
     </AppDialog>
   )

@@ -105,7 +105,7 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
   return useMemo(
     () => ({
       surface: 'web',
-      initial: state.status === 'in' ? state : { status: 'out', down: state.down },
+      initial: state.status === 'in' ? state : { status: 'out', down: state.down, providers: state.providers },
       signIn: (provider) => window.location.assign(signInUrl(publicApiUrl, provider, 'web', returnPath())),
       signOut: () => signOut(),
       addFavourite: (data) => addFavourite({ data }),

@@ -2,6 +2,7 @@ import {
   type Account,
   type AuthProvider,
   accountSchema,
+  authProvidersSchema,
   type Favourite,
   type FavouriteInput,
   favouriteSchema,
@@ -85,6 +86,12 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
       (await call(token, 'DELETE', `/me/links/${encodeURIComponent(puuid)}`, acc)).data,
     setPrimary: async (token: string, puuid: string): Promise<Account> =>
       (await call(token, 'PATCH', `/me/links/${encodeURIComponent(puuid)}`, acc, { primary: true })).data,
+    /** Sign-in options the api has keys for (no session needed). */
+    getProviders: async (): Promise<AuthProvider[]> => {
+      const res = await fetch(`${api}/auth/providers`, { signal: AbortSignal.timeout(5000) })
+      if (!res.ok) throw new Error(`GET /auth/providers → ${res.status}`)
+      return authProvidersSchema.parse(await res.json()).providers
+    },
     /** Desktop: swaps the deep link's one-time code for a session token. */
     exchangeDesktopCode: async (code: string): Promise<string> => {
       const res = await fetch(`${api}/auth/desktop/exchange`, {

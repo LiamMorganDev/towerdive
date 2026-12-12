@@ -45,21 +45,34 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
   const pending = useRef<{ provider: AuthProvider; until: number; timer: ReturnType<typeof setInterval> } | null>(null)
   const cancelled = useRef(false)
 
-  const load = useCallback(async (t: string): Promise<Account | null> => {
-    try {
-      const a = await accounts.getAccount(t)
-      setState({ status: 'in', account: a })
-      return a
-    } catch (e) {
-      if (e instanceof SignedOutError) {
-        tok.current = null
-        await token.clear().catch(() => {})
-        setState({ status: 'out' })
-        showToast({ id: 'auth', title: 'Signed out', meta: 'Sign in again to see your favourites' })
-      } else setState({ status: 'out', down: true })
-      return null
-    }
-  }, [])
+  /** Signed out: ask the api which sign-in options it has keys for (no answer = down). */
+  const signedOut = useCallback(
+    () =>
+      accounts.getProviders().then(
+        (providers) => setState({ status: 'out', providers }),
+        () => setState({ status: 'out', down: true }),
+      ),
+    [],
+  )
+
+  const load = useCallback(
+    async (t: string): Promise<Account | null> => {
+      try {
+        const a = await accounts.getAccount(t)
+        setState({ status: 'in', account: a })
+        return a
+      } catch (e) {
+        if (e instanceof SignedOutError) {
+          tok.current = null
+          await token.clear().catch(() => {})
+          void signedOut()
+          showToast({ id: 'auth', title: 'Signed out', meta: 'Sign in again to see your favourites' })
+        } else setState({ status: 'out', down: true })
+        return null
+      }
+    },
+    [signedOut],
+  )
 
   // Stored session on launch.
   useEffect(() => {
@@ -68,10 +81,10 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
       .then((t) => {
         tok.current = t
         if (t) void load(t)
-        else setState({ status: 'out' })
+        else void signedOut()
       })
-      .catch(() => setState({ status: 'out' }))
-  }, [load])
+      .catch(() => void signedOut())
+  }, [load, signedOut])
 
   const stopWaiting = useCallback(() => {
     if (pending.current) clearInterval(pending.current.timer)
@@ -178,18 +191,21 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
     }
   }, [onLink])
 
-  const authed = useCallback(<T,>(f: (t: string) => Promise<T>): Promise<T> => {
-    const t = tok.current
-    if (!t) return Promise.reject(new Error('signed out'))
-    return f(t).catch(async (e) => {
-      if (e instanceof SignedOutError) {
-        tok.current = null
-        await token.clear().catch(() => {})
-        setState({ status: 'out' })
-      }
-      throw e
-    })
-  }, [])
+  const authed = useCallback(
+    <T,>(f: (t: string) => Promise<T>): Promise<T> => {
+      const t = tok.current
+      if (!t) return Promise.reject(new Error('signed out'))
+      return f(t).catch(async (e) => {
+        if (e instanceof SignedOutError) {
+          tok.current = null
+          await token.clear().catch(() => {})
+          void signedOut()
+        }
+        throw e
+      })
+    },
+    [signedOut],
+  )
 
   const backend = useMemo<AccountBackend>(
     () => ({

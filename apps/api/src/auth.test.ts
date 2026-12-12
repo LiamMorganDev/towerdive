@@ -50,6 +50,11 @@ test('callback errors go back with ?authError=1; wrong state, bad code and unkno
   expect((await app.request('/auth/github/start')).status).toBe(404)
 })
 
+test('/auth/providers lists only configured providers', async () => {
+  const res = await setup().app.request('/auth/providers')
+  expect(await res.json()).toEqual({ providers: ['discord'] })
+})
+
 test('return path: only same-site paths survive', () => {
   expect(safeReturn('/profile/euw/A-B?x=1')).toBe('/profile/euw/A-B?x=1')
   expect(safeReturn('//evil.test')).toBe('/')

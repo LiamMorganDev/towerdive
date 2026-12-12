@@ -21,8 +21,11 @@ import { SignInDialog } from './sign-in-dialog.tsx'
 /** Where the account is, as the navbar and every account surface show it. */
 export type AccountState =
   | { status: 'loading' }
-  /** `down` = the api can't be reached (Sign in disabled). */
-  | { status: 'out'; down?: boolean | undefined }
+  /**
+   * `down` = the api can't be reached (Sign in disabled). `providers` = sign-in options the server has keys for
+   * (undefined = unknown, show all; empty = Sign in disabled).
+   */
+  | { status: 'out'; down?: boolean | undefined; providers?: AuthProvider[] | undefined }
   | { status: 'in'; account: Account }
 
 /**
@@ -69,6 +72,9 @@ type Ctx = {
   /** The shell's state changed (sign-in finished, session expired). */
   setState: (s: AccountState) => void
 }
+
+/** Signed out with no way in: api down, or no OAuth provider configured on the server. */
+export const signInUnavailable = (s: AccountState) => s.status === 'out' && (!!s.down || s.providers?.length === 0)
 
 const AccountContext = createContext<Ctx | null>(null)
 const OUT: AccountState = { status: 'out' }
@@ -155,14 +161,14 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
   const toggleFavourite = useCallback(
     async (input: FavouriteInput) => {
       if (!account) {
-        setSignIn({ open: true, target: input })
+        if (!signInUnavailable(state)) setSignIn({ open: true, target: input })
         return
       }
       if (isFavourite(input.platform, input.riotId)) await removeFavourite(input)
       else if (account.favourites.length >= FAVOURITES_CAP) setFull(input)
       else await add(input)
     },
-    [account, isFavourite, removeFavourite, add],
+    [account, state, isFavourite, removeFavourite, add],
   )
 
   // Signed in: apply a favourite starred before the OAuth round trip, once.
@@ -208,7 +214,9 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       state,
       surface: backend.surface,
       account,
-      openSignIn: (target) => setSignIn({ open: true, target }),
+      openSignIn: (target) => {
+        if (!signInUnavailable(state)) setSignIn({ open: true, target })
+      },
       signIn: (provider) => b.current.signIn(provider),
       signOut: async () => {
         await b.current.signOut()
@@ -242,6 +250,7 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       {children}
       <SignInDialog
         open={signIn.open}
+        providers={state.status === 'out' ? state.providers : undefined}
         target={signIn.target}
         onOpenChange={(open) => setSignIn((s) => ({ ...s, open }))}
         onPick={(provider) => {

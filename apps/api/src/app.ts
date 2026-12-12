@@ -208,6 +208,9 @@ export function createApp(deps: AppDeps) {
     : async (c) => c.json({ error: 'VANTAGE_API_KEY not set' }, 503)
   return new Hono<Env>()
     .use(desktopCors)
+    .get('/auth/providers', (c) =>
+      c.json({ providers: authProviderSchema.options.filter((p) => deps.auth.providers[p]) }),
+    )
     .get('/auth/:provider/start', (c) => {
       const p = provider(c.req.param('provider'))
       const client = sessionClientSchema.safeParse(c.req.query('client') ?? 'web')
