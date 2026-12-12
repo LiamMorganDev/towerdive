@@ -175,6 +175,12 @@ export function splashSkins(skins: { num: number; parentSkin?: number }[]): numb
   return nums.includes(0) ? nums : [0, ...nums]
 }
 
+/** The skin whose splash to paint for a skin picked in champ select: chromas use their parent skin; unknown → 0. */
+export function splashSkinFor(skins: { num: number; parentSkin?: number }[], num: number): number {
+  const s = skins.find((x) => x.num === num)
+  return s ? (s.parentSkin ?? s.num) : 0
+}
+
 /** Per champion id its main role (most games) plus the second when it has at least a quarter of that champion's games. */
 export function mainRoles(rows: { championId: string; role: Role; games: number }[]): Record<string, Role[]> {
   const by = new Map<string, { role: Role; games: number }[]>()

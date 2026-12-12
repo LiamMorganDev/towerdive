@@ -18,6 +18,8 @@ function game(o: Partial<LeverGame> = {}): LeverGame {
     playedAt: '2026-12-09T10:00:00.000Z',
     laneOpponentId: 'Zed',
     laneOpponentName: 'Zed',
+    damage: 20000,
+    visionScore: 25,
     teamFirstDragon: true,
     items: [0, 0, 0, 0, 0, 0, 0],
     placement: 3,

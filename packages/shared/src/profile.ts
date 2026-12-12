@@ -106,6 +106,9 @@ export const matchSummarySchema = z.object({
   deaths: z.number().int().min(0),
   assists: z.number().int().min(0),
   cs: z.number().int().min(0),
+  /** Damage to champions and vision score (the end-game debrief's "vs your games" strip). */
+  damage: z.number().int().min(0),
+  visionScore: z.number().int().min(0),
   durationSec: z.number().int().positive(),
   playedAt: z.iso.datetime(),
   laneOpponentId: championIdSchema,

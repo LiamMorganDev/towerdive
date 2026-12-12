@@ -22,13 +22,15 @@ use tokio_rustls::TlsConnector;
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest, http::HeaderValue};
 
 use discovery::{Credentials, Source};
-use events::{Account, ChampSelect, LcuEvent};
+use events::{Account, ChampSelect, EndOfGame, LcuEvent, RankedEntry};
 use http::{LcuError, LcuHttp};
 
 /// Full [`LcuStatus`] on every change. The only event the UI needs.
 pub const EVENT_STATUS: &str = "lcu://status";
 /// Detailed champ select ([`ChampSelect`]: own cell + every slot's champion/position, no identities) or null.
 pub const EVENT_CHAMP_SELECT: &str = "lcu://champ-select";
+/// The local player's [`EndOfGame`] stats, once per game; sent again with `lpDelta` once the new LP lands.
+pub const EVENT_END_OF_GAME: &str = "lcu://end-of-game";
 
 const POLL: Duration = Duration::from_secs(2);
 /// The WMI process query runs every Nth poll (it costs more than a file read).
@@ -37,6 +39,13 @@ const PROCESS_EVERY: u32 = 5;
 /// listens on its port: a lockfile left by a crash). Retries go on every [`POLL`].
 const GRACE: Duration = Duration::from_secs(15);
 const LOCKFILE_CHECK: Duration = Duration::from_secs(5);
+/// The new LP can land a few seconds after the stats block: re-read the standing this often, this many times.
+const LP_RETRY_EVERY: Duration = Duration::from_secs(3);
+const LP_RETRIES: u32 = 6;
+
+fn lp(before: Option<&RankedEntry>, after: Option<&RankedEntry>) -> Option<i64> {
+    events::lp_delta(before?, after?)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,6 +82,8 @@ pub struct StatusChampSelect {
     /// 0 = none.
     pub spell1_id: i64,
     pub spell2_id: i64,
+    /// 0 = none.
+    pub selected_skin_id: i64,
 }
 
 type Ws = tokio_tungstenite::WebSocketStream<tokio_rustls::client::TlsStream<TcpStream>>;
@@ -93,6 +104,12 @@ struct Inner {
     champ_select: Option<ChampSelect>,
     account: Option<Account>,
     http: Option<LcuHttp>,
+    /// Last skin picked in champ select (kept after champ select ends, for the end-game card).
+    skin_id: Option<i64>,
+    /// `/lol-ranked/v1/current-ranked-stats` when the game loaded in (LP change = after − this).
+    ranked_before: Option<Value>,
+    /// Game id of the last end-of-game emit (the block arrives by event and by GET).
+    eog_game_id: Option<i64>,
     /// Last emitted status (emit only on change).
     status: LcuStatus,
 }
@@ -113,6 +130,7 @@ impl Inner {
                     locked: cs.locked,
                     spell1_id: cs.spell1_id.unwrap_or(0),
                     spell2_id: cs.spell2_id.unwrap_or(0),
+                    selected_skin_id: cs.selected_skin_id.unwrap_or(0),
                 }),
         }
     }
@@ -144,6 +162,9 @@ impl Lcu {
             champ_select: None,
             account: None,
             http: None,
+            skin_id: None,
+            ranked_before: None,
+            eog_game_id: None,
             status,
         };
         Self {
@@ -348,8 +369,33 @@ impl Lcu {
 
     async fn apply(&self, ev: LcuEvent, http: &LcuHttp) {
         match ev {
-            LcuEvent::Phase(phase) => self.change(|i| i.phase = Some(phase)),
-            LcuEvent::ChampSelect(cs) => self.change(|i| i.champ_select = cs),
+            LcuEvent::Phase(phase) => {
+                let was = self.lock().phase.clone();
+                if was.as_deref() != Some(phase.as_str()) {
+                    match phase.as_str() {
+                        // Before-game standing for the LP change.
+                        "InProgress" => {
+                            let before = http.send("GET", events::URI_RANKED, None).await.ok();
+                            self.lock().ranked_before = before;
+                        }
+                        // The stats block event can land before we subscribed (app opened on the post-game screen).
+                        "PreEndOfGame" | "EndOfGame" => {
+                            if let Ok(block) = http.send("GET", events::URI_EOG, None).await {
+                                self.end_of_game(&block, http).await;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                self.change(|i| i.phase = Some(phase))
+            }
+            LcuEvent::ChampSelect(cs) => self.change(|i| {
+                if let Some(skin) = cs.as_ref().and_then(|c| c.selected_skin_id) {
+                    i.skin_id = Some(skin);
+                }
+                i.champ_select = cs
+            }),
+            LcuEvent::EndOfGame(block) => self.end_of_game(&block, http).await,
             LcuEvent::Account(mut account) => {
                 if let Some(a) = account.as_mut()
                     && let Ok(locale) = http.send("GET", events::URI_REGION, None).await
@@ -362,6 +408,66 @@ impl Lcu {
                 self.change(|i| i.account = account);
             }
         }
+    }
+
+    /// Emits the local player's end-of-game stats once per game, then again with the LP change when the client
+    /// has counted the game (it can lag the stats block by a few seconds).
+    async fn end_of_game(&self, block: &Value, http: &LcuHttp) {
+        let Some(mut eog) = events::end_of_game(block) else {
+            return;
+        };
+        let before = {
+            let mut i = self.lock();
+            if i.eog_game_id == Some(eog.game_id) {
+                return;
+            }
+            i.eog_game_id = Some(eog.game_id);
+            // Skin id = champion key * 1000 + skin num; a skin of another champion is a stale pick.
+            eog.skin_num = i
+                .skin_id
+                .filter(|s| s / 1000 == eog.champion_id)
+                .map_or(0, |s| s % 1000);
+            i.ranked_before.take()
+        };
+        eog.ended_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        let ranked = events::ranked_queue(eog.queue_id);
+        let queue = ranked.unwrap_or("RANKED_SOLO_5x5");
+        let after = http.send("GET", events::URI_RANKED, None).await.ok();
+        eog.rank = after.as_ref().and_then(|a| events::ranked_entry(a, queue));
+        let before = before
+            .as_ref()
+            .and_then(|b| events::ranked_entry(b, queue))
+            .filter(|_| ranked.is_some());
+        eog.lp_delta = lp(before.as_ref(), eog.rank.as_ref());
+        self.emit_eog(&eog);
+        let (Some(before), None) = (before, eog.lp_delta) else {
+            return;
+        };
+        let (me, http) = (self.clone(), http.clone());
+        tauri::async_runtime::spawn(async move {
+            for _ in 0..LP_RETRIES {
+                tokio::time::sleep(LP_RETRY_EVERY).await;
+                let Ok(now) = http.send("GET", events::URI_RANKED, None).await else {
+                    continue;
+                };
+                let rank = events::ranked_entry(&now, queue);
+                if let Some(delta) = lp(Some(&before), rank.as_ref()) {
+                    eog.rank = rank;
+                    eog.lp_delta = Some(delta);
+                    me.emit_eog(&eog);
+                    return;
+                }
+            }
+        });
+    }
+
+    fn emit_eog(&self, eog: &EndOfGame) {
+        (self.emit)(
+            EVENT_END_OF_GAME,
+            serde_json::to_value(eog).unwrap_or(Value::Null),
+        );
     }
 
     /// After a session ends. A lost connection reads `connecting` (not `connected` with no data) until the next
@@ -451,7 +557,7 @@ mod tests {
         });
         assert_eq!(
             serde_json::to_value(lcu.status()).unwrap()["champSelect"],
-            json!({ "championId": 103, "assignedPosition": "middle", "locked": true, "spell1Id": 4, "spell2Id": 14 })
+            json!({ "championId": 103, "assignedPosition": "middle", "locked": true, "spell1Id": 4, "spell2Id": 14, "selectedSkinId": 0 })
         );
     }
 

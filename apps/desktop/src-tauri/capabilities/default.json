@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window capabilities",
+  "description": "Main window capabilities. fs has no static scope: only the path picked in the Save dialog (dialog adds it to the fs scope) can be written.",
   "windows": ["main"],
-  "permissions": ["core:default", "updater:default", "deep-link:default"]
+  "permissions": ["core:default", "updater:default", "deep-link:default", "dialog:allow-save", "fs:allow-write-file"]
 }

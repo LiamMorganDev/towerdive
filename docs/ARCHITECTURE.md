@@ -113,6 +113,8 @@ Rust module `apps/desktop/src-tauri/src/lcu/` keeps a connection to the local Le
 
 **Build import** (`src/lcu/import.rs`). One command per part, so the toast shows each landing and retries only the failed one. The UI maps the build (`packages/ui/src/client/import-map.ts`: `toLcuBuild`, `orderSpells`, `pickBuild`); Rust owns the client rules. Names must start with `towerdive · ` (else `rejected`). Runes: GET pages + inventory → delete towerdive's own page, else (pages full) the selected editable page, else create → POST the page → PUT `currentpage`. Item set: GET the summoner's sets, drop towerdive sets for that champion, append ours, PUT the whole doc back. Spells: PATCH `my-selection`. Desktop wiring: `apps/desktop/src/import.tsx` (`ImportProvider`: Runes-panel Import, champ-select banner, auto-import on lock-in, toast); outside Tauri it fakes the commands (`?fail=itemSet`, `?full=1`, `?nobuild=1`) and `?lcu=champ&pick=<key>&pos=<position>&hover=1` fakes champ select.
 
+**End-game summary** (`apps/desktop/src/game-summary.ts` store + `routes.tsx` `/game/summary`; UI in `packages/ui/src/game-summary/`). Rust GETs ranked stats when the phase turns `InProgress`, then on the end-of-game block emits `lcu://end-of-game` with the LP change. The desktop drops remakes and custom/practice games, keeps the record in localStorage `towerdive:lastGameSummary`, loads the splash (`getChampionArt`, Data Dragon skin list), then refreshes your profile (2-min cooldown) and polls `getMatchDetail` at 0/15/30/60/60/60/60 s until your profile has the match. `useAutoOpenGameSummary` opens the page from Home, your own profile or live page when `autoOpenGameSummary` is on, else shows a toast. The card PNG is html-to-image (`toBlob`, 1080×900; art loads with `crossOrigin=anonymous`, DD/CommunityDragon send `Access-Control-Allow-Origin: *`); Save PNG uses tauri-plugin-dialog `save` + tauri-plugin-fs `writeFile` (capabilities `dialog:allow-save`, `fs:allow-write-file`; fs has no static scope, the dialog scopes the chosen path). `?lcu=eog-win|eog-loss|eog-arena|eog-remake` fakes a game ending (`&debrief=pending|failed` holds that state).
+
 **Live game auto-open** (`apps/desktop/src/routes.tsx` `useAutoOpenLive`): when the gameflow phase turns `InProgress` (or the app starts mid-game) and `towerdive.autoOpenLiveGame` (localStorage, default on; `DesktopNav.autoOpenLive`, popover toggle) is on, it navigates to your `/live/...` page from Home or your own profile; elsewhere `LiveGameBanner` offers it. `?lcu=ingame` fakes a game in progress.
 
 ### Events (`listen`)
@@ -121,6 +123,7 @@ Rust module `apps/desktop/src-tauri/src/lcu/` keeps a connection to the local Le
 |---|---|---|
 | `lcu://status` | full `LcuStatus` | any field changes |
 | `lcu://champ-select` | `ChampSelect \| null` | the champ select session changes (null = left champ select) |
+| `lcu://end-of-game` | `EndOfGame` (`lcuEndOfGameSchema`) | once per game when the end-of-game stats block arrives (WAMP event, or a GET on `PreEndOfGame`/`EndOfGame`); re-sent with `lpDelta` if the ranked stats lag (retries every 3 s, 6×) |
 
 ```ts
 type LcuStatus = {
@@ -136,7 +139,21 @@ type LcuStatus = {
     assignedPosition: "top" | "jungle" | "middle" | "bottom" | "utility" | null;
     locked: boolean;
     spell1Id: number; spell2Id: number; // 0 = none
+    selectedSkinId: number;         // champion key × 1000 + skin num; 0 = none
   } | null;
+};
+
+type EndOfGame = {                  // own numbers only: no other player's identity leaves Rust
+  gameId: number; queueId: number | null; gameMode: string; gameType: string;
+  durationSec: number; earlySurrender: boolean; win: boolean;
+  championId: number; skinNum: number; // skin from champ select (0 = base or unknown)
+  position: string; kills: number; deaths: number; assists: number;
+  cs: number; damage: number; gold: number; visionScore: number; teamKills: number;
+  items: number[];                  // 7 slots, 0 = empty
+  placement: number | null;         // Arena only
+  endedAt: number;                  // ms
+  rank: { tier: string; division: string | null; lp: number; wins: number; losses: number } | null;
+  lpDelta: number | null;           // ranked stats before (game start) vs after; null when unknown
 };
 
 type ChampSelect = {

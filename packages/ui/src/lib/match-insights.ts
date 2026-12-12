@@ -1,7 +1,32 @@
-import type { MatchSummary } from '@towerdive/shared'
-import { pct, record } from './format.ts'
+import type { MatchSummary, Role } from '@towerdive/shared'
+import { pct, record, roleLabel } from './format.ts'
+import { LOW_SAMPLE } from './sample.ts'
 
-export type MatchInsight = { tone: 'up' | 'down' | 'flat'; text: string }
+export type Tone = 'up' | 'down' | 'flat'
+export type MatchInsight = { tone: Tone; text: string }
+
+/**
+ * What "your usual" means for one game: your other games in the same role, or every other game when that role has
+ * under LOW_SAMPLE (fallback, and the label says so). Null under 5 other games.
+ */
+export type Baseline = { games: MatchSummary[]; role: Role; fallback: boolean; roleGames: number }
+
+export function baseline(m: MatchSummary, window: MatchSummary[]): Baseline | null {
+  const others = window.filter((x) => x.id !== m.id && x.result !== 'REMAKE')
+  const same = others.filter((x) => x.role === m.role)
+  if (same.length >= LOW_SAMPLE) return { games: same, role: m.role, fallback: false, roleGames: same.length }
+  if (others.length < 5) return null
+  return { games: others, role: m.role, fallback: true, roleGames: same.length }
+}
+
+/** "vs your 22 Jungle games" / "vs all your 45 games (only 3 Top)". */
+export function baselineLabel(b: Baseline | null): string {
+  if (!b) return ''
+  const role = roleLabel[b.role]
+  return b.fallback
+    ? `vs all your ${b.games.length} games (only ${b.roleGames} ${role})`
+    : `vs your ${b.games.length} ${role} games`
+}
 
 const kda = (m: MatchSummary) => (m.kills + m.assists) / Math.max(1, m.deaths)
 const csm = (m: MatchSummary) => m.cs / (m.durationSec / 60)
@@ -15,28 +40,64 @@ const kdaOf = (ms: MatchSummary[]) =>
     sum(ms, (m) => m.deaths),
   )
 
+const csTone = (d: number): Tone => (Math.abs(d) < 0.3 ? 'flat' : d > 0 ? 'up' : 'down')
+const deathTone = (d: number): Tone => (Math.abs(d) < 0.5 ? 'flat' : d < 0 ? 'up' : 'down')
+const kdaTone = (d: number): Tone => (Math.abs(d) < 0.5 ? 'flat' : d > 0 ? 'up' : 'down')
+/** Damage and vision: within 10% of usual is "about usual". */
+const relTone = (v: number, usual: number): Tone =>
+  usual <= 0 || Math.abs(v - usual) / usual < 0.1 ? 'flat' : v > usual ? 'up' : 'down'
+const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)))
+
+export type VsFigure = { label: string; value: string; usual: string; tone: Tone }
+
+/** The end-game "vs your games" strip: this game's figure, your usual one, and better / worse / about usual. */
+export function vsFigures(m: MatchSummary, b: Baseline): VsFigure[] {
+  const g = b.games
+  const usualDeaths = avg(g, (x) => x.deaths)
+  const dmg = avg(g, (x) => x.damage)
+  const vis = avg(g, (x) => x.visionScore)
+  return [
+    { label: 'CS/min', value: csm(m).toFixed(1), usual: avg(g, csm).toFixed(1), tone: csTone(csm(m) - avg(g, csm)) },
+    {
+      label: 'Deaths',
+      value: String(m.deaths),
+      usual: usualDeaths.toFixed(1),
+      tone: deathTone(m.deaths - usualDeaths),
+    },
+    { label: 'KDA', value: kda(m).toFixed(1), usual: kdaOf(g).toFixed(1), tone: kdaTone(kda(m) - kdaOf(g)) },
+    { label: 'Damage', value: k(m.damage), usual: k(dmg), tone: relTone(m.damage, dmg) },
+    {
+      label: 'Vision',
+      value: String(m.visionScore),
+      usual: String(Math.round(vis)),
+      tone: relTone(m.visionScore, vis),
+    },
+  ]
+}
+
 /**
  * This game measured against the player's own recent games.
  * shortcut: computed client-side from the loaded window; move server-side with the rest of Insights (SPEC §3.1).
  */
 export function matchInsights(m: MatchSummary, window: MatchSummary[]): MatchInsight[] {
   const others = window.filter((x) => x.id !== m.id)
-  if (others.length < 5) return []
+  const b = baseline(m, window)
+  if (!b) return []
   const out: MatchInsight[] = []
-  const dCs = csm(m) - avg(others, csm)
+  const dCs = csm(m) - avg(b.games, csm)
   out.push({
-    tone: Math.abs(dCs) < 0.3 ? 'flat' : dCs > 0 ? 'up' : 'down',
-    text: `${csm(m).toFixed(1)} CS/min, ${Math.abs(dCs).toFixed(1)} ${dCs >= 0 ? 'above' : 'below'} your average`,
+    tone: csTone(dCs),
+    text: `${csm(m).toFixed(1)} CS/min, ${Math.abs(dCs).toFixed(1)} ${dCs >= 0 ? 'above' : 'below'} your usual`,
   })
-  const dDeaths = m.deaths - avg(others, (x) => x.deaths)
+  const dDeaths = m.deaths - avg(b.games, (x) => x.deaths)
   out.push({
-    tone: Math.abs(dDeaths) < 0.75 ? 'flat' : dDeaths < 0 ? 'up' : 'down',
-    text: `${m.deaths} deaths vs your usual ${avg(others, (x) => x.deaths).toFixed(1)}`,
+    tone: deathTone(dDeaths),
+    text: `${m.deaths} deaths vs your usual ${avg(b.games, (x) => x.deaths).toFixed(1)}`,
   })
-  const usual = kdaOf(others)
+  const usual = kdaOf(b.games)
   const dKda = kda(m) - usual
   out.push({
-    tone: Math.abs(dKda) < 0.5 ? 'flat' : dKda > 0 ? 'up' : 'down',
+    tone: kdaTone(dKda),
     text: `${kda(m).toFixed(1)} KDA vs your usual ${usual.toFixed(1)}`,
   })
   const vs = others.filter((x) => x.laneOpponentId === m.laneOpponentId)

@@ -129,6 +129,15 @@ export function useDesktopSettingsRows(): SettingsRowDef[] {
       checked: nav.autoOpenLive,
       onChange: nav.setAutoOpenLive,
     },
+    {
+      id: 'auto-open-summary',
+      label: 'Open game summary when a game ends',
+      description:
+        'Opens the summary and share card for the game you just played, from Home, your profile or your live game. Elsewhere a toast offers it. On by default.',
+      hint: 'Also in the League client menu, top right.',
+      checked: nav.autoOpenSummary,
+      onChange: nav.setAutoOpenSummary,
+    },
   ]
 }
 

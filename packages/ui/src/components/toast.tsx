@@ -12,6 +12,8 @@ export type ToastSpec = {
   actions?: { label: string; onClick: () => void }[]
   persistent?: boolean | undefined
   tone?: 'default' | 'error' | undefined
+  /** Actions in a row under the text (and ✕ kept), e.g. the game-over toast's See summary + Copy card. */
+  actionsBelow?: boolean | undefined
 }
 
 const AUTO_CLOSE_MS = 6000
@@ -63,7 +65,8 @@ function ToastCard({ t }: { t: ToastSpec }) {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={cn(
-        'flex min-w-0 items-center gap-2.5 rounded-fc bg-raised py-2.5 pr-2 pl-3 seam animate-[fc-rise_200ms_var(--ease-out-expo)]',
+        'flex min-w-0 gap-2.5 rounded-fc bg-raised py-2.5 pr-2 pl-3 seam animate-[fc-rise_200ms_var(--ease-out-expo)]',
+        t.actionsBelow ? 'items-start' : 'items-center',
         t.tone === 'error' && 'border-[color-mix(in_oklab,var(--color-loss)_55%,var(--color-seam))]',
       )}
     >
@@ -71,22 +74,32 @@ function ToastCard({ t }: { t: ToastSpec }) {
       <span className="min-w-0 flex-1">
         <b className="block text-14 font-semibold text-fg">{t.title}</b>
         {t.meta && <span className="block text-12 text-fg-faint">{t.meta}</span>}
+        {t.actionsBelow && (
+          <span className="mt-1.5 -ml-2 flex flex-wrap gap-1">
+            {t.actions?.map((a) => (
+              <Button key={a.label} variant="ghost" size="sm" className="h-7 px-2 max-md:h-11" onClick={a.onClick}>
+                {a.label}
+              </Button>
+            ))}
+          </span>
+        )}
       </span>
-      {t.actions?.map((a) => (
-        <Button
-          key={a.label}
-          variant="ghost"
-          size="sm"
-          className="shrink-0 px-2 max-md:h-11"
-          onClick={() => {
-            a.onClick()
-          }}
-        >
-          {a.label}
-        </Button>
-      ))}
+      {!t.actionsBelow &&
+        t.actions?.map((a) => (
+          <Button
+            key={a.label}
+            variant="ghost"
+            size="sm"
+            className="shrink-0 px-2 max-md:h-11"
+            onClick={() => {
+              a.onClick()
+            }}
+          >
+            {a.label}
+          </Button>
+        ))}
       {/* Toasts with actions close through them (Undo, Cancel) or time out; the rest get ✕ (mock decision 17). */}
-      {!t.actions?.length && (
+      {(t.actionsBelow || !t.actions?.length) && (
         <button
           type="button"
           aria-label="Dismiss"

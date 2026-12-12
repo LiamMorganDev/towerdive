@@ -13,6 +13,8 @@
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@towerdive/client": "workspace:*",
     "@towerdive/shared": "workspace:*",

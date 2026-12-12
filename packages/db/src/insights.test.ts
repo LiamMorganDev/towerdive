@@ -21,6 +21,8 @@ function game(o: Partial<LeverGame> = {}): LeverGame {
     playedAt: new Date(Date.parse('2026-12-09T10:00:00.000Z') - i * 60_000).toISOString(),
     laneOpponentId: 'Zed',
     laneOpponentName: 'Zed',
+    damage: 20000,
+    visionScore: 25,
     teamFirstDragon: true,
     items: [0, 0, 0, 0, 0, 0, 0],
     placement: 3,

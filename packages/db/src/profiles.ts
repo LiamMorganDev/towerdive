@@ -221,6 +221,8 @@ export function toProfile(
       deaths: p.deaths,
       assists: p.assists,
       cs: p.cs,
+      damage: p.damage,
+      visionScore: p.visionScore,
       durationSec: m.durationSec,
       playedAt: m.startedAt.toISOString(),
       laneOpponentId: opp?.championId ?? null,

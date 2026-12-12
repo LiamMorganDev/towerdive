@@ -192,7 +192,11 @@ function Row({
       </tr>
       {open && (
         <tr id={detailId}>
-          <td colSpan={7} className="bg-raised-2 p-0 seam-t">
+          <td colSpan={7} aria-busy={(!detail && !failed) || undefined} className="bg-raised-2 p-0 seam-t">
+            {/* One polite region for the whole load, so screen readers hear it start, land or fail. */}
+            <span role="status" className="sr-only">
+              {failed ? "Couldn't load this match" : detail ? 'Match loaded' : 'Loading match'}
+            </span>
             {failed ? (
               <p className="p-4 text-13 text-fg-sub">
                 Couldn't load this match.{' '}
