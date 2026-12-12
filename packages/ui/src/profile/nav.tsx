@@ -4,6 +4,7 @@ import { DropdownMenu } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
 import { AccountAvatar, PlayerIcon, profileHref, regionOf } from '../account/avatar.tsx'
+import { DownloadAppButton } from '../account/download-app.tsx'
 import { PROVIDER_NAME } from '../account/provider-marks.tsx'
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
@@ -153,6 +154,7 @@ export function TopNav({
         </button>
         {searching && <SearchOverlay onClose={() => setSearching(false)} />}
         {!desktop && <GithubLink />}
+        <DownloadAppButton className="max-md:hidden" />
         <AccountMenu onNavigate={onNavigate} />
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
