@@ -112,6 +112,15 @@ export function useDesktopSettingsRows(): SettingsRowDef[] {
       checked: nav.autoImport,
       onChange: nav.setAutoImport,
     },
+    {
+      id: 'auto-open-live',
+      label: 'Auto-open live game',
+      description:
+        'Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it. On by default.',
+      hint: 'Also in the League client menu, top right.',
+      checked: nav.autoOpenLive,
+      onChange: nav.setAutoOpenLive,
+    },
   ]
 }
 
