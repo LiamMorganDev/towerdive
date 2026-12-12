@@ -10,7 +10,7 @@ export const DEFAULT_BRACKET: TierBracket = 'ALL'
 /** Regions the tier list offers. GLOBAL = every region the source tracks. */
 export const tierRegionSchema = z.enum(['GLOBAL', 'KR', 'EUW', 'NA', 'EUNE'])
 export type TierRegion = z.infer<typeof tierRegionSchema>
-export const DEFAULT_REGION: TierRegion = 'GLOBAL'
+export const DEFAULT_REGION: TierRegion = 'EUW'
 
 /** towerdive's own champion tier (docs/BUILD_SOURCES.md "Tier formula"): a champion grade, never a player rating. */
 export const tierLetterSchema = z.enum(['S+', 'S', 'A', 'B', 'C', 'D'])
