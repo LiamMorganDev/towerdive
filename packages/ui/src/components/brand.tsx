@@ -1,18 +1,14 @@
 import { cn } from '../lib/utils.ts'
 
-/** The towerdive mark: a turret with a chevron cut through it, diving down. Mauve, drawn at 22×26. */
+/** The towerdive mark (asset pack, same geometry as favicon.svg): a turret diving down. Mauve, drawn at 19×26. */
 export function TowerMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 22 26" aria-hidden="true" className={cn('h-[26px] w-[22px] shrink-0 text-accent', className)}>
-      <path d="M3 1h3v3h3V1h4v3h3V1h3v6l-2 2v9l-7 7-7-7V9L3 7z" fill="currentColor" />
-      <path
-        d="M7 11l4 4 4-4"
-        fill="none"
-        stroke="var(--color-ground)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg viewBox="0 0 245 345" aria-hidden="true" className={cn('h-[26px] w-[18.5px] shrink-0 text-accent', className)}>
+      <g fill="currentColor">
+        <path d="M11 0 H58 V35 H91 V0 H139 V35 H169 V0 H216 V62 L191 86 H36 L11 62 Z" />
+        <path d="M38 100 H187 L214 264 L245 244 L220 345 L157 287 L187 280 L32 131 Z" />
+        <path d="M28 155 L152 300 H0 Z" />
+      </g>
     </svg>
   )
 }
