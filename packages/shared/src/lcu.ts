@@ -26,6 +26,51 @@ export const lcuChampSelectSchema = z.object({
 })
 export type LcuChampSelect = z.infer<typeof lcuChampSelectSchema>
 
+/** The local player's own pick or ban action (what `lcu_hover` targets). */
+export const lcuMyActionSchema = z.object({
+  id: z.number(),
+  /** Hovered or locked champion; 0 = none. */
+  championId: z.number(),
+  isInProgress: z.boolean(),
+  completed: z.boolean(),
+})
+export type LcuMyAction = z.infer<typeof lcuMyActionSchema>
+
+/**
+ * The detailed champ select session (`lcu_champ_select` command, `lcu://champ-select` event; Rust `ChampSelect` in
+ * `src/lcu/events.rs`, keep in step). No other player's identity: cells, champions and positions only.
+ */
+export const lcuChampSelectDetailSchema = z.object({
+  localPlayerCellId: z.number(),
+  /** Raw LCU `top` `jungle` `middle` `bottom` `utility`; null = blind / ARAM / custom. */
+  assignedPosition: z.string().nullable(),
+  pickIntentChampionId: z.number().nullable(),
+  championId: z.number().nullable(),
+  locked: z.boolean(),
+  /** `PLANNING` `BAN_PICK` `FINALIZATION` `GAME_STARTING`. */
+  timerPhase: z.string().nullable(),
+  spell1Id: z.number().nullable(),
+  spell2Id: z.number().nullable(),
+  selectedSkinId: z.number().nullable(),
+  queueId: z.number().nullable(),
+  isCustomGame: z.boolean(),
+  /** Your team, you included. */
+  allies: z.array(
+    z.object({
+      cellId: z.number(),
+      championId: z.number().nullable(),
+      pickIntentChampionId: z.number().nullable(),
+      assignedPosition: z.string().nullable(),
+    }),
+  ),
+  enemies: z.array(z.object({ cellId: z.number(), championId: z.number().nullable() })),
+  /** Champions banned so far, both teams; no 0. */
+  bans: z.array(z.number()),
+  pickAction: lcuMyActionSchema.nullable(),
+  banAction: lcuMyActionSchema.nullable(),
+})
+export type LcuChampSelectDetail = z.infer<typeof lcuChampSelectDetailSchema>
+
 /**
  * League-client link status: the Tauri contract (`lcu_status` command, `lcu://status` event).
  * `phase` is the LCU gameflow phase string (None, Lobby, ChampSelect, InProgress, …).
@@ -38,6 +83,21 @@ export const lcuStatusSchema = z.object({
 })
 export type LcuStatus = z.infer<typeof lcuStatusSchema>
 export type LcuState = LcuStatus['state']
+
+/**
+ * `/lol-champions/v1/owned-champions-minimal`, only the fields the hover editor reads (the rest pass through). Owned =
+ * `ownership.owned` or a rental; free rotation doesn't count.
+ */
+export const lcuOwnedChampionsSchema = z.array(
+  z.looseObject({
+    id: z.number(),
+    ownership: z.looseObject({
+      owned: z.boolean(),
+      rental: z.looseObject({ rented: z.boolean() }).nullish(),
+    }),
+  }),
+)
+export type LcuOwnedChampions = z.infer<typeof lcuOwnedChampionsSchema>
 
 /** Ranked standing from `/lol-ranked/v1/current-ranked-stats` (one queue). */
 export const lcuRankedEntrySchema = z.object({

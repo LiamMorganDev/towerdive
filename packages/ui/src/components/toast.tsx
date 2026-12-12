@@ -14,6 +14,10 @@ export type ToastSpec = {
   tone?: 'default' | 'error' | undefined
   /** Actions in a row under the text (and ✕ kept), e.g. the game-over toast's See summary + Copy card. */
   actionsBelow?: boolean | undefined
+  /** Countdown toasts: a 2px bar empties over this many ms (the import toast's bar)… */
+  drain?: number | undefined
+  /** …counted from this time (ms), so the bar and the countdown text share one clock. */
+  startedAt?: number | undefined
 }
 
 const AUTO_CLOSE_MS = 6000
@@ -23,9 +27,12 @@ const emit = () => {
   for (const l of listeners) l()
 }
 
-/** Shows (or replaces, by id) a toast in the bottom-right stack. */
+/**
+ * Shows a toast in the bottom-right stack, or replaces the one with its id in place (moving it would re-insert its DOM
+ * node, replaying the entrance and restarting a countdown's drain bar).
+ */
 export function showToast(t: ToastSpec) {
-  toasts = [...toasts.filter((x) => x.id !== t.id), t]
+  toasts = toasts.some((x) => x.id === t.id) ? toasts.map((x) => (x.id === t.id ? t : x)) : [...toasts, t]
   emit()
 }
 export function dismissToast(id: string) {
@@ -65,7 +72,7 @@ function ToastCard({ t }: { t: ToastSpec }) {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={cn(
-        'flex min-w-0 gap-2.5 rounded-fc bg-raised py-2.5 pr-2 pl-3 seam animate-[fc-rise_200ms_var(--ease-out-expo)]',
+        'relative flex min-w-0 gap-2.5 overflow-hidden rounded-fc bg-raised py-2.5 pr-2 pl-3 seam animate-[fc-rise_200ms_var(--ease-out-expo)]',
         t.actionsBelow ? 'items-start' : 'items-center',
         t.tone === 'error' && 'border-[color-mix(in_oklab,var(--color-loss)_55%,var(--color-seam))]',
       )}
@@ -109,23 +116,37 @@ function ToastCard({ t }: { t: ToastSpec }) {
           <X className="size-4" aria-hidden="true" />
         </button>
       )}
+      {!!t.drain && <DrainBar key={t.startedAt} ms={t.drain} startedAt={t.startedAt} />}
     </div>
+  )
+}
+
+/** Countdown bar. The offset into the countdown is fixed at mount: re-applying it each render would double the speed. */
+function DrainBar({ ms, startedAt }: { ms: number; startedAt?: number | undefined }) {
+  const [delay] = useState(() => (startedAt ? startedAt - Date.now() : 0))
+  return (
+    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-seam">
+      <i
+        className="block h-full origin-left bg-fg-sub animate-[fc-drain_2s_linear_forwards] motion-reduce:animate-none"
+        style={{ animationDuration: `${ms}ms`, animationDelay: `${delay}ms` }}
+      />
+    </span>
   )
 }
 
 /**
  * Bottom-right toast stack (where the desktop import toast always was), polite live region. Mount once per app;
- * `children` (the desktop import toast, its own live region) sit at the top of the stack.
+ * `children` (the desktop import toast, its own live region) sit at the top of the stack. `held` (quiet in game) keeps
+ * the stack and its live region mounted but empty: toasts stay in the store and show again on release (auto-close
+ * timers restart then), so the live region announces them as they come back.
  */
-export function ToastStack({ children }: { children?: ReactNode }) {
+export function ToastStack({ children, held }: { children?: ReactNode; held?: boolean | undefined }) {
   const list = useToasts()
   return (
     <div className="fixed right-4 bottom-4 z-45 grid w-[360px] max-w-[calc(100%-32px)] gap-2">
-      {children}
+      {!held && children}
       <div role="status" aria-live="polite" className="grid gap-2 empty:hidden">
-        {list.map((t) => (
-          <ToastCard key={t.id} t={t} />
-        ))}
+        {!held && list.map((t) => <ToastCard key={t.id} t={t} />)}
       </div>
     </div>
   )

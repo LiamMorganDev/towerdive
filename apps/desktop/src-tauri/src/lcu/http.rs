@@ -27,11 +27,42 @@ pub const ALLOWLIST: &[(&str, &str)] = &[
     ("PUT", "/lol-perks/v1/currentpage"),
     ("PUT", "/lol-item-sets/v1/item-sets/{id}/sets"),
     ("PATCH", "/lol-champ-select/v1/session/my-selection"),
+    // Automations (lcu/automate.rs): queue for toasts / requeue, lobby leader, ready check, ownership.
+    ("GET", "/lol-gameflow/v1/session"),
+    ("GET", "/lol-lobby/v2/lobby"),
+    ("GET", "/lol-matchmaking/v1/ready-check"),
+    ("GET", "/lol-champ-select/v1/pickable-champion-ids"),
+    ("GET", "/lol-champ-select/v1/bannable-champion-ids"),
+    // Settings hover editor: dims champions the player doesn't own.
+    ("GET", "/lol-champions/v1/owned-champions-minimal"),
+    ("POST", "/lol-matchmaking/v1/ready-check/accept"),
+    ("POST", "/lol-matchmaking/v1/ready-check/decline"),
+    ("POST", "/lol-lobby/v2/play-again"),
+    ("POST", "/lol-lobby/v2/lobby/matchmaking/search"),
+    ("PATCH", "/lol-champ-select/v1/session/actions/{id}"),
+];
+
+/// Writes only the dedicated automation commands send (they check the phase / session first); `lcu_request`
+/// rejects them. Each is also in [`ALLOWLIST`].
+const COMMAND_ONLY: &[(&str, &str)] = &[
+    ("POST", "/lol-matchmaking/v1/ready-check/accept"),
+    ("POST", "/lol-matchmaking/v1/ready-check/decline"),
+    ("POST", "/lol-lobby/v2/play-again"),
+    ("POST", "/lol-lobby/v2/lobby/matchmaking/search"),
+    ("PATCH", "/lol-champ-select/v1/session/actions/{id}"),
 ];
 
 pub fn is_allowed(method: &str, path: &str) -> bool {
-    ALLOWLIST
-        .iter()
+    listed(ALLOWLIST, method, path)
+}
+
+/// What `lcu_request` may send: allowlisted and not command-only.
+fn is_requestable(method: &str, path: &str) -> bool {
+    is_allowed(method, path) && !listed(COMMAND_ONLY, method, path)
+}
+
+fn listed(list: &[(&str, &str)], method: &str, path: &str) -> bool {
+    list.iter()
         .any(|(m, pattern)| m.eq_ignore_ascii_case(method) && path_matches(pattern, path))
 }
 
@@ -94,8 +125,24 @@ impl LcuHttp {
         }
     }
 
-    /// Allowlist-checked request, for the `lcu_request` command.
+    /// Allowlist-checked request, for the `lcu_request` command (command-only writes refused).
     pub async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, LcuError> {
+        if !is_requestable(method, path) {
+            return Err(LcuError::NotAllowed {
+                method: method.to_owned(),
+                path: path.to_owned(),
+            });
+        }
+        self.send(method, path, body).await
+    }
+
+    /// Allowlist-checked request incl. command-only writes, for the automation commands (lcu/automate.rs).
+    pub(super) async fn command(
         &self,
         method: &str,
         path: &str,
@@ -195,6 +242,67 @@ mod tests {
         assert!(!is_allowed("GET", "/lol-item-sets/v1/item-sets/../sets"));
         assert!(!is_allowed("GET", "/lol-item-sets/v1/item-sets/12a/sets"));
         assert!(!is_allowed("GET", "/lol-item-sets/v1/item-sets/1/2/sets"));
+    }
+
+    #[test]
+    fn automation_reads_are_requestable() {
+        for path in [
+            "/lol-gameflow/v1/session",
+            "/lol-lobby/v2/lobby",
+            "/lol-matchmaking/v1/ready-check",
+            "/lol-champ-select/v1/pickable-champion-ids",
+            "/lol-champ-select/v1/bannable-champion-ids",
+            "/lol-champions/v1/owned-champions-minimal",
+        ] {
+            assert!(is_requestable("GET", path), "{path}");
+            assert!(!is_requestable("POST", path), "{path}");
+            assert!(!is_requestable("GET", &format!("{path}?x=1")), "{path}");
+        }
+    }
+
+    #[test]
+    fn automation_writes_are_command_only() {
+        for (m, p) in [
+            ("POST", "/lol-matchmaking/v1/ready-check/accept"),
+            ("POST", "/lol-matchmaking/v1/ready-check/decline"),
+            ("POST", "/lol-lobby/v2/play-again"),
+            ("POST", "/lol-lobby/v2/lobby/matchmaking/search"),
+            ("PATCH", "/lol-champ-select/v1/session/actions/7"),
+            ("patch", "/lol-champ-select/v1/session/actions/7"),
+        ] {
+            assert!(is_allowed(m, p), "{m} {p}");
+            assert!(!is_requestable(m, p), "{m} {p}");
+        }
+        for (m, p) in COMMAND_ONLY {
+            assert!(ALLOWLIST.contains(&(*m, *p)), "{m} {p} not in ALLOWLIST");
+        }
+        // Neighbours stay out entirely (never lock in / complete an action).
+        for (m, p) in [
+            ("POST", "/lol-champ-select/v1/session/actions/7/complete"),
+            ("POST", "/lol-champ-select/v1/session/actions/7"),
+            ("PUT", "/lol-champ-select/v1/session/actions/7"),
+            ("PATCH", "/lol-champ-select/v1/session/actions/abc"),
+            ("PATCH", "/lol-champ-select/v1/session/actions/-1"),
+            ("PATCH", "/lol-champ-select/v1/session/actions/"),
+            (
+                "PATCH",
+                "/lol-champ-select/v1/session/actions/7?completed=true",
+            ),
+            ("GET", "/lol-matchmaking/v1/ready-check/accept"),
+            ("POST", "/lol-matchmaking/v1/ready-check/accept?x=1"),
+            ("DELETE", "/lol-lobby/v2/lobby/matchmaking/search"),
+            ("POST", "/lol-lobby/v2/lobby"),
+            ("POST", "/lol-lobby/v2/lobby/matchmaking/search/1"),
+            ("GET", "/lol-champions/v1/owned-champions-minimal/1"),
+            ("GET", "/lol-champions/v1/inventories/1/champions-minimal"),
+        ] {
+            assert!(!is_allowed(m, p), "{m} {p}");
+        }
+        // Existing build-import write is still requestable.
+        assert!(is_requestable(
+            "PATCH",
+            "/lol-champ-select/v1/session/my-selection"
+        ));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { lcuEndOfGameSchema, lcuStatusSchema } from './lcu.ts'
+import { lcuChampSelectDetailSchema, lcuEndOfGameSchema, lcuStatusSchema } from './lcu.ts'
 
 const account = {
   gameName: 'Velvetfang',
@@ -65,4 +65,27 @@ test('lcuEndOfGameSchema matches the Rust EndOfGame contract', () => {
   }
   expect(lcuEndOfGameSchema.parse(eog)).toEqual(eog)
   expect(lcuEndOfGameSchema.safeParse({ ...eog, rank: undefined }).success).toBe(false)
+})
+
+test('lcuChampSelectDetailSchema accepts the Rust ChampSelect payload (nulls included)', () => {
+  const d = {
+    localPlayerCellId: 2,
+    assignedPosition: null,
+    pickIntentChampionId: null,
+    championId: null,
+    locked: false,
+    timerPhase: 'PLANNING',
+    spell1Id: null,
+    spell2Id: null,
+    selectedSkinId: null,
+    queueId: 420,
+    isCustomGame: false,
+    allies: [{ cellId: 2, championId: null, pickIntentChampionId: 103, assignedPosition: 'middle' }],
+    enemies: [{ cellId: 6, championId: null }],
+    bans: [238],
+    pickAction: { id: 10, championId: 0, isInProgress: false, completed: false },
+    banAction: null,
+  }
+  expect(lcuChampSelectDetailSchema.parse(d)).toEqual(d)
+  expect(lcuChampSelectDetailSchema.safeParse({ ...d, bans: undefined }).success).toBe(false)
 })

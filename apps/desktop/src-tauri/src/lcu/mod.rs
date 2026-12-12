@@ -2,6 +2,7 @@
 //! States: `notRunning` → `connecting` → `connected`, or `error` when a found client won't talk to us; re-entered
 //! whenever the client closes or restarts. UI contract (commands + events): docs/ARCHITECTURE.md "Desktop LCU".
 
+pub mod automate;
 pub mod discovery;
 pub mod events;
 pub mod http;
@@ -180,6 +181,11 @@ impl Lcu {
 
     pub fn champ_select(&self) -> Option<ChampSelect> {
         self.lock().champ_select.clone()
+    }
+
+    /// Current gameflow phase (the automation commands' guard).
+    pub fn phase(&self) -> Option<String> {
+        self.lock().phase.clone()
     }
 
     /// Drops the current connection (if any) and rediscovers now.

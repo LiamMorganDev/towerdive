@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { AccountSection } from '../account/account-section.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
@@ -9,6 +9,7 @@ import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
+import { HoverEditor } from './hover-editor.tsx'
 import { ThemePicker } from './theme-picker.tsx'
 
 /** One Settings section: a panel with its own nav entry. Accounts adds its section by appending one of these. */
@@ -33,7 +34,12 @@ export type SettingsRowDef = {
   soon?: boolean | undefined
   /** Live state chip beside the label (e.g. "Auto · Ionia"). */
   badge?: string | undefined
+  /** Full-width content under the row (the hover editor). */
+  extra?: ReactNode
 }
+
+/** A labelled run of rows in one panel (Desktop app: Queue · Champ select · In game · After the game). */
+export type SettingsGroupDef = { title: string; rows: SettingsRowDef[] }
 
 /** Same switch as the League client menu's auto-import. */
 function Switch({
@@ -63,15 +69,18 @@ function Switch({
   )
 }
 
-export function SettingsRow({ row }: { row: SettingsRowDef }) {
+/** `lead` = first row under a group header (no seam above); unset = first in its container. */
+export function SettingsRow({ row, lead }: { row: SettingsRowDef; lead?: boolean | undefined }) {
   return (
     <div
       className={cn(
-        'flex items-start justify-between gap-3 py-3 not-first:seam-t first:pt-0 last:pb-0',
+        'flex items-start justify-between gap-3 py-3 last:pb-0',
+        lead === undefined ? 'not-first:seam-t first:pt-0' : lead ? 'pt-0' : 'seam-t',
+        row.extra && 'flex-wrap',
         row.soon && 'opacity-60',
       )}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 text-14 font-semibold text-fg">
           {row.label}
           {row.soon && (
@@ -83,10 +92,11 @@ export function SettingsRow({ row }: { row: SettingsRowDef }) {
             </span>
           )}
         </div>
-        <p className="max-w-[60ch] text-12 text-fg-sub">{row.description}</p>
+        <p className="max-w-[60ch] text-12 text-pretty text-fg-sub">{row.description}</p>
         {row.hint && <p className="mt-1 text-12 text-fg-faint">{row.hint}</p>}
       </div>
       <Switch checked={row.checked} label={row.label} onChange={row.onChange} disabled={row.soon || !row.onChange} />
+      {row.extra && <div className="-mt-1 basis-full">{row.extra}</div>}
     </div>
   )
 }
@@ -120,56 +130,126 @@ function Appearance() {
   )
 }
 
-/** Desktop-app-only rows (empty on the web). */
-export function useDesktopSettingsRows(): SettingsRowDef[] {
+const HINT = 'Also in the League client menu, top right.'
+
+/** Desktop-app-only rows, grouped by game moment (empty on the web). */
+export function useDesktopSettingsGroups(): SettingsGroupDef[] {
   const desktop = useDesktopNav()
   if (!desktop) return []
   const { nav } = desktop
   return [
     {
-      id: 'auto-import',
-      label: 'Auto-import on lock-in',
-      description: 'Imports runes, items and spells for your assigned role when you lock in. Off by default.',
-      hint: 'Also in the League client menu, top right.',
-      checked: nav.autoImport,
-      onChange: nav.setAutoImport,
+      title: 'Queue',
+      rows: [
+        {
+          id: 'auto-accept',
+          label: 'Auto-accept ready checks',
+          description:
+            'Accepts the match 2 seconds after it pops; a toast here counts down with Decline. Missed the toast? Decline in the League client. Off by default.',
+          hint: HINT,
+          checked: nav.autoAccept,
+          onChange: nav.setAutoAccept,
+        },
+      ],
     },
     {
-      id: 'auto-open-live',
-      label: 'Auto-open live game',
-      description:
-        'Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it. On by default.',
-      hint: 'Also in the League client menu, top right.',
-      checked: nav.autoOpenLive,
-      onChange: nav.setAutoOpenLive,
+      title: 'Champ select',
+      rows: [
+        {
+          id: 'auto-hover',
+          label: 'Auto-hover picks and bans',
+          description:
+            "Hovers the first champion on your list for your assigned position that isn't banned, taken or unowned; in the ban phase, your first ban nobody has banned or an ally is hovering. No assigned position (blind pick): hovers nothing. Never locks in. Off by default.",
+          hint: HINT,
+          checked: nav.autoHover,
+          onChange: nav.setAutoHover,
+          extra: nav.autoHover && (
+            <HoverEditor
+              lists={nav.hoverLists}
+              setLists={nav.setHoverLists}
+              champions={nav.champions}
+              owned={nav.owned}
+            />
+          ),
+        },
+        {
+          id: 'auto-import',
+          label: 'Auto-import on lock-in',
+          description: 'Imports runes, items and spells for your assigned role when you lock in. Off by default.',
+          hint: HINT,
+          checked: nav.autoImport,
+          onChange: nav.setAutoImport,
+        },
+      ],
     },
     {
-      id: 'auto-open-summary',
-      label: 'Open game summary when a game ends',
-      description:
-        'Opens the summary and share card for the game you just played, from Home, your profile or your live game. Elsewhere a toast offers it. On by default.',
-      hint: 'Also in the League client menu, top right.',
-      checked: nav.autoOpenSummary,
-      onChange: nav.setAutoOpenSummary,
+      title: 'In game',
+      rows: [
+        {
+          id: 'auto-open-live',
+          label: 'Auto-open live game',
+          description:
+            'Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it. On by default.',
+          hint: HINT,
+          checked: nav.autoOpenLive,
+          onChange: nav.setAutoOpenLive,
+        },
+        {
+          id: 'quiet',
+          label: 'Quiet in game',
+          description:
+            "Holds all of towerdive's toasts while a game runs and shows them as they were when it ends. On by default.",
+          checked: nav.quiet,
+          onChange: nav.setQuiet,
+        },
+      ],
+    },
+    {
+      title: 'After the game',
+      rows: [
+        {
+          id: 'auto-open-summary',
+          label: 'Open game summary when a game ends',
+          description:
+            'Opens the summary and share card for the game you just played, from Home, your profile or your live game. Elsewhere a toast offers it. On by default.',
+          hint: HINT,
+          checked: nav.autoOpenSummary,
+          onChange: nav.setAutoOpenSummary,
+        },
+        {
+          id: 'auto-requeue',
+          label: 'Queue again after a game',
+          description:
+            'Back in the lobby as party leader, towerdive presses Play again and finds a match in the same queue. Skips customs, practice tool, dodges and remakes. Off by default.',
+          hint: HINT,
+          checked: nav.autoRequeue,
+          onChange: nav.setAutoRequeue,
+        },
+      ],
     },
   ]
 }
 
 /** The sections every surface shows: Appearance, Desktop app inside the desktop app, Account while signed in. */
 export function useSettingsSections(): SettingsSection[] {
-  const rows = useDesktopSettingsRows()
+  const groups = useDesktopSettingsGroups()
   const { account } = useAccount()
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
-    ...(rows.length
+    ...(groups.length
       ? [
           {
             id: 'desktop',
             title: 'Desktop app',
             content: (
               <div className="p-4">
-                {rows.map((r) => (
-                  <SettingsRow key={r.id} row={r} />
+                {groups.map((g, i) => (
+                  <Fragment key={g.title}>
+                    <h3 className={cn('pb-1.5 label-caps text-11 text-fg-faint', i > 0 && 'pt-4 seam-t')}>{g.title}</h3>
+                    {g.rows.map((r, j) => (
+                      <SettingsRow key={r.id} row={r} lead={j === 0} />
+                    ))}
+                  </Fragment>
                 ))}
               </div>
             ),
