@@ -1,5 +1,5 @@
 import type { TierBracket, TierRegion, TierRoleFilter, TierRow, TiersResponse, YouChampion } from '@towerdive/shared'
-import { ChevronDown, CloudOff } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { YouPromo } from '../account/you-promo.tsx'
 import { Button } from '../components/button.tsx'
@@ -10,6 +10,7 @@ import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
+import { StatsMessage } from '../stats/page-shell.tsx'
 import type { Me } from './me.ts'
 import {
   AppLink,
@@ -164,11 +165,11 @@ function Body({ state, filters, onFilters, pending, me, you, onRetry, onNavigate
   if (state.status === 'loading' || pending) return <Skeletons />
   if (state.status === 'error')
     return (
-      <Message
+      <StatsMessage
         title="Couldn't load the tier list"
         body={state.message}
         action={onRetry && { label: 'Try again', onClick: onRetry }}
-        icon
+        error
       />
     )
   const { res, names } = state
@@ -179,7 +180,7 @@ function Body({ state, filters, onFilters, pending, me, you, onRetry, onNavigate
       : 'in the next few minutes'
     const global = filters.region === 'GLOBAL' && filters.bracket === 'EMERALD_PLUS'
     return (
-      <Message
+      <StatsMessage
         title={`${what} is still loading in`}
         body={
           global
@@ -458,31 +459,6 @@ function Skeletons() {
           <Skeleton className="h-3 w-12 max-md:hidden" />
         </div>
       ))}
-    </div>
-  )
-}
-
-function Message({
-  title,
-  body,
-  action,
-  icon,
-}: {
-  title: string
-  body: string
-  action?: { label: string; onClick: () => void } | undefined
-  icon?: boolean
-}) {
-  return (
-    <div role={icon ? 'alert' : 'status'} className="rounded-fc bg-raised px-4 py-10 text-center seam">
-      {icon && <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />}
-      <h2 className="mb-1.5 font-label text-20 font-bold">{title}</h2>
-      <p className="mx-auto mb-3 max-w-[46ch] text-fg-sub">{body}</p>
-      {action && (
-        <Button variant="outline" size="sm" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
     </div>
   )
 }

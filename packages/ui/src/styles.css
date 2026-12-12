@@ -759,6 +759,44 @@
     animation-delay: calc(min(sibling-index() - 1, 6) * 45ms);
   }
 }
+/* Error screen (error-screen.tsx): lines fade up 6px in sequence, 40ms apart; the tower mark dives in once. */
+@keyframes fc-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.fc-stagger > * {
+  animation: fc-up 240ms var(--ease-out-expo) backwards;
+}
+.fc-stagger > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.fc-stagger > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.fc-stagger > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.fc-stagger > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.fc-stagger > :nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+@keyframes fc-dive {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px) rotate(-20deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(4px) rotate(4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
 /* Import toast: the 8 s auto-close bar empties (stays full under reduced motion via motion-reduce:animate-none). */
 @keyframes fc-drain {
   to {

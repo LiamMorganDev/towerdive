@@ -372,6 +372,19 @@ Shared shell: the entity header (icon, name condensed 700 30px phone / 40px md+,
 - **Debrief:** a 24px Barlow lead line in a duo partner's voice plus a sub-line, then lg+ two columns: **Win levers** (This game ✓/✗ | Lever | You win % with bar + W–L) beside **Vs your games** (five big-figure cells: CS/min, Deaths, KDA, Damage, Vision, each "▲ usual 6.8" vs your games in that role, or all games when the role has under 10) over **Met before**; the **Scoreboard** full width below. One column on a phone. Sections crossfade in 140ms apart once match data lands.
 - **States:** waiting = the card without its stat cells (space kept) and skeleton panels, `aria-busy`, and a polite "Match data loaded" when it lands; failed = one Win levers panel "Couldn't get the full match" + Try again; non-Rift modes = one panel saying the mode has no debrief; no game yet = an empty-state panel.
 
+### Error screen
+`ErrorScreen` / `RootErrorScreen` (`packages/ui/src/components/error-screen.tsx`), built to the approved mock (2026-12-12). The router default for errors, unknown URLs and offline on web and desktop; per-page error panels (`StatsMessage`) stay for in-shell failures. Both build on `CenteredMessage` (`components/centered-message.tsx`): mark, condensed headline, 46ch fg-sub body, then actions as direct children; `size="md"` (20px heading) for the in-shell `StatsMessage` panel, `size="lg"` (24px headline) for the error screen.
+- **Layout:** navbar, then a centred 480px column (72px from the navbar from md, 40px on phone), the disclaimer footer 40px below. Text centred.
+- **Mark:** the tower mark at 44px, mauve, drops in from 40px above with a 20° tilt, overshoots 4px and settles (700ms, once; static under reduced motion). The overshoot is the one approved bounce in the app.
+- **Type:** headline condensed 700 24px, mixed case, cheeky ("You facechecked a bug", "Nothing in this brush", "Lost connection", "Stuck on the loading screen"); body Barlow 14px fg-sub, 46ch, plain and exact.
+- **Actions:** one centred row: Try again (primary, rotate icon), Go home and Go back (outline). Below sm they stack full width at 44px. 404: Go home primary, no Try again. Offline: the primary reads Try now. Go back only with in-app history.
+- **404 search:** a 44px field (raised, seam, 16px text, search icon, max 420px) above the actions; focus or click opens the universal search palette.
+- **Offline:** "Retrying in 8 s…" (13px fg-faint) under the body counts down and retries, backing off 8 → 15 → 30 s; "Waiting for your connection…" while the browser is offline; the `online` event retries at once.
+- **Details (error, root crash):** a collapsed native "Show details" (13px fg-faint, 44px tap row on phone), opening to a raised-2 seam box in mono 12px (message, route, surface + version, ISO time; stack in dev builds only), max 320px tall, then a ghost "Copy details" (shows "Copied" 1.5s; without a clipboard it selects the text).
+- **Root crash:** no navbar or providers, centred on the ground: 36px mark + "tower**dive**" wordmark (30px), headline, body, Reload (full page load), details.
+- **Motion:** mark, headline, body, retry line / search, actions and details fade up 6px in turn (`fc-stagger`: 240ms, 40ms apart). None under reduced motion.
+- **A11y:** headline is the page `h1`; the column is `role="alert"` (error, offline, root) or `role="status"` (404), non-atomic so the countdown (aria-hidden) and "Copied" never re-read it.
+
 ### Icon links
 Item and rune icons that open their page (champion page build and rune panels, match rows, scoreboard): a pointer cursor, a 2px mauve outline with a 2px offset on hover and focus, and a small name tip above (raised fill, seam, 12px) on hover or focus. The name is the accessible label. On phone the hit area is 44px tall and the icon's width plus 2px a side, so packed icons (match-row items) don't overlap; approved 2026-12-11. Dense match rows keep these out of the tab order.
 

@@ -34,12 +34,15 @@ import {
 import {
   ChampionIcon,
   ChampionPage,
+  classifyError,
   copyCard,
   type DemoState,
   DesktopNavContext,
   demoLiveStatus,
   demoStates,
   EntityMessagePage,
+  type ErrorEnv,
+  ErrorScreen,
   GameSummaryPage,
   HomePage,
   ItemPage,
@@ -56,6 +59,7 @@ import {
   ProfilePage,
   type ProfileState,
   queueName,
+  RootErrorScreen,
   RunePage,
   RunesPage,
   type SavePng,
@@ -75,6 +79,7 @@ import {
   VsPage,
 } from '@towerdive/ui'
 import { use, useEffect, useMemo, useRef, useState } from 'react'
+import pkg from '../package.json' with { type: 'json' }
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
 
@@ -91,6 +96,24 @@ const roleSearch = (search: Record<string, unknown>): { role?: Role | undefined 
   const r = roleSchema.safeParse(String(search.role ?? '').toUpperCase())
   return { role: r.success ? r.data : undefined }
 }
+const ERROR_ENV: ErrorEnv = { surface: 'desktop', version: pkg.version, dev: import.meta.env.DEV }
+
+/** Full-page error / offline screen (404 when `kind` is set), inside the root's providers with the navbar. */
+function RouteError({ error, kind }: Partial<ErrorComponentProps> & { kind?: 'notFound' }) {
+  const router = useRouter()
+  return (
+    <ErrorScreen
+      kind={kind ?? classifyError(error)}
+      error={error}
+      onRetry={() => router.invalidate()}
+      onNavigate={(href) => router.navigate({ href })}
+      canGoBack={() => router.history.canGoBack()}
+      onBack={() => router.history.back()}
+      env={ERROR_ENV}
+    />
+  )
+}
+
 const apiDown = (error: unknown) =>
   `The stats server didn't answer (${error instanceof Error ? error.message : String(error)}). Nothing is lost; try again in a minute.`
 
@@ -129,6 +152,8 @@ const rootRoute = createRootRoute({
   loader: () => api.getDdVersion().catch(() => undefined),
   staleTime: Number.POSITIVE_INFINITY,
   component: Root,
+  // The root failed, so its providers and navbar didn't render: the standalone screen.
+  errorComponent: ({ error }) => <RootErrorScreen error={error} env={ERROR_ENV} />,
 })
 
 function Root() {
@@ -767,7 +792,13 @@ const routeTree = rootRoute.addChildren([
 setEntityNamesLoader(() => api.getEntityNames())
 
 /** Hash history: Tauri production serves static files, so paths live after `#`. */
-export const router = createRouter({ routeTree, history: createHashHistory(), scrollRestoration: true })
+export const router = createRouter({
+  routeTree,
+  history: createHashHistory(),
+  scrollRestoration: true,
+  defaultErrorComponent: RouteError,
+  defaultNotFoundComponent: () => <RouteError kind="notFound" />,
+})
 
 declare module '@tanstack/react-router' {
   interface Register {

@@ -1,6 +1,7 @@
 import { CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
+import { CenteredMessage } from '../components/centered-message.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
@@ -98,10 +99,13 @@ export function StatsMessage({
   error?: boolean
 }) {
   return (
-    <div role={error ? 'alert' : 'status'} className="rounded-fc bg-raised px-4 py-10 text-center seam">
-      {error && <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />}
-      <h2 className="mb-1.5 font-label text-20 font-bold">{title}</h2>
-      <p className="mx-auto mb-3 max-w-[46ch] text-fg-sub">{body}</p>
+    <CenteredMessage
+      role={error ? 'alert' : 'status'}
+      className="rounded-fc bg-raised px-4 py-10 seam"
+      title={title}
+      body={body}
+      mark={error && <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />}
+    >
       {action &&
         (action.href ? (
           <Button asChild variant="outline" size="sm">
@@ -114,6 +118,6 @@ export function StatsMessage({
             {action.label}
           </Button>
         ))}
-    </div>
+    </CenteredMessage>
   )
 }

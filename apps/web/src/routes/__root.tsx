@@ -5,7 +5,9 @@ import {
   type AccountBackend,
   AccountProvider,
   cookieThemeBackend,
+  DEFAULT_THEME,
   markHydrated,
+  RootErrorScreen,
   type SearchEnv,
   SearchEnvContext,
   setDdragonVersion,
@@ -66,6 +68,7 @@ export const Route = createRootRoute({
   },
   staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
+  errorComponent: RootError,
 })
 
 // One fetch of the static search index per page load; a failure is retried on the next try.
@@ -171,6 +174,21 @@ function RootDocument() {
             <ToastStack />
           </AccountProvider>
         </ThemeProvider>
+        <Scripts />
+      </body>
+    </html>
+  )
+}
+
+/** The root itself failed, so RootDocument (and its providers) never rendered: a whole document around the standalone screen. */
+function RootError({ error }: { error: unknown }) {
+  return (
+    <html lang="en" data-theme={DEFAULT_THEME}>
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <RootErrorScreen error={error} env={{ surface: 'web', dev: import.meta.env.DEV }} />
         <Scripts />
       </body>
     </html>
