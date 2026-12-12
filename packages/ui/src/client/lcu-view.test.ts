@@ -41,14 +41,17 @@ describe('lcuView', () => {
     })
   })
 
+  test('in-game phases get the green dot', () => {
+    for (const phase of ['GameStart', 'InProgress', 'Reconnect']) {
+      expect(lcuView({ state: 'connected', account, phase }, null)).toMatchObject({ phaseText: 'In game', dot: 'live' })
+    }
+  })
+
   test.each([
     ['None', 'In client'],
     ['Lobby', 'In lobby'],
     ['Matchmaking', 'In queue'],
     ['ReadyCheck', 'Match found'],
-    ['GameStart', 'In game'],
-    ['InProgress', 'In game'],
-    ['Reconnect', 'In game'],
     ['WaitingForStats', 'Post-game'],
     ['PreEndOfGame', 'Post-game'],
     ['EndOfGame', 'Post-game'],

@@ -219,7 +219,8 @@ function SignedInMenu({
 }) {
   const { signOut, surface, openLeague } = useAccount()
   const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
-  const me = account.primary
+  // "You" = the League client's account on desktop (linked or not), else the primary linked account.
+  const me = useMyAccount()
   const favs = account.favourites
   return (
     <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
@@ -257,9 +258,13 @@ function SignedInMenu({
               <DropdownMenu.Separator className="my-1 seam-t" />
             </>
           )}
-          {me ? (
+          {me && (
             <DropdownMenu.Item className={menuItem} onSelect={() => go(profileHref(me.platform, me.riotId))}>
-              <PlayerIcon iconId={me.profileIconId} name={me.riotId.gameName} size={24} />
+              <PlayerIcon
+                iconId={desktop?.view.account?.profileIconId ?? account.primary?.profileIconId ?? null}
+                name={me.riotId.gameName}
+                size={24}
+              />
               <span className="min-w-0">
                 <span className="block text-13 font-semibold">My profile</span>
                 {/* The client section above already shows the Riot ID once League reports it. */}
@@ -270,7 +275,8 @@ function SignedInMenu({
                 )}
               </span>
             </DropdownMenu.Item>
-          ) : (
+          )}
+          {!account.primary && (
             <>
               <div className="flex min-h-11 items-center gap-3 px-3 py-2">
                 <AccountAvatar account={account} size={36} preferProvider />

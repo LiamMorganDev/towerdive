@@ -38,10 +38,11 @@ const DOT: Record<LcuDotKind, string> = {
   conn: 'size-2.5 rounded-full border-[1.5px] border-dashed border-fg-sub animate-spin [animation-duration:1.6s] motion-reduce:animate-none',
   on: 'size-2.5 rounded-full bg-fg-sub',
   cs: 'size-2.5 rounded-full bg-accent outline-2 outline-offset-1 outline-accent/35',
+  live: 'size-2.5 rounded-full bg-[#3fd17a]',
   err: 'size-[9px] rotate-45 rounded-[1px] bg-loss',
 }
 
-/** Shaped status dot: hollow ring (off), dashed spinner (connecting), filled (connected), accent (champ select), diamond (error). */
+/** Shaped status dot: hollow ring (off), dashed spinner (connecting), filled (connected), accent (champ select), green (in game), diamond (error). */
 export function LcuDot({ kind }: { kind: LcuDotKind }) {
   return <span aria-hidden="true" className={cn('inline-block shrink-0', DOT[kind])} />
 }

@@ -2,7 +2,7 @@ import { type LcuAccount, type LcuStatus, type Platform, platformBySlug } from '
 
 /** What the nav shows for the League client: off and offline share the hollow ring; offline keeps the last account. */
 export type LcuKind = 'off' | 'offline' | 'connecting' | 'connected' | 'champ' | 'error'
-export type LcuDotKind = 'off' | 'conn' | 'on' | 'cs' | 'err'
+export type LcuDotKind = 'off' | 'conn' | 'on' | 'cs' | 'live' | 'err'
 
 export type LcuView = {
   kind: LcuKind
@@ -28,6 +28,9 @@ const PHASE_TEXT: Record<string, string> = {
   EndOfGame: 'Post-game',
 }
 
+/** Phases where your game is running (the same ones that read "In game"): the dot turns green. */
+const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect'])
+
 export function lcuView(status: LcuStatus, lastAccount: LcuAccount | null): LcuView {
   switch (status.state) {
     case 'notRunning':
@@ -43,7 +46,7 @@ export function lcuView(status: LcuStatus, lastAccount: LcuAccount | null): LcuV
       return {
         kind: champ ? 'champ' : 'connected',
         phaseText: (status.phase && PHASE_TEXT[status.phase]) || 'Connected',
-        dot: champ ? 'cs' : 'on',
+        dot: champ ? 'cs' : IN_GAME.has(status.phase ?? '') ? 'live' : 'on',
         account: status.account ?? null,
       }
     }
