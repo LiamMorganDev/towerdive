@@ -152,12 +152,31 @@ export function TopNav({
           <Search aria-hidden="true" className="size-5" />
         </button>
         {searching && <SearchOverlay onClose={() => setSearching(false)} />}
+        {!desktop && <GithubLink />}
         <AccountMenu onNavigate={onNavigate} />
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
       <ChampSelectBanner />
       <LiveGameBanner current={current} onNavigate={onNavigate} />
     </header>
+  )
+}
+
+/** The source repo, web only (the app's header is already full). */
+function GithubLink() {
+  return (
+    <a
+      href="https://github.com/LiamMorganDev/towerdive"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="GitHub"
+      className="grid size-9 shrink-0 place-items-center rounded-fc text-fg-faint transition-colors duration-150 hover:bg-raised hover:text-fg max-md:hidden"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px]" fill="currentColor">
+        <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" />
+      </svg>
+      <span className="sr-only">towerdive on GitHub</span>
+    </a>
   )
 }
 
