@@ -11,6 +11,7 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
+import { isTauri } from '@tauri-apps/api/core'
 import { createClient, parseEntityId } from '@towerdive/client'
 import {
   DEFAULT_BRACKET,
@@ -31,12 +32,15 @@ import {
   type YouMatchup,
 } from '@towerdive/shared'
 import {
+  ChampionIcon,
   ChampionPage,
+  copyCard,
   type DemoState,
   DesktopNavContext,
   demoLiveStatus,
   demoStates,
   EntityMessagePage,
+  GameSummaryPage,
   HomePage,
   ItemPage,
   ItemsPage,
@@ -45,19 +49,23 @@ import {
   type LoadLiveStatus,
   liveDemoStates,
   liveHref,
+  lpText,
   MatchupsPanel,
   markHydrated,
   meParam,
   ProfilePage,
   type ProfileState,
+  queueName,
   RunePage,
   RunesPage,
+  type SavePng,
   type SearchEnv,
   SearchEnvContext,
   SettingsPage,
   ShardPage,
   setDdragonVersion,
   setEntityNamesLoader,
+  showToast,
   type TierListFilters,
   TierListPage,
   type TierListSort,
@@ -67,6 +75,7 @@ import {
   VsPage,
 } from '@towerdive/ui'
 import { use, useEffect, useMemo, useRef, useState } from 'react'
+import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
@@ -135,6 +144,8 @@ function Root() {
   )
   setDdragonVersion(rootRoute.useLoaderData())
   useAutoOpenLive()
+  useGameSummaryData(api)
+  useAutoOpenGameSummary()
   // Same as the web root: the first page shows its figures as-is, later pages count up.
   useEffect(markHydrated, [])
   const loading = useRouterState({ select: (s) => s.status === 'pending' })
@@ -180,6 +191,99 @@ function useAutoOpenLive() {
       navigate({ href: liveHref(account.platform, account) })
   }, [phase, account, nav?.autoOpenLive, path, navigate])
 }
+
+/** True on Home, your own profile or your own live game: the pages that may jump to your game on their own. */
+function isOwnPage(path: string, account: RiotId) {
+  const own = toSlug(account).toLowerCase()
+  const here = decodeURIComponent(path).toLowerCase()
+  return here === '/' || ((here.startsWith('/profile/') || here.startsWith('/live/')) && here.endsWith(`/${own}`))
+}
+
+/**
+ * A game ended with auto-open on: open its summary from Home, your profile or your live game. Anywhere else (or with
+ * auto-open off) a toast offers it (SPEC §3.2 End-game summary).
+ */
+function useAutoOpenGameSummary() {
+  const nav = use(DesktopNavContext)
+  const navigate = useNavigate()
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const { ended, record, art, debrief } = useGameSummary()
+  const seen = useRef(ended)
+  const [toastFor, setToastFor] = useState(0) // the ended game whose toast is due
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fires once per ended game, read the rest as of then
+  useEffect(() => {
+    if (ended === seen.current || !record) return
+    seen.current = ended
+    if (path === '/game/summary') return
+    if (nav?.autoOpenSummary && isOwnPage(path, record.account)) navigate({ to: '/game/summary' })
+    else setToastFor(ended)
+  }, [ended])
+  // The toast names the champion, so it waits for the art (up to 2s, then goes without it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: record/debrief read as of the toast
+  useEffect(() => {
+    if (!toastFor || toastFor !== ended || !record) return
+    const show = () => {
+      setToastFor(0)
+      const { eog } = record
+      const placement =
+        debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer)?.placement ?? null) : null
+      showToast({
+        id: 'game-over',
+        title: `Game over · ${eog.win ? 'Win' : 'Loss'}${art ? ` on ${art.name}` : ''}`,
+        meta: [
+          queueName(eog),
+          `${Math.floor(eog.durationSec / 60)}:${String(eog.durationSec % 60).padStart(2, '0')}`,
+          lpText(eog.lpDelta),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        leading: art ? <ChampionIcon championId={art.id} name={art.name} size={36} /> : undefined,
+        actionsBelow: true,
+        actions: [
+          { label: 'See summary', onClick: () => navigate({ to: '/game/summary' }) },
+          { label: 'Copy card', onClick: () => void copyCard(record, art, placement) },
+        ],
+      })
+    }
+    if (art) return show()
+    const t = setTimeout(show, 2000)
+    return () => clearTimeout(t)
+  }, [toastFor, art, ended])
+}
+
+/** Save PNG: the native Save-as dialog, then a write to the chosen path (the only path fs may write). */
+const savePng: SavePng = async (png, fileName) => {
+  const [{ save }, { writeFile }] = await Promise.all([
+    import('@tauri-apps/plugin-dialog'),
+    import('@tauri-apps/plugin-fs'),
+  ])
+  const path = await save({ defaultPath: fileName, filters: [{ name: 'PNG image', extensions: ['png'] }] })
+  if (!path) return false
+  await writeFile(path, new Uint8Array(await png.arrayBuffer()))
+  return true
+}
+
+// ─── Game summary ───
+
+const gameSummaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/game/summary',
+  component: function GameSummaryRoute() {
+    const { record, art, debrief } = useGameSummary()
+    const { onNavigate } = useNav()
+    const onOpenProfile = useSearchNav(record?.account.platform ? platformSlugOf(record.account.platform) : 'euw')
+    return (
+      <GameSummaryPage
+        record={record}
+        art={art}
+        debrief={debrief}
+        onSave={isTauri() ? savePng : undefined}
+        onNavigate={onNavigate}
+        onOpenProfile={onOpenProfile}
+      />
+    )
+  },
+})
 
 // ─── Home ───
 
@@ -479,6 +583,7 @@ function parseSlug(slug: string) {
   return i > 0 ? { gameName: slug.slice(0, i), tagLine: slug.slice(i + 1) } : undefined
 }
 const toSlug = (id: RiotId) => `${id.gameName}-${id.tagLine}`
+const platformSlugOf = (p: string) => Object.entries(platformBySlug).find(([, x]) => x === p)?.[0] ?? 'euw'
 /** The synthetic demo profile keeps its own page (and ?state= previews of loading/error/empty/thin/long). */
 const isDemo = (platform: string, slug: string, state?: DemoState) =>
   !!state || (platform === 'euw' && slug.toLowerCase() === 'nightlane-euw')
@@ -520,8 +625,7 @@ function useSearchNav(platform: string) {
 
 /** Is this player in a game? One cached check per profile view; never throws. */
 const loadLiveStatus: LoadLiveStatus = ({ platform, riotId }) => {
-  const slug = Object.entries(platformBySlug).find(([, p]) => p === platform)?.[0] ?? 'euw'
-  return api.getLiveStatus({ platform: slug, riotId: toSlug(riotId) })
+  return api.getLiveStatus({ platform: platformSlugOf(platform), riotId: toSlug(riotId) })
 }
 /** The demo player is always in a game. */
 const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLiveStatus() })
@@ -656,6 +760,7 @@ const routeTree = rootRoute.addChildren([
   profileRoute,
   settingsRoute,
   liveRoute,
+  gameSummaryRoute,
 ])
 
 // Match-row item icons name themselves from these (tip + link).

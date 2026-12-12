@@ -1,4 +1,4 @@
-import { type DdItem, splashSkins } from './pure.ts'
+import { type DdItem, splashSkinFor, splashSkins } from './pure.ts'
 
 export const DD = 'https://ddragon.leagueoflegends.com'
 
@@ -52,18 +52,26 @@ export function ddStatic(): Promise<DdStatic> {
 }
 
 // shortcut: per-process cache like ddStatic (skins only change on a patch); move to Redis if we scale out.
-const skinCache = new Map<string, Promise<number[]>>()
-/** A champion's skin nums that have their own splash art. */
-export function skinsOf(version: string, id: string): Promise<number[]> {
+type DdSkin = { num: number; name: string; parentSkin?: number }
+const skinCache = new Map<string, Promise<DdSkin[]>>()
+function skinList(version: string, id: string): Promise<DdSkin[]> {
   const key = `${version}/${id}`
   let p = skinCache.get(key)
   if (!p) {
-    p = json<{ data: Record<string, { skins: { num: number; parentSkin?: number }[] }> }>(
+    p = json<{ data: Record<string, { skins: DdSkin[] }> }>(
       `${DD}/cdn/${version}/data/en_US/champion/${id}.json`,
       AbortSignal.timeout(1500),
-    ).then((r) => splashSkins(Object.values(r.data)[0]?.skins ?? []))
+    ).then((r) => Object.values(r.data)[0]?.skins ?? [])
     p.catch(() => skinCache.delete(key))
     skinCache.set(key, p)
   }
   return p
 }
+/** A champion's skin nums that have their own splash art. */
+export const skinsOf = (version: string, id: string): Promise<number[]> => skinList(version, id).then(splashSkins)
+/** The splash skin for a picked skin num (chroma → its parent skin, unknown → 0) and that skin's name. */
+export const splashSkinOf = (version: string, id: string, num: number): Promise<{ num: number; name: string }> =>
+  skinList(version, id).then((s) => {
+    const splash = splashSkinFor(s, num)
+    return { num: splash, name: s.find((x) => x.num === splash)?.name ?? 'default' }
+  })

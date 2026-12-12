@@ -1,5 +1,5 @@
 import type { LcuAccount, LcuStatus } from '@towerdive/shared'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { createContext, use } from 'react'
 import { Button } from '../components/button.tsx'
@@ -17,6 +17,11 @@ export type DesktopNav = {
   /** Open your live game when it loads in (from Home or your profile). Local setting `towerdive.autoOpenLiveGame`, on by default. */
   autoOpenLive: boolean
   setAutoOpenLive: (on: boolean) => void
+  /** Open the end-game summary when a game ends. Synced setting `autoOpenGameSummary`, on by default. */
+  autoOpenSummary: boolean
+  setAutoOpenSummary: (on: boolean) => void
+  /** The last game's summary (kept in local storage); null before the first summarised game. */
+  lastGame: { label: string; open: () => void } | null
   /** Retry the client link after an error. */
   reconnect: () => void
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
@@ -139,11 +144,33 @@ export function LcuClientSection({ nav, view }: { nav: DesktopNav; view: LcuView
         on={nav.autoImport}
         set={nav.setAutoImport}
       />
+      {nav.lastGame && (
+        <button
+          type="button"
+          onClick={() => {
+            nav.setMenuOpen(false)
+            nav.lastGame?.open()
+          }}
+          className="-mx-1.5 flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-1.5 text-left hover:bg-seam"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-13 font-semibold text-fg">Last game summary</span>
+            <span className="block truncate text-12 text-fg-faint">{nav.lastGame.label}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
+        </button>
+      )}
       <Toggle
         title="Auto-open live game"
         help="Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it."
         on={nav.autoOpenLive}
         set={nav.setAutoOpenLive}
+      />
+      <Toggle
+        title="Open game summary when a game ends"
+        help="From Home, your profile or your live game. Elsewhere a toast offers it."
+        on={nav.autoOpenSummary}
+        set={nav.setAutoOpenSummary}
       />
     </div>
   )

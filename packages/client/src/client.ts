@@ -38,7 +38,7 @@ import type {
   RunesStatic,
   ShardPageData,
 } from '@towerdive/ui'
-import { DD, ddStatic, json, skinsOf } from './dd.ts'
+import { DD, ddStatic, json, skinsOf, splashSkinOf } from './dd.ts'
 import {
   buildSearchIndex,
   coreReplacingBoots,
@@ -250,6 +250,22 @@ export function createClient({ apiUrl }: ClientConfig) {
       if (!c) return null
       const skins = await skinsOf(dd.version, c.id).catch(() => [0])
       return { id: c.id, skin: skins[Math.floor(Math.random() * skins.length)] ?? 0 }
+    },
+
+    /**
+     * The end-game card's art for an LCU champion key + skin num: the Data Dragon id/name and the splash skin
+     * (chroma → parent skin; a failed skin lookup → 0) with its name (the champion's for the base skin). null for a key
+     * Data Dragon doesn't know.
+     */
+    async getChampionArt(
+      key: number,
+      skinNum: number,
+    ): Promise<{ id: string; name: string; skin: number; skinName: string } | null> {
+      const { dd, champions } = await championNames()
+      const c = champions[key]
+      if (!c) return null
+      const s = skinNum ? await splashSkinOf(dd.version, c.id, skinNum).catch(() => null) : null
+      return { ...c, skin: s?.num ?? 0, skinName: s && s.name !== 'default' ? s.name : c.name }
     },
 
     /** Stored-profile suggestions for the search box. Never throws. */

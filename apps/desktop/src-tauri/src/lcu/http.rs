@@ -18,6 +18,9 @@ pub const ALLOWLIST: &[(&str, &str)] = &[
     ("GET", "/lol-perks/v1/currentpage"),
     ("GET", "/lol-perks/v1/inventory"),
     ("GET", "/lol-item-sets/v1/item-sets/{id}/sets"),
+    // End-game summary (events.rs): your own post-game stats + ranked standing for the LP change.
+    ("GET", "/lol-end-of-game/v1/eog-stats-block"),
+    ("GET", "/lol-ranked/v1/current-ranked-stats"),
     // Build import (lcu/import.rs)
     ("POST", "/lol-perks/v1/pages"),
     ("DELETE", "/lol-perks/v1/pages/{id}"),
@@ -177,6 +180,9 @@ mod tests {
         ));
         assert!(!is_allowed("PUT", "/lol-perks/v1/pages/42"));
         assert!(!is_allowed("GET", "/lol-login/v1/session"));
+        assert!(is_allowed("GET", "/lol-end-of-game/v1/eog-stats-block"));
+        assert!(is_allowed("GET", "/lol-ranked/v1/current-ranked-stats"));
+        assert!(!is_allowed("POST", "/lol-end-of-game/v1/eog-stats-block"));
     }
 
     #[test]

@@ -1,16 +1,30 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { type LcuAccount, type LcuStatus, lcuStatusSchema } from '@towerdive/shared'
-import { type DesktopNav, DesktopNavContext, LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from '@towerdive/ui'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type LcuAccount, type LcuStatus, lcuEndOfGameSchema, lcuStatusSchema } from '@towerdive/shared'
+import {
+  type DesktopNav,
+  DesktopNavContext,
+  EOG_FIXTURES,
+  type EogFixture,
+  LOCAL_KEYS,
+  pushSetting,
+  SETTINGS_EVENT,
+} from '@towerdive/ui'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
+import { router } from './routes.tsx'
 
 const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
 /** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
 const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
+/** On by default, like auto-open live game. */
+const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
 
 /**
  * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, ingame, offline, error.
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
+ * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
+ * add `&debrief=pending|failed` to hold the debrief in that state.
  */
 const fakeAccount: LcuAccount = {
   gameName: 'Velvetfang',
@@ -26,6 +40,11 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
   if (k === 'connecting' || k === 'error') return { lcu: { state: k }, last: null }
   if (k === 'connected') return { lcu: { state: 'connected', account: fakeAccount, phase: 'Lobby' }, last: null }
   if (k === 'ingame') return { lcu: { state: 'connected', account: fakeAccount, phase: 'InProgress' }, last: null }
+  if (k && k in EOG_FIXTURES) {
+    const f = EOG_FIXTURES[k as EogFixture]
+    const account = { ...fakeAccount, ...f.account, puuid: 'fake-mayzr', summonerLevel: 593 }
+    return { lcu: { state: 'connected', account, phase: 'EndOfGame' }, last: null }
+  }
   if (k === 'champ') {
     const q = new URLSearchParams(window.location.search)
     const champSelect = {
@@ -34,6 +53,7 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
       locked: !q.get('hover'),
       spell1Id: 14,
       spell2Id: 4,
+      selectedSkinId: 0,
     }
     return { lcu: { state: 'connected', account: fakeAccount, phase: 'ChampSelect', champSelect }, last: null }
   }
@@ -53,15 +73,44 @@ export function useLcu(): DesktopNav {
   )
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
   const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
+  const [autoOpenSummary, setAutoSummary] = useState(() => localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
+  const game = useGameSummary()
   const [menuOpen, setMenuOpen] = useState(false)
   // Signed in, the account's value lands in local storage (settings sync): re-read it.
   useEffect(() => {
     const on = () => {
       setAuto(localStorage.getItem(AUTO_IMPORT_KEY) === '1')
       setAutoOpen(localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
+      setAutoSummary(localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
     }
     window.addEventListener(SETTINGS_EVENT, on)
     return () => window.removeEventListener(SETTINGS_EVENT, on)
+  }, [])
+
+  // The end-of-game event carries only the game; the Riot ID comes from the client's account at that moment.
+  const account = useRef<LcuAccount | null>(null)
+  account.current = lcu.account ?? last
+  useEffect(() => {
+    if (isTauri()) {
+      const off = listen('lcu://end-of-game', (e) => {
+        const r = lcuEndOfGameSchema.safeParse(e.payload)
+        const a = account.current
+        if (!r.success) return console.warn('lcu: unexpected end-of-game payload', r.error)
+        if (a)
+          publishGame({
+            eog: r.data,
+            account: { gameName: a.gameName, tagLine: a.tagLine, platform: a.platform, profileIconId: a.profileIconId },
+          })
+      })
+      return () => {
+        off.then((f) => f())
+      }
+    }
+    const k = new URLSearchParams(window.location.search).get('lcu')
+    if (!k || !(k in EOG_FIXTURES)) return
+    // A beat after mount, like a real game ending while the app is open (so the toast / auto-open fires).
+    const t = setTimeout(() => publishGame(EOG_FIXTURES[k as EogFixture]), 800)
+    return () => clearTimeout(t)
   }, [])
 
   useEffect(() => {
@@ -93,6 +142,16 @@ export function useLcu(): DesktopNav {
       localStorage.setItem(AUTO_OPEN_LIVE_KEY, on ? '1' : '0')
       setAutoOpen(on)
       pushSetting({ autoOpenLiveGame: on })
+    },
+    autoOpenSummary,
+    setAutoOpenSummary: (on) => {
+      localStorage.setItem(AUTO_OPEN_SUMMARY_KEY, on ? '1' : '0')
+      setAutoSummary(on)
+      pushSetting({ autoOpenGameSummary: on })
+    },
+    lastGame: game.record && {
+      label: lastGameLabel(game.record, game.art?.name ?? null),
+      open: () => void router.navigate({ to: '/game/summary' }),
     },
     menuOpen,
     setMenuOpen,

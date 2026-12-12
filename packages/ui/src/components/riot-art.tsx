@@ -16,6 +16,14 @@ const ddragon = () => `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}
 const CDRAGON_EMBLEM =
   'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem'
 
+/** Art URLs for places that draw their own <img> (the end-game share card needs crossOrigin for its PNG export). */
+export const artSrc = {
+  item: (id: number) => `${ddragon()}/item/${id}.png`,
+  emblem: (tier: string) => `${CDRAGON_EMBLEM}/emblem-${tier.toLowerCase()}.png`,
+  splash: (championId: string, skin = 0) =>
+    `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_${skin}.jpg`,
+}
+
 /** Riot art with a text fallback when the CDN fails, so a missing image never leaves a hole. */
 export function Art({
   src,

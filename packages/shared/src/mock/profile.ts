@@ -134,6 +134,8 @@ function buildMatches(count: number, seed: number): MatchSummary[] {
       deaths,
       assists: 0,
       cs: Math.round((durationSec / 60) * (6 + rand() * 2.6)),
+      damage: Math.round((durationSec / 60) * (550 + rand() * 650)),
+      visionScore: Math.round((durationSec / 60) * (0.7 + rand() * 0.9)),
       durationSec,
       playedAt: new Date(t).toISOString(),
       laneOpponentId: opponentId,

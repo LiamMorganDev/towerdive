@@ -14,6 +14,7 @@ import {
   richText,
   runeStats,
   shardStats,
+  splashSkinFor,
   splashSkins,
   topChampions,
 } from './pure.ts'
@@ -247,6 +248,15 @@ describe('itemRarity', () => {
     expect(itemRarity({ name: 'bf' }, 3)).toBe('Basic')
     expect(itemRarity({ name: 'e', from: ['1'] }, 2)).toBe('Epic')
     expect(itemRarity({ name: 'ie', from: ['1'] }, 0)).toBe('Legendary')
+  })
+})
+
+describe('splashSkinFor', () => {
+  it('maps chromas to their parent skin and unknown skins to the default', () => {
+    const skins = [{ num: 0 }, { num: 14 }, { num: 15, parentSkin: 14 }]
+    expect(splashSkinFor(skins, 14)).toBe(14)
+    expect(splashSkinFor(skins, 15)).toBe(14)
+    expect(splashSkinFor(skins, 99)).toBe(0)
   })
 })
 

@@ -38,7 +38,22 @@ export { ResultMark } from './components/result-mark.tsx'
 export { ChampionIcon, ProfileIcon, RankEmblem, setDdragonVersion } from './components/riot-art.tsx'
 export { Skeleton } from './components/skeleton.tsx'
 export { dismissToast, Spinner, showToast, type ToastSpec, ToastStack } from './components/toast.tsx'
+export type { DebriefState } from './game-summary/debrief.tsx'
+export { EOG_FIXTURES, type EogFixture } from './game-summary/fixtures.ts'
+export {
+  type GameSummaryRecord,
+  isArena,
+  LAST_GAME_KEY,
+  lpText,
+  matchIdOf,
+  queueName,
+  summaryKind,
+} from './game-summary/model.ts'
+export { copyCard, type SavePng } from './game-summary/share-actions.tsx'
+export type { CardArt } from './game-summary/share-card.tsx'
+export { GameSummaryPage } from './game-summary/summary-page.tsx'
 export { HomePage } from './home/home-page.tsx'
+export { championRegion } from './lib/champion-region.ts'
 export { type EntityNames, setEntityNamesLoader } from './lib/item-names.ts'
 export { liveHref, type MyAccount, useMyAccount } from './lib/my-account.ts'
 export { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from './lib/sample.ts'

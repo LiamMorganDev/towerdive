@@ -83,6 +83,8 @@ export const userSettingsSchema = z.object({
   searchRecents: z.array(searchRecentSchema).max(5),
   autoImport: z.boolean(),
   autoOpenLiveGame: z.boolean(),
+  /** Desktop: open the end-game summary when a game ends (on by default). */
+  autoOpenGameSummary: z.boolean(),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>

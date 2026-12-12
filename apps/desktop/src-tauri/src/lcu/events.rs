@@ -10,10 +10,12 @@ pub const URI_PHASE: &str = "/lol-gameflow/v1/gameflow-phase";
 pub const URI_CHAMP_SELECT: &str = "/lol-champ-select/v1/session";
 pub const URI_SUMMONER: &str = "/lol-summoner/v1/current-summoner";
 pub const URI_REGION: &str = "/riotclient/region-locale";
+pub const URI_EOG: &str = "/lol-end-of-game/v1/eog-stats-block";
+pub const URI_RANKED: &str = "/lol-ranked/v1/current-ranked-stats";
 
-/// WAMP SUBSCRIBE messages (opcode 5) for the three topics.
+/// WAMP SUBSCRIBE messages (opcode 5) for the four topics.
 pub fn subscribe_messages() -> Vec<String> {
-    [URI_PHASE, URI_CHAMP_SELECT, URI_SUMMONER]
+    [URI_PHASE, URI_CHAMP_SELECT, URI_SUMMONER, URI_EOG]
         .iter()
         .map(|uri| format!(r#"[5,"OnJsonApiEvent{}"]"#, uri.replace('/', "_")))
         .collect()
@@ -34,6 +36,8 @@ pub struct ChampSelect {
     pub timer_phase: Option<String>,
     pub spell1_id: Option<i64>,
     pub spell2_id: Option<i64>,
+    /// Skin picked in champ select (`championKey * 1000 + skin num`); the end-game card paints its splash.
+    pub selected_skin_id: Option<i64>,
     pub queue_id: Option<i64>,
     pub is_custom_game: bool,
     pub allies: Vec<SlotAlly>,
@@ -95,6 +99,187 @@ pub enum LcuEvent {
     ChampSelect(Option<ChampSelect>),
     /// None = logged out (summoner deleted / 404). `platform` is filled in by the caller.
     Account(Option<Account>),
+    /// The raw end-of-game stats block; [`end_of_game`] keeps the local player's own numbers.
+    EndOfGame(Value),
+}
+
+/// The local player's own end-of-game numbers (`lcu://end-of-game`). Nobody else's identity is kept (SPEC §5):
+/// the debrief's scoreboard comes from the server's Riot match data.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EndOfGame {
+    pub game_id: i64,
+    /// Null when the block doesn't say.
+    pub queue_id: Option<i64>,
+    /// `CLASSIC` (Summoner's Rift), `ARAM`, `CHERRY` (Arena), …
+    pub game_mode: String,
+    /// `MATCHED_GAME`, `CUSTOM_GAME`, `PRACTICE_GAME`, `TUTORIAL_GAME`.
+    pub game_type: String,
+    pub duration_sec: i64,
+    /// Remake (the early-surrender vote).
+    pub early_surrender: bool,
+    pub win: bool,
+    pub champion_id: i64,
+    /// Skin num from champ select (0 = base); filled in by the caller.
+    pub skin_num: i64,
+    /// Raw LCU position (`JUNGLE`, …) or null.
+    pub position: Option<String>,
+    pub kills: i64,
+    pub deaths: i64,
+    pub assists: i64,
+    pub cs: i64,
+    pub damage: i64,
+    pub gold: i64,
+    pub vision_score: i64,
+    /// Kills of the player's team (kill participation).
+    pub team_kills: i64,
+    /// Six slots then the trinket; 0 = empty.
+    pub items: Vec<i64>,
+    /// Arena placement (1–8); null elsewhere.
+    pub placement: Option<i64>,
+    /// Unix ms; filled in by the caller.
+    pub ended_at: i64,
+    /// Ranked standing after the game (the game's queue, else Solo/Duo); filled in by the caller.
+    pub rank: Option<RankedEntry>,
+    /// LP won or lost; null until the client reports the new standing, or outside ranked.
+    pub lp_delta: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedEntry {
+    /// `IRON` … `CHALLENGER`.
+    pub tier: String,
+    /// `I`–`IV`; null for Master and above.
+    pub division: Option<String>,
+    pub lp: i64,
+    pub wins: i64,
+    pub losses: i64,
+}
+
+fn num(v: &Value) -> Option<i64> {
+    v.as_i64().or_else(|| v.as_f64().map(|f| f.round() as i64))
+}
+
+/// `RANKED_SOLO_5x5` / `RANKED_FLEX_SR` for the ranked queues; LP only moves there.
+pub fn ranked_queue(queue_id: Option<i64>) -> Option<&'static str> {
+    match queue_id {
+        Some(420) => Some("RANKED_SOLO_5x5"),
+        Some(440) => Some("RANKED_FLEX_SR"),
+        _ => None,
+    }
+}
+
+/// One queue of `/lol-ranked/v1/current-ranked-stats` (`queueMap.<queue>`); None when unranked there.
+pub fn ranked_entry(stats: &Value, queue: &str) -> Option<RankedEntry> {
+    let q = stats.get("queueMap")?.get(queue)?;
+    let tier = q["tier"]
+        .as_str()
+        .filter(|t| !t.is_empty() && *t != "NONE")?;
+    Some(RankedEntry {
+        tier: tier.to_owned(),
+        division: q["division"]
+            .as_str()
+            .filter(|d| matches!(*d, "I" | "II" | "III" | "IV"))
+            .map(str::to_owned),
+        lp: num(&q["leaguePoints"]).unwrap_or(0),
+        wins: num(&q["wins"]).unwrap_or(0),
+        losses: num(&q["losses"]).unwrap_or(0),
+    })
+}
+
+/// Place on the ladder: 400 per tier, 100 per division (Iron–Diamond); Master and above share one LP pool.
+fn ladder(r: &RankedEntry) -> Option<i64> {
+    const TIERS: [&str; 7] = [
+        "IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND",
+    ];
+    if matches!(r.tier.as_str(), "MASTER" | "GRANDMASTER" | "CHALLENGER") {
+        return Some(TIERS.len() as i64 * 400 + r.lp);
+    }
+    let t = TIERS.iter().position(|x| *x == r.tier)? as i64;
+    let d = ["IV", "III", "II", "I"]
+        .iter()
+        .position(|x| Some(*x) == r.division.as_deref())? as i64;
+    Some(t * 400 + d * 100 + r.lp)
+}
+
+/// LP change between two standings of the same queue; None until the game is counted (same games played).
+pub fn lp_delta(before: &RankedEntry, after: &RankedEntry) -> Option<i64> {
+    if before.wins + before.losses == after.wins + after.losses {
+        return None;
+    }
+    Some(ladder(after)? - ladder(before)?)
+}
+
+/// The local player's numbers from `/lol-end-of-game/v1/eog-stats-block`. None without a game id or player.
+pub fn end_of_game(b: &Value) -> Option<EndOfGame> {
+    let game_id = id(&b["gameId"])?;
+    let me = b.get("localPlayer")?;
+    let stat = |k: &str| num(&me["stats"][k]).unwrap_or(0);
+    let my_team = b
+        .get("teams")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|t| t["isPlayerTeam"] == true);
+    let team_kills = my_team
+        .and_then(|t| num(&t["stats"]["CHAMPIONS_KILLED"]))
+        .or_else(|| {
+            my_team.and_then(|t| t["players"].as_array()).map(|ps| {
+                ps.iter()
+                    .map(|p| num(&p["stats"]["CHAMPIONS_KILLED"]).unwrap_or(0))
+                    .sum()
+            })
+        })
+        .unwrap_or(0);
+    let mut items: Vec<i64> = me["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|i| num(i).unwrap_or(0).max(0))
+        .take(7)
+        .collect();
+    items.resize(7, 0);
+    let queue_id = num(&b["queueId"])
+        .or_else(|| num(&b["queue"]["id"]))
+        .filter(|q| *q > 0)
+        .or_else(|| match b["queueType"].as_str() {
+            Some("RANKED_SOLO_5x5") => Some(420),
+            Some("RANKED_FLEX_SR") => Some(440),
+            _ => None,
+        });
+    Some(EndOfGame {
+        game_id,
+        queue_id,
+        game_mode: b["gameMode"].as_str().unwrap_or_default().to_owned(),
+        game_type: b["gameType"].as_str().unwrap_or_default().to_owned(),
+        duration_sec: num(&b["gameLength"]).unwrap_or(0),
+        early_surrender: b["gameEndedInEarlySurrender"] == true,
+        win: my_team
+            .and_then(|t| t["isWinningTeam"].as_bool())
+            .unwrap_or(stat("WIN") == 1),
+        champion_id: id(&me["championId"]).or_else(|| id(&b["championId"]))?,
+        skin_num: 0,
+        position: [&me["detectedTeamPosition"], &me["selectedPosition"]]
+            .into_iter()
+            .find_map(|v| v.as_str().filter(|s| !s.is_empty() && *s != "NONE"))
+            .map(str::to_owned),
+        kills: stat("CHAMPIONS_KILLED"),
+        deaths: stat("NUM_DEATHS"),
+        assists: stat("ASSISTS"),
+        cs: stat("MINIONS_KILLED") + stat("NEUTRAL_MINIONS_KILLED"),
+        damage: stat("TOTAL_DAMAGE_DEALT_TO_CHAMPIONS"),
+        gold: stat("GOLD_EARNED"),
+        vision_score: stat("VISION_SCORE"),
+        team_kills,
+        items,
+        placement: num(&me["stats"]["PLAYER_SUBTEAM_PLACEMENT"])
+            .or_else(|| num(&me["subteamPlacement"]))
+            .filter(|p| *p > 0),
+        ended_at: 0,
+        rank: None,
+        lp_delta: None,
+    })
 }
 
 /// `[8, "OnJsonApiEvent_…", { "uri", "eventType", "data" }]` → `(uri, eventType, data)`.
@@ -132,6 +317,7 @@ pub fn map_event(uri: &str, event_type: &str, data: &Value) -> Option<LcuEvent> 
             champ_select(data)
         })),
         URI_SUMMONER => Some(LcuEvent::Account(if gone { None } else { account(data) })),
+        URI_EOG if !gone && data.is_object() => Some(LcuEvent::EndOfGame(data.clone())),
         _ => None,
     }
 }
@@ -187,6 +373,7 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
             .map(str::to_owned),
         spell1_id: me.and_then(|p| id(&p["spell1Id"])),
         spell2_id: me.and_then(|p| id(&p["spell2Id"])),
+        selected_skin_id: me.and_then(|p| id(&p["selectedSkinId"])),
         queue_id: s.get("queueId").and_then(Value::as_i64),
         is_custom_game: s
             .get("isCustomGame")
@@ -248,6 +435,7 @@ mod tests {
                 r#"[5,"OnJsonApiEvent_lol-gameflow_v1_gameflow-phase"]"#,
                 r#"[5,"OnJsonApiEvent_lol-champ-select_v1_session"]"#,
                 r#"[5,"OnJsonApiEvent_lol-summoner_v1_current-summoner"]"#,
+                r#"[5,"OnJsonApiEvent_lol-end-of-game_v1_eog-stats-block"]"#,
             ]
         );
     }
@@ -301,7 +489,7 @@ mod tests {
                 { "cellId": 1, "championId": 0, "championPickIntent": 51, "assignedPosition": "bottom",
                   "gameName": "Masked", "puuid": "ally-puuid", "summonerId": 9 },
                 { "cellId": 2, "championId": 0, "championPickIntent": 103, "assignedPosition": "middle",
-                  "spell1Id": 4, "spell2Id": 14, "puuid": "my-puuid" }
+                  "spell1Id": 4, "spell2Id": 14, "selectedSkinId": 103015, "puuid": "my-puuid" }
             ],
             "theirTeam": [
                 { "cellId": 7, "championId": 64, "assignedPosition": "", "puuid": "enemy-puuid" },
@@ -324,6 +512,7 @@ mod tests {
         );
         assert_eq!((cs.spell1_id, cs.spell2_id), (Some(4), Some(14)));
         assert_eq!(cs.timer_phase.as_deref(), Some("BAN_PICK"));
+        assert_eq!(cs.selected_skin_id, Some(103015));
         assert_eq!(cs.queue_id, Some(420));
     }
 
@@ -416,5 +605,125 @@ mod tests {
         }
         assert_eq!(platform_from_region("PBE"), None);
         assert_eq!(platform_from_region("SG2"), None);
+    }
+
+    fn eog_block() -> Value {
+        json!({
+            "gameId": 8071948858_i64, "gameLength": 1853, "gameMode": "CLASSIC", "gameType": "MATCHED_GAME",
+            "queueType": "RANKED_SOLO_5x5", "gameEndedInEarlySurrender": false,
+            "localPlayer": {
+                "championId": 14, "detectedTeamPosition": "JUNGLE", "puuid": "my-puuid", "summonerName": "Mayzr",
+                "items": [3068, 8020, 3111, 2502, 3065, 4633, 3364],
+                "stats": { "CHAMPIONS_KILLED": 12, "NUM_DEATHS": 4, "ASSISTS": 14, "MINIONS_KILLED": 200,
+                    "NEUTRAL_MINIONS_KILLED": 32, "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 44397, "GOLD_EARNED": 17256,
+                    "VISION_SCORE": 38, "WIN": 1 }
+            },
+            "teams": [
+                { "isPlayerTeam": true, "isWinningTeam": true, "stats": { "CHAMPIONS_KILLED": 40 },
+                  "players": [{ "summonerName": "Ally", "puuid": "ally-puuid" }] },
+                { "isPlayerTeam": false, "isWinningTeam": false, "stats": { "CHAMPIONS_KILLED": 34 },
+                  "players": [{ "summonerName": "Enemy", "puuid": "enemy-puuid" }] }
+            ]
+        })
+    }
+
+    #[test]
+    fn end_of_game_keeps_own_numbers_only() {
+        let data = eog_block();
+        let Some(LcuEvent::EndOfGame(raw)) = map_event(URI_EOG, "Update", &data) else {
+            panic!()
+        };
+        let e = end_of_game(&raw).unwrap();
+        assert_eq!(
+            (e.game_id, e.queue_id, e.duration_sec),
+            (8071948858, Some(420), 1853)
+        );
+        assert!(e.win && !e.early_surrender);
+        assert_eq!((e.kills, e.deaths, e.assists, e.cs), (12, 4, 14, 232));
+        assert_eq!(
+            (e.damage, e.gold, e.vision_score, e.team_kills),
+            (44397, 17256, 38, 40)
+        );
+        assert_eq!(e.items, vec![3068, 8020, 3111, 2502, 3065, 4633, 3364]);
+        assert_eq!((e.position.as_deref(), e.placement), (Some("JUNGLE"), None));
+        let out = serde_json::to_string(&e).unwrap();
+        for leaked in ["puuid", "Mayzr", "Ally", "Enemy", "summonerName"] {
+            assert!(!out.contains(leaked), "{leaked} leaked: {out}");
+        }
+        assert_eq!(map_event(URI_EOG, "Delete", &Value::Null), None);
+    }
+
+    #[test]
+    fn end_of_game_arena_and_short_payloads() {
+        let mut b = eog_block();
+        b["gameMode"] = json!("CHERRY");
+        b["queueId"] = json!(1700);
+        b["localPlayer"]["stats"]["PLAYER_SUBTEAM_PLACEMENT"] = json!(3);
+        b["localPlayer"]["items"] = json!([3068]);
+        b["teams"][0]["stats"] = json!({});
+        b["teams"][0]["players"] = json!([{ "stats": { "CHAMPIONS_KILLED": 9 } }]);
+        let e = end_of_game(&b).unwrap();
+        assert_eq!(
+            (e.queue_id, e.placement, e.team_kills),
+            (Some(1700), Some(3), 9)
+        );
+        assert_eq!(e.items, vec![3068, 0, 0, 0, 0, 0, 0]);
+        assert!(end_of_game(&json!({ "gameId": 0, "localPlayer": {} })).is_none());
+        assert!(end_of_game(&json!({ "gameId": 5 })).is_none());
+    }
+
+    fn rank(tier: &str, division: Option<&str>, lp: i64, games: i64) -> RankedEntry {
+        RankedEntry {
+            tier: tier.into(),
+            division: division.map(Into::into),
+            lp,
+            wins: games,
+            losses: 0,
+        }
+    }
+
+    #[test]
+    fn ranked_entry_and_lp_delta() {
+        let stats = json!({ "queueMap": {
+            "RANKED_SOLO_5x5": { "tier": "PLATINUM", "division": "II", "leaguePoints": 88, "wins": 30, "losses": 25 },
+            "RANKED_FLEX_SR": { "tier": "", "division": "NA", "leaguePoints": 0 },
+            "CHERRY": { "tier": "MASTER", "division": "NA", "leaguePoints": 40 }
+        }});
+        assert_eq!(
+            ranked_entry(&stats, "RANKED_SOLO_5x5"),
+            Some(RankedEntry {
+                tier: "PLATINUM".into(),
+                division: Some("II".into()),
+                lp: 88,
+                wins: 30,
+                losses: 25
+            })
+        );
+        assert_eq!(ranked_entry(&stats, "RANKED_FLEX_SR"), None);
+        assert_eq!(ranked_entry(&stats, "CHERRY").unwrap().division, None);
+        let p2 = |lp, g| rank("PLATINUM", Some("II"), lp, g);
+        assert_eq!(lp_delta(&p2(67, 10), &p2(88, 11)), Some(21));
+        assert_eq!(lp_delta(&p2(67, 10), &p2(67, 10)), None, "not counted yet");
+        assert_eq!(
+            lp_delta(&p2(90, 10), &rank("PLATINUM", Some("I"), 9, 11)),
+            Some(19),
+            "promotion"
+        );
+        assert_eq!(
+            lp_delta(
+                &rank("GOLD", Some("I"), 5, 10),
+                &rank("GOLD", Some("II"), 80, 11)
+            ),
+            Some(-25)
+        );
+        assert_eq!(
+            lp_delta(
+                &rank("DIAMOND", Some("I"), 95, 10),
+                &rank("MASTER", None, 12, 11)
+            ),
+            Some(17)
+        );
+        assert_eq!(ranked_queue(Some(420)), Some("RANKED_SOLO_5x5"));
+        assert_eq!(ranked_queue(Some(450)), None);
     }
 }
