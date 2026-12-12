@@ -42,6 +42,21 @@ pub struct ChampSelect {
     pub is_custom_game: bool,
     pub allies: Vec<SlotAlly>,
     pub enemies: Vec<SlotEnemy>,
+    /// Champions banned so far, both teams (completed ban actions + `bans.myTeamBans/theirTeamBans`); no 0.
+    pub bans: Vec<i64>,
+    /// The local player's last pick / ban action (what `lcu_hover` targets).
+    pub pick_action: Option<MyAction>,
+    pub ban_action: Option<MyAction>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MyAction {
+    pub id: i64,
+    /// Hovered or locked champion; 0 = none.
+    pub champion_id: i64,
+    pub is_in_progress: bool,
+    pub completed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -339,15 +354,47 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
         .unwrap_or_default();
     let me = my_team.iter().find(|p| p["cellId"].as_i64() == Some(local));
 
-    // The local player's pick action (last one wins: some modes re-open picks).
-    let my_pick = s
+    let actions: Vec<&Value> = s
         .get("actions")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(Value::as_array)
         .flatten()
-        .rfind(|a| a["actorCellId"].as_i64() == Some(local) && a["type"] == "pick");
+        .collect();
+    // The local player's last action of a type (last one wins: some modes re-open picks).
+    let mine = |ty: &str| {
+        actions
+            .iter()
+            .rfind(|a| a["actorCellId"].as_i64() == Some(local) && a["type"] == ty)
+            .copied()
+    };
+    let my_pick = mine("pick");
+    let my_action = |a: &Value| {
+        Some(MyAction {
+            id: a["id"].as_i64()?,
+            champion_id: id(&a["championId"]).unwrap_or(0),
+            is_in_progress: a["isInProgress"] == true,
+            completed: a["completed"] == true,
+        })
+    };
+
+    let mut bans: Vec<i64> = Vec::new();
+    let banned = actions
+        .iter()
+        .filter(|a| a["type"] == "ban" && a["completed"] == true)
+        .map(|a| &a["championId"])
+        .chain(
+            ["/bans/myTeamBans", "/bans/theirTeamBans"]
+                .iter()
+                .filter_map(|p| s.pointer(p).and_then(Value::as_array))
+                .flatten(),
+        );
+    for c in banned.filter_map(id) {
+        if !bans.contains(&c) {
+            bans.push(c);
+        }
+    }
 
     let team_champ = me.and_then(|p| id(&p["championId"]));
     let (champion_id, pick_intent, locked) = match my_pick {
@@ -402,6 +449,9 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
                 })
             })
             .collect(),
+        bans,
+        pick_action: my_pick.and_then(my_action),
+        ban_action: mine("ban").and_then(my_action),
     })
 }
 
@@ -725,5 +775,117 @@ mod tests {
         );
         assert_eq!(ranked_queue(Some(420)), Some("RANKED_SOLO_5x5"));
         assert_eq!(ranked_queue(Some(450)), None);
+    }
+    /// Ranked draft as the client sends it: one simultaneous ban turn (ids 1–4), the reveal, then picks.
+    fn draft(timer: &str, my_ban: Value, their_ban: Value, my_team_bans: Value) -> Value {
+        json!({
+            "localPlayerCellId": 1,
+            "isCustomGame": false,
+            "queueId": 420,
+            "timer": { "phase": timer, "adjustedTimeLeftInPhase": 25000 },
+            "bans": { "myTeamBans": my_team_bans, "theirTeamBans": [], "numBans": 4 },
+            "actions": [
+                [
+                    { "id": 1, "actorCellId": 0, "type": "ban", "championId": 157, "completed": true, "isAllyAction": true, "isInProgress": false, "pickTurn": 1 },
+                    my_ban,
+                    their_ban,
+                    { "id": 4, "actorCellId": 6, "type": "ban", "championId": 0, "completed": false, "isAllyAction": false, "isInProgress": timer == "BAN_PICK", "pickTurn": 1 }
+                ],
+                [{ "id": 5, "actorCellId": -1, "type": "ten_bans_reveal", "championId": 0, "completed": false, "isAllyAction": false, "isInProgress": false, "pickTurn": 2 }],
+                [{ "id": 6, "actorCellId": 1, "type": "pick", "championId": 0, "completed": false, "isAllyAction": true, "isInProgress": false, "pickTurn": 3 }]
+            ],
+            "myTeam": [
+                { "cellId": 0, "championId": 0, "championPickIntent": 0, "assignedPosition": "top" },
+                { "cellId": 1, "championId": 0, "championPickIntent": 0, "assignedPosition": "jungle" }
+            ],
+            "theirTeam": [{ "cellId": 5, "championId": 0 }, { "cellId": 6, "championId": 0 }]
+        })
+    }
+
+    fn ban(id: i64, cell: i64, champ: i64, completed: bool, in_progress: bool) -> Value {
+        json!({ "id": id, "actorCellId": cell, "type": "ban", "championId": champ, "completed": completed,
+            "isAllyAction": cell < 5, "isInProgress": in_progress, "pickTurn": 1 })
+    }
+
+    #[test]
+    fn champ_select_planning_has_my_actions_and_no_bans() {
+        let mut s = draft(
+            "PLANNING",
+            ban(2, 1, 0, false, false),
+            ban(3, 5, 0, false, false),
+            json!([]),
+        );
+        s["actions"][0][0] = ban(1, 0, 0, false, false);
+        let cs = champ_select(&s).unwrap();
+        assert_eq!(cs.bans, Vec::<i64>::new());
+        assert_eq!(
+            cs.pick_action,
+            Some(MyAction {
+                id: 6,
+                champion_id: 0,
+                is_in_progress: false,
+                completed: false
+            })
+        );
+        assert_eq!(
+            cs.ban_action,
+            Some(MyAction {
+                id: 2,
+                champion_id: 0,
+                is_in_progress: false,
+                completed: false
+            })
+        );
+    }
+
+    #[test]
+    fn champ_select_ban_phase_in_progress() {
+        let cs = champ_select(&draft(
+            "BAN_PICK",
+            ban(2, 1, 238, false, true),
+            ban(3, 5, 0, false, true),
+            json!([]),
+        ))
+        .unwrap();
+        // Only the ally's completed ban counts; my hover (238) isn't a ban yet.
+        assert_eq!(cs.bans, vec![157]);
+        assert_eq!(
+            cs.ban_action,
+            Some(MyAction {
+                id: 2,
+                champion_id: 238,
+                is_in_progress: true,
+                completed: false
+            })
+        );
+        assert!(!cs.pick_action.unwrap().is_in_progress);
+    }
+
+    #[test]
+    fn champ_select_completed_bans_both_teams_deduped() {
+        let cs = champ_select(&draft(
+            "BAN_PICK",
+            ban(2, 1, 238, true, false),
+            ban(3, 5, 103, true, false),
+            json!([157, 238, 0, 55]),
+        ))
+        .unwrap();
+        assert_eq!(cs.bans, vec![157, 238, 103, 55]);
+        let out = serde_json::to_value(&cs).unwrap();
+        assert_eq!(out["bans"], json!([157, 238, 103, 55]));
+        assert_eq!(
+            out["banAction"],
+            json!({ "id": 2, "championId": 238, "isInProgress": false, "completed": true })
+        );
+        assert_eq!(out["pickAction"]["id"], 6);
+    }
+
+    #[test]
+    fn champ_select_without_actions_has_no_my_actions() {
+        let mut s = session(json!({}));
+        s["actions"] = json!([]);
+        let cs = champ_select(&s).unwrap();
+        assert_eq!((cs.pick_action, cs.ban_action), (None, None));
+        assert!(cs.bans.is_empty());
     }
 }

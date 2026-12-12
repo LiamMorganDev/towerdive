@@ -11,6 +11,13 @@ export const LOCAL_KEYS = {
   autoOpenLiveGame: 'towerdive.autoOpenLiveGame',
   autoOpenGameSummary: 'towerdive.autoOpenGameSummary',
   autoMatchTheme: 'towerdive.autoMatchTheme',
+  // LCU automations (SPEC §3.2): this device only, never pushed to or pulled from the account.
+  autoAccept: 'towerdive.autoAccept',
+  autoRequeue: 'towerdive.autoRequeue',
+  autoHover: 'towerdive.autoHover',
+  quietInGame: 'towerdive.quietInGame',
+  /** `HoverLists` JSON: per position up to 3 pick and 3 ban champion keys. */
+  hoverLists: 'towerdive.hoverLists',
 } as const
 /** Fired on window after the account's values were written to local storage, so live state can re-read. */
 export const SETTINGS_EVENT = 'towerdive:settings'

@@ -1,18 +1,24 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { ddStatic } from '@towerdive/client'
 import { type LcuAccount, type LcuStatus, lcuEndOfGameSchema, lcuStatusSchema } from '@towerdive/shared'
 import {
   type DesktopNav,
   DesktopNavContext,
   EOG_FIXTURES,
   type EogFixture,
+  type HoverChampion,
+  type HoverLists,
   LOCAL_KEYS,
   nextAutoTheme,
+  parseHoverLists,
   pushSetting,
   SETTINGS_EVENT,
+  showToast,
   useTheme,
 } from '@towerdive/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { fetchOwned, isFakeHover, useAutomations } from './automate.tsx'
 import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
 import { router } from './routes.tsx'
 
@@ -24,8 +30,14 @@ const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
 /** Off by default: only an explicit '1' turns it on. */
 const AUTO_THEME_KEY = LOCAL_KEYS.autoMatchTheme
 
+/** LCU automations: local-only settings (never synced). Quiet in game is on unless an explicit '0'. */
+const flag = (k: string) => localStorage.getItem(k) === '1'
+
 /**
  * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, ingame, offline, error.
+ * Automations (turn each on in the League menu first): `ready` (ready check), `requeue` (a ranked win ended, you lead
+ * the lobby), `hover-pick` / `hover-banned` (Mid pick in planning, first pick free / banned), `hover-ban` (Mid ban turn,
+ * an ally hovers your first ban), `quiet` (in game with two toasts held, the game ends after 6 s).
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
  * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
  * add `&debrief=pending|failed` to hold the debrief in that state.
@@ -43,9 +55,23 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
   const k = new URLSearchParams(window.location.search).get('lcu')
   if (k === 'connecting' || k === 'error') return { lcu: { state: k }, last: null }
   if (k === 'connected') return { lcu: { state: 'connected', account: fakeAccount, phase: 'Lobby' }, last: null }
-  if (k === 'ingame') return { lcu: { state: 'connected', account: fakeAccount, phase: 'InProgress' }, last: null }
-  if (k && k in EOG_FIXTURES) {
-    const f = EOG_FIXTURES[k as EogFixture]
+  if (k === 'ingame' || k === 'quiet')
+    return { lcu: { state: 'connected', account: fakeAccount, phase: 'InProgress' }, last: null }
+  if (k === 'ready') return { lcu: { state: 'connected', account: fakeAccount, phase: 'ReadyCheck' }, last: null }
+  if (isFakeHover(k)) {
+    const champSelect = {
+      championId: 0,
+      assignedPosition: 'middle',
+      locked: false,
+      spell1Id: 14,
+      spell2Id: 4,
+      selectedSkinId: 0,
+    }
+    return { lcu: { state: 'connected', account: fakeAccount, phase: 'ChampSelect', champSelect }, last: null }
+  }
+  const eogKey = k === 'requeue' ? 'eog-win' : k
+  if (eogKey && eogKey in EOG_FIXTURES) {
+    const f = EOG_FIXTURES[eogKey as EogFixture]
     const account = { ...fakeAccount, ...f.account, puuid: 'fake-mayzr', summonerLevel: 593 }
     return { lcu: { state: 'connected', account, phase: 'EndOfGame' }, last: null }
   }
@@ -81,6 +107,42 @@ export function useLcu(): DesktopNav {
   const game = useGameSummary()
   const [autoTheme, setAutoThemeState] = useState(() => localStorage.getItem(AUTO_THEME_KEY) === '1')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [autoAccept, setAutoAcceptState] = useState(() => flag(LOCAL_KEYS.autoAccept))
+  const [autoRequeue, setAutoRequeueState] = useState(() => flag(LOCAL_KEYS.autoRequeue))
+  const [autoHover, setAutoHoverState] = useState(() => flag(LOCAL_KEYS.autoHover))
+  const [quiet, setQuietState] = useState(() => localStorage.getItem(LOCAL_KEYS.quietInGame) !== '0')
+  const [hoverLists, setHoverListsState] = useState(() => parseHoverLists(localStorage.getItem(LOCAL_KEYS.hoverLists)))
+  const [champions, setChampions] = useState<HoverChampion[] | null>(null)
+  useEffect(() => {
+    ddStatic()
+      .then((dd) =>
+        setChampions(
+          dd.champions
+            .map((c) => ({ key: Number(c.key), id: c.id, name: c.name }))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        ),
+      )
+      .catch(console.error)
+  }, [])
+  // Owned champions, per signed-in client account (again on each champ select: a new buy shows). Unknown → null.
+  const [owned, setOwned] = useState<Set<number> | null>(null)
+  const ownedFor =
+    lcu.state === 'connected' && lcu.account ? `${lcu.account.puuid}:${lcu.phase === 'ChampSelect'}` : null
+  const haveChamps = !!champions
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch per account / champ select; fakes need the list
+  useEffect(() => {
+    if (!ownedFor) return setOwned(null)
+    if (!isTauri() && !haveChamps) return
+    let live = true
+    fetchOwned(champions?.map((c) => c.key) ?? []).then((o) => live && setOwned(o))
+    return () => {
+      live = false
+    }
+  }, [ownedFor, haveChamps])
+  const local = (k: string, set: (on: boolean) => void) => (on: boolean) => {
+    localStorage.setItem(k, on ? '1' : '0')
+    set(on)
+  }
   // Signed in, the account's value lands in local storage (settings sync): re-read it.
   useEffect(() => {
     const on = () => {
@@ -112,7 +174,29 @@ export function useLcu(): DesktopNav {
         off.then((f) => f())
       }
     }
-    const k = new URLSearchParams(window.location.search).get('lcu')
+    const q = new URLSearchParams(window.location.search).get('lcu')
+    if (q === 'quiet') {
+      // Two toasts arrive mid-game (held), then the game ends and they show.
+      const a = setTimeout(() => {
+        showToast({
+          id: 'fake-held-1',
+          title: 'Linked Velvetfang#EUW to your account',
+          meta: 'It shows as you on towerdive',
+          actions: [{ label: 'Undo', onClick: () => {} }],
+        })
+        showToast({
+          id: 'fake-held-2',
+          title: 'Update ready · towerdive 0.1.2',
+          meta: 'Installs next time you open towerdive',
+        })
+      }, 500)
+      const b = setTimeout(() => setState((p) => ({ ...p, lcu: { ...p.lcu, phase: 'EndOfGame' } })), 6000)
+      return () => {
+        clearTimeout(a)
+        clearTimeout(b)
+      }
+    }
+    const k = q === 'requeue' ? 'eog-win' : q
     if (!k || !(k in EOG_FIXTURES)) return
     // A beat after mount, like a real game ending while the app is open (so the toast / auto-open fires).
     const t = setTimeout(() => publishGame(EOG_FIXTURES[k as EogFixture]), 800)
@@ -165,6 +249,21 @@ export function useLcu(): DesktopNav {
       setAutoThemeState(on)
       pushSetting({ autoMatchTheme: on })
     },
+    autoAccept,
+    setAutoAccept: local(LOCAL_KEYS.autoAccept, setAutoAcceptState),
+    autoRequeue,
+    setAutoRequeue: local(LOCAL_KEYS.autoRequeue, setAutoRequeueState),
+    autoHover,
+    setAutoHover: local(LOCAL_KEYS.autoHover, setAutoHoverState),
+    quiet,
+    setQuiet: local(LOCAL_KEYS.quietInGame, setQuietState),
+    hoverLists,
+    setHoverLists: (l: HoverLists) => {
+      localStorage.setItem(LOCAL_KEYS.hoverLists, JSON.stringify(l))
+      setHoverListsState(l)
+    },
+    champions,
+    owned,
     menuOpen,
     setMenuOpen,
     reconnect: () => {
@@ -177,6 +276,7 @@ export function useLcu(): DesktopNav {
 export function LcuProvider({ children }: { children: ReactNode }) {
   const nav = useLcu()
   useAutoTheme(nav)
+  useAutomations(nav)
   return <DesktopNavContext value={nav}>{children}</DesktopNavContext>
 }
 

@@ -5,7 +5,11 @@ import { createContext, use } from 'react'
 import { Button } from '../components/button.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
+import type { HoverLists } from './automations.ts'
 import { type LcuDotKind, type LcuView, lcuView, regionLabel } from './lcu-view.ts'
+
+/** A champion the hover editor can list (Data Dragon). */
+export type HoverChampion = { key: number; id: string; name: string }
 
 /** What the desktop shell gives the navbar: League client status and the local auto-import setting. */
 export type DesktopNav = {
@@ -25,6 +29,22 @@ export type DesktopNav = {
   /** Paint the region theme of the champion you pick, until the game ends. Local setting `towerdive.autoMatchTheme`, off by default. */
   autoTheme: boolean
   setAutoTheme: (on: boolean) => void
+  /** LCU automations (SPEC §3.2), each a local-only setting (`LOCAL_KEYS`); all off by default except quiet. */
+  autoAccept: boolean
+  setAutoAccept: (on: boolean) => void
+  autoRequeue: boolean
+  setAutoRequeue: (on: boolean) => void
+  autoHover: boolean
+  setAutoHover: (on: boolean) => void
+  /** Quiet in game: hold every toast while the game runs. On by default. */
+  quiet: boolean
+  setQuiet: (on: boolean) => void
+  hoverLists: HoverLists
+  setHoverLists: (lists: HoverLists) => void
+  /** Every champion, for the hover editor; null while Data Dragon loads. */
+  champions: HoverChampion[] | null
+  /** Champion keys you own or rent (`owned-champions-minimal`); null = unknown (nothing shows as not owned). */
+  owned: Set<number> | null
   /** Retry the client link after an error. */
   reconnect: () => void
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
@@ -68,7 +88,7 @@ export function NameOverPhase({ name, phase }: { name: string; phase: string }) 
 export const navButton =
   'flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-fc text-left text-fg-sub hover:bg-raised data-[state=open]:bg-raised'
 export const navPopover =
-  'z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
+  'z-50 max-h-(--radix-popover-content-available-height) w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 
 /** Signed out: the client status gets its own button (before Sign in) with a popover. */
 export function LcuStatusButton({ nav, view }: { nav: DesktopNav; view: LcuView }) {
@@ -82,7 +102,13 @@ export function LcuStatusButton({ nav, view }: { nav: DesktopNav; view: LcuView 
         <ChevronDown className="size-4 max-sm:hidden" aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} aria-label="League client" className={navPopover}>
+        <Popover.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          aria-label="League client"
+          className={navPopover}
+        >
           <LcuClientSection nav={nav} view={view} />
         </Popover.Content>
       </Popover.Portal>
@@ -175,6 +201,25 @@ export function LcuClientSection({ nav, view }: { nav: DesktopNav; view: LcuView
         on={nav.autoOpenSummary}
         set={nav.setAutoOpenSummary}
       />
+      <Toggle
+        title="Auto-accept ready checks"
+        help="Accepts 2s after it pops; Decline in the toast, or in the League client if you miss it."
+        on={nav.autoAccept}
+        set={nav.setAutoAccept}
+      />
+      <Toggle
+        title="Queue again after a game"
+        help="Same queue, when you lead the party. Skips customs, practice tool, dodges and remakes."
+        on={nav.autoRequeue}
+        set={nav.setAutoRequeue}
+      />
+      <Toggle
+        title="Auto-hover picks and bans"
+        help="Your list for your assigned position; no position hovers nothing. Never locks in."
+        on={nav.autoHover}
+        set={nav.setAutoHover}
+      />
+      <Toggle title="Quiet in game" help="Holds all toasts until the game ends." on={nav.quiet} set={nav.setQuiet} />
     </div>
   )
 }

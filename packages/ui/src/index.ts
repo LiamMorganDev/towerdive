@@ -11,6 +11,19 @@ export { AccountAvatar, PlayerIcon, profileHref } from './account/avatar.tsx'
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
 export {
+  canRequeue,
+  chooseHover,
+  countdownAlive,
+  emptyHoverLists,
+  type HoverChoice,
+  type HoverLists,
+  hoverToastText,
+  type LobbyInfo,
+  parseHoverLists,
+  parseOwned,
+  toastsHeld,
+} from './client/automations.ts'
+export {
   type LcuBuild,
   type LcuItemSet,
   orderSpells,
@@ -27,7 +40,7 @@ export {
   ImportToast,
   type PartState,
 } from './client/import-ui.tsx'
-export { type DesktopNav, DesktopNavContext } from './client/lcu-status.tsx'
+export { type DesktopNav, DesktopNavContext, type HoverChampion } from './client/lcu-status.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'
@@ -69,11 +82,12 @@ export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile
 export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
 export { readRegion } from './search/region.ts'
 export {
+  type SettingsGroupDef,
   SettingsPage,
   SettingsRow,
   type SettingsRowDef,
   type SettingsSection,
-  useDesktopSettingsRows,
+  useDesktopSettingsGroups,
   useSettingsSections,
 } from './settings/settings-page.tsx'
 export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'

@@ -63,6 +63,21 @@ async fn lcu_import_spells(
     lcu::import::import_spells(&lcu.http()?, spell1_id, spell2_id).await
 }
 
+#[tauri::command]
+async fn lcu_ready_check(lcu: State<'_, Lcu>, accept: bool) -> Result<(), LcuError> {
+    lcu::automate::ready_check(&lcu.http()?, lcu.phase().as_deref(), accept).await
+}
+
+#[tauri::command]
+async fn lcu_hover(lcu: State<'_, Lcu>, action_id: i64, champion_id: i64) -> Result<(), LcuError> {
+    lcu::automate::hover(&lcu.http()?, lcu.phase().as_deref(), action_id, champion_id).await
+}
+
+#[tauri::command]
+async fn lcu_requeue(lcu: State<'_, Lcu>) -> Result<(), LcuError> {
+    lcu::automate::requeue(&lcu.http()?, lcu.phase().as_deref()).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -112,6 +127,9 @@ pub fn run() {
             lcu_import_runes,
             lcu_import_item_set,
             lcu_import_spells,
+            lcu_ready_check,
+            lcu_hover,
+            lcu_requeue,
             auth::auth_take_deep_link,
             auth::auth_token_get,
             auth::auth_token_set,
