@@ -29,6 +29,9 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   },
   "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["towerdive"] }
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxMzI2RDFGRjkyMzc0MDkKUldRSmRDUDVIMjB5QWJ5U1l4bGVkaC9NQ0ZDdDQ0VEI1YVc1eUFFeGxRNlE3M1lkZ09nUDlYY28K",
       "endpoints": ["https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json"],

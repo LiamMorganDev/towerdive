@@ -1,4 +1,5 @@
 import type { Role, VsResponse } from '@towerdive/shared'
+import { YouPromo } from '../account/you-promo.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
@@ -104,16 +105,7 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
             <YourGames you={you} asOf={vs.asOf} />
           </Panel>
         ) : (
-          <p className="rounded-fc bg-raised px-3 py-2 text-13 text-fg-sub seam">
-            Set your profile to see your own games vs {b.name}.{' '}
-            <button
-              type="button"
-              className="cursor-pointer text-accent underline-offset-2 hover:underline"
-              onClick={() => document.querySelector<HTMLInputElement>('header input[type="search"]')?.focus()}
-            >
-              Find your profile
-            </button>
-          </p>
+          <YouPromo />
         )}
 
         <Panel

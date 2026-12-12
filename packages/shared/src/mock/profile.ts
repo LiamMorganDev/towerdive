@@ -1,6 +1,6 @@
 // SYNTHETIC demo data for UI work. Not real players or real games.
+import type { Account, Favourite, LinkedAccount } from '../account.ts'
 import type {
-  Account,
   ChampionPoolEntry,
   Encounter,
   Encounters,
@@ -733,13 +733,34 @@ function buildFor(role: Role, team: 'BLUE' | 'RED', min: number): number[] {
 
 /** Synthetic post-game detail for a summary from mockProfile; deterministic per match id. */
 export function mockAccount(): Account {
+  const me: LinkedAccount = {
+    puuid: 'mock-puuid-nightlane',
+    riotId: { gameName: 'Nightlane', tagLine: 'EUW' },
+    platform: 'EUW1',
+    profileIconId: 4568,
+    rank: { tier: 'EMERALD', division: 'II', lp: 58 },
+    primary: true,
+    linkedAt: '2026-11-02T18:00:00.000Z',
+    lastSeenAt: '2026-12-11T09:00:00.000Z',
+  }
+  const fav = (gameName: string, tagLine: string, profileIconId: number, i: number): Favourite => ({
+    riotId: { gameName, tagLine },
+    platform: 'EUW1',
+    profileIconId,
+    rank: { tier: 'DIAMOND', division: 'IV', lp: 12 },
+    streak: { result: i % 2 ? 'LOSS' : 'WIN', count: 2 + i },
+    addedAt: new Date(Date.parse('2026-12-10T12:00:00.000Z') - i * 7 * 86_400_000).toISOString(),
+  })
   return {
     displayName: 'Nightlane',
-    linked: { riotId: { gameName: 'Nightlane', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 4568 },
+    avatarUrl: null,
+    providers: ['discord'],
+    linked: [me],
+    primary: me,
     favourites: [
-      { riotId: { gameName: 'Duskward', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 5367 },
-      { riotId: { gameName: 'paperplanes', tagLine: 'EUW' }, platform: 'EUW1', profileIconId: 4655 },
-      { riotId: { gameName: 'quietcarry', tagLine: 'WEST' }, platform: 'EUW1', profileIconId: 3478 },
+      fav('Duskward', 'EUW', 5367, 0),
+      fav('paperplanes', 'EUW', 4655, 1),
+      fav('quietcarry', 'WEST', 3478, 2),
     ],
   }
 }

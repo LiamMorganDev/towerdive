@@ -51,6 +51,14 @@ services:
     environment:
       <<: *app-env
       API_PORT: 3000
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      PUBLIC_API_URL: ${PUBLIC_API_URL}
+      WEB_URL: ${WEB_URL}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN}
     ports: ["127.0.0.1:3000:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
@@ -77,6 +85,8 @@ services:
     restart: unless-stopped
     environment:
       API_URL: http://towerdive-api:3000
+      PUBLIC_API_URL: ${PUBLIC_API_URL}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN}
     ports: ["127.0.0.1:3001:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]

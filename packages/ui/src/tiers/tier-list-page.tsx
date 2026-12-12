@@ -1,6 +1,7 @@
 import type { TierBracket, TierRegion, TierRoleFilter, TierRow, TiersResponse, YouChampion } from '@towerdive/shared'
 import { ChevronDown, CloudOff } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
+import { YouPromo } from '../account/you-promo.tsx'
 import { Button } from '../components/button.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
@@ -108,19 +109,7 @@ export function TierListPage(props: TierListPageProps) {
             )}
           </p>
         </header>
-        {!me && (
-          <p className="mb-2.5 rounded-fc bg-raised px-3 py-2 text-13 text-fg-sub seam">
-            Set your profile to see your own win rate on every champion.{' '}
-            <button
-              type="button"
-              className="cursor-pointer text-accent underline-offset-2 hover:underline"
-              onClick={() => document.querySelector<HTMLInputElement>('header input[type="search"]')?.focus()}
-            >
-              Find your profile
-            </button>{' '}
-            and press "This is me".
-          </p>
-        )}
+        {!me && <YouPromo className="mb-3" />}
         <div
           data-sticky-filters
           className="sticky top-14 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"

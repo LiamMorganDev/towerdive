@@ -1,0 +1,277 @@
+import type {
+  Account,
+  AuthProvider,
+  Favourite,
+  FavouriteInput,
+  Platform,
+  RiotId,
+  UserSettings,
+} from '@towerdive/shared'
+import { FAVOURITES_CAP } from '@towerdive/shared'
+import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { showToast } from '../components/toast.tsx'
+import { mergeSettings, readLocalSettings, setSettingsSink, writeLocalSettings } from '../settings/sync.ts'
+import { isThemeId } from '../themes/registry.ts'
+import { useTheme } from '../themes/theme.tsx'
+import { AccountAvatar } from './avatar.tsx'
+import { FavouritesFullDialog } from './favourites-full-dialog.tsx'
+import { PROVIDER_NAME } from './provider-marks.tsx'
+import { SignInDialog } from './sign-in-dialog.tsx'
+
+/** Where the account is, as the navbar and every account surface show it. */
+export type AccountState =
+  | { status: 'loading' }
+  /** `down` = the api can't be reached (Sign in disabled). */
+  | { status: 'out'; down?: boolean | undefined }
+  | { status: 'in'; account: Account }
+
+/**
+ * What the app shell (web root, desktop App) gives the account UI. Every call talks to the api with the session the
+ * shell holds (web: httpOnly cookie via server fns; desktop: Credential Manager). A rejected session throws
+ * `signedOut` errors the shell turns into the signed-out state.
+ */
+export type AccountBackend = {
+  surface: 'web' | 'desktop'
+  initial: AccountState
+  signIn: (provider: AuthProvider) => void
+  signOut: () => Promise<void>
+  addFavourite: (input: FavouriteInput) => Promise<Favourite[] | 'full'>
+  removeFavourite: (input: FavouriteInput) => Promise<Favourite[]>
+  setPrimary: (puuid: string) => Promise<Account>
+  unlink: (puuid: string) => Promise<Account>
+  deleteAccount: () => Promise<void>
+  getSettings: () => Promise<UserSettings>
+  patchSettings: (patch: UserSettings) => Promise<unknown>
+  /** Desktop: bring the League client up (the not-linked card's "Open League"). */
+  openLeague?: (() => void) | undefined
+}
+
+/** The desktop app's GitHub releases (the not-linked card and the You column prompt on the web). */
+export const APP_URL = 'https://github.com/LiamMorganDev/towerdive/releases/latest'
+const PENDING_KEY = 'towerdive:pendingFavourite'
+
+type Ctx = {
+  state: AccountState
+  surface: 'web' | 'desktop'
+  account: Account | null
+  /** Opens the sign-in dialog; `target` names the profile to favourite once signed in (decision 8). */
+  openSignIn: (target?: FavouriteInput) => void
+  signIn: (provider: AuthProvider) => void
+  signOut: () => Promise<void>
+  isFavourite: (platform: Platform, id: RiotId) => boolean
+  /** Star/unstar; signed out opens the named sign-in dialog, at the cap the pick-one-to-swap dialog. */
+  toggleFavourite: (input: FavouriteInput) => Promise<void>
+  removeFavourite: (input: FavouriteInput) => Promise<void>
+  setPrimary: (puuid: string) => Promise<void>
+  unlink: (puuid: string) => Promise<void>
+  deleteAccount: () => Promise<void>
+  openLeague?: (() => void) | undefined
+  /** The shell's state changed (sign-in finished, session expired). */
+  setState: (s: AccountState) => void
+}
+
+const AccountContext = createContext<Ctx | null>(null)
+const OUT: AccountState = { status: 'out' }
+const noop = async () => {}
+const FALLBACK: Ctx = {
+  state: OUT,
+  surface: 'web',
+  account: null,
+  openSignIn: () => {},
+  signIn: () => {},
+  signOut: noop,
+  isFavourite: () => false,
+  toggleFavourite: noop,
+  removeFavourite: noop,
+  setPrimary: noop,
+  unlink: noop,
+  deleteAccount: noop,
+  setState: () => {},
+}
+
+/** Signed-out outside a provider (tests, previews). */
+export function useAccount(): Ctx {
+  return use(AccountContext) ?? FALLBACK
+}
+
+const keyOf = (platform: Platform, id: RiotId) => `${platform}:${id.gameName}#${id.tagLine}`.toLowerCase()
+export const favouriteKey = (f: { platform: Platform; riotId: RiotId }) => keyOf(f.platform, f.riotId)
+
+function readPending(): FavouriteInput | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as FavouriteInput | null
+    return v?.platform && v.riotId?.gameName && v.riotId.tagLine ? v : null
+  } catch {
+    return null
+  }
+}
+function writePending(v: FavouriteInput | null) {
+  try {
+    if (v) sessionStorage.setItem(PENDING_KEY, JSON.stringify(v))
+    else sessionStorage.removeItem(PENDING_KEY)
+  } catch {}
+}
+
+/** Account state + the sign-in and favourites-full dialogs, for everything under it. */
+export function AccountProvider({ backend, children }: { backend: AccountBackend; children: ReactNode }) {
+  const [state, setState] = useState<AccountState>(backend.initial)
+  useEffect(() => setState(backend.initial), [backend.initial])
+  const account = state.status === 'in' ? state.account : null
+  const [signIn, setSignIn] = useState<{ open: boolean; target?: FavouriteInput | undefined }>({ open: false })
+  const [full, setFull] = useState<FavouriteInput | null>(null)
+  const { theme, setTheme } = useTheme()
+  const b = useRef(backend)
+  b.current = backend
+
+  const setFavs = useCallback((favourites: Favourite[]) => {
+    setState((s) => (s.status === 'in' ? { status: 'in', account: { ...s.account, favourites } } : s))
+  }, [])
+  const isFavourite = useCallback(
+    (platform: Platform, id: RiotId) => !!account?.favourites.some((f) => favouriteKey(f) === keyOf(platform, id)),
+    [account],
+  )
+  const add = useCallback(
+    async (input: FavouriteInput) => {
+      try {
+        const r = await b.current.addFavourite(input)
+        if (r === 'full') setFull(input)
+        else setFavs(r)
+      } catch {
+        showToast({ id: 'fav', tone: 'error', title: "Couldn't save that favourite", meta: 'Try again in a moment' })
+      }
+    },
+    [setFavs],
+  )
+  const removeFavourite = useCallback(
+    async (input: FavouriteInput) => {
+      try {
+        setFavs(await b.current.removeFavourite(input))
+      } catch {
+        showToast({ id: 'fav', tone: 'error', title: "Couldn't remove that favourite", meta: 'Try again in a moment' })
+      }
+    },
+    [setFavs],
+  )
+  const toggleFavourite = useCallback(
+    async (input: FavouriteInput) => {
+      if (!account) {
+        setSignIn({ open: true, target: input })
+        return
+      }
+      if (isFavourite(input.platform, input.riotId)) await removeFavourite(input)
+      else if (account.favourites.length >= FAVOURITES_CAP) setFull(input)
+      else await add(input)
+    },
+    [account, isFavourite, removeFavourite, add],
+  )
+
+  // Signed in: apply a favourite starred before the OAuth round trip, once.
+  const signedIn = account !== null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per sign-in, not on every favourites change
+  useEffect(() => {
+    if (!signedIn) return
+    const pending = readPending()
+    writePending(null)
+    if (pending && !isFavourite(pending.platform, pending.riotId)) void add(pending)
+  }, [signedIn])
+
+  // Signed in: the account's settings win, local fills gaps (recents merge); later local writes push to the account.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per sign-in; theme is read at that moment only
+  useEffect(() => {
+    if (!signedIn) {
+      setSettingsSink(null)
+      return
+    }
+    let live = true
+    void b.current
+      .getSettings()
+      .then((remote) => {
+        if (!live) return
+        const local = { ...readLocalSettings(), theme }
+        const { merged, patch } = mergeSettings(remote, local)
+        writeLocalSettings(merged)
+        if (merged.theme && merged.theme !== theme && isThemeId(merged.theme)) setTheme(merged.theme)
+        if (Object.keys(patch).length) void b.current.patchSettings(patch).catch(() => {})
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (live) setSettingsSink((p) => void b.current.patchSettings(p).catch(() => {}))
+      })
+    return () => {
+      live = false
+      setSettingsSink(null)
+    }
+  }, [signedIn])
+
+  const value = useMemo<Ctx>(
+    () => ({
+      state,
+      surface: backend.surface,
+      account,
+      openSignIn: (target) => setSignIn({ open: true, target }),
+      signIn: (provider) => b.current.signIn(provider),
+      signOut: async () => {
+        await b.current.signOut()
+        setState(OUT)
+        showToast({ id: 'auth', title: 'Signed out' })
+      },
+      isFavourite,
+      toggleFavourite,
+      removeFavourite,
+      setPrimary: async (puuid) => {
+        const a = await b.current.setPrimary(puuid)
+        setState({ status: 'in', account: a })
+      },
+      unlink: async (puuid) => {
+        const a = await b.current.unlink(puuid)
+        setState({ status: 'in', account: a })
+      },
+      deleteAccount: async () => {
+        await b.current.deleteAccount()
+        setState(OUT)
+        showToast({ id: 'auth', title: 'Account deleted', meta: 'Your sign-in, links and favourites are gone' })
+      },
+      openLeague: backend.openLeague,
+      setState,
+    }),
+    [state, account, backend.surface, backend.openLeague, isFavourite, toggleFavourite, removeFavourite],
+  )
+
+  return (
+    <AccountContext value={value}>
+      {children}
+      <SignInDialog
+        open={signIn.open}
+        target={signIn.target}
+        onOpenChange={(open) => setSignIn((s) => ({ ...s, open }))}
+        onPick={(provider) => {
+          writePending(signIn.target ?? null)
+          b.current.signIn(provider)
+          if (backend.surface === 'desktop') setSignIn({ open: false })
+        }}
+      />
+      {account && full && (
+        <FavouritesFullDialog
+          favourites={account.favourites}
+          target={full}
+          onClose={() => setFull(null)}
+          onSwap={async (out) => {
+            setFull(null)
+            await removeFavourite(out)
+            await add(full)
+          }}
+        />
+      )}
+    </AccountContext>
+  )
+}
+
+/** "Signed in as <name> · via Discord" (provider avatar). */
+export function signedInToast(account: Account, provider: AuthProvider | undefined) {
+  showToast({
+    id: 'auth',
+    leading: <AccountAvatar account={account} size={28} preferProvider />,
+    title: `Signed in as ${account.displayName}`,
+    meta: provider ? `via ${PROVIDER_NAME[provider]}` : undefined,
+  })
+}

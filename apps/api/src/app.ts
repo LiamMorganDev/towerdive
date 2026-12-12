@@ -1,12 +1,22 @@
-import { seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerdive/db'
+import { type OAuthProfile, seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerdive/db'
 import {
+  type Account,
+  type AuthProvider,
+  authProviderSchema,
   type ChampionStatsResponse,
   championKeySchema,
+  desktopExchangeSchema,
+  type FavouriteInput,
+  favouriteInputSchema,
   type Health,
   type ItemSlotStat,
   type ItemStat,
   itemChampionsQuerySchema,
+  type LinkInput,
+  type LinkResult,
   type LiveResponse,
+  linkInputSchema,
+  linkPatchSchema,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
@@ -26,16 +36,34 @@ import {
   type RuneStat,
   riotIdSchema,
   runeChampionsQuerySchema,
+  type SessionClient,
+  sessionClientSchema,
   type TierBracket,
   type TierRegion,
   type TierRow,
   type TiersResponse,
   tierQuerySchema,
+  type UserSettings,
+  userSettingsPatchSchema,
   type VsResponse,
   vsQuerySchema,
 } from '@towerdive/shared'
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
+import {
+  type AuthConfig,
+  desktopCodes,
+  OAUTH_COOKIE,
+  OAUTH_TTL_SEC,
+  randomToken,
+  SESSION_COOKIE,
+  SESSION_COOKIE_SEC,
+  safeReturn,
+  signSession,
+  verifySession,
+  withFlag,
+} from './auth.ts'
 
 export type ProfileRefresher = {
   status(platform: Platform, riotId: RiotId): Promise<RefreshState>
@@ -68,8 +96,32 @@ export type AppDeps = {
   profiles: ProfileRefresher
   live: LiveChecker
   tiers: TierDeps
+  accounts: AccountStore
+  auth: AuthConfig
   now?: () => Date
 }
+
+/** packages/db/src/accounts.ts bound to a db (tests pass an in-memory fake). */
+export type AccountStore = {
+  upsertOAuthUser(p: OAuthProfile): Promise<string>
+  createSession(userId: string, client: SessionClient): Promise<{ id: string; expiresAt: Date }>
+  /** The live session's user (slides its expiry); null when unknown or expired. */
+  useSession(id: string): Promise<{ userId: string } | null>
+  deleteSession(id: string): Promise<void>
+  getAccount(userId: string): Promise<Account | null>
+  deleteUser(userId: string): Promise<void>
+  getSettings(userId: string): Promise<UserSettings>
+  patchSettings(userId: string, patch: UserSettings): Promise<UserSettings>
+  addFavourite(userId: string, input: FavouriteInput): Promise<'added' | 'exists' | 'full'>
+  removeFavourite(userId: string, input: FavouriteInput): Promise<void>
+  linkRiotAccount(userId: string, input: LinkInput): Promise<LinkResult>
+  unlinkRiotAccount(userId: string, puuid: string): Promise<boolean>
+  setPrimaryLink(userId: string, puuid: string): Promise<boolean>
+}
+
+type Env = { Variables: { userId: string; sid: string } }
+/** Desktop deep link the OAuth callback hands the one-time code to. */
+export const DESKTOP_REDIRECT = 'towerdive://auth'
 
 type Scope = { bracket: TierBracket; region: TierRegion; patch?: string | undefined }
 export type TierDeps = {
@@ -120,10 +172,133 @@ export function createApp(deps: AppDeps) {
   // The desktop app's webview calls the api directly: Tauri prod origin + Vite dev origin only.
   const desktopCors = cors({
     origin: ['http://tauri.localhost', 'http://localhost:1420'],
-    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Authorization', 'Content-Type'],
   })
-  return new Hono()
+  const codes = desktopCodes(() => now().getTime())
+  const cookieOpts = {
+    path: '/',
+    httpOnly: true,
+    secure: deps.auth.secure,
+    sameSite: 'Lax' as const,
+    ...(deps.auth.cookieDomain && { domain: deps.auth.cookieDomain }),
+  }
+  /** Bearer only (desktop + web server fns): the browser never holds the token for api calls, so no CSRF surface. */
+  const authed: MiddlewareHandler<Env> = async (c, next) => {
+    const h = c.req.header('Authorization')
+    const sid = h?.startsWith('Bearer ') ? await verifySession(h.slice(7), deps.auth.secret) : null
+    const s = sid ? await deps.accounts.useSession(sid) : null
+    if (!sid || !s) return c.json({ error: 'signed out' }, 401)
+    c.set('sid', sid)
+    c.set('userId', s.userId)
+    await next()
+  }
+  const provider = (v: string): AuthProvider | null => {
+    const p = authProviderSchema.safeParse(v)
+    return p.success && deps.auth.providers[p.data] ? p.data : null
+  }
+  const body = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => undefined)
+  const account = async (userId: string) => deps.accounts.getAccount(userId)
+  return new Hono<Env>()
     .use(desktopCors)
+    .get('/auth/:provider/start', (c) => {
+      const p = provider(c.req.param('provider'))
+      const client = sessionClientSchema.safeParse(c.req.query('client') ?? 'web')
+      if (!p || !client.success) return c.json({ error: 'unknown provider' }, 404)
+      const state = randomToken()
+      const verifier = randomToken()
+      const pending = { state, verifier, client: client.data, return: safeReturn(c.req.query('return')) }
+      setCookie(c, OAUTH_COOKIE, JSON.stringify(pending), {
+        path: '/auth',
+        httpOnly: true,
+        secure: deps.auth.secure,
+        sameSite: 'Lax',
+        maxAge: OAUTH_TTL_SEC,
+      })
+      return c.redirect(deps.auth.providers[p]?.url(state, verifier).toString() ?? '/', 302)
+    })
+    .get('/auth/:provider/callback', async (c) => {
+      const p = provider(c.req.param('provider'))
+      let pending: { state?: string; verifier?: string; client?: string; return?: string } = {}
+      try {
+        pending = JSON.parse(getCookie(c, OAUTH_COOKIE) ?? '{}')
+      } catch {}
+      deleteCookie(c, OAUTH_COOKIE, { path: '/auth', secure: deps.auth.secure })
+      const desktop = pending.client === 'desktop'
+      const back = safeReturn(pending.return)
+      const fail = () =>
+        c.redirect(desktop ? `${DESKTOP_REDIRECT}?error=1` : withFlag(deps.auth.webUrl, back, 'authError'), 302)
+      const code = c.req.query('code')
+      const client = p && deps.auth.providers[p]
+      if (!p || !client || !code || !pending.verifier || !pending.state || c.req.query('state') !== pending.state)
+        return fail()
+      let userId: string
+      try {
+        userId = await deps.accounts.upsertOAuthUser({ provider: p, ...(await client.profile(code, pending.verifier)) })
+      } catch (e) {
+        console.error('oauth callback failed', p, e)
+        return fail()
+      }
+      const session = await deps.accounts.createSession(userId, desktop ? 'desktop' : 'web')
+      const token = await signSession(session.id, deps.auth.secret)
+      if (desktop) return c.redirect(`${DESKTOP_REDIRECT}?code=${codes.issue(token)}`, 302)
+      setCookie(c, SESSION_COOKIE, token, { ...cookieOpts, maxAge: SESSION_COOKIE_SEC })
+      return c.redirect(withFlag(deps.auth.webUrl, back, 'signedIn', p), 302)
+    })
+    .post('/auth/desktop/exchange', async (c) => {
+      const b = desktopExchangeSchema.safeParse(await body(c))
+      const token = b.success ? codes.take(b.data.code) : null
+      if (!token) return c.json({ error: 'code expired or used' }, 400)
+      return c.json({ token })
+    })
+    .post('/auth/sign-out', authed, async (c) => {
+      await deps.accounts.deleteSession(c.get('sid'))
+      deleteCookie(c, SESSION_COOKIE, cookieOpts)
+      return c.body(null, 204)
+    })
+    .get('/me', authed, async (c) => {
+      const a = await account(c.get('userId'))
+      return a ? c.json(a) : c.json({ error: 'signed out' }, 401)
+    })
+    .delete('/me', authed, async (c) => {
+      await deps.accounts.deleteUser(c.get('userId'))
+      deleteCookie(c, SESSION_COOKIE, cookieOpts)
+      return c.body(null, 204)
+    })
+    .get('/me/settings', authed, async (c) => c.json(await deps.accounts.getSettings(c.get('userId'))))
+    .patch('/me/settings', authed, async (c) => {
+      const b = userSettingsPatchSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad settings' }, 400)
+      return c.json(await deps.accounts.patchSettings(c.get('userId'), b.data))
+    })
+    .post('/me/favourites', authed, async (c) => {
+      const b = favouriteInputSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad favourite' }, 400)
+      const r = await deps.accounts.addFavourite(c.get('userId'), b.data)
+      if (r === 'full') return c.json({ error: 'favourites full' }, 409)
+      return c.json((await account(c.get('userId')))?.favourites ?? [], r === 'added' ? 201 : 200)
+    })
+    .delete('/me/favourites', authed, async (c) => {
+      const b = favouriteInputSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad favourite' }, 400)
+      await deps.accounts.removeFavourite(c.get('userId'), b.data)
+      return c.json((await account(c.get('userId')))?.favourites ?? [])
+    })
+    .post('/me/links', authed, async (c) => {
+      const b = linkInputSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad link' }, 400)
+      return c.json(await deps.accounts.linkRiotAccount(c.get('userId'), b.data))
+    })
+    .patch('/me/links/:puuid', authed, async (c) => {
+      const b = linkPatchSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad link' }, 400)
+      const ok = await deps.accounts.setPrimaryLink(c.get('userId'), c.req.param('puuid'))
+      return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
+    })
+    .delete('/me/links/:puuid', authed, async (c) => {
+      const ok = await deps.accounts.unlinkRiotAccount(c.get('userId'), c.req.param('puuid'))
+      return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
+    })
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
     .get('/builds/:championKey', async (c) => {
       const key = championKeySchema.safeParse(Number(c.req.param('championKey')))

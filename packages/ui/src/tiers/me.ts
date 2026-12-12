@@ -1,57 +1,29 @@
-import { type Platform, platformBySlug, platformSchema } from '@towerdive/shared'
-import { useSyncExternalStore } from 'react'
+import { type Platform, platformBySlug } from '@towerdive/shared'
+import { useEffect, useMemo } from 'react'
+import { useMyAccount } from '../lib/my-account.ts'
 
-/** "This is me": the browser remembers whose own record to show (desktop later swaps in the LCU account). */
+/** Whose own record the tier list, matchups and vs page show (from `useMyAccount`: primary link or League client). */
 export type Me = { platform: Platform; gameName: string; tagLine: string; puuid?: string | undefined }
 
-const KEY = 'towerdive:me'
-const listeners = new Set<() => void>()
-let cached: { raw: string | null; me: Me | null } = { raw: null, me: null }
+/** The old "This is me" value (removed 2026-12-11): ignored, and deleted once. */
+const LEGACY_KEY = 'towerdive:me'
+let legacyCleared = false
 
-function read(): Me | null {
-  let raw: string | null = null
-  try {
-    raw = localStorage.getItem(KEY)
-  } catch {
-    return null // storage blocked (private window, previews)
-  }
-  if (raw === cached.raw) return cached.me
-  let me: Me | null = null
-  try {
-    const v = raw ? (JSON.parse(raw) as Partial<Me>) : null
-    if (
-      v &&
-      platformSchema.safeParse(v.platform).success &&
-      typeof v.gameName === 'string' &&
-      typeof v.tagLine === 'string'
-    )
-      me = { platform: v.platform as Platform, gameName: v.gameName, tagLine: v.tagLine, puuid: v.puuid }
-  } catch {}
-  cached = { raw, me }
-  return me
-}
-
-export function setMe(me: Me | null) {
-  try {
-    if (me) localStorage.setItem(KEY, JSON.stringify(me))
-    else localStorage.removeItem(KEY)
-  } catch {}
-  for (const l of listeners) l()
-}
-
-function subscribe(l: () => void) {
-  listeners.add(l)
-  const onStorage = (e: StorageEvent) => e.key === KEY && l()
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(l)
-    window.removeEventListener('storage', onStorage)
-  }
-}
-
-/** Client-only: the server snapshot is always null, so server HTML never has the You column (no hydration mismatch). */
 export function useMe(): Me | null {
-  return useSyncExternalStore(subscribe, read, () => null)
+  const a = useMyAccount()
+  useEffect(() => {
+    if (legacyCleared) return
+    legacyCleared = true
+    try {
+      localStorage.removeItem(LEGACY_KEY)
+    } catch {}
+  }, [])
+  const key = a ? `${a.platform}:${a.riotId.gameName}#${a.riotId.tagLine}:${a.puuid ?? ''}` : ''
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the identity, not the object
+  return useMemo(
+    () => (a ? { platform: a.platform, gameName: a.riotId.gameName, tagLine: a.riotId.tagLine, puuid: a.puuid } : null),
+    [key],
+  )
 }
 
 const slugByPlatform = Object.fromEntries(Object.entries(platformBySlug).map(([s, p]) => [p, s])) as Record<

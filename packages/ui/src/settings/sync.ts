@@ -1,0 +1,87 @@
+import type { SearchRecent, UserSettings } from '@towerdive/shared'
+
+/**
+ * Synced settings (SPEC §3.1 Accounts). Signed out: each setting lives in this browser's storage as before. Signed
+ * in: the account is the source; local keys mirror it, and every local write is also pushed to the account.
+ */
+export const LOCAL_KEYS = {
+  searchRegion: 'towerdive:region',
+  searchRecents: 'towerdive:recent',
+  autoImport: 'towerdive.autoImport',
+  autoOpenLiveGame: 'towerdive.autoOpenLiveGame',
+} as const
+/** Fired on window after the account's values were written to local storage, so live state can re-read. */
+export const SETTINGS_EVENT = 'towerdive:settings'
+
+let sink: ((patch: UserSettings) => void) | null = null
+/** The account provider sets this while signed in (null = signed out: writes stay local). */
+export function setSettingsSink(next: ((patch: UserSettings) => void) | null) {
+  sink = next
+}
+/** Called by each setting's local writer. */
+export function pushSetting(patch: UserSettings) {
+  sink?.(patch)
+}
+
+const get = (k: string) => {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
+const set = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v)
+  } catch {}
+}
+
+/** What this browser has, as account settings (theme comes from the theme backend). */
+export function readLocalSettings(): UserSettings {
+  const out: UserSettings = {}
+  const region = get(LOCAL_KEYS.searchRegion)
+  if (region) out.searchRegion = region as UserSettings['searchRegion']
+  try {
+    const r = JSON.parse(get(LOCAL_KEYS.searchRecents) ?? 'null')
+    if (Array.isArray(r) && r.length) out.searchRecents = r as SearchRecent[]
+  } catch {}
+  const ai = get(LOCAL_KEYS.autoImport)
+  if (ai !== null) out.autoImport = ai === '1'
+  const ao = get(LOCAL_KEYS.autoOpenLiveGame)
+  if (ao !== null) out.autoOpenLiveGame = ao !== '0'
+  return out
+}
+
+export function writeLocalSettings(s: UserSettings) {
+  if (s.searchRegion) set(LOCAL_KEYS.searchRegion, s.searchRegion)
+  if (s.searchRecents) set(LOCAL_KEYS.searchRecents, JSON.stringify(s.searchRecents))
+  if (s.autoImport !== undefined) set(LOCAL_KEYS.autoImport, s.autoImport ? '1' : '0')
+  if (s.autoOpenLiveGame !== undefined) set(LOCAL_KEYS.autoOpenLiveGame, s.autoOpenLiveGame ? '1' : '0')
+  try {
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT))
+  } catch {}
+}
+
+/**
+ * First sign-in in a browser: the account's values win, local values fill keys the account lacks, recents merge
+ * (account first, de-duplicated by key, newest 5). `patch` = what the account should gain (empty = nothing to send).
+ */
+export function mergeSettings(
+  account: UserSettings,
+  local: UserSettings,
+): { merged: UserSettings; patch: UserSettings } {
+  const merged: UserSettings = { ...local, ...account }
+  const patch: UserSettings = {}
+  for (const k of Object.keys(local) as (keyof UserSettings)[]) {
+    if (k !== 'searchRecents' && account[k] === undefined) Object.assign(patch, { [k]: local[k] })
+  }
+  const seen = new Set<string>()
+  const recents = [...(account.searchRecents ?? []), ...(local.searchRecents ?? [])]
+    .filter((r) => !seen.has(r.key) && seen.add(r.key))
+    .slice(0, 5)
+  if (recents.length) {
+    merged.searchRecents = recents
+    if (JSON.stringify(recents) !== JSON.stringify(account.searchRecents ?? [])) patch.searchRecents = recents
+  }
+  return { merged, patch }
+}

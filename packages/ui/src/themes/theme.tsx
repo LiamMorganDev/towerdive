@@ -1,10 +1,11 @@
 import { createContext, type ReactNode, use, useCallback, useMemo, useRef, useState } from 'react'
+import { pushSetting } from '../settings/sync.ts'
 import { DEFAULT_THEME, parseThemeId, type ThemeId } from './registry.ts'
 
 /**
  * Where the chosen theme is kept. Signed out: a cookie on the web (the server reads it, so the first paint is
- * already themed) and localStorage in the desktop app. Accounts can pass a backend that also syncs the user's
- * settings; nothing else reads or writes the theme.
+ * already themed) and localStorage in the desktop app. Signed in, a save is also pushed to the account
+ * (settings/sync.ts) and the account's theme is applied on load; nothing else reads or writes the theme.
  */
 export type ThemeBackend = { load: () => ThemeId | null; save: (id: ThemeId) => void }
 
@@ -83,6 +84,7 @@ export function ThemeProvider({
       saved.current = id
       setState(id)
       backend.save(id)
+      pushSetting({ theme: id })
       paint(id)
     },
     [backend],

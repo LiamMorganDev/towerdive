@@ -85,7 +85,7 @@ const roleSearch = (search: Record<string, unknown>): { role?: Role | undefined 
 const apiDown = (error: unknown) =>
   `The stats server didn't answer (${error instanceof Error ? error.message : String(error)}). Nothing is lost; try again in a minute.`
 
-/** Runs `load(me)` when there's a "This is me" profile; `null` until it answers. */
+/** Runs `load(me)` when there's a "me" (`useMe`: League client or primary linked account); `null` until it answers. */
 function useYou<T>(load: (me: string) => Promise<T>, deps: unknown[]): T | null {
   const me = useMe()
   const [you, setYou] = useState<T | null>(null)
@@ -595,7 +595,6 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   return (
     <ProfilePage
       state={state}
-      account={null}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}
       onRetry={retry}

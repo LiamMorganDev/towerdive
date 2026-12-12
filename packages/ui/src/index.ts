@@ -1,3 +1,13 @@
+export {
+  type AccountBackend,
+  AccountProvider,
+  type AccountState,
+  APP_URL,
+  signedInToast,
+  useAccount,
+} from './account/account-context.tsx'
+export { AccountSection } from './account/account-section.tsx'
+export { AccountAvatar, PlayerIcon, profileHref } from './account/avatar.tsx'
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
 export {
@@ -21,11 +31,13 @@ export { type DesktopNav, DesktopNavContext } from './client/lcu-status.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'
+export { AppDialog } from './components/dialog.tsx'
 export { LowSampleTag } from './components/low-sample.tsx'
 export { Panel } from './components/panel.tsx'
 export { ResultMark } from './components/result-mark.tsx'
 export { ChampionIcon, ProfileIcon, RankEmblem, setDdragonVersion } from './components/riot-art.tsx'
 export { Skeleton } from './components/skeleton.tsx'
+export { dismissToast, Spinner, showToast, type ToastSpec, ToastStack } from './components/toast.tsx'
 export { HomePage } from './home/home-page.tsx'
 export { type EntityNames, setEntityNamesLoader } from './lib/item-names.ts'
 export { liveHref, type MyAccount, useMyAccount } from './lib/my-account.ts'
@@ -48,6 +60,7 @@ export {
   useDesktopSettingsRows,
   useSettingsSections,
 } from './settings/settings-page.tsx'
+export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'
 export { ThemePicker } from './settings/theme-picker.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
 export { ItemPage, type ItemPageData, type ItemPageProps } from './stats/item-page.tsx'
@@ -80,7 +93,7 @@ export {
   useTheme,
 } from './themes/theme.tsx'
 export { MatchupsPanel, type MatchupsPanelProps } from './tiers/matchups-panel.tsx'
-export { isMe, type Me, meParam, setMe, useMe } from './tiers/me.ts'
+export { isMe, type Me, meParam, useMe } from './tiers/me.ts'
 export { AppLink, type Navigate, Segmented, TierChip, WinRate } from './tiers/parts.tsx'
 export {
   type TierListFilters,

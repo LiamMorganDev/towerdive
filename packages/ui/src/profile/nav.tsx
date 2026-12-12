@@ -1,7 +1,10 @@
-import type { Account, AccountRef, RiotId } from '@towerdive/shared'
-import { ChevronDown, LogIn, Menu, Search, Settings, Star, User } from 'lucide-react'
+import { type Account, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
+import { ChevronDown, LogIn, LogOut, Menu, Search, Settings, Star } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
+import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
+import { AccountAvatar, PlayerIcon, profileHref, regionOf } from '../account/avatar.tsx'
+import { PROVIDER_NAME } from '../account/provider-marks.tsx'
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
   AccountLcuBadge,
@@ -13,7 +16,9 @@ import {
 import { LiveGameBanner } from '../client/live-banner.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
-import { ProfileIcon } from '../components/riot-art.tsx'
+import { ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
+import { rankName } from '../lib/format.ts'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { SearchOverlay } from '../search/search-overlay.tsx'
@@ -64,13 +69,9 @@ function useScrolled() {
 
 /** Global navbar: always on top of every page. Sections, universal search (Ctrl K palette, full-screen on a phone), account. */
 export function TopNav({
-  account,
-  onOpenProfile,
   current,
   onNavigate,
 }: {
-  account?: Account | null | undefined
-  onOpenProfile?: ((id: RiotId) => void) | undefined
   /** The section this page belongs to. */
   current?: Section | undefined
   /** Routes section links in-app; without it they are plain links. */
@@ -145,7 +146,7 @@ export function TopNav({
           <Search aria-hidden="true" className="size-5" />
         </button>
         {searching && <SearchOverlay onClose={() => setSearching(false)} />}
-        <AccountMenu account={account} onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
+        <AccountMenu onNavigate={onNavigate} />
         <SectionsMenu current={current} onNavigate={onNavigate} />
       </div>
       <ChampSelectBanner />
@@ -154,17 +155,21 @@ export function TopNav({
   )
 }
 
-function AccountMenu({
-  account,
-  onOpenProfile,
-  onNavigate,
-}: {
-  account?: Account | null | undefined
-  onOpenProfile?: ((id: RiotId) => void) | undefined
-  onNavigate?: Navigate | undefined
-}) {
+function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
   const desktop = useDesktopNav()
-  if (!account) {
+  const { state, openSignIn } = useAccount()
+  if (state.status === 'loading') {
+    return (
+      <>
+        {desktop && <LcuStatusButton {...desktop} />}
+        <span aria-hidden="true" className="flex h-10 items-center gap-2 pr-2 pl-1">
+          <Skeleton className="size-[30px] rounded-full" />
+          <Skeleton className="h-3 w-20 max-md:hidden" />
+        </span>
+      </>
+    )
+  }
+  if (state.status === 'out') {
     return (
       <>
         {desktop && <LcuStatusButton {...desktop} />}
@@ -178,29 +183,55 @@ function AccountMenu({
         >
           <Settings aria-hidden="true" className="size-4" />
         </AppLink>
-        <Button variant="outline" size="sm" disabled title="Sign-in is coming soon">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={state.down}
+          title={state.down ? "Can't reach towerdive" : undefined}
+          aria-describedby={state.down ? 'signin-down' : undefined}
+          onClick={() => openSignIn()}
+          className="max-md:h-11"
+        >
           <LogIn aria-hidden="true" />
           <span className="max-sm:sr-only">Sign in</span>
         </Button>
+        {state.down && (
+          <span id="signin-down" className="sr-only">
+            Can't reach towerdive
+          </span>
+        )}
       </>
     )
   }
-  const open = (ref: AccountRef) => onOpenProfile?.(ref.riotId)
+  return <SignedInMenu account={state.account} desktop={desktop} onNavigate={onNavigate} />
+}
+
+const MENU_FAVOURITES = 5
+
+function SignedInMenu({
+  account,
+  desktop,
+  onNavigate,
+}: {
+  account: Account
+  desktop: ReturnType<typeof useDesktopNav>
+  onNavigate?: Navigate | undefined
+}) {
+  const { signOut, surface, openLeague } = useAccount()
+  const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
+  const me = account.primary
+  const favs = account.favourites
   return (
     <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
       <DropdownMenu.Trigger
         aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}` : ''}`}
         className={cn(
           'group flex items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
-          desktop ? 'h-11' : 'h-10',
+          desktop ? 'h-11' : 'h-10 max-md:h-11',
         )}
       >
         <span className="relative inline-flex">
-          {account.linked ? (
-            <ProfileIcon iconId={account.linked.profileIconId} size={30} className="rounded-full!" />
-          ) : (
-            <User className="size-5" aria-hidden="true" />
-          )}
+          <AccountAvatar account={account} size={30} />
           {desktop && <AccountLcuBadge view={desktop.view} />}
         </span>
         {desktop ? (
@@ -214,7 +245,11 @@ function AccountMenu({
         <DropdownMenu.Content
           align="end"
           sideOffset={6}
-          className={cn(menuContent, desktop && 'w-[300px] max-w-[calc(100vw-16px)]')}
+          collisionPadding={8}
+          className={cn(
+            menuContent,
+            'w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto max-h-(--radix-dropdown-menu-content-available-height)',
+          )}
         >
           {desktop && (
             <>
@@ -222,50 +257,127 @@ function AccountMenu({
               <DropdownMenu.Separator className="my-1 seam-t" />
             </>
           )}
-          {account.linked && (
-            <DropdownMenu.Item className={menuItem} onSelect={() => account.linked && open(account.linked)}>
-              <ProfileIcon iconId={account.linked.profileIconId} size={24} className="rounded-full!" />
+          {me ? (
+            <DropdownMenu.Item className={menuItem} onSelect={() => go(profileHref(me.platform, me.riotId))}>
+              <PlayerIcon iconId={me.profileIconId} name={me.riotId.gameName} size={24} />
               <span className="min-w-0">
                 <span className="block text-13 font-semibold">My profile</span>
                 {/* The client section above already shows the Riot ID once League reports it. */}
                 {!desktop?.view.account && (
                   <span className="block truncate text-12 text-fg-faint">
-                    {account.linked.riotId.gameName}#{account.linked.riotId.tagLine}
+                    {me.riotId.gameName}#{me.riotId.tagLine}
                   </span>
                 )}
               </span>
             </DropdownMenu.Item>
+          ) : (
+            <>
+              <div className="flex min-h-11 items-center gap-3 px-3 py-2">
+                <AccountAvatar account={account} size={36} preferProvider />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-fg">{account.displayName}</span>
+                  <span className="block text-12 text-fg-faint">{signedInWith(account)}</span>
+                </span>
+              </div>
+              <LinkCard surface={surface} openLeague={openLeague} />
+            </>
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
-          <DropdownMenu.Label className={menuLabel}>Favourites</DropdownMenu.Label>
-          {account.favourites.length === 0 ? (
+          <DropdownMenu.Label className={cn(menuLabel, 'flex justify-between')}>
+            <span>Favourites</span>
+            <span>
+              {favs.length}/{FAVOURITES_CAP}
+            </span>
+          </DropdownMenu.Label>
+          {favs.length === 0 ? (
             <p className="px-3 pb-2 text-12 text-fg-faint">Star a profile to pin it here.</p>
           ) : (
-            account.favourites.map((f) => (
+            <>
+              {favs.slice(0, MENU_FAVOURITES).map((f) => (
+                <DropdownMenu.Item
+                  key={favouriteKey(f)}
+                  className={menuItem}
+                  onSelect={() => go(profileHref(f.platform, f.riotId))}
+                >
+                  <FavouriteRow f={f} />
+                </DropdownMenu.Item>
+              ))}
               <DropdownMenu.Item
-                key={`${f.riotId.gameName}#${f.riotId.tagLine}`}
-                className={menuItem}
-                onSelect={() => open(f)}
+                className={cn(menuItem, 'text-13 text-accent data-[highlighted]:text-accent')}
+                onSelect={() => go('/settings#settings-account')}
               >
-                <ProfileIcon iconId={f.profileIconId} size={24} className="rounded-full!" />
-                <span className="truncate text-13">
-                  {f.riotId.gameName}
-                  <span className="text-fg-faint">#{f.riotId.tagLine}</span>
-                </span>
+                All favourites{me ? ` (${favs.length})` : ''} ›
               </DropdownMenu.Item>
-            ))
+            </>
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
-          <DropdownMenu.Item
-            className={menuItem}
-            onSelect={() => (onNavigate ? onNavigate('/settings') : window.location.assign('/settings'))}
-          >
+          <DropdownMenu.Item className={menuItem} onSelect={() => go('/settings')}>
             <Settings aria-hidden="true" />
             Settings
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={cn(menuItem, 'text-fg-sub')} onSelect={() => void signOut()}>
+            <LogOut aria-hidden="true" />
+            Sign out
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  )
+}
+
+/** "Signed in with Discord" / "Signed in with Discord and Google". */
+export const signedInWith = (a: Account) =>
+  `Signed in with ${a.providers.map((p) => PROVIDER_NAME[p]).join(' and ') || 'towerdive'}`
+
+/** Decision 4 C: 24px icon, Name + faint #tag, then the region chip and a 16px Solo/Duo emblem. */
+function FavouriteRow({ f }: { f: Favourite }) {
+  return (
+    <>
+      <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={24} />
+      <span className="min-w-0 flex-1 truncate text-13">
+        {f.riotId.gameName}
+        <span className="text-fg-faint">#{f.riotId.tagLine}</span>
+      </span>
+      <span className="shrink-0 rounded-[3px] bg-raised-2 px-1.5 text-11 leading-[17px] font-semibold text-fg-sub">
+        {regionOf(f.platform)}
+      </span>
+      <span className="grid size-4 shrink-0 place-items-center" title={f.rank ? rankName(f.rank) : 'Unranked'}>
+        {f.rank ? <RankEmblem tier={f.rank.tier} size={16} /> : null}
+        <span className="sr-only">{f.rank ? rankName(f.rank) : 'Unranked'}</span>
+      </span>
+    </>
+  )
+}
+
+/** Decision 6 C: what linking unlocks, and how (web: get the app; desktop: open League). */
+function LinkCard({ surface, openLeague }: { surface: 'web' | 'desktop'; openLeague?: (() => void) | undefined }) {
+  return (
+    <div className="m-1.5 rounded-fc p-2.5 seam">
+      <div className="mb-1 font-semibold text-fg">Link your League account</div>
+      <ul className="mb-2 grid gap-1.5 text-13 text-fg-sub">
+        {['Your record on tier lists and matchups', 'Home opens your profile', 'Search shows you first'].map((t) => (
+          <li key={t} className="flex gap-1.5">
+            <Star aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 fill-warn text-warn" />
+            {t}
+          </li>
+        ))}
+      </ul>
+      {surface === 'desktop' ? (
+        <DropdownMenu.Item asChild onSelect={() => openLeague?.()}>
+          <Button variant="outline" size="sm" className="max-md:h-11">
+            Open League
+          </Button>
+        </DropdownMenu.Item>
+      ) : (
+        <DropdownMenu.Item asChild>
+          <Button asChild variant="outline" size="sm" className="max-md:h-11">
+            <a href={APP_URL} target="_blank" rel="noreferrer">
+              Get the towerdive app ↗
+            </a>
+          </Button>
+        </DropdownMenu.Item>
+      )}
+    </div>
   )
 }
 

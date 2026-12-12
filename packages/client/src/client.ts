@@ -77,7 +77,7 @@ export type VsPageData = {
 }
 export type Player = { platform: string; riotId: string }
 
-// `me` is "euw/Name-TAG" from the browser's "This is me"; keep it to that shape before it reaches the api.
+// `me` is "euw/Name-TAG" ("me": primary linked account or League client); keep it to that shape before it reaches the api.
 const meParam = (me: unknown) =>
   typeof me === 'string' && /^[a-z]{2,4}\/[^/?#&]{3,40}$/.test(me) ? `&me=${encodeURIComponent(me)}` : ''
 const patchParam = (p: unknown) => (typeof p === 'string' && /^\d+\.\d+$/.test(p) ? `&patch=${p}` : '')
@@ -255,7 +255,7 @@ export function createClient({ apiUrl }: ClientConfig) {
     /** Stored-profile suggestions for the search box. Never throws. */
     searchProfiles: (platform: string, q: string) => suggest(platform, q),
 
-    /** The "This is me" profile's stored suggestion row (rank + season record), or null when it isn't stored. Never throws. */
+    /** "Me"'s stored suggestion row (rank + season record), or null when it isn't stored. Never throws. */
     async getMeSuggestion(platform: string, gameName: string, tagLine: string): Promise<ProfileSuggestion | null> {
       const rows = await suggest(platform, `${gameName}#${tagLine}`.toLowerCase())
       return exactSuggestion(rows, gameName, tagLine)

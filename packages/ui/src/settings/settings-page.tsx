@@ -1,4 +1,6 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { useAccount } from '../account/account-context.tsx'
+import { AccountSection } from '../account/account-section.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
@@ -8,7 +10,13 @@ import type { Navigate } from '../tiers/parts.tsx'
 import { ThemePicker } from './theme-picker.tsx'
 
 /** One Settings section: a panel with its own nav entry. Accounts adds its section by appending one of these. */
-export type SettingsSection = { id: string; title: string; content: ReactNode }
+export type SettingsSection = {
+  id: string
+  title: string
+  content: ReactNode
+  /** The content brings its own panels (Account) instead of one titled panel. */
+  bare?: boolean | undefined
+}
 
 /** A switch row. New desktop settings (e.g. live game auto-open) are one more entry in `useDesktopSettingsRows`. */
 export type SettingsRowDef = {
@@ -124,9 +132,10 @@ export function useDesktopSettingsRows(): SettingsRowDef[] {
   ]
 }
 
-/** The sections every surface shows: Appearance, plus Desktop app inside the desktop app. */
+/** The sections every surface shows: Appearance, Desktop app inside the desktop app, Account while signed in. */
 export function useSettingsSections(): SettingsSection[] {
   const rows = useDesktopSettingsRows()
+  const { account } = useAccount()
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
     ...(rows.length
@@ -144,6 +153,9 @@ export function useSettingsSections(): SettingsSection[] {
           },
         ]
       : []),
+    ...(account
+      ? [{ id: 'account', title: 'Account', content: <AccountSection account={account} />, bare: true }]
+      : []),
   ]
 }
 
@@ -160,6 +172,13 @@ export function SettingsPage({
     setActive(id)
     document.getElementById(`settings-${id}`)?.scrollIntoView({ block: 'start' })
   }
+  // "/settings#settings-account" (the menu's "All favourites ›") lands on that section.
+  const ids = sections.map((s) => s.id).join()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the section list changes (Account appears)
+  useEffect(() => {
+    const id = window.location.hash.replace(/^#settings-/, '')
+    if (id && sections.some((s) => s.id === id)) go(id)
+  }, [ids])
   return (
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
@@ -190,7 +209,14 @@ export function SettingsPage({
           <div className="flex min-w-0 flex-col gap-4">
             {sections.map((s) => (
               <div key={s.id} id={`settings-${s.id}`} className="scroll-mt-20">
-                <Panel title={s.title}>{s.content}</Panel>
+                {s.bare ? (
+                  <>
+                    <h2 className="sr-only">{s.title}</h2>
+                    {s.content}
+                  </>
+                ) : (
+                  <Panel title={s.title}>{s.content}</Panel>
+                )}
               </div>
             ))}
           </div>

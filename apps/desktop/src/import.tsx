@@ -16,6 +16,7 @@ import {
   orderSpells,
   type PartState,
   pickBuild,
+  ToastStack,
   toLcuBuild,
 } from '@towerdive/ui'
 import { type ReactNode, use, useEffect, useRef, useState } from 'react'
@@ -221,7 +222,9 @@ export function ImportProvider({ api, children }: { api: Client; children: React
   return (
     <DesktopImportContext value={ctx}>
       {children}
-      <ImportToast />
+      <ToastStack>
+        <ImportToast />
+      </ToastStack>
     </DesktopImportContext>
   )
 }

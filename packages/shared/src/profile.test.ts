@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { accountSchema } from './account.ts'
 import { mockAccount, mockMatchDetail, mockProfile } from './mock/profile.ts'
-import { accountSchema, matchDetailSchema, profileSchema } from './profile.ts'
+import { matchDetailSchema, profileSchema } from './profile.ts'
 
 test.each(['ready', 'thin', 'empty', 'long'] as const)('mock profile %s matches the schema', (variant) => {
   expect(() => profileSchema.parse(mockProfile(variant))).not.toThrow()

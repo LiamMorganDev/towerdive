@@ -7,6 +7,27 @@ export function createDb(url: string) {
 }
 export type Db = ReturnType<typeof createDb>
 export {
+  addFavourite,
+  createSession,
+  currentStreaks,
+  deleteSession,
+  deleteUser,
+  getAccount,
+  getSettings,
+  linkRiotAccount,
+  listFavourites,
+  listLinks,
+  type OAuthProfile,
+  patchSettings,
+  removeFavourite,
+  SESSION_SLIDE_MS,
+  SESSION_TTL_MS,
+  setPrimaryLink,
+  unlinkRiotAccount,
+  upsertOAuthUser,
+  useSession,
+} from './accounts.ts'
+export {
   championPatchStats,
   itemChampions,
   itemStats,
@@ -28,13 +49,20 @@ export {
   toProfile,
 } from './profiles.ts'
 export {
+  favourites,
   matches,
   matchParticipants,
   matchupStats,
   mergedBuilds,
+  oauthAccounts,
   rankHistory,
   riotAccounts,
+  sessions,
   tierStats,
+  userRiotLinkHistory,
+  userRiotLinks,
+  userSettings,
+  users,
 } from './schema.ts'
 export { ladderPoints, seasonCard } from './season.ts'
 export {

@@ -50,6 +50,15 @@ pub fn parse_installs_json(text: &str) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// The Riot Client launcher (`rc_live`, else `rc_default`) from `RiotClientInstalls.json`, for "Open League".
+pub fn riot_client_exe(text: &str) -> Option<PathBuf> {
+    let json = serde_json::from_str::<serde_json::Value>(text).ok()?;
+    ["rc_live", "rc_default"]
+        .iter()
+        .find_map(|k| json.get(*k)?.as_str().filter(|p| !p.is_empty()))
+        .map(PathBuf::from)
+}
+
 /// Install dirs to look for a lockfile in: the installs file's dirs, then the default, deduplicated
 /// (case- and slash-insensitive, Windows paths).
 pub fn candidate_dirs(installs_json: Option<&str>) -> Vec<PathBuf> {
@@ -165,6 +174,19 @@ mod tests {
         },
         "rc_default": "C:/Riot Games/Riot Client/RiotClientServices.exe"
     }"#;
+
+    #[test]
+    fn riot_client_exe_prefers_live() {
+        assert_eq!(
+            riot_client_exe(r#"{"rc_default":"C:/a.exe","rc_live":"C:/b.exe"}"#),
+            Some(PathBuf::from("C:/b.exe"))
+        );
+        assert_eq!(
+            riot_client_exe(r#"{"rc_default":"C:/a.exe"}"#),
+            Some(PathBuf::from("C:/a.exe"))
+        );
+        assert_eq!(riot_client_exe("{}"), None);
+    }
 
     #[test]
     fn installs_json_lists_associated_dirs() {

@@ -1,5 +1,6 @@
 // Drizzle schema. Keep in lockstep with the Zod schemas in @towerdive/shared (docs/ARCHITECTURE.md).
 import type {
+  AuthProvider,
   ChampionPoolEntry,
   MergedBuild,
   PastRank,
@@ -9,11 +10,13 @@ import type {
   Rank,
   RankSnapshot,
   Role,
+  SessionClient,
   Team,
   TierBracket,
   TierLetter,
   TierRegion,
   TierRow,
+  UserSettings,
 } from '@towerdive/shared'
 import {
   boolean,
@@ -204,4 +207,116 @@ export const matchupStats = pgTable(
     }),
     index('matchup_stats_scope').on(t.championKey, t.bracket, t.region, t.patch),
   ],
+)
+
+// ─── Accounts (SPEC §4) ───
+
+/** A towerdive account (Discord/Google OAuth; never a Riot sign-in). */
+export const users = pgTable('users', {
+  id: text('id').primaryKey(),
+  /** Provider display name at the last sign-in. */
+  displayName: text('display_name').notNull(),
+  /** Provider avatar at the last sign-in, null = none. */
+  avatarUrl: text('avatar_url'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+})
+
+/** One provider identity. Identities with the same verified email share a user (decided 2026-12-11). */
+export const oauthAccounts = pgTable(
+  'oauth_accounts',
+  {
+    provider: text('provider').$type<AuthProvider>().notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Lower-cased; null when the provider gave none. */
+    email: text('email'),
+    emailVerified: boolean('email_verified').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.providerUserId] }),
+    index('oauth_accounts_user').on(t.userId),
+    index('oauth_accounts_email').on(t.email),
+  ],
+)
+
+/** A signed-in device. The JWT carries this id; deleting the row signs that device out. 90-day sliding expiry. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    client: text('client').$type<SessionClient>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessions_user').on(t.userId)],
+)
+
+/** Synced settings, one row per user (`userSettingsSchema`, every key optional). */
+export const userSettings = pgTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  data: jsonb('data').$type<UserSettings>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+})
+
+/** A League account linked through the desktop app. A puuid has one owner (latest link wins); one primary per user. */
+export const userRiotLinks = pgTable(
+  'user_riot_links',
+  {
+    puuid: text('puuid').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<Platform>().notNull(),
+    gameName: text('game_name').notNull(),
+    tagLine: text('tag_line').notNull(),
+    /** From the League client; the stored profile's icon wins when there is one. */
+    profileIconId: integer('profile_icon_id'),
+    isPrimary: boolean('is_primary').notNull(),
+    linkedAt: timestamp('linked_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('user_riot_links_user').on(t.userId)],
+)
+
+/**
+ * puuids a user has ever linked, so the "Linked …" toast shows only the first time (unlink + silent relink stays quiet).
+ * Deleted with the user.
+ */
+export const userRiotLinkHistory = pgTable(
+  'user_riot_link_history',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    puuid: text('puuid').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
+)
+
+/** A saved player (= followed). Keyed by platform + lower-case Riot ID so an unstored profile still saves. Cap 20. */
+export const favourites = pgTable(
+  'favourites',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<Platform>().notNull(),
+    /** lower("gameName#tagLine"), like `riot_accounts.riot_id_key`. */
+    riotIdKey: text('riot_id_key').notNull(),
+    gameName: text('game_name').notNull(),
+    tagLine: text('tag_line').notNull(),
+    /** Filled when the profile was stored at save time. */
+    puuid: text('puuid'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.platform, t.riotIdKey] })],
 )
