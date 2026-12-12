@@ -49,7 +49,7 @@ export function ShareCard({
     return () => ro.disconnect()
   }, [])
   const { eog, account } = record
-  const region = art ? (championRegion(art.id) ?? 'runeterra') : 'runeterra'
+  const region = championRegion(eog.championId) ?? 'runeterra'
   return (
     <div
       ref={box}

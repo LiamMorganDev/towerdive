@@ -22,6 +22,9 @@ export type DesktopNav = {
   setAutoOpenSummary: (on: boolean) => void
   /** The last game's summary (kept in local storage); null before the first summarised game. */
   lastGame: { label: string; open: () => void } | null
+  /** Paint the region theme of the champion you pick, until the game ends. Local setting `towerdive.autoMatchTheme`, off by default. */
+  autoTheme: boolean
+  setAutoTheme: (on: boolean) => void
   /** Retry the client link after an error. */
   reconnect: () => void
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */

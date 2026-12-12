@@ -7,8 +7,10 @@ import {
   EOG_FIXTURES,
   type EogFixture,
   LOCAL_KEYS,
+  nextAutoTheme,
   pushSetting,
   SETTINGS_EVENT,
+  useTheme,
 } from '@towerdive/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
@@ -19,6 +21,8 @@ const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
 const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 /** On by default, like auto-open live game. */
 const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
+/** Off by default: only an explicit '1' turns it on. */
+const AUTO_THEME_KEY = LOCAL_KEYS.autoMatchTheme
 
 /**
  * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, ingame, offline, error.
@@ -75,6 +79,7 @@ export function useLcu(): DesktopNav {
   const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
   const [autoOpenSummary, setAutoSummary] = useState(() => localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
   const game = useGameSummary()
+  const [autoTheme, setAutoThemeState] = useState(() => localStorage.getItem(AUTO_THEME_KEY) === '1')
   const [menuOpen, setMenuOpen] = useState(false)
   // Signed in, the account's value lands in local storage (settings sync): re-read it.
   useEffect(() => {
@@ -82,6 +87,7 @@ export function useLcu(): DesktopNav {
       setAuto(localStorage.getItem(AUTO_IMPORT_KEY) === '1')
       setAutoOpen(localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
       setAutoSummary(localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
+      setAutoThemeState(localStorage.getItem(AUTO_THEME_KEY) === '1')
     }
     window.addEventListener(SETTINGS_EVENT, on)
     return () => window.removeEventListener(SETTINGS_EVENT, on)
@@ -153,6 +159,12 @@ export function useLcu(): DesktopNav {
       label: lastGameLabel(game.record, game.art?.name ?? null),
       open: () => void router.navigate({ to: '/game/summary' }),
     },
+    autoTheme,
+    setAutoTheme: (on) => {
+      localStorage.setItem(AUTO_THEME_KEY, on ? '1' : '0')
+      setAutoThemeState(on)
+      pushSetting({ autoMatchTheme: on })
+    },
     menuOpen,
     setMenuOpen,
     reconnect: () => {
@@ -163,5 +175,17 @@ export function useLcu(): DesktopNav {
 
 /** Feeds the client status to the navbar (TopNav reads it from context; the web has no provider). */
 export function LcuProvider({ children }: { children: ReactNode }) {
-  return <DesktopNavContext value={useLcu()}>{children}</DesktopNavContext>
+  const nav = useLcu()
+  useAutoTheme(nav)
+  return <DesktopNavContext value={nav}>{children}</DesktopNavContext>
+}
+
+/** Champion auto-match (setting off by default): champ select pick → its region theme, held until the game ends. */
+function useAutoTheme({ lcu, autoTheme }: DesktopNav) {
+  const { auto, setAuto } = useTheme()
+  const next =
+    autoTheme && lcu.state === 'connected' ? nextAutoTheme(auto, lcu.phase, lcu.champSelect?.championId) : null
+  useEffect(() => {
+    if (next !== auto) setAuto(next)
+  }, [next, auto, setAuto])
 }

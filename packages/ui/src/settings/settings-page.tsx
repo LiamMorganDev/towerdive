@@ -6,6 +6,8 @@ import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
+import { themeName } from '../themes/registry.ts'
+import { useTheme } from '../themes/theme.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
 import { ThemePicker } from './theme-picker.tsx'
 
@@ -29,6 +31,8 @@ export type SettingsRowDef = {
   onChange?: ((on: boolean) => void) | undefined
   /** Not built yet: dimmed, disabled, "Soon" tag. */
   soon?: boolean | undefined
+  /** Live state chip beside the label (e.g. "Auto · Ionia"). */
+  badge?: string | undefined
 }
 
 /** Same switch as the League client menu's auto-import. */
@@ -73,6 +77,11 @@ export function SettingsRow({ row }: { row: SettingsRowDef }) {
           {row.soon && (
             <span className="rounded-[3px] px-1 label-caps text-10 leading-[15px] text-fg-faint seam">Soon</span>
           )}
+          {row.badge && (
+            <span className="rounded-[3px] bg-accent/15 px-1 label-caps text-10 leading-[15px] text-accent">
+              {row.badge}
+            </span>
+          )}
         </div>
         <p className="max-w-[60ch] text-12 text-fg-sub">{row.description}</p>
         {row.hint && <p className="mt-1 text-12 text-fg-faint">{row.hint}</p>}
@@ -83,6 +92,8 @@ export function SettingsRow({ row }: { row: SettingsRowDef }) {
 }
 
 function Appearance() {
+  const desktop = useDesktopNav()
+  const { auto } = useTheme()
   return (
     <div className="p-4">
       <h3 className="text-14 font-semibold">Theme</h3>
@@ -90,18 +101,21 @@ function Appearance() {
         Restyles the site and app on this device. Win and loss always keep their shapes.
       </p>
       <ThemePicker />
-      <div className="mt-4 pt-3 seam-t">
-        <SettingsRow
-          row={{
-            id: 'auto-theme',
-            label: 'Match champion region',
-            description:
-              'Desktop app: switches to the region of the champion you lock in, back to your theme after the game.',
-            checked: false,
-            soon: true,
-          }}
-        />
-      </div>
+      {desktop && (
+        <div className="mt-4 pt-3 seam-t">
+          <SettingsRow
+            row={{
+              id: 'auto-theme',
+              label: 'Match champion region',
+              description:
+                'Switches to the region of the champion you pick in champ select, back to your theme after the game. Off by default.',
+              checked: desktop.nav.autoTheme,
+              onChange: desktop.nav.setAutoTheme,
+              badge: auto ? `Auto · ${themeName(auto)}` : undefined,
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

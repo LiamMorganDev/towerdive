@@ -85,6 +85,8 @@ export const userSettingsSchema = z.object({
   autoOpenLiveGame: z.boolean(),
   /** Desktop: open the end-game summary when a game ends (on by default). */
   autoOpenGameSummary: z.boolean(),
+  /** Desktop: paint the region theme of the champion you pick (off by default). */
+  autoMatchTheme: z.boolean(),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>
