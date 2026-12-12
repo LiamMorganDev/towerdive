@@ -49,7 +49,7 @@ Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
 
 - `main` = development. `.githooks/pre-push` runs `pnpm check` when pushing `main`. No GitHub Actions on `main`.
 - `release` = production. Pushing it runs `ci.yml`; on green, `deploy-server.yml` (only if server code changed since tag `server-deployed`) and `release-desktop.yml` (only if `apps/desktop/package.json` version has no `desktop-vX.Y.Z` release).
-- Never push `release` without the user asking.
+- Never push `release` without the user asking. When they ask to release, follow [docs/DEPLOY.md § Releasing](docs/DEPLOY.md#releasing) step by step (incl. the desktop version bump); no shortcuts.
 
 ## Rules
 

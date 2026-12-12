@@ -5,6 +5,19 @@
 - `main` = development. Local checks only: `.githooks/pre-push` runs `pnpm check` (Biome, typecheck, Vitest, build) when pushing `main`, plus `pnpm --filter desktop check:rust` (cargo fmt check, clippy `-D warnings`, cargo test in `apps/desktop/src-tauri`) when `cargo` is on PATH. `pnpm install` enables it (`core.hooksPath`).
 - `release` = production. Pushing it runs GitHub Actions CI, then deploys / publishes.
 
+## Releasing
+
+The only way to ship. "Release" (from the user) means run all of these, in order:
+
+1. **Clean `main`.** Everything merged, `git status` clean, `main` == `origin/main`.
+2. **Gate.** `pnpm check` and `pnpm --filter desktop check:rust` both pass.
+3. **Desktop version.** If anything under `apps/desktop/` or a package it uses (`packages/client`, `shared`, `ui`) changed since the last `desktop-v*` release, bump `version` in `apps/desktop/package.json` (semver: patch = fixes, minor = features). No bump = no new installer and no auto-update. `tauri.conf.json` reads this version; don't set it anywhere else.
+4. **Commit + push `main`.** `release: desktop vX.Y.Z` (or `release: server` when only the server ships). The pre-push hook re-runs the gate.
+5. **Push `release`.** `git push origin main:release` (fast-forward only; never force).
+6. **Watch.** `gh run list --branch release` → CI, then `deploy-server.yml` (if server code changed since tag `server-deployed`) and `release-desktop.yml` (if the version is new). On a red run, fix on `main` and repeat from step 2.
+7. **Verify.** Desktop: `gh release view desktop-vX.Y.Z` lists the `*-setup.exe`, its `.sig` and `latest.json`, and `latest.json`'s `version` is `X.Y.Z` (installed apps update on their next launch). Server: `https://api.towerdive.mayzr.online/health` is up and the `server-deployed` tag points at the release sha.
+8. **Report** what shipped (server / desktop version) and any step that was skipped.
+
 ## GitHub workflows
 
 | Workflow | Trigger | Does |
@@ -24,7 +37,8 @@
 ## Desktop
 
 - Windows only. Unsigned during PoC (SmartScreen warning); add Azure Trusted Signing before public launch.
-- Tauri updater signing key in GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, empty if none). Public key is in `apps/desktop/src-tauri/tauri.conf.json`; updater endpoint `https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json`.
+- Tauri updater signing key in GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; leave unset when the key has no password, GitHub refuses empty secrets). Public key is in `apps/desktop/src-tauri/tauri.conf.json`; updater endpoint `https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json`. The app checks it on each fresh launch (release builds only) and installs silently.
+- `release-desktop.yml` bakes `VITE_API_URL=https://api.towerdive.mayzr.online` into the bundle (unset → `http://localhost:3000`). Local installer: `pnpm --filter desktop tauri build` (output in `apps/desktop/src-tauri/target/release/bundle/nsis/`).
 
 ## Secrets
 
