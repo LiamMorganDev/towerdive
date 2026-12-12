@@ -105,6 +105,7 @@ Logs: `deploy/logs/deploy/deploy-<date>.log` (script) and `deploy/logs/docker/do
 
 - Windows only. Unsigned during PoC (SmartScreen warning); add Azure Trusted Signing before public launch.
 - Tauri updater signing key in GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; leave unset when the key has no password, GitHub refuses empty secrets). Public key is in `apps/desktop/src-tauri/tauri.conf.json`; updater endpoint `https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json`. The app checks it on each fresh launch (release builds only) and installs silently.
+- The site's **Download app** button (navbar + home, web only) links to `/download` on the web server: it reads `latest.json` from the latest release and 302s to its setup `.exe` (cached 10 min; unreachable → the releases page). Keep `includeUpdaterJson` on, or the button falls back to the releases page.
 - `release-desktop.yml` bakes `VITE_API_URL=https://towerdive.mayzr.online/api` into the bundle (unset → `http://localhost:3000`). Local installer: `pnpm --filter desktop tauri build` (output in `apps/desktop/src-tauri/target/release/bundle/nsis/`).
 
 ## Secrets
