@@ -24,8 +24,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
+  # Builds the prod images, boots the prod stack, and on a release push ships exactly those images to GHCR as
+  # :<commit sha>. Vantage deploys that sha once every run on the commit is green (docs/DEPLOY.md).
   docker:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
       - name: Build prod images
@@ -34,10 +39,21 @@ jobs:
         run: |
           cp .env.example .env
           docker compose -f docker-compose.prod.yml up -d --wait
-          curl -fsS http://127.0.0.1:3000/health
-          curl -fsS http://127.0.0.1:3001/ > /dev/null
+          curl -fsS http://127.0.0.1:3020/health
+          curl -fsS http://127.0.0.1:3021/ > /dev/null
       - if: failure()
         run: docker compose -f docker-compose.prod.yml logs
+      - name: Push images (release push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in api worker web; do
+            img=ghcr.io/liammorgandev/towerdive-$app
+            docker tag "$img:latest" "$img:$SHA"
+            docker push "$img:$SHA"
+          done
 
   tauri:
     runs-on: windows-latest

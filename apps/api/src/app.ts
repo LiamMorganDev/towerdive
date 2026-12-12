@@ -49,6 +49,7 @@ import {
   vsQuerySchema,
 } from '@towerdive/shared'
 import { Hono, type MiddlewareHandler } from 'hono'
+import { bearerAuth } from 'hono/bearer-auth'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import {
@@ -99,6 +100,8 @@ export type AppDeps = {
   accounts: AccountStore
   auth: AuthConfig
   now?: () => Date
+  /** Vantage uptime ping: Bearer key (unset = 503) and the deployed commit. */
+  vantage?: { key?: string | undefined; commit?: string | undefined }
 }
 
 /** packages/db/src/accounts.ts bound to a db (tests pass an in-memory fake). */
@@ -199,6 +202,10 @@ export function createApp(deps: AppDeps) {
   }
   const body = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => undefined)
   const account = async (userId: string) => deps.accounts.getAccount(userId)
+  const vantageKey = deps.vantage?.key
+  const vantageAuth: MiddlewareHandler = vantageKey
+    ? bearerAuth({ token: vantageKey })
+    : async (c) => c.json({ error: 'VANTAGE_API_KEY not set' }, 503)
   return new Hono<Env>()
     .use(desktopCors)
     .get('/auth/:provider/start', (c) => {
@@ -208,8 +215,9 @@ export function createApp(deps: AppDeps) {
       const state = randomToken()
       const verifier = randomToken()
       const pending = { state, verifier, client: client.data, return: safeReturn(c.req.query('return')) }
+      // Path '/': behind the proxy the api lives under /api, so '/auth' would never match.
       setCookie(c, OAUTH_COOKIE, JSON.stringify(pending), {
-        path: '/auth',
+        path: '/',
         httpOnly: true,
         secure: deps.auth.secure,
         sameSite: 'Lax',
@@ -223,7 +231,7 @@ export function createApp(deps: AppDeps) {
       try {
         pending = JSON.parse(getCookie(c, OAUTH_COOKIE) ?? '{}')
       } catch {}
-      deleteCookie(c, OAUTH_COOKIE, { path: '/auth', secure: deps.auth.secure })
+      deleteCookie(c, OAUTH_COOKIE, { path: '/', secure: deps.auth.secure })
       const desktop = pending.client === 'desktop'
       const back = safeReturn(pending.return)
       const fail = () =>
@@ -300,6 +308,18 @@ export function createApp(deps: AppDeps) {
       return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
     })
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
+    .get('/vantage/ping', vantageAuth, (c) => {
+      const commit = deps.vantage?.commit || null
+      return c.json({
+        ok: true,
+        name: 'towerdive',
+        version: commit?.slice(0, 7) ?? 'dev',
+        env: process.env.NODE_ENV ?? 'development',
+        uptime: Math.floor(process.uptime()),
+        ts: now().toISOString(),
+        commit,
+      })
+    })
     .get('/builds/:championKey', async (c) => {
       const key = championKeySchema.safeParse(Number(c.req.param('championKey')))
       if (!key.success) return c.json({ error: 'bad champion key' }, 400)

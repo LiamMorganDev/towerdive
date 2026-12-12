@@ -384,3 +384,23 @@ test('GET /live: delegates to the live checker (status by default, full with ?fu
   ])
   expect((await app.request('/live/zz/x')).status).toBe(400)
 })
+
+test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the right one', async () => {
+  expect((await app.request('/vantage/ping')).status).toBe(503)
+  const keyed = createApp({
+    accounts: fakeAccounts().store,
+    auth: testAuth(),
+    vantage: { key: 'k3y', commit: 'abcdef1234567890' },
+    now: () => NOW,
+  } as unknown as Parameters<typeof createApp>[0])
+  expect((await keyed.request('/vantage/ping')).status).toBe(401)
+  expect((await keyed.request('/vantage/ping', { headers: { Authorization: 'Bearer nope' } })).status).toBe(401)
+  const res = await keyed.request('/vantage/ping', { headers: { Authorization: 'Bearer k3y' } })
+  expect(res.status).toBe(200)
+  expect(await res.json()).toMatchObject({
+    ok: true,
+    name: 'towerdive',
+    version: 'abcdef1',
+    commit: 'abcdef1234567890',
+  })
+})

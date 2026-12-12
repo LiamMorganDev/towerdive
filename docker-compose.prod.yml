@@ -1,4 +1,5 @@
-# Production stack under /opt/towerdive (docs/DEPLOY.md). Images come from GHCR; `build:` lets CI smoke-test locally.
+# Production stack in /opt/towerdive/deploy (docs/DEPLOY.md). Images come from GHCR, pinned to the deployed commit by
+# IMAGE_TAG (scripts/pull-build-deploy.sh); `build:` lets CI smoke-test locally. Data lives in ../data (bind mounts).
 x-app-env: &app-env
   NODE_ENV: production
   DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@towerdive-db:5432/${POSTGRES_DB}
@@ -14,7 +15,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-    volumes: [db-data:/var/lib/postgresql/data]
+    volumes: [../data/db:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -25,7 +26,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD}
-    volumes: [redis-data:/data]
+    volumes: [../data/redis:/data]
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
       interval: 5s
@@ -59,7 +60,10 @@ services:
       PUBLIC_API_URL: ${PUBLIC_API_URL}
       WEB_URL: ${WEB_URL}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN}
-    ports: ["127.0.0.1:3000:3000"]
+      VANTAGE_API_KEY: ${VANTAGE_API_KEY:-}
+      COMMIT_HASH: ${IMAGE_TAG:-}
+    # LAN-published: nginx-proxy-manager runs on another host and forwards /api here.
+    ports: ["3020:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
       interval: 10s
@@ -87,7 +91,7 @@ services:
       API_URL: http://towerdive-api:3000
       PUBLIC_API_URL: ${PUBLIC_API_URL}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN}
-    ports: ["127.0.0.1:3001:3000"]
+    ports: ["3021:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
       interval: 10s
@@ -114,13 +118,8 @@ services:
       POSTGRES_USER: umami
       POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD}
       POSTGRES_DB: umami
-    volumes: [umami-db-data:/var/lib/postgresql/data]
+    volumes: [../data/umami-db:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
       interval: 5s
       retries: 10
-
-volumes:
-  db-data:
-  redis-data:
-  umami-db-data:

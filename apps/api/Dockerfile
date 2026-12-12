@@ -14,6 +14,9 @@ COPY packages/shared packages/shared
 COPY packages/db packages/db
 COPY packages/riot packages/riot
 COPY apps/api apps/api
+# Deploy bundle: scripts/pull-build-deploy.sh copies /deploy into the server's deploy folder.
+COPY docker-compose.prod.yml /deploy/
+COPY scripts/pull-build-deploy.sh /deploy/scripts/
 ENV NODE_ENV=production
 USER node
 CMD ["node", "apps/api/src/index.ts"]

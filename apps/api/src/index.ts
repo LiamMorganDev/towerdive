@@ -93,6 +93,7 @@ const app = createApp({
       google: pair(env('GOOGLE_CLIENT_ID'), env('GOOGLE_CLIENT_SECRET')),
     }),
   },
+  vantage: { key: env('VANTAGE_API_KEY'), commit: env('COMMIT_HASH') },
 })
 
 const port = Number(process.env.API_PORT ?? 3000)
