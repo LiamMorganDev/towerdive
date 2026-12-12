@@ -18,6 +18,7 @@ import {
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { createApp } from './app.ts'
+import { fakeAccounts, testAuth } from './fake-accounts.ts'
 
 const build: MergedBuild = {
   championKey: 266,
@@ -97,6 +98,8 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const calls: unknown[] = []
   const searches: string[] = []
   const app = createApp({
+    accounts: fakeAccounts().store,
+    auth: testAuth(),
     tiers: {
       get: async (q) => {
         calls.push(q)

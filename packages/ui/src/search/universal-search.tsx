@@ -1,4 +1,10 @@
-import { type PlatformSlug, type ProfileSuggestion, platformSlugSchema, type SearchIndexEntry } from '@towerdive/shared'
+import {
+  type Favourite,
+  type PlatformSlug,
+  type ProfileSuggestion,
+  platformSlugSchema,
+  type SearchIndexEntry,
+} from '@towerdive/shared'
 import { ChevronDown, Search, X } from 'lucide-react'
 import {
   type KeyboardEvent,
@@ -10,6 +16,8 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useAccount } from '../account/account-context.tsx'
+import { profileHref as accountProfileHref, InitialAvatar } from '../account/avatar.tsx'
 import { Art, ChampionIcon, ItemIcon, ProfileIcon } from '../components/riot-art.tsx'
 import { platformLabel, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -28,7 +36,7 @@ const MIN_LOOKUP_CHARS = 2
 const ART = 'https://ddragon.leagueoflegends.com/cdn/img'
 const PLACEHOLDER = { home: 'Search a player, champion, item or rune', palette: 'Search players, champions, items' }
 
-type Opt = { id: string; row: Row; me?: ProfileSuggestion | null | undefined; recent?: boolean }
+type Opt = { id: string; row: Row; me?: ProfileSuggestion | null | undefined; recent?: boolean; fav?: boolean }
 
 const none = (): Promise<ProfileSuggestion[]> => Promise.resolve([])
 const cutOff = (p: Promise<ProfileSuggestion[]>) =>
@@ -46,6 +54,20 @@ function meRow(me: Me): Row {
     href: profileHref(slug, me.gameName, me.tagLine),
   }
 }
+
+/** A favourite as a player row; it opens its own region (critique P1: never the search region). */
+function favRow(f: Favourite): Row {
+  return {
+    key: `fav:${f.platform}:${f.riotId.gameName}#${f.riotId.tagLine}`.toLowerCase(),
+    type: 'player',
+    id: `${f.riotId.gameName}#${f.riotId.tagLine}`,
+    name: `${f.riotId.gameName}#${f.riotId.tagLine}`,
+    meta: `${platformLabel[f.platform] ?? f.platform} · ${f.rank ? rankName(f.rank) : 'Unranked'}`,
+    icon: f.profileIconId == null ? '' : String(f.profileIconId),
+    href: accountProfileHref(f.platform, f.riotId),
+  }
+}
+const SEARCH_FAVOURITES = 4
 
 /**
  * The universal search: one hand-rolled ARIA combobox for profiles, champions, items, runes and stat shards.
@@ -77,6 +99,8 @@ export function UniversalSearch({
   const env = useSearchEnv()
   const { index, failed, load } = useSearchIndex(initialIndex)
   const me = useMe()
+  const { account } = useAccount()
+  const favRows = (account?.favourites ?? []).slice(0, SEARCH_FAVOURITES).map(favRow)
   const uid = useId()
   const listId = `${uid}-list`
   const inputRef = useRef<HTMLInputElement>(null)
@@ -123,7 +147,7 @@ export function UniversalSearch({
 
   // "You" card: the saved profile's icon and rank, fetched once the box is first used.
   const meKey = me && `${me.platform}/${me.gameName}#${me.tagLine}`
-  // A stored row belongs to one Riot ID: when "This is me" changes it must not show under the new name.
+  // A stored row belongs to one Riot ID: when "me" changes it must not show under the new name.
   const meInfo = meLoaded && meLoaded.key === meKey ? meLoaded.info : null
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the Riot ID, not the `me` object identity
   useEffect(() => {
@@ -147,6 +171,7 @@ export function UniversalSearch({
     ? rows.map((row, i) => ({ id: `${uid}-o${i}`, row }))
     : [
         ...(me ? [{ id: `${uid}-me`, row: meRow(me), me: meInfo }] : []),
+        ...favRows.map((row, i) => ({ id: `${uid}-f${i}`, row, fav: true })),
         ...recents.map((row, i) => ({ id: `${uid}-r${i}`, row, recent: true })),
       ]
   const noMatch = typing && rows.length === 0 && !!index && !idError
@@ -158,7 +183,7 @@ export function UniversalSearch({
   const showChip = text.includes('#') || rows.some((r) => r.type === 'player')
 
   function choose(o: Opt) {
-    if (!o.me && o.row.id !== 'me') setRecents(addRecent(o.row))
+    if (!o.me && !o.fav && o.row.id !== 'me') setRecents(addRecent(o.row))
     setFocused(false)
     inputRef.current?.blur()
     env.navigate(o.row.href)
@@ -229,25 +254,51 @@ export function UniversalSearch({
             onHover={() => setActive(0)}
           />
         )}
-        {!typing && recents.length > 0 && (
-          // biome-ignore lint/a11y/useSemanticElements: a group inside a listbox; fieldset is not allowed there
-          <div role="group" aria-label="Recent">
-            <p aria-hidden="true" className="px-2.5 pt-2 pb-1 label-caps text-11 text-fg-faint">
-              Recent
-            </p>
-            {opts.flatMap((o, i) =>
-              o.recent ? (
-                <SearchRow
-                  key={o.row.key}
-                  opt={o}
-                  active={cur === i}
-                  onPick={() => choose(o)}
-                  onHover={() => setActive(i)}
-                  onRemove={() => setRecents(removeRecent(o.row.key))}
-                />
-              ) : (
-                []
-              ),
+        {!typing && (favRows.length > 0 || recents.length > 0) && (
+          // Decision 10 D: Favourites | Recent side by side from md, stacked below.
+          <div className={cn(favRows.length > 0 && recents.length > 0 && 'md:grid md:grid-cols-2')}>
+            {favRows.length > 0 && (
+              // biome-ignore lint/a11y/useSemanticElements: a group inside a listbox; fieldset is not allowed there
+              <div role="group" aria-label="Favourites" className="min-w-0">
+                <p aria-hidden="true" className="px-2.5 pt-2 pb-1 label-caps text-11 text-fg-faint">
+                  Favourites
+                </p>
+                {opts.flatMap((o, i) =>
+                  o.fav ? (
+                    <SearchRow
+                      key={o.row.key}
+                      opt={o}
+                      active={cur === i}
+                      onPick={() => choose(o)}
+                      onHover={() => setActive(i)}
+                    />
+                  ) : (
+                    []
+                  ),
+                )}
+              </div>
+            )}
+            {recents.length > 0 && (
+              // biome-ignore lint/a11y/useSemanticElements: a group inside a listbox; fieldset is not allowed there
+              <div role="group" aria-label="Recent" className="min-w-0">
+                <p aria-hidden="true" className="px-2.5 pt-2 pb-1 label-caps text-11 text-fg-faint">
+                  Recent
+                </p>
+                {opts.flatMap((o, i) =>
+                  o.recent ? (
+                    <SearchRow
+                      key={o.row.key}
+                      opt={o}
+                      active={cur === i}
+                      onPick={() => choose(o)}
+                      onHover={() => setActive(i)}
+                      onRemove={() => setRecents(removeRecent(o.row.key))}
+                    />
+                  ) : (
+                    []
+                  ),
+                )}
+              </div>
             )}
           </div>
         )}
@@ -535,6 +586,8 @@ function RowIcon({ row }: { row: Row }) {
       >
         <Search className="size-4" />
       </span>
+    ) : row.icon === '' ? (
+      <InitialAvatar name={row.name} size={size} className="bg-seam text-fg-sub" />
     ) : (
       <ProfileIcon iconId={Number(row.icon)} size={size} className="rounded-full!" />
     )

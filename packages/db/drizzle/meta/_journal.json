@@ -50,6 +50,13 @@
       "when": 1796981093592,
       "tag": "0006_profile_search_index",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797030725415,
+      "tag": "0007_accounts",
+      "breakpoints": true
     }
   ]
 }

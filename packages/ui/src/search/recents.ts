@@ -1,6 +1,7 @@
+import { LOCAL_KEYS, pushSetting } from '../settings/sync.ts'
 import type { Row, RowType } from './search-index.ts'
 
-const KEY = 'towerdive:recent'
+const KEY = LOCAL_KEYS.searchRecents
 const MAX = 5
 const TYPES: RowType[] = ['champion', 'item', 'rune', 'shard', 'player']
 
@@ -33,6 +34,7 @@ function write(rows: Row[]): Row[] {
   try {
     localStorage.setItem(KEY, JSON.stringify(rows))
   } catch {}
+  pushSetting({ searchRecents: rows.map(({ typed: _t, ...r }) => r) })
   return rows
 }
 

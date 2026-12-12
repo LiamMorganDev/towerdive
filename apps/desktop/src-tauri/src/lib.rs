@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod lcu;
 
 use std::sync::Arc;
@@ -65,8 +66,33 @@ async fn lcu_import_spells(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // First: a second launch (e.g. from a towerdive:// link) hands its URL to this instance and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(auth::PendingLink::default())
         .setup(|app| {
+            use tauri_plugin_deep_link::DeepLinkExt;
+            // Dev builds aren't installed, so register the scheme for this exe (the NSIS installer does it in prod).
+            #[cfg(debug_assertions)]
+            let _ = app.deep_link().register_all();
+            let links = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    auth::deliver(&links, url.as_str());
+                }
+            });
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                for url in urls {
+                    auth::deliver(app.handle(), url.as_str());
+                }
+            }
             let handle = app.handle().clone();
             let lcu = Lcu::new(Arc::new(move |event, payload| {
                 let _ = handle.emit(event, payload);
@@ -82,7 +108,13 @@ pub fn run() {
             lcu_request,
             lcu_import_runes,
             lcu_import_item_set,
-            lcu_import_spells
+            lcu_import_spells,
+            auth::auth_take_deep_link,
+            auth::auth_token_get,
+            auth::auth_token_set,
+            auth::auth_token_delete,
+            auth::auth_open_browser,
+            auth::open_league
         ])
         .run(tauri::generate_context!())
         .expect("error while running towerdive");

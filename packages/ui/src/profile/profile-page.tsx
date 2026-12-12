@@ -1,12 +1,12 @@
-import type { Account, Profile, RiotId } from '@towerdive/shared'
+import type { Profile, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
+import { useAccount } from '../account/account-context.tsx'
 import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
-import { isMe, setMe, useMe } from '../tiers/me.ts'
 import type { Navigate } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
 import { Encounters } from './encounters.tsx'
@@ -31,10 +31,6 @@ export type ProfilePageProps = {
   updating?: boolean | undefined
   onRetry?: (() => void) | undefined
   loadDetail?: LoadMatchDetail | undefined
-  /** Signed-in towerdive account; null when signed out. */
-  account?: Account | null | undefined
-  isFavourite?: boolean | undefined
-  onToggleFavourite?: (() => void) | undefined
   onNavigate?: Navigate | undefined
   /** Is this player in a game? Checked once per view through the api (cached); omit to hide the Live game button. */
   loadLiveStatus?: LoadLiveStatus | undefined
@@ -66,17 +62,14 @@ export function ProfilePage({
   updating,
   onRetry,
   loadDetail,
-  account,
-  isFavourite,
-  onToggleFavourite,
   onNavigate,
   loadLiveStatus,
 }: ProfilePageProps) {
-  const me = useMe()
+  const { isFavourite, toggleFavourite } = useAccount()
   const [inGame, setInGame] = useState(false)
   return (
     <div className="min-h-dvh">
-      <TopNav account={account} onOpenProfile={onSearch} onNavigate={onNavigate} />
+      <TopNav onNavigate={onNavigate} />
       <main className="mx-auto min-w-0 max-w-[1440px]">
         {state.status === 'loading' && <ProfileHeaderSkeleton />}
         {state.status === 'error' && <ProfileHeaderBlank name={state.riotId?.gameName} tag={state.riotId?.tagLine} />}
@@ -85,8 +78,15 @@ export function ProfilePage({
             profile={state.profile}
             onUpdate={onUpdate}
             updating={updating}
-            favourite={account && onToggleFavourite ? { on: !!isFavourite, onToggle: onToggleFavourite } : undefined}
-            me={state.profile.synthetic ? undefined : meToggle(me, state.profile)}
+            favourite={
+              state.profile.synthetic
+                ? undefined
+                : {
+                    on: isFavourite(state.profile.platform, state.profile.riotId),
+                    onToggle: () =>
+                      void toggleFavourite({ platform: state.profile.platform, riotId: state.profile.riotId }),
+                  }
+            }
             live={
               loadLiveStatus && {
                 inGame,
@@ -234,16 +234,4 @@ function ErrorPanel({ message, onRetry }: { message: string; onRetry?: (() => vo
       )}
     </div>
   )
-}
-
-/** Pressed when this profile is the browser's "me"; pressing again clears it. */
-function meToggle(me: ReturnType<typeof useMe>, p: Profile) {
-  const on = isMe(me, p.platform, p.riotId)
-  return {
-    on,
-    onToggle: () =>
-      setMe(
-        on ? null : { platform: p.platform, gameName: p.riotId.gameName, tagLine: p.riotId.tagLine, puuid: p.puuid },
-      ),
-  }
 }

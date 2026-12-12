@@ -184,6 +184,7 @@ const Diamond = ({ className }: { className?: string }) => (
 )
 
 /** The one place import progress and results show: live parts, Retry per failed part, 8 s bar on success. */
+/** Lives in the shared bottom-right `ToastStack` (desktop passes it as the stack's first child). */
 export function ImportToast() {
   const ctx = use(DesktopImportContext)
   const run = ctx?.run ?? null
@@ -342,7 +343,7 @@ export function ImportToast() {
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setPaused(false)}
-      className="fixed right-4 bottom-4 z-45 w-[340px] max-w-[calc(100%-32px)]"
+      className="empty:hidden"
     >
       {body}
     </div>

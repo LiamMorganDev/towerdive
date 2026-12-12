@@ -141,7 +141,6 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   return (
     <ProfilePage
       state={state}
-      account={null}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}
       onRetry={retry}

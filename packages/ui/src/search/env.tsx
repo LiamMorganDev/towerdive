@@ -7,7 +7,7 @@ export type SearchEnv = {
   navigate: (href: string) => void
   loadIndex: () => Promise<SearchIndexEntry[]>
   lookup: (platform: PlatformSlug, q: string) => Promise<ProfileSuggestion[]>
-  /** The "This is me" profile's stored row (rank and season record), or null when it isn't stored. */
+  /** "Me" (`useMyAccount`): its stored row (rank and season record), or null when it isn't stored. */
   lookupMe: (platform: PlatformSlug, gameName: string, tagLine: string) => Promise<ProfileSuggestion | null>
 }
 

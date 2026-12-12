@@ -1,15 +1,35 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useNavigate, useRouterState } from '@tanstack/react-router'
-import type { SearchIndexEntry } from '@towerdive/shared'
+import { signInUrl } from '@towerdive/client'
+import { type AuthProvider, authProviderSchema, type SearchIndexEntry } from '@towerdive/shared'
 import {
+  type AccountBackend,
+  AccountProvider,
   cookieThemeBackend,
   markHydrated,
   type SearchEnv,
   SearchEnvContext,
   setDdragonVersion,
+  showToast,
+  signedInToast,
   ThemeProvider,
+  ToastStack,
   themeGround,
+  useAccount,
 } from '@towerdive/ui'
 import { useEffect, useMemo } from 'react'
+import {
+  addFavourite,
+  deleteAccount,
+  getAccountState,
+  getPublicApiUrl,
+  getSettings,
+  patchSettings,
+  removeFavourite,
+  setPrimaryLink,
+  signOut,
+  unlinkAccount,
+  type WebAccountState,
+} from '../server/account.ts'
 import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
@@ -36,8 +56,13 @@ export const Route = createRootRoute({
   }),
   // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
   loader: async () => {
-    const [dd, theme] = await Promise.all([getDdVersion().catch(() => undefined), getThemeCookie()])
-    return { dd, theme, themeColor: themeGround(theme) }
+    const [dd, theme, account, publicApiUrl] = await Promise.all([
+      getDdVersion().catch(() => undefined),
+      getThemeCookie(),
+      getAccountState().catch((): WebAccountState => ({ status: 'out', down: true })),
+      getPublicApiUrl(),
+    ])
+    return { dd, theme, themeColor: themeGround(theme), account, publicApiUrl }
   },
   staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
@@ -65,9 +90,68 @@ function useSearchEnv(): SearchEnv {
   )
 }
 
+/** Sign-in leaves for the api (full page) and comes back to the same page; the flags it adds only drive a toast. */
+function returnPath() {
+  const u = new URL(window.location.href)
+  u.searchParams.delete('signedIn')
+  u.searchParams.delete('authError')
+  return u.pathname + u.search
+}
+
+function useAccountBackend(state: WebAccountState, publicApiUrl: string): AccountBackend {
+  return useMemo(
+    () => ({
+      surface: 'web',
+      initial: state.status === 'in' ? state : { status: 'out', down: state.down },
+      signIn: (provider) => window.location.assign(signInUrl(publicApiUrl, provider, 'web', returnPath())),
+      signOut: () => signOut(),
+      addFavourite: (data) => addFavourite({ data }),
+      removeFavourite: (data) => removeFavourite({ data }),
+      setPrimary: (puuid) => setPrimaryLink({ data: { puuid } }),
+      unlink: (puuid) => unlinkAccount({ data: { puuid } }),
+      deleteAccount: () => deleteAccount(),
+      getSettings: () => getSettings(),
+      patchSettings: (data) => patchSettings({ data }),
+    }),
+    [state, publicApiUrl],
+  )
+}
+
+/** Toasts for the OAuth round trip (?signedIn=<provider> / ?authError=1) and an expired session; then drops the flag. */
+function AuthToasts({ expired }: { expired: boolean }) {
+  const { account, openSignIn } = useAccount()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per page load
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    const signedIn = u.searchParams.get('signedIn')
+    const failed = u.searchParams.has('authError')
+    if (signedIn && account) {
+      const p = authProviderSchema.safeParse(signedIn)
+      signedInToast(account, p.success ? (p.data as AuthProvider) : undefined)
+    } else if (failed) {
+      showToast({
+        id: 'auth',
+        tone: 'error',
+        title: "Sign-in didn't finish",
+        meta: 'Nothing was changed',
+        actions: [{ label: 'Try again', onClick: () => openSignIn() }],
+      })
+    } else if (expired) {
+      showToast({ id: 'auth', title: 'Signed out', meta: 'Sign in again to see your favourites' })
+    }
+    if (signedIn || failed) {
+      u.searchParams.delete('signedIn')
+      u.searchParams.delete('authError')
+      window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash)
+    }
+  }, [])
+  return null
+}
+
 function RootDocument() {
   const env = useSearchEnv()
-  const { dd, theme } = Route.useLoaderData()
+  const { dd, theme, account, publicApiUrl } = Route.useLoaderData()
+  const backend = useAccountBackend(account, publicApiUrl)
   setDdragonVersion(dd)
   // Children's effects run first, so the first page keeps its server-rendered figures; later pages count up.
   useEffect(markHydrated, [])
@@ -79,9 +163,13 @@ function RootDocument() {
       <body>
         <RouteProgress />
         <ThemeProvider initial={theme} backend={cookieThemeBackend}>
-          <SearchEnvContext value={env}>
-            <Outlet />
-          </SearchEnvContext>
+          <AccountProvider backend={backend}>
+            <SearchEnvContext value={env}>
+              <Outlet />
+            </SearchEnvContext>
+            <AuthToasts expired={account.status === 'out' && !!account.expired} />
+            <ToastStack />
+          </AccountProvider>
         </ThemeProvider>
         <Scripts />
       </body>

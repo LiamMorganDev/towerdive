@@ -1,5 +1,9 @@
-import type { SearchIndexEntry } from '@towerdive/shared'
+import type { Favourite, SearchIndexEntry } from '@towerdive/shared'
 import { Fragment, useRef, useState } from 'react'
+import { favouriteKey, useAccount } from '../account/account-context.tsx'
+import { PlayerIcon, profileHref } from '../account/avatar.tsx'
+import { rankName } from '../lib/format.ts'
+import { cn } from '../lib/utils.ts'
 import { useSectionGroups } from '../profile/nav.tsx'
 import { useSearchEnv } from '../search/env.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
@@ -80,6 +84,7 @@ export function HomePage({
               return true
             }}
           />
+          <FavouriteCards />
           <nav
             aria-label="Sections"
             className="mt-4.5 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 max-sm:gap-x-3"
@@ -127,5 +132,59 @@ export function HomePage({
         />
       )}
     </div>
+  )
+}
+
+const HOME_FAVOURITES = 3
+
+/** Decision 11 B: favourite cards under the search (icon, Riot ID, rank + current streak). Hidden with none. */
+function FavouriteCards() {
+  const env = useSearchEnv()
+  const { account } = useAccount()
+  const favs = account?.favourites.slice(0, HOME_FAVOURITES) ?? []
+  if (favs.length === 0) return null
+  return (
+    <ul
+      aria-label="Favourites"
+      className="relative left-1/2 mt-4 flex w-[min(720px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap justify-center gap-2"
+    >
+      {favs.map((f) => (
+        <li key={favouriteKey(f)} className="w-[220px] max-sm:w-full">
+          <AppLink
+            href={profileHref(f.platform, f.riotId)}
+            onNavigate={env.navigate}
+            className="flex items-center gap-2.5 rounded-fc bg-raised p-2.5 seam transition-colors duration-150 hover:border-accent"
+          >
+            <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={36} />
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-fg">
+                {f.riotId.gameName}
+                <span className="font-normal text-fg-faint">#{f.riotId.tagLine}</span>
+              </span>
+              <span className="block truncate text-12 text-fg-faint">
+                {f.rank ? rankName(f.rank) : 'Unranked'}
+                <StreakText f={f} />
+              </span>
+            </span>
+          </AppLink>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** "● 4W" in win blue / "◆ 2L" in loss pink: shape + text, never colour alone. */
+function StreakText({ f }: { f: Favourite }) {
+  if (!f.streak) return null
+  const win = f.streak.result === 'WIN'
+  return (
+    <>
+      {' · '}
+      <span className={cn(win ? 'text-win' : 'text-loss')}>
+        <span aria-hidden="true">{win ? '●' : '◆'}</span> {f.streak.count}
+        {win ? 'W' : 'L'}
+        <span className="sr-only"> streak</span>
+      </span>
+    </>
   )
 }

@@ -1,0 +1,88 @@
+import { createServerFn } from '@tanstack/react-start'
+import { deleteCookie, getCookie } from '@tanstack/react-start/server'
+import { createAccountClient, SignedOutError } from '@towerdive/client'
+import { type Account, favouriteInputSchema, type UserSettings, userSettingsPatchSchema } from '@towerdive/shared'
+
+/** Set by the api's OAuth callback on COOKIE_DOMAIN (shared by web + api); read here and forwarded as Bearer. */
+const SESSION_COOKIE = 'td_session'
+
+const accounts = () => createAccountClient({ apiUrl: process.env.API_URL ?? 'http://localhost:3000' })
+const clearSession = () =>
+  deleteCookie(SESSION_COOKIE, { path: '/', ...(process.env.COOKIE_DOMAIN && { domain: process.env.COOKIE_DOMAIN }) })
+
+/** Runs `f` with the session token; a rejected session clears the cookie and throws `signed out`. */
+async function withToken<T>(f: (token: string) => Promise<T>): Promise<T> {
+  const token = getCookie(SESSION_COOKIE)
+  if (!token) throw new Error('signed out')
+  try {
+    return await f(token)
+  } catch (e) {
+    if (e instanceof SignedOutError) {
+      clearSession()
+      throw new Error('signed out')
+    }
+    throw e
+  }
+}
+
+export type WebAccountState =
+  | { status: 'in'; account: Account }
+  /** `expired` = a cookie was there but the api rejected it; `down` = the api didn't answer. */
+  | { status: 'out'; expired?: boolean; down?: boolean }
+
+/** The signed-in account for the root loader. Never throws. */
+export const getAccountState = createServerFn({ method: 'GET' }).handler(async (): Promise<WebAccountState> => {
+  const token = getCookie(SESSION_COOKIE)
+  if (!token) return { status: 'out' }
+  try {
+    return { status: 'in', account: await accounts().getAccount(token) }
+  } catch (e) {
+    if (e instanceof SignedOutError) {
+      clearSession()
+      return { status: 'out', expired: true }
+    }
+    return { status: 'out', down: true }
+  }
+})
+
+/** The api's public base for the sign-in redirect (the browser goes there; `API_URL` is server-internal in prod). */
+export const getPublicApiUrl = createServerFn({ method: 'GET' }).handler(
+  () => process.env.PUBLIC_API_URL ?? 'http://localhost:3000',
+)
+
+export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
+  await withToken((t) => accounts().signOut(t)).catch(() => {})
+  clearSession()
+})
+
+export const deleteAccount = createServerFn({ method: 'POST' }).handler(async () => {
+  await withToken((t) => accounts().deleteAccount(t))
+  clearSession()
+})
+
+export const addFavourite = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => favouriteInputSchema.parse(d))
+  .handler(({ data }) => withToken((t) => accounts().addFavourite(t, data)))
+
+export const removeFavourite = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => favouriteInputSchema.parse(d))
+  .handler(({ data }) => withToken((t) => accounts().removeFavourite(t, data)))
+
+const puuid = (d: unknown) => {
+  const v = (d as { puuid?: unknown } | null)?.puuid
+  if (typeof v !== 'string' || v.length < 1 || v.length > 100) throw new Error('bad puuid')
+  return { puuid: v }
+}
+export const setPrimaryLink = createServerFn({ method: 'POST' })
+  .validator(puuid)
+  .handler(({ data }) => withToken((t) => accounts().setPrimary(t, data.puuid)))
+export const unlinkAccount = createServerFn({ method: 'POST' })
+  .validator(puuid)
+  .handler(({ data }) => withToken((t) => accounts().unlink(t, data.puuid)))
+
+export const getSettings = createServerFn({ method: 'GET' }).handler(
+  (): Promise<UserSettings> => withToken((t) => accounts().getSettings(t)),
+)
+export const patchSettings = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => userSettingsPatchSchema.parse(d))
+  .handler(({ data }) => withToken((t) => accounts().patchSettings(t, data)))

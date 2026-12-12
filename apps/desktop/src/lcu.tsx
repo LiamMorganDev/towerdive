@@ -1,12 +1,12 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { type LcuAccount, type LcuStatus, lcuStatusSchema } from '@towerdive/shared'
-import { type DesktopNav, DesktopNavContext } from '@towerdive/ui'
+import { type DesktopNav, DesktopNavContext, LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from '@towerdive/ui'
 import { type ReactNode, useEffect, useState } from 'react'
 
-const AUTO_IMPORT_KEY = 'towerdive.autoImport'
+const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
 /** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
-const AUTO_OPEN_LIVE_KEY = 'towerdive.autoOpenLiveGame'
+const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 
 /**
  * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, ingame, offline, error.
@@ -54,6 +54,15 @@ export function useLcu(): DesktopNav {
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
   const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
   const [menuOpen, setMenuOpen] = useState(false)
+  // Signed in, the account's value lands in local storage (settings sync): re-read it.
+  useEffect(() => {
+    const on = () => {
+      setAuto(localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+      setAutoOpen(localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
+    }
+    window.addEventListener(SETTINGS_EVENT, on)
+    return () => window.removeEventListener(SETTINGS_EVENT, on)
+  }, [])
 
   useEffect(() => {
     if (!isTauri()) return
@@ -77,11 +86,13 @@ export function useLcu(): DesktopNav {
     setAutoImport: (on) => {
       localStorage.setItem(AUTO_IMPORT_KEY, on ? '1' : '0')
       setAuto(on)
+      pushSetting({ autoImport: on })
     },
     autoOpenLive,
     setAutoOpenLive: (on) => {
       localStorage.setItem(AUTO_OPEN_LIVE_KEY, on ? '1' : '0')
       setAutoOpen(on)
+      pushSetting({ autoOpenLiveGame: on })
     },
     menuOpen,
     setMenuOpen,

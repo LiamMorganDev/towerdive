@@ -1,6 +1,7 @@
 import { type PlatformSlug, platformBySlug, platformSlugSchema } from '@towerdive/shared'
+import { LOCAL_KEYS, pushSetting } from '../settings/sync.ts'
 
-const KEY = 'towerdive:region'
+const KEY = LOCAL_KEYS.searchRegion
 export const DEFAULT_SEARCH_REGION: PlatformSlug = 'euw'
 /** Every platform, in the order the shared map lists them. */
 export const SEARCH_REGIONS = Object.keys(platformBySlug) as PlatformSlug[]
@@ -18,4 +19,5 @@ export function writeRegion(region: PlatformSlug) {
   try {
     localStorage.setItem(KEY, region)
   } catch {}
+  pushSetting({ searchRegion: region })
 }

@@ -30,4 +30,6 @@
 
 GitHub Actions secrets + server `.env` only (repo is public). `.env` and `.env.example` stay structurally identical.
 
+Accounts (server `.env`, `# ─── Auth ───`): `AUTH_JWT_SECRET` (32+ random bytes, e.g. `openssl rand -base64 48`; **the api refuses to start without it**; changing it signs everyone out), `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (a provider with an empty pair is off), `PUBLIC_API_URL` (`https://api.towerdive.mayzr.online`), `WEB_URL` (`https://towerdive.mayzr.online`), `COOKIE_DOMAIN` (`.towerdive.mayzr.online`, shared by web + api). Register the OAuth redirect URIs `{PUBLIC_API_URL}/auth/discord/callback` and `{PUBLIC_API_URL}/auth/google/callback` in each provider console.
+
 `workflow_run` workflows run from the file on the default branch (`main`), so workflow changes must reach `main` before they take effect on `release`.

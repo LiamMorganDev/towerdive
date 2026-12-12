@@ -329,15 +329,6 @@ export const accountRefSchema = z.object({
 })
 export type AccountRef = z.infer<typeof accountRefSchema>
 
-/** The signed-in towerdive account (Discord/Google OAuth; never a Riot sign-in). */
-export const accountSchema = z.object({
-  displayName: z.string(),
-  /** The League account auto-linked from the desktop client, if any. */
-  linked: accountRefSchema.nullable(),
-  favourites: z.array(accountRefSchema),
-})
-export type Account = z.infer<typeof accountSchema>
-
 export const profileSchema = z.object({
   puuid: z.string(),
   riotId: riotIdSchema,

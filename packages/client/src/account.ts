@@ -1,0 +1,101 @@
+import {
+  type Account,
+  type AuthProvider,
+  accountSchema,
+  type Favourite,
+  type FavouriteInput,
+  favouriteSchema,
+  type LinkInput,
+  type LinkResult,
+  linkResultSchema,
+  type SessionClient,
+  sessionTokenSchema,
+  type UserSettings,
+  userSettingsPatchSchema,
+} from '@towerdive/shared'
+
+/** The session token was rejected (expired or revoked): show the signed-out UI. */
+export class SignedOutError extends Error {
+  constructor() {
+    super('signed out')
+  }
+}
+
+/** Where the browser goes to sign in: the api's public URL (`PUBLIC_API_URL` on web, `VITE_API_URL` on desktop). */
+export function signInUrl(publicApiUrl: string, provider: AuthProvider, client: SessionClient, returnPath?: string) {
+  const q = new URLSearchParams({ client })
+  if (returnPath) q.set('return', returnPath)
+  return `${publicApiUrl.replace(/\/+$/, '')}/auth/${provider}/start?${q}`
+}
+
+/**
+ * Account calls with a session token (Bearer). Web server fns pass the `td_session` cookie value; the desktop passes
+ * the token from Windows Credential Manager. A 401 throws `SignedOutError`; a network failure throws as-is.
+ */
+export function createAccountClient({ apiUrl }: { apiUrl: string }) {
+  const api = apiUrl.replace(/\/+$/, '')
+  async function call<T>(
+    token: string,
+    method: string,
+    path: string,
+    parse: (x: unknown) => T,
+    body?: unknown,
+  ): Promise<{ status: number; data: T }> {
+    const res = await fetch(`${api}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (res.status === 401) throw new SignedOutError()
+    if (!res.ok && res.status !== 409) throw new Error(`${method} ${path} → ${res.status}`)
+    return {
+      status: res.status,
+      data: res.status === 204 || res.status === 409 ? (undefined as T) : parse(await res.json()),
+    }
+  }
+  const acc = (x: unknown) => accountSchema.parse(x)
+  const favs = (x: unknown) => favouriteSchema.array().parse(x)
+  const none = () => undefined
+  return {
+    getAccount: async (token: string): Promise<Account> => (await call(token, 'GET', '/me', acc)).data,
+    signOut: async (token: string) => {
+      await call(token, 'POST', '/auth/sign-out', none)
+    },
+    deleteAccount: async (token: string) => {
+      await call(token, 'DELETE', '/me', none)
+    },
+    getSettings: async (token: string): Promise<UserSettings> =>
+      (await call(token, 'GET', '/me/settings', (x) => userSettingsPatchSchema.parse(x))).data,
+    patchSettings: async (token: string, patch: UserSettings): Promise<UserSettings> =>
+      (await call(token, 'PATCH', '/me/settings', (x) => userSettingsPatchSchema.parse(x), patch)).data,
+    /** The new list (newest first), or "full" at the cap. */
+    addFavourite: async (token: string, input: FavouriteInput): Promise<Favourite[] | 'full'> => {
+      const r = await call(token, 'POST', '/me/favourites', favs, input)
+      return r.status === 409 ? 'full' : r.data
+    },
+    removeFavourite: async (token: string, input: FavouriteInput): Promise<Favourite[]> =>
+      (await call(token, 'DELETE', '/me/favourites', favs, input)).data,
+    link: async (token: string, input: LinkInput): Promise<LinkResult> =>
+      (await call(token, 'POST', '/me/links', (x) => linkResultSchema.parse(x), input)).data,
+    unlink: async (token: string, puuid: string): Promise<Account> =>
+      (await call(token, 'DELETE', `/me/links/${encodeURIComponent(puuid)}`, acc)).data,
+    setPrimary: async (token: string, puuid: string): Promise<Account> =>
+      (await call(token, 'PATCH', `/me/links/${encodeURIComponent(puuid)}`, acc, { primary: true })).data,
+    /** Desktop: swaps the deep link's one-time code for a session token. */
+    exchangeDesktopCode: async (code: string): Promise<string> => {
+      const res = await fetch(`${api}/auth/desktop/exchange`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!res.ok) throw new Error(`exchange → ${res.status}`)
+      return sessionTokenSchema.parse(await res.json()).token
+    },
+  }
+}
+export type AccountClient = ReturnType<typeof createAccountClient>
