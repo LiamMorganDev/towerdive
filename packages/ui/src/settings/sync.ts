@@ -9,6 +9,7 @@ export const LOCAL_KEYS = {
   searchRecents: 'towerdive:recent',
   autoImport: 'towerdive.autoImport',
   autoOpenLiveGame: 'towerdive.autoOpenLiveGame',
+  autoMatchTheme: 'towerdive.autoMatchTheme',
 } as const
 /** Fired on window after the account's values were written to local storage, so live state can re-read. */
 export const SETTINGS_EVENT = 'towerdive:settings'
@@ -49,6 +50,8 @@ export function readLocalSettings(): UserSettings {
   if (ai !== null) out.autoImport = ai === '1'
   const ao = get(LOCAL_KEYS.autoOpenLiveGame)
   if (ao !== null) out.autoOpenLiveGame = ao !== '0'
+  const am = get(LOCAL_KEYS.autoMatchTheme)
+  if (am !== null) out.autoMatchTheme = am === '1'
   return out
 }
 
@@ -57,6 +60,7 @@ export function writeLocalSettings(s: UserSettings) {
   if (s.searchRecents) set(LOCAL_KEYS.searchRecents, JSON.stringify(s.searchRecents))
   if (s.autoImport !== undefined) set(LOCAL_KEYS.autoImport, s.autoImport ? '1' : '0')
   if (s.autoOpenLiveGame !== undefined) set(LOCAL_KEYS.autoOpenLiveGame, s.autoOpenLiveGame ? '1' : '0')
+  if (s.autoMatchTheme !== undefined) set(LOCAL_KEYS.autoMatchTheme, s.autoMatchTheme ? '1' : '0')
   try {
     window.dispatchEvent(new CustomEvent(SETTINGS_EVENT))
   } catch {}

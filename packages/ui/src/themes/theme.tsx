@@ -60,8 +60,11 @@ type ThemeCtx = {
   theme: ThemeId
   /** Save and apply a theme. */
   setTheme: (id: ThemeId) => void
-  /** Show a theme without saving it (picker hover/focus); `null` goes back to the saved one. */
+  /** Show a theme without saving it (picker hover/focus); `null` goes back to the shown one. */
   preview: (id: ThemeId | null) => void
+  /** Desktop champion auto-match: painted over the saved theme while set, never saved. */
+  auto: ThemeId | null
+  setAuto: (id: ThemeId | null) => void
 }
 
 const ThemeContext = createContext<ThemeCtx | null>(null)
@@ -79,6 +82,8 @@ export function ThemeProvider({
   const [theme, setState] = useState(initial)
   // `preview` stays one function for the app's life, so effects can depend on it; it reads the saved theme here.
   const saved = useRef(initial)
+  const [auto, setAutoState] = useState<ThemeId | null>(null)
+  const autoRef = useRef<ThemeId | null>(null)
   const setTheme = useCallback(
     (id: ThemeId) => {
       saved.current = id
@@ -89,12 +94,19 @@ export function ThemeProvider({
     },
     [backend],
   )
-  const preview = useCallback((id: ThemeId | null) => paint(id ?? saved.current), [])
-  const value = useMemo(() => ({ theme, setTheme, preview }), [theme, setTheme, preview])
+  const preview = useCallback((id: ThemeId | null) => paint(id ?? autoRef.current ?? saved.current), [])
+  const setAuto = useCallback((id: ThemeId | null) => {
+    autoRef.current = id
+    setAutoState(id)
+    paint(id ?? saved.current)
+  }, [])
+  const value = useMemo(() => ({ theme, setTheme, preview, auto, setAuto }), [theme, setTheme, preview, auto, setAuto])
   return <ThemeContext value={value}>{children}</ThemeContext>
 }
 
 /** The theme API; outside a provider it reads as the default and changes nothing. */
 export function useTheme(): ThemeCtx {
-  return use(ThemeContext) ?? { theme: DEFAULT_THEME, setTheme: () => {}, preview: () => {} }
+  return (
+    use(ThemeContext) ?? { theme: DEFAULT_THEME, setTheme: () => {}, preview: () => {}, auto: null, setAuto: () => {} }
+  )
 }

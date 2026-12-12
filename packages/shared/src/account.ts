@@ -83,6 +83,8 @@ export const userSettingsSchema = z.object({
   searchRecents: z.array(searchRecentSchema).max(5),
   autoImport: z.boolean(),
   autoOpenLiveGame: z.boolean(),
+  /** Desktop: paint the region theme of the champion you pick (off by default). */
+  autoMatchTheme: z.boolean(),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>

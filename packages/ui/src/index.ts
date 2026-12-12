@@ -74,6 +74,7 @@ export {
 export { RunePage, type RunePageData, type RunePageProps } from './stats/rune-page.tsx'
 export { RunesPage, type RunesPageProps, type RunesState, type RunesStatic } from './stats/runes-page.tsx'
 export { ShardPage, type ShardPageData, type ShardPageProps } from './stats/shard-page.tsx'
+export { championRegion, nextAutoTheme } from './themes/champion-region.ts'
 export {
   DEFAULT_THEME,
   isThemeId,

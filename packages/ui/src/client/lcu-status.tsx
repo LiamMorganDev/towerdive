@@ -17,6 +17,9 @@ export type DesktopNav = {
   /** Open your live game when it loads in (from Home or your profile). Local setting `towerdive.autoOpenLiveGame`, on by default. */
   autoOpenLive: boolean
   setAutoOpenLive: (on: boolean) => void
+  /** Paint the region theme of the champion you pick, until the game ends. Local setting `towerdive.autoMatchTheme`, off by default. */
+  autoTheme: boolean
+  setAutoTheme: (on: boolean) => void
   /** Retry the client link after an error. */
   reconnect: () => void
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
