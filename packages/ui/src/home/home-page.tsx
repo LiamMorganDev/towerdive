@@ -1,6 +1,6 @@
 import type { SearchIndexEntry } from '@towerdive/shared'
 import { Fragment, useRef, useState } from 'react'
-import { SECTION_GROUPS } from '../profile/nav.tsx'
+import { useSectionGroups } from '../profile/nav.tsx'
 import { useSearchEnv } from '../search/env.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
 import { useSearchShortcut } from '../search/shortcut.ts'
@@ -24,6 +24,7 @@ export function HomePage({
   index: SearchIndexEntry[]
 }) {
   const env = useSearchEnv()
+  const groups = useSectionGroups()
   const search = useRef<SearchHandle>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const [overlay, setOverlay] = useState<{ q: string } | null>(null)
@@ -83,8 +84,8 @@ export function HomePage({
             aria-label="Sections"
             className="mt-4.5 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 max-sm:gap-x-3"
           >
-            {SECTION_GROUPS.map((group, gi) => (
-              <Fragment key={group[0].id}>
+            {groups.map((group, gi) => (
+              <Fragment key={group[0]?.id ?? gi}>
                 {gi > 0 && <span aria-hidden="true" className="mx-1 h-3.5 w-(--seam) bg-seam-strong max-sm:hidden" />}
                 {group.map((s) =>
                   s.href ? (

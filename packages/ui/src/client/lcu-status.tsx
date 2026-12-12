@@ -14,6 +14,9 @@ export type DesktopNav = {
   lastAccount: LcuAccount | null
   autoImport: boolean
   setAutoImport: (on: boolean) => void
+  /** Open your live game when it loads in (from Home or your profile). Local setting `towerdive.autoOpenLiveGame`, on by default. */
+  autoOpenLive: boolean
+  setAutoOpenLive: (on: boolean) => void
   /** Retry the client link after an error. */
   reconnect: () => void
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
@@ -129,25 +132,40 @@ export function LcuClientSection({ nav, view }: { nav: DesktopNav; view: LcuView
             : 'Your League account shows here in a moment.'}
         </p>
       )}
-      <div className="flex items-start justify-between gap-3 pt-2.5 seam-t">
-        <div>
-          <div className="text-13 font-semibold text-fg">Auto-import on lock-in</div>
-          <div className="text-12 text-fg-faint">
-            Runes, item set and spells for your assigned role when you lock in. No role: the champion's most-played one.
-          </div>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={nav.autoImport}
-          aria-label="Auto-import on lock-in"
-          onClick={() => nav.setAutoImport(!nav.autoImport)}
-          className={cn(
-            'relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer rounded-[10px] after:absolute after:top-[3px] after:left-[3px] after:size-3.5 after:rounded-full after:transition-transform after:duration-150 after:ease-out',
-            nav.autoImport ? 'bg-accent after:translate-x-4 after:bg-accent-ink' : 'bg-seam after:bg-fg-faint',
-          )}
-        />
+      <Toggle
+        title="Auto-import on lock-in"
+        help="Runes, item set and spells for your assigned role when you lock in. No role: the champion's most-played one."
+        on={nav.autoImport}
+        set={nav.setAutoImport}
+      />
+      <Toggle
+        title="Auto-open live game"
+        help="Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it."
+        on={nav.autoOpenLive}
+        set={nav.setAutoOpenLive}
+      />
+    </div>
+  )
+}
+
+function Toggle({ title, help, on, set }: { title: string; help: string; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <div className="flex items-start justify-between gap-3 pt-2.5 seam-t">
+      <div>
+        <div className="text-13 font-semibold text-fg">{title}</div>
+        <div className="text-12 text-fg-faint">{help}</div>
       </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={title}
+        onClick={() => set(!on)}
+        className={cn(
+          'relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer rounded-[10px] after:absolute after:top-[3px] after:left-[3px] after:size-3.5 after:rounded-full after:transition-transform after:duration-150 after:ease-out',
+          on ? 'bg-accent after:translate-x-4 after:bg-accent-ink' : 'bg-seam after:bg-fg-faint',
+        )}
+      />
     </div>
   )
 }

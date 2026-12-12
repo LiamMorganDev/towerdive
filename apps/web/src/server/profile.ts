@@ -23,3 +23,15 @@ export const getMatchDetail = createServerFn({ method: 'GET' })
     return { ...player(d), matchId: d.matchId }
   })
   .handler(({ data }) => client().getMatchDetail(data))
+
+/** Profile button: is this player in a game? (cached spectator check; null on failure) */
+export const getLiveStatus = createServerFn({ method: 'GET' })
+  .validator(player)
+  .handler(({ data }) => client().getLiveStatus(data))
+
+/** Live game page: the full check + spell/rune art. */
+export const getLiveGame = createServerFn({ method: 'GET' })
+  .validator(player)
+  .handler(({ data }) => client().getLiveGame(data))
+
+export const getLiveArt = createServerFn({ method: 'GET' }).handler(() => client().getLiveArt())

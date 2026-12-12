@@ -17,6 +17,7 @@ import {
   DEFAULT_REGION,
   type ProfileResponse,
   patchSchema,
+  platformBySlug,
   platformSlugSchema,
   type RiotId,
   type Role,
@@ -32,11 +33,18 @@ import {
 import {
   ChampionPage,
   type DemoState,
+  DesktopNavContext,
+  demoLiveStatus,
   demoStates,
   EntityMessagePage,
   HomePage,
   ItemPage,
   ItemsPage,
+  type LiveDemoState,
+  LiveView,
+  type LoadLiveStatus,
+  liveDemoStates,
+  liveHref,
   MatchupsPanel,
   markHydrated,
   meParam,
@@ -58,7 +66,7 @@ import {
   useSettingsSections,
   VsPage,
 } from '@towerdive/ui'
-import { useEffect, useMemo, useState } from 'react'
+import { use, useEffect, useMemo, useRef, useState } from 'react'
 import { ImportProvider } from './import.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
@@ -126,6 +134,7 @@ function Root() {
     [navigate],
   )
   setDdragonVersion(rootRoute.useLoaderData())
+  useAutoOpenLive()
   // Same as the web root: the first page shows its figures as-is, later pages count up.
   useEffect(markHydrated, [])
   const loading = useRouterState({ select: (s) => s.status === 'pending' })
@@ -147,6 +156,29 @@ function Root() {
       </SearchEnvContext>
     </>
   )
+}
+
+/**
+ * Your game loads in (LCU phase → InProgress) with auto-open on: jump to your live game from Home or your own profile.
+ * Anywhere else the navbar's "You're in game" banner offers it instead (SPEC §3.1 Live game).
+ */
+function useAutoOpenLive() {
+  const nav = use(DesktopNavContext)
+  const navigate = useNavigate()
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const lcu = nav?.lcu
+  const phase = (lcu?.state === 'connected' ? lcu.phase : null) ?? null
+  const account = lcu?.state === 'connected' ? lcu.account : null
+  const prev = useRef<string | null>(null) // opening the app mid-game counts as the game starting
+  useEffect(() => {
+    const started = phase === 'InProgress' && prev.current !== 'InProgress'
+    prev.current = phase
+    if (!started || !nav?.autoOpenLive || !account?.platform) return
+    const own = toSlug(account).toLowerCase()
+    const here = decodeURIComponent(path).toLowerCase()
+    if (here === '/' || (here.startsWith('/profile/') && here.endsWith(`/${own}`)))
+      navigate({ href: liveHref(account.platform, account) })
+  }, [phase, account, nav?.autoOpenLive, path, navigate])
 }
 
 // ─── Home ───
@@ -486,9 +518,17 @@ function useSearchNav(platform: string) {
     })
 }
 
+/** Is this player in a game? One cached check per profile view; never throws. */
+const loadLiveStatus: LoadLiveStatus = ({ platform, riotId }) => {
+  const slug = Object.entries(platformBySlug).find(([, p]) => p === platform)?.[0] ?? 'euw'
+  return api.getLiveStatus({ platform: slug, riotId: toSlug(riotId) })
+}
+/** The demo player is always in a game. */
+const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLiveStatus() })
+
 function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
   const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
-  return <ProfilePage {...props} {...useNav()} />
+  return <ProfilePage {...props} {...useNav()} loadLiveStatus={loadDemoLive} />
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
@@ -561,10 +601,36 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       onRetry={retry}
       onSearch={onSearch}
       loadDetail={(m) => api.getMatchDetail({ ...player, matchId: m.id })}
+      loadLiveStatus={loadLiveStatus}
       {...useNav()}
     />
   )
 }
+
+// ─── Live game ───
+
+const liveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/live/$platform/$riotId',
+  validateSearch: (search: Record<string, unknown>): { state?: LiveDemoState | undefined } => ({
+    state: liveDemoStates.find((s) => s === search.state),
+  }),
+  component: function LiveRoute() {
+    const { platform, riotId } = liveRoute.useParams()
+    const { state } = liveRoute.useSearch()
+    return (
+      <LiveView
+        key={`${platform}/${riotId}/${state}`}
+        platform={platform}
+        slug={riotId}
+        demo={state}
+        loadGame={(d) => api.getLiveGame(d)}
+        loadArt={() => api.getLiveArt()}
+        {...useNav()}
+      />
+    )
+  },
+})
 
 // ─── Router ───
 
@@ -590,6 +656,7 @@ const routeTree = rootRoute.addChildren([
   shardRoute,
   profileRoute,
   settingsRoute,
+  liveRoute,
 ])
 
 // Match-row item icons name themselves from these (tip + link).

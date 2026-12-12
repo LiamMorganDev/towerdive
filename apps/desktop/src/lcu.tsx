@@ -5,9 +5,11 @@ import { type DesktopNav, DesktopNavContext } from '@towerdive/ui'
 import { type ReactNode, useEffect, useState } from 'react'
 
 const AUTO_IMPORT_KEY = 'towerdive.autoImport'
+/** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
+const AUTO_OPEN_LIVE_KEY = 'towerdive.autoOpenLiveGame'
 
 /**
- * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, offline, error.
+ * Outside Tauri (plain `vite` in a browser) `?lcu=` fakes the client: off, connecting, connected, champ, ingame, offline, error.
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
  */
 const fakeAccount: LcuAccount = {
@@ -23,6 +25,7 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
   const k = new URLSearchParams(window.location.search).get('lcu')
   if (k === 'connecting' || k === 'error') return { lcu: { state: k }, last: null }
   if (k === 'connected') return { lcu: { state: 'connected', account: fakeAccount, phase: 'Lobby' }, last: null }
+  if (k === 'ingame') return { lcu: { state: 'connected', account: fakeAccount, phase: 'InProgress' }, last: null }
   if (k === 'champ') {
     const q = new URLSearchParams(window.location.search)
     const champSelect = {
@@ -43,12 +46,13 @@ const parse = (raw: unknown): LcuStatus | null => {
   return r.success ? r.data : null
 }
 
-/** League client status from the Tauri LCU link (`lcu_status` + `lcu://status`), plus the local auto-import setting. */
+/** League client status from the Tauri LCU link (`lcu_status` + `lcu://status`), plus the local auto-import / auto-open settings. */
 export function useLcu(): DesktopNav {
   const [{ lcu, last }, setState] = useState(() =>
     isTauri() ? { lcu: { state: 'notRunning' } as LcuStatus, last: null as LcuAccount | null } : fakeStatus(),
   )
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+  const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -73,6 +77,11 @@ export function useLcu(): DesktopNav {
     setAutoImport: (on) => {
       localStorage.setItem(AUTO_IMPORT_KEY, on ? '1' : '0')
       setAuto(on)
+    },
+    autoOpenLive,
+    setAutoOpenLive: (on) => {
+      localStorage.setItem(AUTO_OPEN_LIVE_KEY, on ? '1' : '0')
+      setAutoOpen(on)
     },
     menuOpen,
     setMenuOpen,

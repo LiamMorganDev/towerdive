@@ -1,10 +1,11 @@
 import { createDb } from '@towerdive/db'
 import { createRiotClient } from '@towerdive/riot'
-import { PROFILES_QUEUE } from '@towerdive/shared'
+import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
 import { Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
 import { processJob, QUEUE } from './jobs.ts'
+import { liveProcessor } from './live/jobs.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
 import { TIERS_EVERY_MS, TIERS_QUEUE, tiersProcessor } from './tiers/jobs.ts'
 
@@ -35,7 +36,9 @@ const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot), {
   connection,
   limiter: { max: 1, duration: 2000 },
 })
-for (const w of [worker, buildsWorker, profilesWorker, tiersWorker]) {
+// Live game checks: spectator (+ ranks/mastery for the page). The shared Riot client paces the calls.
+const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot), { connection, concurrency: 2 })
+for (const w of [worker, buildsWorker, profilesWorker, tiersWorker, liveWorker]) {
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
 }
@@ -49,10 +52,18 @@ await buildsQueue.upsertJobScheduler(
 )
 // Tier list + matchups: first run immediately, then daily.
 await tiersQueue.upsertJobScheduler('tiers-all', { every: TIERS_EVERY_MS, immediately: true }, { name: 'tiers:all' })
-console.log(`worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}", "${TIERS_QUEUE}"`)
+console.log(
+  `worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}", "${TIERS_QUEUE}", "${LIVE_QUEUE}"`,
+)
 
 const shutdown = async () => {
-  await Promise.all([worker.close(), buildsWorker.close(), profilesWorker.close(), tiersWorker.close()])
+  await Promise.all([
+    worker.close(),
+    buildsWorker.close(),
+    profilesWorker.close(),
+    tiersWorker.close(),
+    liveWorker.close(),
+  ])
   connection.disconnect()
   await db.$client.end()
   process.exit(0)

@@ -1,0 +1,169 @@
+{
+  "gameId": 7311223344,
+  "mapId": 11,
+  "gameMode": "CLASSIC",
+  "gameType": "MATCHED",
+  "gameQueueConfigId": 420,
+  "platformId": "EUW1",
+  "gameStartTime": 1797010000000,
+  "gameLength": 872,
+  "bannedChampions": [
+    { "championId": 238, "teamId": 100, "pickTurn": 1 },
+    { "championId": 157, "teamId": 100, "pickTurn": 2 },
+    { "championId": -1, "teamId": 100, "pickTurn": 3 },
+    { "championId": 233, "teamId": 200, "pickTurn": 6 },
+    { "championId": 901, "teamId": 200, "pickTurn": 7 }
+  ],
+  "participants": [
+    {
+      "puuid": "puuid-1",
+      "riotId": "Player 1#ANON",
+      "teamId": 100,
+      "championId": 516,
+      "spell1Id": 4,
+      "spell2Id": 12,
+      "profileIconId": 1,
+      "bot": false,
+      "perks": {
+        "perkIds": [8437, 8446, 8473, 8242, 8345, 8347, 5008, 5008, 5011],
+        "perkStyle": 8400,
+        "perkSubStyle": 8300
+      }
+    },
+    {
+      "puuid": "puuid-2",
+      "riotId": "Player 2#ANON",
+      "teamId": 100,
+      "championId": 234,
+      "spell1Id": 11,
+      "spell2Id": 4,
+      "profileIconId": 2,
+      "bot": false,
+      "perks": {
+        "perkIds": [8010, 9111, 9104, 8299, 8143, 8135, 5005, 5008, 5011],
+        "perkStyle": 8000,
+        "perkSubStyle": 8100
+      }
+    },
+    {
+      "puuid": "puuid-me",
+      "riotId": "Player Me#ANON",
+      "teamId": 100,
+      "championId": 103,
+      "spell1Id": 4,
+      "spell2Id": 14,
+      "profileIconId": 3,
+      "bot": false,
+      "perks": {
+        "perkIds": [8112, 8139, 8138, 8135, 8226, 8210, 5008, 5008, 5011],
+        "perkStyle": 8100,
+        "perkSubStyle": 8200
+      }
+    },
+    {
+      "puuid": "puuid-4",
+      "riotId": "Player 4#ANON",
+      "teamId": 100,
+      "championId": 222,
+      "spell1Id": 4,
+      "spell2Id": 7,
+      "profileIconId": 4,
+      "bot": false,
+      "perks": {
+        "perkIds": [8008, 9111, 9104, 8014, 8345, 8347, 5005, 5008, 5011],
+        "perkStyle": 8000,
+        "perkSubStyle": 8300
+      }
+    },
+    {
+      "puuid": "puuid-5",
+      "riotId": "Player 5#ANON",
+      "teamId": 100,
+      "championId": 201,
+      "spell1Id": 4,
+      "spell2Id": 3,
+      "profileIconId": 5,
+      "bot": false,
+      "perks": {
+        "perkIds": [8465, 8463, 8473, 8242, 8345, 8347, 5007, 5002, 5001],
+        "perkStyle": 8400,
+        "perkSubStyle": 8300
+      }
+    },
+    {
+      "puuid": "puuid-6",
+      "riotId": "Player 6#ANON",
+      "teamId": 200,
+      "championId": 122,
+      "spell1Id": 4,
+      "spell2Id": 6,
+      "profileIconId": 6,
+      "bot": false,
+      "perks": {
+        "perkIds": [8010, 9111, 9104, 8299, 8444, 8242, 5005, 5008, 5011],
+        "perkStyle": 8000,
+        "perkSubStyle": 8400
+      }
+    },
+    {
+      "puuid": "puuid-7",
+      "riotId": "Player 7#ANON",
+      "teamId": 200,
+      "championId": 64,
+      "spell1Id": 11,
+      "spell2Id": 4,
+      "profileIconId": 7,
+      "bot": false,
+      "perks": {
+        "perkIds": [8010, 9111, 9104, 8299, 8143, 8135, 5005, 5008, 5011],
+        "perkStyle": 8000,
+        "perkSubStyle": 8100
+      }
+    },
+    {
+      "puuid": "puuid-8",
+      "riotId": "Player 8#ANON",
+      "teamId": 200,
+      "championId": 134,
+      "spell1Id": 4,
+      "spell2Id": 12,
+      "profileIconId": 8,
+      "bot": false,
+      "perks": {
+        "perkIds": [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011],
+        "perkStyle": 8200,
+        "perkSubStyle": 8300
+      }
+    },
+    {
+      "puuid": "puuid-9",
+      "riotId": "Player 9#ANON",
+      "teamId": 200,
+      "championId": 145,
+      "spell1Id": 4,
+      "spell2Id": 7,
+      "profileIconId": 9,
+      "bot": false,
+      "perks": {
+        "perkIds": [8005, 9111, 9104, 8014, 8139, 8135, 5005, 5008, 5011],
+        "perkStyle": 8000,
+        "perkSubStyle": 8100
+      }
+    },
+    {
+      "puuid": null,
+      "riotId": null,
+      "teamId": 200,
+      "championId": 412,
+      "spell1Id": 4,
+      "spell2Id": 3,
+      "profileIconId": 10,
+      "bot": false,
+      "perks": {
+        "perkIds": [8439, 8463, 8473, 8242, 8345, 8347, 5007, 5002, 5001],
+        "perkStyle": 8400,
+        "perkSubStyle": 8300
+      }
+    }
+  ]
+}

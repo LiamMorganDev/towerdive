@@ -99,10 +99,12 @@ Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source i
 | rank (only if no scraper has an opinion other than xdx) | `league-v4 /lol/league/v4/entries/by-puuid/{puuid}` | platform |
 | recent match ids | `match-v5 /lol/match/v5/matches/by-puuid/{puuid}/ids?type=ranked\|normal&count=20` (both lists, newest 20) | regional |
 | match | `match-v5 /lol/match/v5/matches/{matchId}` → `info.participants[10]`, `info.teams[].objectives.dragon.first` | regional |
+| live game (Live game page + profile button; `404` = not in game) | `spectator-v5 /lol/spectator/v5/active-games/by-summoner/{puuid}` | platform |
+| champion mastery (live game, only players with no stored record on that champion; `404` = none) | `champion-mastery-v4 /lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/by-champion/{championKey}` | platform |
 
 Limits (personal key): 20 req/s and 100 req/2 min per platform/region; `429` carries `Retry-After`. The client waits on both buckets per routing host.
 
-The Riot fixture (`fixtures/riot-match.json`) is **hand-built** to the documented match-v5 shape (no key during the spike), from the same game as the scraped fixtures.
+The Riot fixture (`fixtures/riot-match.json`) is **hand-built** to the documented match-v5 shape (no key during the spike), from the same game as the scraped fixtures. The spectator fixture (`apps/worker/src/live/fixtures/active-game.json`) is hand-built the same way, with anonymised players.
 
 ## Merge (field by field)
 

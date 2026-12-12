@@ -1,6 +1,7 @@
 import type { YouRow } from '@towerdive/db'
 import {
   healthSchema,
+  liveResponseSchema,
   type MatchupRow,
   type MergedBuild,
   matchupsResponseSchema,
@@ -160,6 +161,12 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     profiles: {
       status: async () => opts.state ?? 'idle',
       enqueue: async (platform, id, renew) => void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew}`),
+    },
+    live: {
+      check: async (platform, id, full) => {
+        calls.push(`live ${platform} ${id.gameName}#${id.tagLine} ${full}`)
+        return { state: 'queued', live: null }
+      },
     },
     now: () => NOW,
   })
@@ -361,4 +368,16 @@ test('CORS: desktop webview origins are allowed, preflight included; others get 
   expect(pre.headers.get('Access-Control-Allow-Methods')).toContain('POST')
   const evil = await app.request('/health', { headers: { Origin: 'https://evil.example' } })
   expect(evil.headers.get('Access-Control-Allow-Origin')).toBeNull()
+})
+
+test('GET /live: delegates to the live checker (status by default, full with ?full=1); bad Riot ID → 400', async () => {
+  const { app, calls } = setup()
+  const res = await app.request('/live/euw/Some%20One-EUW')
+  expect(liveResponseSchema.parse(await res.json())).toEqual({ state: 'queued', live: null })
+  await app.request('/live/euw/Some%20One-EUW?full=1')
+  expect(calls.filter((c) => String(c).startsWith('live'))).toEqual([
+    'live EUW1 Some One#EUW false',
+    'live EUW1 Some One#EUW true',
+  ])
+  expect((await app.request('/live/zz/x')).status).toBe(400)
 })

@@ -18,6 +18,7 @@ export function ProfileHeader({
   updating,
   favourite,
   me,
+  live,
 }: {
   profile: Profile
   onUpdate?: (() => void) | undefined
@@ -25,6 +26,8 @@ export function ProfileHeader({
   favourite?: { on: boolean; onToggle: () => void } | undefined
   /** "This is me": this browser shows this player's own record on the tier list and matchups. */
   me?: { on: boolean; onToggle: () => void } | undefined
+  /** Live game button (`InGameButton`); while the player is in a game it's the primary action and Update steps down. */
+  live?: { node: ReactNode; inGame: boolean } | undefined
 }) {
   // The header art is the player's most-played champion.
   const top = profile.championPool.reduce<Profile['championPool'][number] | undefined>(
@@ -54,10 +57,16 @@ export function ProfileHeader({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={onUpdate} disabled={!onUpdate || updating}>
+          <Button
+            size="sm"
+            variant={live?.inGame ? 'outline' : 'default'}
+            onClick={onUpdate}
+            disabled={!onUpdate || updating}
+          >
             <RefreshCw className={cn(updating && 'animate-spin')} aria-hidden="true" />
             {updating ? 'Updating' : 'Update'}
           </Button>
+          {live?.node}
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
           {me && (
             <Button variant="outline" size="sm" aria-pressed={me.on} onClick={me.onToggle}>

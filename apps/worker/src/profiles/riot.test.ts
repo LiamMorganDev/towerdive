@@ -15,6 +15,8 @@ function fakeRiot(ids: string[]) {
     leagueEntriesByPuuid: async () => log('league', []),
     matchIdsByPuuid: async (_p, _u, q) => log(`ids:${q.type}`, q.type === 'ranked' ? ids : []),
     match: async (_p, id) => log(`match:${id}`, riotMatchFixture),
+    activeGame: async () => null,
+    mastery: async () => null,
   }
   return { riot, calls }
 }

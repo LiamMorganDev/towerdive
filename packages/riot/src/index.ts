@@ -86,6 +86,30 @@ export type RiotMatch = {
   }
 }
 
+/** spectator-v5 participant. `puuid` / `riotId` are missing for a player the game hides (treated as hidden). */
+export type RiotLiveParticipant = {
+  puuid?: string | null
+  riotId?: string | null
+  teamId: number
+  championId: number
+  spell1Id: number
+  spell2Id: number
+  profileIconId?: number
+  bot?: boolean
+  perks?: { perkIds: number[]; perkStyle: number; perkSubStyle: number }
+}
+/** spectator-v5 CurrentGameInfo (fields towerdive reads). `gameStartTime` is 0 while players are loading in. */
+export type RiotLiveGame = {
+  gameId: number
+  mapId: number
+  gameQueueConfigId?: number
+  gameStartTime: number
+  gameLength: number
+  bannedChampions: { championId: number; teamId: number; pickTurn: number }[]
+  participants: RiotLiveParticipant[]
+}
+export type RiotMastery = { championLevel: number; championPoints: number }
+
 export interface RiotClientOptions {
   apiKey: string
   fetch?: typeof fetch
@@ -103,6 +127,10 @@ export interface RiotClient {
     query: { type?: 'ranked' | 'normal'; count?: number },
   ): Promise<string[]>
   match(platform: Platform, matchId: string): Promise<RiotMatch>
+  /** null = not in a game. */
+  activeGame(platform: Platform, puuid: string): Promise<RiotLiveGame | null>
+  /** null = never played that champion. */
+  mastery(platform: Platform, puuid: string, championKey: number): Promise<RiotMastery | null>
 }
 
 /** Personal-key limits, per routing host: 20 / 1 s and 100 / 2 min. */
@@ -166,5 +194,12 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
         ),
       ),
     match: (platform, matchId) => must(get(regionalRoute[platform], `/lol/match/v5/matches/${enc(matchId)}`)),
+    activeGame: (platform, puuid) => get(platform, `/lol/spectator/v5/active-games/by-summoner/${enc(puuid)}`, true),
+    mastery: (platform, puuid, championKey) =>
+      get(
+        platform,
+        `/lol/champion-mastery/v4/champion-masteries/by-puuid/${enc(puuid)}/by-champion/${championKey}`,
+        true,
+      ),
   }
 }

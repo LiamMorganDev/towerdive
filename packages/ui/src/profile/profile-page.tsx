@@ -1,10 +1,11 @@
 import type { Account, Profile, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
+import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
 import { isMe, setMe, useMe } from '../tiers/me.ts'
 import type { Navigate } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
@@ -35,6 +36,8 @@ export type ProfilePageProps = {
   isFavourite?: boolean | undefined
   onToggleFavourite?: (() => void) | undefined
   onNavigate?: Navigate | undefined
+  /** Is this player in a game? Checked once per view through the api (cached); omit to hide the Live game button. */
+  loadLiveStatus?: LoadLiveStatus | undefined
 }
 
 const DISCLAIMER =
@@ -67,8 +70,10 @@ export function ProfilePage({
   isFavourite,
   onToggleFavourite,
   onNavigate,
+  loadLiveStatus,
 }: ProfilePageProps) {
   const me = useMe()
+  const [inGame, setInGame] = useState(false)
   return (
     <div className="min-h-dvh">
       <TopNav account={account} onOpenProfile={onSearch} onNavigate={onNavigate} />
@@ -82,6 +87,20 @@ export function ProfilePage({
             updating={updating}
             favourite={account && onToggleFavourite ? { on: !!isFavourite, onToggle: onToggleFavourite } : undefined}
             me={state.profile.synthetic ? undefined : meToggle(me, state.profile)}
+            live={
+              loadLiveStatus && {
+                inGame,
+                node: (
+                  <InGameButton
+                    platform={state.profile.platform}
+                    riotId={state.profile.riotId}
+                    load={loadLiveStatus}
+                    onNavigate={onNavigate}
+                    onInGame={setInGame}
+                  />
+                ),
+              }
+            }
           />
         )}
 
