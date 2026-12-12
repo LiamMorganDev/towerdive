@@ -2,7 +2,9 @@ import type { Favourite, SearchIndexEntry } from '@towerdive/shared'
 import { Fragment, useRef, useState } from 'react'
 import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
+import { useDesktopNav } from '../client/lcu-status.tsx'
 import { rankName } from '../lib/format.ts'
+import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { useSectionGroups } from '../profile/nav.tsx'
 import { useSearchEnv } from '../search/env.tsx'
@@ -137,17 +139,49 @@ export function HomePage({
 
 const HOME_FAVOURITES = 3
 
-/** Decision 11 B: favourite cards under the search (icon, Riot ID, rank + current streak). Hidden with none. */
+const sameAccount = (f: Favourite, me: { platform: string; riotId: { gameName: string; tagLine: string } }) =>
+  f.platform === me.platform &&
+  f.riotId.gameName.toLowerCase() === me.riotId.gameName.toLowerCase() &&
+  f.riotId.tagLine.toLowerCase() === me.riotId.tagLine.toLowerCase()
+
+/**
+ * Decision 11 B: quick cards under the search. "You" first (when towerdive knows who you are), then favourite cards
+ * (icon, Riot ID, rank + current streak). Hidden with neither.
+ */
 function FavouriteCards() {
   const env = useSearchEnv()
   const { account } = useAccount()
-  const favs = account?.favourites.slice(0, HOME_FAVOURITES) ?? []
-  if (favs.length === 0) return null
+  const me = useMyAccount()
+  const desktop = useDesktopNav()
+  const favs = (account?.favourites ?? []).filter((f) => !me || !sameAccount(f, me)).slice(0, HOME_FAVOURITES)
+  if (!me && favs.length === 0) return null
   return (
     <ul
-      aria-label="Favourites"
+      aria-label="Quick links"
       className="relative left-1/2 mt-4 flex w-[min(720px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap justify-center gap-2"
     >
+      {me && (
+        <li className="w-[220px] max-sm:w-full">
+          <AppLink
+            href={profileHref(me.platform, me.riotId)}
+            onNavigate={env.navigate}
+            className="flex items-center gap-2.5 rounded-fc bg-raised p-2.5 seam transition-colors duration-150 hover:border-accent"
+          >
+            <PlayerIcon
+              iconId={desktop?.view.account?.profileIconId ?? account?.primary?.profileIconId ?? null}
+              name={me.riotId.gameName}
+              size={36}
+            />
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-fg">
+                {me.riotId.gameName}
+                <span className="font-normal text-fg-faint">#{me.riotId.tagLine}</span>
+              </span>
+              <span className="block truncate text-12 text-accent">My profile ›</span>
+            </span>
+          </AppLink>
+        </li>
+      )}
       {favs.map((f) => (
         <li key={favouriteKey(f)} className="w-[220px] max-sm:w-full">
           <AppLink
