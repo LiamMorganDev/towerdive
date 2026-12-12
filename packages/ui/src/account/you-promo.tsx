@@ -1,13 +1,13 @@
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
-import { APP_URL, useAccount } from './account-context.tsx'
+import { APP_URL, signInUnavailable, useAccount } from './account-context.tsx'
 
 /**
  * Decision 15 D: shown where your own record would be (tier list You column, vs page) while there's no "me".
  * Signed out → Sign in; signed in without a linked League account → get the app (web) / open League (desktop).
  */
 export function YouPromo({ className }: { className?: string | undefined }) {
-  const { account, openSignIn, surface, openLeague } = useAccount()
+  const { state, account, openSignIn, surface, openLeague } = useAccount()
   const msg = account
     ? 'Your record shows once the towerdive app links your League account. Sign in on the app with League open.'
     : 'Sign in and link your League account through the towerdive app to see your own record here.'
@@ -18,7 +18,7 @@ export function YouPromo({ className }: { className?: string | undefined }) {
           See your win rate and games on each champion this season, ▲/▼ against its average. {msg}
         </p>
         {!account ? (
-          <Button size="lg" onClick={() => openSignIn()}>
+          <Button size="lg" disabled={signInUnavailable(state)} onClick={() => openSignIn()}>
             Sign in
           </Button>
         ) : surface === 'desktop' ? (

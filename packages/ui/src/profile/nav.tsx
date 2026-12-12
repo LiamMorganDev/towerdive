@@ -176,6 +176,7 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
     )
   }
   if (state.status === 'out') {
+    const off = state.down ? "Can't reach towerdive" : state.providers?.length === 0 ? 'Sign-in is off' : undefined
     return (
       <>
         {desktop && <LcuStatusButton {...desktop} />}
@@ -192,18 +193,18 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
         <Button
           variant="outline"
           size="sm"
-          disabled={state.down}
-          title={state.down ? "Can't reach towerdive" : undefined}
-          aria-describedby={state.down ? 'signin-down' : undefined}
+          disabled={!!off}
+          title={off}
+          aria-describedby={off ? 'signin-down' : undefined}
           onClick={() => openSignIn()}
           className="max-md:h-11"
         >
           <LogIn aria-hidden="true" />
           <span className="max-sm:sr-only">Sign in</span>
         </Button>
-        {state.down && (
+        {off && (
           <span id="signin-down" className="sr-only">
-            Can't reach towerdive
+            {off}
           </span>
         )}
       </>
