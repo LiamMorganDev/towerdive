@@ -81,6 +81,10 @@ export function TopNav({
   const groups = useSectionGroups()
   useSearchShortcut(() => setSearching(true))
   const scrolled = useScrolled()
+  // The logo goes home on the web; in the app it goes to your own profile (home when nobody is known yet).
+  const desktop = useDesktopNav()
+  const me = useMyAccount()
+  const logoHref = desktop && me ? profileHref(me.platform, me.riotId) : '/'
   return (
     <header
       className={cn(
@@ -91,7 +95,9 @@ export function TopNav({
       style={scrolled ? undefined : { backgroundImage: 'var(--fc-band)' }}
     >
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
-        <Wordmark />
+        <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
+          <Wordmark />
+        </AppLink>
         <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
           {groups.map((group, gi) => (
             <Fragment key={group[0]?.id ?? gi}>
