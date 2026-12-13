@@ -129,3 +129,36 @@ export function toUpdateSnapshot(state: AppUpdateState): StoredUpdateSnapshot {
     error: state.error,
   }
 }
+
+const normVersion = (v: string | null): string | null => (v ? v.trim().replace(/^v/i, '') : null)
+
+/**
+ * Cleans stale persisted updater state on a fresh app launch:
+ * in-flight `downloading`/`checking` states cannot survive a process restart, and any snapshot
+ * targeting the already-running version resolves to `latest` instead of sticking at 100%.
+ */
+export function sanitizeLaunchUpdate(
+  snap: StoredUpdateSnapshot | null,
+  currentVersion: string,
+): StoredUpdateSnapshot | null {
+  if (!snap) return null
+  const cur = normVersion(currentVersion)
+  const target = normVersion(snap.nextVersion)
+  const alreadyInstalled = cur !== null && target !== null && target === cur
+  if (
+    snap.status === 'downloading' ||
+    snap.status === 'checking' ||
+    (snap.status === 'available' && alreadyInstalled)
+  ) {
+    return {
+      status: alreadyInstalled ? 'latest' : 'idle',
+      nextVersion: null,
+      notes: [],
+      checkedAt: snap.checkedAt,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    }
+  }
+  return snap
+}

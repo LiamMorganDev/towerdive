@@ -55,6 +55,7 @@ export {
   readStoredUpdate,
   releaseUrlFor,
   type StoredUpdateSnapshot,
+  sanitizeLaunchUpdate,
   toUpdateSnapshot,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATER_STORAGE_KEY,
