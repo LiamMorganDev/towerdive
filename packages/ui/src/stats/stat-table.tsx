@@ -25,6 +25,10 @@ export type StatRow = {
   order: number
   /** The win rate ▲▼ compares against. */
   avg: number
+  /** Optional accent pill beside the name (e.g. "Keystone"). */
+  badge?: string | undefined
+  /** Subtle accent row tint + left stripe for elevated rows (keystones). */
+  highlight?: boolean | undefined
 }
 
 const HEAD = 'px-2 py-2 label-caps text-11 font-semibold text-fg-faint whitespace-nowrap seam-b'
@@ -121,22 +125,35 @@ export function StatTable({
               <tr
                 key={r.key}
                 className={cn(
-                  'relative transition-colors duration-150 hover:bg-raised-2 [&>td]:seam-b',
+                  'relative transition-colors duration-150 [&>td]:seam-b',
+                  r.highlight ? 'bg-accent/4 hover:bg-accent/8' : 'hover:bg-raised-2',
                   low && 'text-fg-faint',
                 )}
               >
-                <td className="w-full max-w-0 py-1.5 pr-2 pl-4 text-left">
+                <td
+                  className={cn(
+                    'w-full max-w-0 py-1.5 pr-2 text-left',
+                    r.highlight ? 'border-l-2 border-l-accent pl-3.5' : 'pl-4',
+                  )}
+                >
                   <span className="flex min-w-0 items-center gap-2">
                     {r.icon}
                     <span className="min-w-0">
-                      <AppLink
-                        href={r.href}
-                        onNavigate={onNavigate}
-                        title={r.name}
-                        className="block truncate rounded-[3px] font-semibold outline-none after:absolute after:inset-0 hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-                      >
-                        {r.name}
-                      </AppLink>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <AppLink
+                          href={r.href}
+                          onNavigate={onNavigate}
+                          title={r.name}
+                          className="block truncate rounded-[3px] font-semibold outline-none after:absolute after:inset-0 hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+                        >
+                          {r.name}
+                        </AppLink>
+                        {r.badge && (
+                          <span className="shrink-0 rounded-[3px] bg-accent/16 px-1.5 label-caps text-11 font-bold text-accent">
+                            {r.badge}
+                          </span>
+                        )}
+                      </span>
                       {r.sub && <span className="block truncate text-12 font-normal text-fg-faint">{r.sub}</span>}
                       <small className={cn('hidden truncate text-12 text-fg-faint', '@max-[560px]:block')}>
                         {compact(r.games)} games

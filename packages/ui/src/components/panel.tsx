@@ -5,6 +5,7 @@ import { cn } from '../lib/utils.ts'
 export function Panel({
   id,
   title,
+  badge,
   aside,
   children,
   className,
@@ -13,6 +14,7 @@ export function Panel({
 }: {
   id?: string | undefined
   title: string
+  badge?: ReactNode
   aside?: ReactNode
   children: ReactNode
   className?: string | undefined
@@ -36,9 +38,12 @@ export function Panel({
           headClassName,
         )}
       >
-        <h2 id={id} className="label-caps text-13 text-fg">
-          {title}
-        </h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 id={id} className="label-caps text-13 text-fg">
+            {title}
+          </h2>
+          {badge}
+        </div>
         {aside && <div className="max-w-full min-w-0 text-right text-12 text-fg-faint">{aside}</div>}
       </div>
       {children}

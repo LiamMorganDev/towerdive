@@ -1,6 +1,7 @@
 import type { RuneStat } from '@towerdive/shared'
 import { useMemo, useState } from 'react'
 import { Icon } from '../components/icon.tsx'
+import { Panel } from '../components/panel.tsx'
 import { mergeShards, SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { runeHref, shardHref } from '../lib/slug.ts'
 import { type Navigate, Segmented } from '../tiers/parts.tsx'
@@ -29,6 +30,70 @@ const CDN = 'https://ddragon.leagueoflegends.com/cdn/img'
 const ROW_NAME = ['Keystone', 'Row 1', 'Row 2', 'Row 3']
 const TREES = ['Precision', 'Domination', 'Sorcery', 'Resolve', 'Inspiration']
 const FILTERS = ['All', ...TREES, 'Shards'].map((t) => ({ value: t, label: t }))
+const SORT_LABEL: Record<StatSort, string> = {
+  games: 'games',
+  wr: 'win rate',
+  order: 'tree order',
+  name: 'name',
+}
+
+/** Build and partition rune stats into Keystones (row 0) and Minor runes & shards, sharing one sort and denominator. */
+export function partitionRuneRows(
+  runes: RuneStat[],
+  data: RunesStatic,
+  tree: string,
+  q: string,
+  sort: StatSort,
+): { keystones: StatRow[]; minors: StatRow[] } {
+  // One row per shard (it can sit in several slots); the per-slot split stays on the shard page.
+  const list = [...runes.filter((r) => !r.shard), ...mergeShards(runes)]
+  // Every game takes exactly one keystone, so the keystone games are "all games": the denominator for every pick.
+  const total = list.reduce((a, r) => a + (!r.shard && data.runes[r.id]?.row === 0 ? r.games : 0), 0)
+  const group = (r: RuneStat) => (r.shard ? 'shards' : `${data.runes[r.id]?.tree}-${data.runes[r.id]?.row}`)
+  const avgs = new Map<string, number>()
+  for (const g of new Set(list.map(group))) avgs.set(g, avgWr(list.filter((r) => group(r) === g)))
+  const needle = q.trim().toLowerCase()
+  const keystones: StatRow[] = []
+  const minors: StatRow[] = []
+  for (const r of list) {
+    const meta = data.runes[r.id]
+    if (!r.shard && !meta) continue // not a rune Data Dragon knows
+    const name = r.shard ? (SHARD[r.id] ?? `Shard ${r.id}`) : (meta?.name ?? `Rune ${r.id}`)
+    const treeName = r.shard ? 'Shards' : (meta?.tree ?? '')
+    if (tree !== 'All' && treeName !== tree) continue
+    if (needle && !name.toLowerCase().includes(needle)) continue
+    const isKeystone = !r.shard && meta?.row === 0
+    const row: StatRow = {
+      key: `${r.shard ?? 'rune'}-${r.id}`,
+      href: r.shard ? shardHref(r.id) : runeHref(r.id, meta?.name),
+      name,
+      sub: r.shard ? 'Shards' : `${treeName} · ${ROW_NAME[meta?.row ?? 0]}`,
+      icon: (
+        <Icon
+          round
+          src={`${CDN}/${r.shard ? shardIconPath(r.id) : meta?.icon}`}
+          name={name}
+          size={isKeystone ? 28 : 24}
+          className={isKeystone ? 'bg-ground ring-1 ring-accent/45' : undefined}
+          decorative
+        />
+      ),
+      games: r.games,
+      wins: r.wins,
+      pick: total ? (100 * r.games) / total : 0,
+      order: r.shard ? 1e4 + SHARD_ROWS.indexOf(r.shard) * 100 + (r.id % 100) : (meta?.order ?? 0),
+      avg: avgs.get(group(r)) ?? 50,
+      badge: isKeystone ? 'Keystone' : undefined,
+      highlight: isKeystone,
+    }
+    if (isKeystone) keystones.push(row)
+    else minors.push(row)
+  }
+  return {
+    keystones: sortStatRows(keystones, sort),
+    minors: sortStatRows(minors, sort),
+  }
+}
 
 export function RunesPage(props: RunesPageProps) {
   const { state, data, onRetry, onNavigate, pending } = props
@@ -36,41 +101,13 @@ export function RunesPage(props: RunesPageProps) {
   const [sort, setSort] = useState<StatSort>('games')
   const [q, setQ] = useState('')
   const ready = state.status === 'ready' ? state : null
-  const rows = useMemo(() => {
-    if (!ready) return []
-    // One row per shard (it can sit in several slots); the per-slot split stays on the shard page.
-    const list = [...ready.runes.filter((r) => !r.shard), ...mergeShards(ready.runes)]
-    // Every game takes exactly one keystone, so the keystone games are "all games": the denominator for every pick.
-    const total = list.reduce((a, r) => a + (!r.shard && data.runes[r.id]?.row === 0 ? r.games : 0), 0)
-    const group = (r: RuneStat) => (r.shard ? 'shards' : `${data.runes[r.id]?.tree}-${data.runes[r.id]?.row}`)
-    const avgs = new Map<string, number>()
-    for (const g of new Set(list.map(group))) avgs.set(g, avgWr(list.filter((r) => group(r) === g)))
-    const needle = q.trim().toLowerCase()
-    const out: StatRow[] = []
-    for (const r of list) {
-      const meta = data.runes[r.id]
-      if (!r.shard && !meta) continue // not a rune Data Dragon knows
-      const name = r.shard ? (SHARD[r.id] ?? `Shard ${r.id}`) : (meta?.name ?? `Rune ${r.id}`)
-      const treeName = r.shard ? 'Shards' : (meta?.tree ?? '')
-      if (tree !== 'All' && treeName !== tree) continue
-      if (needle && !name.toLowerCase().includes(needle)) continue
-      out.push({
-        key: `${r.shard ?? 'rune'}-${r.id}`,
-        href: r.shard ? shardHref(r.id) : runeHref(r.id, meta?.name),
-        name,
-        sub: r.shard ? 'Shards' : `${treeName} · ${ROW_NAME[meta?.row ?? 0]}`,
-        icon: (
-          <Icon round src={`${CDN}/${r.shard ? shardIconPath(r.id) : meta?.icon}`} name={name} size={24} decorative />
-        ),
-        games: r.games,
-        wins: r.wins,
-        pick: total ? (100 * r.games) / total : 0,
-        order: r.shard ? 1e4 + SHARD_ROWS.indexOf(r.shard) * 100 + (r.id % 100) : (meta?.order ?? 0),
-        avg: avgs.get(group(r)) ?? 50,
-      })
-    }
-    return sortStatRows(out, sort)
-  }, [ready, data, tree, q, sort])
+  const { keystones, minors } = useMemo(
+    () => (ready ? partitionRuneRows(ready.runes, data, tree, q, sort) : { keystones: [], minors: [] }),
+    [ready, data, tree, q, sort],
+  )
+  const showKeystones = tree !== 'Shards' && keystones.length > 0
+  const minorTitle = tree === 'Shards' ? 'Stat shards' : 'Minor runes & shards'
+  const emptyMsg = q ? `No rune matches "${q}".` : 'No runes in this filter. Try All.'
   return (
     <StatsShell
       title="Runes"
@@ -94,22 +131,42 @@ export function RunesPage(props: RunesPageProps) {
       ) : state.runes.length === 0 ? (
         <StatsMessage title="No rune stats yet" body="They arrive with the next build refresh, every 4 hours." />
       ) : (
-        <section
-          aria-label="Rune win rates"
-          data-enter=""
-          className="overflow-hidden rounded-fc bg-raised seam panel-rim"
-        >
-          <StatTable
-            rows={rows}
-            noun="Rune"
-            orderLabel="Tree order"
-            sort={sort}
-            onSort={setSort}
-            bought={false}
-            onNavigate={onNavigate}
-            empty={q ? `No rune matches "${q}".` : 'No runes in this filter. Try All.'}
-          />
-        </section>
+        <div className="flex flex-col gap-4 lg:gap-5">
+          {showKeystones && (
+            <Panel
+              title="Keystones"
+              badge={
+                <span className="rounded-[3px] bg-accent/16 px-1.5 label-caps text-11 font-bold text-accent">
+                  {keystones.length}
+                </span>
+              }
+              aside={`Sorted by ${SORT_LABEL[sort]}`}
+            >
+              <StatTable
+                rows={keystones}
+                noun="Rune"
+                orderLabel="Tree order"
+                sort={sort}
+                onSort={setSort}
+                bought={false}
+                onNavigate={onNavigate}
+                empty={emptyMsg}
+              />
+            </Panel>
+          )}
+          <Panel title={minorTitle} aside={`${minors.length} ${minors.length === 1 ? 'rune' : 'runes'}`}>
+            <StatTable
+              rows={minors}
+              noun="Rune"
+              orderLabel="Tree order"
+              sort={sort}
+              onSort={setSort}
+              bought={false}
+              onNavigate={onNavigate}
+              empty={emptyMsg}
+            />
+          </Panel>
+        </div>
       )}
     </StatsShell>
   )
