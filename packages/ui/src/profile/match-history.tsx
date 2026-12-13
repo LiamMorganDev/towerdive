@@ -8,7 +8,7 @@ import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { ago, duration, games, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import type { Navigate } from '../tiers/parts.tsx'
+import { AppLink, champHref, type Navigate } from '../tiers/parts.tsx'
 import { Items, MatchDetailView, type OpenProfile } from './match-detail.tsx'
 
 const PAGE = 20
@@ -136,9 +136,20 @@ function Row({
         </td>
         <td className={td}>
           <span className="flex min-w-0 items-center gap-2.5">
-            <ChampionIcon championId={m.championId} name={m.championName} />
+            <ChampionIcon
+              championId={m.championId}
+              name={m.championName}
+              link={{ href: champHref(m.championId, m.role), onNavigate, tabIndex: -1 }}
+            />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate">{m.championName}</span>
+              <AppLink
+                href={champHref(m.championId, m.role)}
+                onNavigate={onNavigate}
+                onClick={(e) => e.stopPropagation()}
+                className="block w-fit max-w-full truncate hover:underline"
+              >
+                {m.championName}
+              </AppLink>
               <span className="block truncate text-12 text-fg-faint">
                 {roleLabel[m.role]}
                 {m.queue !== 'RANKED_SOLO' && ` · ${queueLabel[m.queue]}`}

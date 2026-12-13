@@ -135,10 +135,18 @@ export function ProvingGames({
               championId={m.championId}
               name={m.championName}
               size={24}
-              link={{ href: champHref(m.championId, m.role) }}
+              link={{ href: champHref(m.championId, m.role), tabIndex: -1 }}
             />
             <span className="truncate">
-              {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
+              <AppLink href={champHref(m.championId, m.role)} className="hover:underline">
+                {m.championName}
+              </AppLink>{' '}
+              <span className="text-fg-faint">
+                vs{' '}
+                <AppLink href={champHref(m.laneOpponentId, m.role)} className="hover:text-fg hover:underline">
+                  {m.laneOpponentName}
+                </AppLink>
+              </span>
             </span>
             <span className="text-fg-sub">
               {m.kills}/{m.deaths}/{m.assists}

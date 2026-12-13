@@ -2,11 +2,12 @@ import type { MergedBuild } from '@towerdive/shared'
 import { type ReactNode, useState } from 'react'
 import { Panel } from '../components/panel.tsx'
 import { isStatsLow } from '../lib/sample.ts'
+import { itemHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { avgWr, mins, NoData, pc, ShowAll, WrVs, wrOf } from '../stats/parts.tsx'
-import { compact } from '../tiers/parts.tsx'
+import { AppLink, compact } from '../tiers/parts.tsx'
 
-export type ItemArt = (id: number, size?: number, decorative?: boolean) => ReactNode
+export type ItemArt = (id: number, size?: number, decorative?: boolean, tabIndex?: number) => ReactNode
 
 const ORD = ['1st', '2nd', '3rd', '4th', '5th']
 const SLOTS = [1, 2, 3, 4, 5]
@@ -109,8 +110,13 @@ export function ItemsPanel({ b, item, name }: { b: MergedBuild; item: ItemArt; n
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  {item(r.value, 24, true)}
-                  <b className="truncate text-13 font-semibold">{name(r.value)}</b>
+                  {item(r.value, 24, true, -1)}
+                  <AppLink
+                    href={itemHref(r.value, name(r.value))}
+                    className="truncate text-13 font-semibold hover:underline"
+                  >
+                    {name(r.value)}
+                  </AppLink>
                 </span>
                 <span className="grid grid-cols-[1fr_44px] items-center gap-2">
                   <span aria-hidden="true" className="h-2 overflow-hidden rounded-[3px] bg-seam">

@@ -72,16 +72,22 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
               championId={a.id}
               name={a.name}
               size={40}
-              link={{ href: champHref(a.id, role ?? undefined), onNavigate }}
+              link={{ href: champHref(a.id, role ?? undefined), onNavigate, tabIndex: -1 }}
             />
             <h1 id="vs-h" className="text-center font-label text-22 leading-tight font-bold">
-              {a.name} vs {b.name}
+              <AppLink href={champHref(a.id, role ?? undefined)} onNavigate={onNavigate} className="hover:underline">
+                {a.name}
+              </AppLink>{' '}
+              vs{' '}
+              <AppLink href={champHref(b.id, role ?? undefined)} onNavigate={onNavigate} className="hover:underline">
+                {b.name}
+              </AppLink>
             </h1>
             <ChampionIcon
               championId={b.id}
               name={b.name}
               size={40}
-              link={{ href: champHref(b.id, role ?? undefined), onNavigate }}
+              link={{ href: champHref(b.id, role ?? undefined), onNavigate, tabIndex: -1 }}
             />
           </div>
           {m ? (
