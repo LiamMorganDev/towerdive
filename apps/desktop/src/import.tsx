@@ -137,9 +137,13 @@ export function ImportProvider({ api, children }: { api: Client; children: React
             ? `Replaced your selected page "${r.replaced}" with "${name}" (pages full)`
             : `Rune page "${name}" set`
         } else if (part === 'itemSet') {
-          if (!t.lcu.itemSet) throw { kind: 'rejected', message: 'no data' }
-          await call('lcu_import_item_set', { championKey: t.data.champion.key, set: t.lcu.itemSet })
-          text = `Item set "${name}" added`
+          const sets = t.lcu.itemSets
+          if (!sets.length) throw { kind: 'rejected', message: 'no data' }
+          await call('lcu_import_item_set', { championKey: t.data.champion.key, sets })
+          text =
+            sets.length === 1
+              ? `Item set "${sets[0]?.title}" added`
+              : `${sets.length} item sets "${name} #1–${sets.length}" added`
         } else {
           if (!t.spells) throw { kind: 'rejected', message: 'no data' }
           const [a, b] = t.spells

@@ -49,10 +49,10 @@ async fn lcu_import_runes(
 async fn lcu_import_item_set(
     lcu: State<'_, Lcu>,
     champion_key: i64,
-    set: Value,
+    sets: Vec<Value>,
 ) -> Result<(), LcuError> {
     let summoner = lcu.summoner_id().ok_or(LcuError::NotConnected)?;
-    lcu::import::import_item_set(&lcu.http()?, summoner, champion_key, set).await
+    lcu::import::import_item_sets(&lcu.http()?, summoner, champion_key, sets).await
 }
 
 #[tauri::command]
