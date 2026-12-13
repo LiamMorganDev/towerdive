@@ -4,10 +4,11 @@ import { roleLabel } from '../lib/format.ts'
 
 /** LCU payloads for one build: what the desktop's `lcu_import_*` commands send to the client. */
 export type LcuBuild = {
-  /** `towerdive · Ahri Mid` (D6): the rune page and item set name. */
+  /** `towerdive · Ahri Mid` (D6): the rune page name, and the prefix of every item set title. */
   name: string
   runePage: { name: string; primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] } | null
-  itemSet: LcuItemSet | null
+  /** One set per top core path (up to `SET_COUNT`), best first; empty when the build has no items. */
+  itemSets: LcuItemSet[]
   /** The build's top spell pair, in build order (see `orderSpells` for the keys). */
   spells: [number, number] | null
 }
@@ -18,7 +19,7 @@ export type LcuItemSet = {
   map: 'any'
   mode: 'any'
   priority: false
-  sortrank: 0
+  sortrank: number
   startedFrom: 'blank'
   associatedChampions: number[]
   associatedMaps: number[]
@@ -28,6 +29,8 @@ export type LcuItemSet = {
 }
 
 const FLASH = 4
+/** Item sets per import: the top core paths for the champion in that role. */
+const SET_COUNT = 3
 /** Summoner's Rift + Howling Abyss: the build is for SR, the set should still show in ARAM shops. */
 const MAPS = [11, 12]
 
@@ -53,8 +56,8 @@ function counted(ids: number[]) {
 
 export function toLcuBuild(
   b: MergedBuild,
-  d: Pick<ChampionStatic, 'champion' | 'trees'>,
-  uid: string = crypto.randomUUID(),
+  d: Pick<ChampionStatic, 'champion' | 'trees' | 'items'>,
+  newUid: () => string = () => crypto.randomUUID(),
 ): LcuBuild {
   const name = importName(d.champion.name, b.role)
   const r = b.runes[0]?.value
@@ -75,39 +78,74 @@ export function toLcuBuild(
       selectedPerkIds: [...primary, ...secondary, ...r.shards],
     }
   }
-  const core = b.coreItems[0]?.value ?? []
-  const blocks = [
-    { type: 'Starter', items: counted(b.starterItems[0]?.value ?? []) },
-    { type: 'Core', items: counted(core) },
-    { type: 'Boots', items: counted(b.boots.slice(0, 3).map((o) => o.value)) },
-    {
-      type: 'Situational',
-      items: counted(
-        b.situationalItems
-          .map((o) => o.value)
-          .filter((id) => !core.includes(id))
-          .slice(0, 6),
-      ),
-    },
-  ].filter((x) => x.items.length > 0)
-  const itemSet: LcuItemSet | null = blocks.length
-    ? {
-        title: name,
+  const starter = counted(b.starterItems[0]?.value ?? [])
+  const bootIds = new Set(b.boots.map((o) => o.value))
+  // No core path at all still gives one set from starter / boots / situational.
+  const paths = b.coreItems.length ? b.coreItems.slice(0, SET_COUNT) : [null]
+  const used: string[] = []
+  const itemSets = paths.flatMap((path, i): LcuItemSet[] => {
+    const core = path?.value ?? []
+    const final = fullBuild(b, core, bootIds)
+    // Blitz-style blocks: what to start with, the full 6 items, boot options, then what else is good.
+    const blocks = [
+      { type: 'Starting Items', items: starter },
+      { type: 'Core Final Build', items: counted(final) },
+      { type: 'Boots', items: counted(b.boots.slice(0, 3).map((o) => o.value)) },
+      {
+        type: 'Situational items that are also good',
+        items: counted(
+          b.situationalItems
+            .map((o) => o.value)
+            .filter((id) => !final.includes(id))
+            .slice(0, 8),
+        ),
+      },
+    ].filter((x) => x.items.length > 0)
+    if (!blocks.length) return []
+    // Named after the path's first item no better path is already named after: "#2 Rabadon's Deathcap (54% WR)".
+    const key = core
+      .filter((id) => !bootIds.has(id))
+      .map((id) => d.items[id])
+      .find((n) => n && !used.includes(n))
+    if (key) used.push(key)
+    const wr = path?.games ? ` (${Math.round((path.wins / path.games) * 100)}% WR)` : ''
+    const title = path ? `${name} #${i + 1}${key ? ` ${key}` : ''}${wr}` : name
+    return [
+      {
+        title,
         type: 'custom',
         map: 'any',
         mode: 'any',
         priority: false,
-        sortrank: 0,
+        sortrank: i,
         startedFrom: 'blank',
         associatedChampions: [d.champion.key],
         associatedMaps: MAPS,
         preferredItemSlots: [],
-        uid,
+        uid: newUid(),
         blocks,
-      }
-    : null
+      },
+    ]
+  })
   const s = b.spells[0]?.value
-  return { name, runePage, itemSet, spells: s ? [s[0] as number, s[1] as number] : null }
+  return { name, runePage, itemSets, spells: s ? [s[0] as number, s[1] as number] : null }
+}
+
+/**
+ * The core path grown to a full 6 items: the top boots (2nd buy) when the path has none, then the most-bought
+ * item for each later slot (`itemSlots`, slots 1-5 exclude boots) that isn't in the build yet.
+ */
+export function fullBuild(b: MergedBuild, core: number[], bootIds: Set<number>): number[] {
+  const build = [...core]
+  const topBoots = b.boots[0]?.value
+  if (topBoots && !core.some((id) => bootIds.has(id))) build.splice(Math.min(1, build.length), 0, topBoots)
+  for (let slot = core.filter((id) => !bootIds.has(id)).length + 1; slot <= 5 && build.length < 6; slot++) {
+    const next = b.itemSlots
+      .filter((o) => o.value.slot === slot && !build.includes(o.value.item))
+      .sort((x, y) => y.games - x.games)[0]
+    if (next) build.push(next.value.item)
+  }
+  return build
 }
 
 /** D7: Flash stays on whichever key (D/F) the player has it on now; otherwise the build's order. */

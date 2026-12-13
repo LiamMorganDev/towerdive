@@ -1,4 +1,4 @@
-//! Build import: rune page (D5/D6), item set (D6), summoner spells (D7). One call per part so the UI can show
+//! Build import: rune page (D5/D6), item sets (D6), summoner spells (D7). One call per part so the UI can show
 //! each part landing and retry only the one that failed. Payloads are mapped in the UI
 //! (`packages/ui/src/client/import-map.ts`); this module owns the client-side rules (which page to reuse or
 //! replace, keeping the player's other item sets).
@@ -115,8 +115,8 @@ pub async fn import_runes(http: &LcuHttp, page: RunePageInput) -> Result<RunesRe
     Ok(RunesResult { replaced })
 }
 
-/// Our set for this champion replaces any earlier towerdive set for it; the player's own sets stay (D6).
-fn merge_item_sets(doc: &mut Value, set: Value, champion_key: i64) {
+/// Our sets for this champion replace any earlier towerdive sets for it; the player's own sets stay (D6).
+fn merge_item_sets(doc: &mut Value, new: Vec<Value>, champion_key: i64) {
     let ours = |s: &Value| {
         s["title"].as_str().is_some_and(|t| t.starts_with(PREFIX))
             && s["associatedChampions"]
@@ -125,17 +125,18 @@ fn merge_item_sets(doc: &mut Value, set: Value, champion_key: i64) {
     };
     let mut sets: Vec<Value> = doc["itemSets"].as_array().cloned().unwrap_or_default();
     sets.retain(|s| !ours(s));
-    sets.push(set);
+    sets.extend(new);
     doc["itemSets"] = Value::Array(sets);
 }
 
-pub async fn import_item_set(
+pub async fn import_item_sets(
     http: &LcuHttp,
     summoner_id: i64,
     champion_key: i64,
-    set: Value,
+    sets: Vec<Value>,
 ) -> Result<(), LcuError> {
-    if !set["title"].as_str().is_some_and(|t| t.starts_with(PREFIX)) {
+    let titled = |s: &Value| s["title"].as_str().is_some_and(|t| t.starts_with(PREFIX));
+    if sets.is_empty() || !sets.iter().all(titled) {
         return Err(LcuError::Rejected {
             message: "bad item set".into(),
         });
@@ -145,7 +146,7 @@ pub async fn import_item_set(
     if !doc.is_object() {
         doc = json!({ "itemSets": [] });
     }
-    merge_item_sets(&mut doc, set, champion_key);
+    merge_item_sets(&mut doc, sets, champion_key);
     http.request("PUT", &path, Some(doc)).await?;
     Ok(())
 }
@@ -210,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn item_set_replaces_only_our_set_for_that_champion() {
+    fn item_sets_replace_only_our_sets_for_that_champion() {
         let mut doc = json!({ "accountId": 7, "itemSets": [
             { "title": "My Ahri", "associatedChampions": [103] },
             { "title": "towerdive · Ahri Top", "associatedChampions": [103] },
@@ -218,7 +219,10 @@ mod tests {
         ]});
         merge_item_sets(
             &mut doc,
-            json!({ "title": "towerdive · Ahri Mid", "associatedChampions": [103] }),
+            vec![
+                json!({ "title": "towerdive · Ahri Mid #1", "associatedChampions": [103] }),
+                json!({ "title": "towerdive · Ahri Mid #2", "associatedChampions": [103] }),
+            ],
             103,
         );
         let titles: Vec<&str> = doc["itemSets"]
@@ -229,7 +233,12 @@ mod tests {
             .collect();
         assert_eq!(
             titles,
-            ["My Ahri", "towerdive · Zed Mid", "towerdive · Ahri Mid"]
+            [
+                "My Ahri",
+                "towerdive · Zed Mid",
+                "towerdive · Ahri Mid #1",
+                "towerdive · Ahri Mid #2"
+            ]
         );
         assert_eq!(doc["accountId"], 7);
     }
