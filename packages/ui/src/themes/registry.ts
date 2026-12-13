@@ -3,7 +3,7 @@
  * The palettes live only in CSS; `themes.test.ts` keeps this list and the CSS blocks in step.
  */
 export const THEMES = [
-  { id: 'towerdive', name: 'towerdive', sub: 'Catppuccin Mocha · default', ground: '#11111b', group: 'default' },
+  { id: 'towerdive', name: 'towerdive', sub: 'Tower Dusk · default', ground: '#100f1c', group: 'default' },
   { id: 'bandle', name: 'Bandle City', sub: 'Fey twilight & firefly green', ground: '#110a15', group: 'champion' },
   { id: 'bilgewater', name: 'Bilgewater', sub: 'Harbor slate & hull copper', ground: '#0a1014', group: 'champion' },
   { id: 'demacia', name: 'Demacia', sub: 'Sapphire night & gilded petricite', ground: '#090d1b', group: 'champion' },
@@ -45,4 +45,4 @@ export const isThemeId = (v: unknown): v is ThemeId => typeof v === 'string' && 
 export const parseThemeId = (v: unknown): ThemeId => (isThemeId(v) ? v : DEFAULT_THEME)
 export const themeName = (id: ThemeId) => THEMES.find((t) => t.id === id)?.name ?? id
 /** The theme's page ground (styles.css --fc-ground), for the browser's theme-color. */
-export const themeGround = (id: ThemeId) => THEMES.find((t) => t.id === id)?.ground ?? '#11111b'
+export const themeGround = (id: ThemeId) => THEMES.find((t) => t.id === id)?.ground ?? '#100f1c'

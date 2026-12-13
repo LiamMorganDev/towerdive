@@ -34,9 +34,9 @@ export function MatchHistory({
   const [count, setCount] = useState(PAGE)
   const shown = matches.slice(0, count)
   return (
-    <Panel id="history-h" title="Match history" aside={matches.length > 0 && games(matches.length)}>
+    <Panel id="history-h" title="Last dives" aside={matches.length > 0 && games(matches.length)}>
       {matches.length === 0 ? (
-        <p className="p-4 text-fg-sub">No games on record yet. Play one, hit Update, and it lands here.</p>
+        <p className="p-4 text-fg-sub">No games on record yet. Play one, hit Refresh, and it lands here.</p>
       ) : (
         <>
           <table className="w-full border-collapse">

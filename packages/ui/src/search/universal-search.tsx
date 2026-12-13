@@ -34,7 +34,7 @@ const LOOKUP_CUTOFF_MS = 300
 const LOOKUP_DEBOUNCE_MS = 150
 const MIN_LOOKUP_CHARS = 2
 const ART = 'https://ddragon.leagueoflegends.com/cdn/img'
-const PLACEHOLDER = { home: 'Search a player, champion, item or rune', palette: 'Search players, champions, items' }
+const PLACEHOLDER = { home: 'Find a player, champion, item or rune…', palette: 'Find players, champions, items…' }
 
 type Opt = { id: string; row: Row; me?: ProfileSuggestion | null | undefined; recent?: boolean; fav?: boolean }
 
