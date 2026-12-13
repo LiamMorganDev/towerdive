@@ -23,6 +23,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminVisitorsRouteImport } from './routes/admin.visitors'
+import { Route as ChampionsIndexRouteImport } from './routes/champions.index'
 import { Route as ChampionsChampionRouteImport } from './routes/champions.$champion'
 import { Route as ItemsIdRouteImport } from './routes/items_.$id'
 import { Route as RunesIdRouteImport } from './routes/runes_.$id'
@@ -102,6 +103,11 @@ const AdminVisitorsRoute = AdminVisitorsRouteImport.update({
   path: '/visitors',
   getParentRoute: () => AdminRoute,
 } as any)
+const ChampionsIndexRoute = ChampionsIndexRouteImport.update({
+  id: '/champions/',
+  path: '/champions/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChampionsChampionRoute = ChampionsChampionRouteImport.update({
   id: '/champions/$champion',
   path: '/champions/$champion',
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/champions/': typeof ChampionsIndexRoute
   '/admin/users/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
   '/admin': typeof AdminIndexRoute
+  '/champions': typeof ChampionsIndexRoute
   '/admin/users/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
@@ -210,6 +218,7 @@ export interface FileRoutesById {
   '/items_/$id': typeof ItemsIdRoute
   '/runes_/$id': typeof RunesIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/champions/': typeof ChampionsIndexRoute
   '/admin/users_/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/items/$id'
     | '/runes/$id'
     | '/admin/'
+    | '/champions/'
     | '/admin/users/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/items/$id'
     | '/runes/$id'
     | '/admin'
+    | '/champions'
     | '/admin/users/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/items_/$id'
     | '/runes_/$id'
     | '/admin/'
+    | '/champions/'
     | '/admin/users_/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   ChampionsChampionRoute: typeof ChampionsChampionRoute
   ItemsIdRoute: typeof ItemsIdRoute
   RunesIdRoute: typeof RunesIdRoute
+  ChampionsIndexRoute: typeof ChampionsIndexRoute
   LivePlatformRiotIdRoute: typeof LivePlatformRiotIdRoute
   ProfilePlatformRiotIdRoute: typeof ProfilePlatformRiotIdRoute
   RunesShardsIdRoute: typeof RunesShardsIdRoute
@@ -407,6 +420,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVisitorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/champions/': {
+      id: '/champions/'
+      path: '/champions'
+      fullPath: '/champions/'
+      preLoaderRoute: typeof ChampionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/champions/$champion': {
       id: '/champions/$champion'
       path: '/champions/$champion'
@@ -501,6 +521,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChampionsChampionRoute: ChampionsChampionRoute,
   ItemsIdRoute: ItemsIdRoute,
   RunesIdRoute: RunesIdRoute,
+  ChampionsIndexRoute: ChampionsIndexRoute,
   LivePlatformRiotIdRoute: LivePlatformRiotIdRoute,
   ProfilePlatformRiotIdRoute: ProfilePlatformRiotIdRoute,
   RunesShardsIdRoute: RunesShardsIdRoute,

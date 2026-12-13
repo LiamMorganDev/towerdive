@@ -32,7 +32,7 @@ import { AppLink, type Navigate } from '../tiers/parts.tsx'
 /** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
 export const SECTION_GROUPS = [
   [
-    { id: 'champions', label: 'Champions', href: null },
+    { id: 'champions', label: 'Champions', href: '/champions' },
     { id: 'tiers', label: 'Tier list', href: '/tier-list' },
   ],
   [

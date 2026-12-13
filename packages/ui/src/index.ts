@@ -168,6 +168,12 @@ export {
   ThemeProvider,
   useTheme,
 } from './themes/theme.tsx'
+export {
+  type ChampionsFilters,
+  ChampionsPage,
+  type ChampionsPageProps,
+  parseChampionsFilters,
+} from './tiers/champions-page.tsx'
 export { MatchupsPanel, type MatchupsPanelProps } from './tiers/matchups-panel.tsx'
 export { isMe, type Me, meParam, useMe } from './tiers/me.ts'
 export { AppLink, type Navigate, Segmented, TierChip, WinRate } from './tiers/parts.tsx'
