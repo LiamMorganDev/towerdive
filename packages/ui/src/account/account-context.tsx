@@ -162,6 +162,10 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
   const setFavs = useCallback((favourites: Favourite[]) => {
     setState((s) => (s.status === 'in' ? { status: 'in', account: { ...s.account, favourites } } : s))
   }, [])
+  const isOwnAccount = useCallback(
+    (platform: Platform, id: RiotId) => !!account?.linked.some((l) => favouriteKey(l) === keyOf(platform, id)),
+    [account],
+  )
   const isFavourite = useCallback(
     (platform: Platform, id: RiotId) => !!account?.favourites.some((f) => favouriteKey(f) === keyOf(platform, id)),
     [account],
@@ -172,7 +176,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
         const r = await b.current.addFavourite(input)
         if (r === 'full') setFull(input)
         else setFavs(r)
-      } catch {
+      } catch (err) {
+        if (err instanceof Error && err.message === 'own profile') return
         showToast({ id: 'fav', tone: 'error', title: "Couldn't save that favourite", meta: 'Try again in a moment' })
       }
     },
@@ -194,11 +199,12 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
         if (!signInUnavailable(state)) setSignIn({ open: true, target: input })
         return
       }
+      if (isOwnAccount(input.platform, input.riotId)) return
       if (isFavourite(input.platform, input.riotId)) await removeFavourite(input)
       else if (account.favourites.length >= FAVOURITES_CAP) setFull(input)
       else await add(input)
     },
-    [account, state, isFavourite, removeFavourite, add],
+    [account, state, isOwnAccount, isFavourite, removeFavourite, add],
   )
 
   // Signed in: apply a favourite starred before the OAuth round trip, once.
@@ -208,7 +214,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
     if (!signedIn) return
     const pending = readPending()
     writePending(null)
-    if (pending && !isFavourite(pending.platform, pending.riotId)) void add(pending)
+    if (pending && !isOwnAccount(pending.platform, pending.riotId) && !isFavourite(pending.platform, pending.riotId))
+      void add(pending)
   }, [signedIn])
 
   // Signed in: the account's settings win, local fills gaps (recents merge); later local writes push to the account.

@@ -84,8 +84,14 @@ export function fakeAccounts() {
       return s
     },
     addFavourite: async (userId, input) => {
+      const k = `${input.platform}:${input.riotId.gameName}#${input.riotId.tagLine}`.toLowerCase()
+      const own = (links.get(userId) ?? []).some(
+        (l) => `${l.platform}:${l.riotId.gameName}#${l.riotId.tagLine}`.toLowerCase() === k,
+      )
+      if (own) return 'self'
       const list = favs.get(userId) ?? []
-      if (list.some((f) => f.riotId.gameName === input.riotId.gameName)) return 'exists'
+      if (list.some((f) => `${f.platform}:${f.riotId.gameName}#${f.riotId.tagLine}`.toLowerCase() === k))
+        return 'exists'
       if (list.length >= FAVOURITES_CAP) return 'full'
       favs.set(userId, [
         { ...input, profileIconId: null, rank: null, streak: null, addedAt: new Date().toISOString() },
@@ -94,12 +100,22 @@ export function fakeAccounts() {
       return 'added'
     },
     removeFavourite: async (userId, input) => {
+      const k = `${input.platform}:${input.riotId.gameName}#${input.riotId.tagLine}`.toLowerCase()
       favs.set(
         userId,
-        (favs.get(userId) ?? []).filter((f) => f.riotId.gameName !== input.riotId.gameName),
+        (favs.get(userId) ?? []).filter(
+          (f) => `${f.platform}:${f.riotId.gameName}#${f.riotId.tagLine}`.toLowerCase() !== k,
+        ),
       )
     },
     linkRiotAccount: async (userId, input) => {
+      const k = `${input.platform}:${input.riotId.gameName}#${input.riotId.tagLine}`.toLowerCase()
+      favs.set(
+        userId,
+        (favs.get(userId) ?? []).filter(
+          (f) => `${f.platform}:${f.riotId.gameName}#${f.riotId.tagLine}`.toLowerCase() !== k,
+        ),
+      )
       const list = links.get(userId) ?? []
       const had = list.find((l) => l.puuid === input.puuid)
       if (had) return { firstTime: false, primary: had.primary }

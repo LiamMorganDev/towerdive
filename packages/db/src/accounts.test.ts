@@ -230,6 +230,17 @@ describe.skipIf(!url)('accounts store', () => {
       rank: { tier: 'GOLD', division: 'I', lp: 40 },
       streak: { result: 'WIN', count: 2 },
     })
+
+    // Own linked profile cannot be favourited, and linking an already-favourited profile removes it.
+    await linkRiotAccount(db, u, {
+      puuid: 'acct-test-fav',
+      platform: 'EUW1',
+      riotId: { gameName: 'Fav Player 20', tagLine: 'EUW' },
+    })
+    expect((await listFavourites(db, u)).some((f) => f.riotId.gameName === 'Fav Player 20')).toBe(false)
+    expect(await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'fav player 20', tagLine: 'euw' } })).toBe(
+      'self',
+    )
   })
 
   test('settings merge per key; delete removes the user and everything hanging off it', async () => {

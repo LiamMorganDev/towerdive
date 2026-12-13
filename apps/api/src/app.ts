@@ -190,7 +190,7 @@ export type AccountStore = {
   deleteUser(userId: string): Promise<void>
   getSettings(userId: string): Promise<UserSettings>
   patchSettings(userId: string, patch: UserSettings): Promise<UserSettings>
-  addFavourite(userId: string, input: FavouriteInput): Promise<'added' | 'exists' | 'full'>
+  addFavourite(userId: string, input: FavouriteInput): Promise<'added' | 'exists' | 'full' | 'self'>
   removeFavourite(userId: string, input: FavouriteInput): Promise<void>
   linkRiotAccount(userId: string, input: LinkInput): Promise<LinkResult>
   unlinkRiotAccount(userId: string, puuid: string): Promise<boolean>
@@ -460,6 +460,7 @@ export function createApp(deps: AppDeps) {
       const b = favouriteInputSchema.safeParse(await body(c))
       if (!b.success) return c.json({ error: 'bad favourite' }, 400)
       const r = await deps.accounts.addFavourite(c.get('userId'), b.data)
+      if (r === 'self') return c.json({ error: 'own profile' }, 400)
       if (r === 'full') return c.json({ error: 'favourites full' }, 409)
       return c.json((await account(c.get('userId')))?.favourites ?? [], r === 'added' ? 201 : 200)
     })

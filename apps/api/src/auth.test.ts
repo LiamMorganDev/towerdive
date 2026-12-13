@@ -121,8 +121,18 @@ test('favourites, settings, links and delete', async () => {
   const link = { puuid: 'p1', platform: 'EUW1', riotId: { gameName: 'Mine', tagLine: 'EUW' } }
   expect(await (await send('POST', '/me/links', link)).json()).toEqual({ firstTime: true, primary: true })
   expect(await (await send('POST', '/me/links', link)).json()).toEqual({ firstTime: false, primary: true })
+  expect(
+    (await send('POST', '/me/favourites', { platform: 'EUW1', riotId: { gameName: 'mine', tagLine: 'euw' } })).status,
+  ).toBe(400)
   expect((await send('PATCH', '/me/links/p9', { primary: true })).status).toBe(404)
   expect((await send('DELETE', '/me/links/p1')).status).toBe(200)
+
+  // Linking an already-favourited profile drops it from favourites.
+  const alt = { puuid: 'p2', platform: 'EUW1', riotId: { gameName: 'My Alt', tagLine: 'EUW' } }
+  expect((await send('POST', '/me/favourites', { platform: 'EUW1', riotId: alt.riotId })).status).toBe(201)
+  expect((await send('POST', '/me/links', alt)).status).toBe(200)
+  const meAfterLink = (await (await send('GET', '/me')).json()) as { favourites: { riotId: { gameName: string } }[] }
+  expect(meAfterLink.favourites.some((f) => f.riotId.gameName === 'My Alt')).toBe(false)
 
   expect((await send('DELETE', '/me')).status).toBe(204)
   expect((await send('GET', '/me')).status).toBe(401)

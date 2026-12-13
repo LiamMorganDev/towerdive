@@ -2,9 +2,10 @@ import type { Profile, ProfileOwner, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useState } from 'react'
-import { useAccount } from '../account/account-context.tsx'
+import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
+import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
 import { DISCLAIMER } from '../stats/parts.tsx'
@@ -70,10 +71,17 @@ export function ProfilePage({
   owner,
 }: ProfilePageProps) {
   const { account, isFavourite, toggleFavourite } = useAccount()
+  const me = useMyAccount()
   const [inGame, setInGame] = useState(false)
   const profile = state.status === 'ready' ? state.profile : null
   // Owner: signed in and this page's puuid is one of the account's links. They see "Edit look" even with Look off.
   const link = profile && account?.linked.find((l) => l.puuid === profile.puuid)
+  // Own profile (for hiding Favourite): any linked account (by puuid or Riot ID) or the connected League client.
+  const ownProfile =
+    !!profile &&
+    (!!link ||
+      (!!me && favouriteKey(me) === favouriteKey(profile)) ||
+      !!account?.linked.some((l) => favouriteKey(l) === favouriteKey(profile)))
   const saved = account?.customisation
   const [editing, setEditing] = useState(false)
   const look = useCustomiseDraft(saved ?? { splash: null, theme: null, favChampions: [], bio: '' }, () =>
@@ -129,7 +137,7 @@ export function ProfilePage({
                   : undefined
               }
               favourite={
-                state.profile.synthetic || link
+                state.profile.synthetic || ownProfile
                   ? undefined
                   : {
                       on: isFavourite(state.profile.platform, state.profile.riotId),

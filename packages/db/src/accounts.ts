@@ -209,6 +209,18 @@ export async function linkRiotAccount(db: Db, userId: string, input: LinkInput, 
       .values({ userId, puuid: input.puuid })
       .onConflictDoNothing()
       .returning({ puuid: userRiotLinkHistory.puuid })
+    // Can't keep your own linked account as a favourite.
+    await tx
+      .delete(favourites)
+      .where(
+        and(
+          eq(favourites.userId, userId),
+          or(
+            and(eq(favourites.platform, input.platform), eq(favourites.riotIdKey, riotIdKey(input.riotId))),
+            eq(favourites.puuid, input.puuid),
+          ),
+        ),
+      )
     return { firstTime: seen.length > 0, primary }
   })
 }
@@ -245,25 +257,42 @@ export async function setPrimaryLink(db: Db, userId: string, puuid: string): Pro
 
 // ─── Favourites ───
 
-/** Adds a favourite (newest first). "full" at the cap; an existing one only stays. */
+/** Adds a favourite (newest first). "self" for own linked accounts; "full" at the cap; an existing one only stays. */
 export async function addFavourite(
   db: Db,
   userId: string,
   input: FavouriteInput,
   now = new Date(),
-): Promise<'added' | 'exists' | 'full'> {
+): Promise<'added' | 'exists' | 'full' | 'self'> {
   return db.transaction(async (tx) => {
     const key = riotIdKey(input.riotId)
+    const [stored] = await tx
+      .select({ puuid: riotAccounts.puuid })
+      .from(riotAccounts)
+      .where(and(eq(riotAccounts.platform, input.platform), eq(riotAccounts.riotIdKey, key)))
+    const links = await tx
+      .select({
+        platform: userRiotLinks.platform,
+        gameName: userRiotLinks.gameName,
+        tagLine: userRiotLinks.tagLine,
+        puuid: userRiotLinks.puuid,
+      })
+      .from(userRiotLinks)
+      .where(eq(userRiotLinks.userId, userId))
+    if (
+      links.some(
+        (l) =>
+          (l.platform === input.platform && riotIdKey({ gameName: l.gameName, tagLine: l.tagLine }) === key) ||
+          (stored?.puuid != null && l.puuid === stored.puuid),
+      )
+    )
+      return 'self'
     const rows = await tx
       .select({ platform: favourites.platform, key: favourites.riotIdKey })
       .from(favourites)
       .where(eq(favourites.userId, userId))
     if (rows.some((r) => r.platform === input.platform && r.key === key)) return 'exists'
     if (rows.length >= FAVOURITES_CAP) return 'full'
-    const [stored] = await tx
-      .select({ puuid: riotAccounts.puuid })
-      .from(riotAccounts)
-      .where(and(eq(riotAccounts.platform, input.platform), eq(riotAccounts.riotIdKey, key)))
     await tx.insert(favourites).values({
       userId,
       platform: input.platform,
@@ -555,7 +584,20 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
         .values(history.map((h) => ({ userId: intoId, puuid: h.puuid })))
         .onConflictDoNothing()
 
-    // Favourites: union by platform + Riot ID (newest save wins), newest first, oldest beyond the cap dropped.
+    // Favourites: union by platform + Riot ID (newest save wins), dropping own linked accounts, newest first, cap 20.
+    const ownLinks = await tx
+      .select({
+        platform: userRiotLinks.platform,
+        gameName: userRiotLinks.gameName,
+        tagLine: userRiotLinks.tagLine,
+        puuid: userRiotLinks.puuid,
+      })
+      .from(userRiotLinks)
+      .where(eq(userRiotLinks.userId, intoId))
+    const ownKeys = new Set(
+      ownLinks.map((l) => `${l.platform}:${riotIdKey({ gameName: l.gameName, tagLine: l.tagLine })}`),
+    )
+    const ownPuuids = new Set(ownLinks.map((l) => l.puuid))
     const favs = await tx
       .select()
       .from(favourites)
@@ -563,6 +605,7 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
     const byKey = new Map<string, (typeof favs)[number]>()
     for (const f of favs) {
       const k = `${f.platform}:${f.riotIdKey}`
+      if (ownKeys.has(k) || (f.puuid != null && ownPuuids.has(f.puuid))) continue
       const had = byKey.get(k)
       if (!had || f.createdAt > had.createdAt) byKey.set(k, f)
     }
