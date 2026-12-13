@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { AccountSection } from '../account/account-section.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
+import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
@@ -232,8 +233,10 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
 
 /** The sections every surface shows: Appearance, Desktop app inside the desktop app, Account while signed in. */
 export function useSettingsSections(): SettingsSection[] {
+  const desktop = useDesktopNav()
   const groups = useDesktopSettingsGroups()
   const { account } = useAccount()
+  const updater = desktop?.nav.updater
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
     ...(groups.length
@@ -251,6 +254,21 @@ export function useSettingsSections(): SettingsSection[] {
                     ))}
                   </Fragment>
                 ))}
+                {updater && (
+                  <>
+                    <h3 className="pt-4 pb-2 label-caps text-11 text-fg-faint seam-t">Updates</h3>
+                    <UpdatesSettingsStatus updater={updater} />
+                    <SettingsRow
+                      row={{
+                        id: 'auto-check-updates',
+                        label: 'Check for updates in the background',
+                        description: 'Checks every 4 hours while open; holds prompts during League matches.',
+                        checked: updater.autoCheck,
+                        onChange: updater.setAutoCheck,
+                      }}
+                    />
+                  </>
+                )}
               </div>
             ),
           },

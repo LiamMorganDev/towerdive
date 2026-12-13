@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { fetchOwned, isFakeHover, useAutomations } from './automate.tsx'
 import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
 import { router } from './routes.tsx'
+import { useDesktopUpdater } from './updater.ts'
 
 const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
 /** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
@@ -112,6 +113,7 @@ export function useLcu(): DesktopNav {
   const [autoHover, setAutoHoverState] = useState(() => flag(LOCAL_KEYS.autoHover))
   const [quiet, setQuietState] = useState(() => localStorage.getItem(LOCAL_KEYS.quietInGame) !== '0')
   const [hoverLists, setHoverListsState] = useState(() => parseHoverLists(localStorage.getItem(LOCAL_KEYS.hoverLists)))
+  const updater = useDesktopUpdater(lcu.state === 'connected' && lcu.phase === 'InProgress')
   const [champions, setChampions] = useState<HoverChampion[] | null>(null)
   useEffect(() => {
     ddStatic()
@@ -266,6 +268,7 @@ export function useLcu(): DesktopNav {
     owned,
     menuOpen,
     setMenuOpen,
+    updater,
     reconnect: () => {
       if (isTauri()) invoke('lcu_reconnect').catch(console.error)
     },

@@ -1,16 +1,22 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { check, type Update } from '@tauri-apps/plugin-updater'
+import { check, type DownloadEvent, type Update } from '@tauri-apps/plugin-updater'
 import type { createClient } from '@towerdive/client'
 import {
+  downloadPercent,
   meParam,
+  parseReleaseNotes,
   profileHref,
+  readStoredUpdate,
+  type StoredUpdateSnapshot,
   setDdragonVersion,
   type TrayAccount,
   TrayMenu,
   type TrayUpdate,
+  UPDATER_STORAGE_KEY,
   useMe,
+  writeStoredUpdate,
 } from '@towerdive/ui'
 import { useEffect, useRef, useState } from 'react'
 
@@ -72,24 +78,37 @@ const readStored = (): Stored | null => {
   }
 }
 
+const toTrayUpdate = (snap: StoredUpdateSnapshot | null): TrayUpdate => {
+  if (!snap || snap.status === 'idle') return 'idle'
+  if (snap.status === 'checking') return 'checking'
+  if (snap.status === 'latest') return 'latest'
+  if (snap.status === 'error') return 'error'
+  if (snap.status === 'downloading') return { installing: downloadPercent(snap.downloadedBytes, snap.totalBytes) }
+  return snap.nextVersion ? { version: snap.nextVersion } : 'idle'
+}
+
 /** The `tray` window's whole page: the menu at the bottom-right of a transparent window. */
 export function TrayApp() {
   const [stored, setStored] = useState(readStored)
   const [shown, setShown] = useState(0)
   const [version, setVersion] = useState('')
-  const [update, setUpdate] = useState<TrayUpdate>('idle')
+  const [update, setUpdate] = useState<TrayUpdate>(() => toTrayUpdate(readStoredUpdate(localStorage)))
   const found = useRef<Update | null>(null)
 
   useEffect(() => {
     for (const el of [document.documentElement, document.body]) el.style.background = 'transparent'
     getVersion().then(setVersion, () => {})
-    const onStorage = (e: StorageEvent) => e.key === TRAY_KEY && setStored(readStored())
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TRAY_KEY) setStored(readStored())
+      if (e.key === UPDATER_STORAGE_KEY) setUpdate(toTrayUpdate(readStoredUpdate(localStorage)))
+    }
     window.addEventListener('storage', onStorage)
     const off = listen('tray://shown', () => {
       setStored(readStored())
       setShown((n) => n + 1)
-      // A finished check's result goes on reopen; a found update stays offered.
-      setUpdate((u) => (u === 'latest' || u === 'error' ? 'idle' : u))
+      // Sync with the main window; a finished "latest"/"error" resets to idle on reopen while available/downloading stay.
+      const synced = toTrayUpdate(readStoredUpdate(localStorage))
+      setUpdate(synced === 'latest' || synced === 'error' ? 'idle' : synced)
     })
     return () => {
       window.removeEventListener('storage', onStorage)
@@ -101,26 +120,119 @@ export function TrayApp() {
   const act = (action: 'home' | 'profile' | 'quit' | 'close') => invoke('tray_action', { action })
   const onCheck = () => {
     setUpdate('checking')
+    writeStoredUpdate(localStorage, {
+      status: 'checking',
+      nextVersion: null,
+      notes: [],
+      checkedAt: readStoredUpdate(localStorage)?.checkedAt ?? null,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    })
     check().then(
       (u) => {
         found.current = u
-        setUpdate(u ? { version: u.version } : 'latest')
+        const checkedAt = Date.now()
+        if (u) {
+          setUpdate({ version: u.version })
+          writeStoredUpdate(localStorage, {
+            status: 'available',
+            nextVersion: u.version,
+            notes: parseReleaseNotes(u.body),
+            checkedAt,
+            downloadedBytes: 0,
+            totalBytes: null,
+            error: null,
+          })
+        } else {
+          setUpdate('latest')
+          writeStoredUpdate(localStorage, {
+            status: 'latest',
+            nextVersion: null,
+            notes: [],
+            checkedAt,
+            downloadedBytes: 0,
+            totalBytes: null,
+            error: null,
+          })
+        }
       },
       (err: unknown) => {
         console.warn('update check failed', err)
         setUpdate('error')
+        writeStoredUpdate(localStorage, {
+          status: 'error',
+          nextVersion: null,
+          notes: [],
+          checkedAt: Date.now(),
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: err instanceof Error ? err.message : null,
+        })
       },
     )
   }
   const onInstall = () => {
-    const u = found.current
-    if (!u) return
-    setUpdate('installing')
-    // The passive NSIS installer closes and restarts the app.
-    u.downloadAndInstall().catch((err: unknown) => {
-      console.warn('update install failed', err)
-      setUpdate('error')
-    })
+    const run = (u: Update) => {
+      const notes = parseReleaseNotes(u.body)
+      const checkedAt = Date.now()
+      let total: number | null = null
+      let downloaded = 0
+      const publish = () => {
+        setUpdate({ installing: downloadPercent(downloaded, total) })
+        writeStoredUpdate(localStorage, {
+          status: 'downloading',
+          nextVersion: u.version,
+          notes,
+          checkedAt,
+          downloadedBytes: downloaded,
+          totalBytes: total,
+          error: null,
+        })
+      }
+      publish()
+      // The passive NSIS installer closes and restarts the app.
+      u.downloadAndInstall((event: DownloadEvent) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? null
+          publish()
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength
+          publish()
+        } else if (event.event === 'Finished') {
+          downloaded = total ?? downloaded
+          publish()
+        }
+      }).catch((err: unknown) => {
+        console.warn('update install failed', err)
+        setUpdate('error')
+        writeStoredUpdate(localStorage, {
+          status: 'error',
+          nextVersion: u.version,
+          notes,
+          checkedAt,
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: err instanceof Error ? err.message : null,
+        })
+      })
+    }
+    if (found.current) {
+      run(found.current)
+      return
+    }
+    setUpdate('checking')
+    check().then(
+      (u) => {
+        found.current = u
+        if (u) run(u)
+        else setUpdate('latest')
+      },
+      (err: unknown) => {
+        console.warn('update re-check failed', err)
+        setUpdate('error')
+      },
+    )
   }
 
   return (

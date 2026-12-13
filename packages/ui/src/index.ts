@@ -42,6 +42,26 @@ export {
 } from './client/import-ui.tsx'
 export { type DesktopNav, DesktopNavContext, type HoverChampion } from './client/lcu-status.tsx'
 export { type TrayAccount, TrayMenu, type TrayUpdate } from './client/tray-menu.tsx'
+export {
+  type AppUpdateState,
+  type DesktopUpdater,
+  downloadPercent,
+  type EffectiveUpdateStatus,
+  effectiveUpdateStatus,
+  formatCheckedTime,
+  formatMb,
+  parseReleaseNotes,
+  RELEASES_URL,
+  readStoredUpdate,
+  releaseUrlFor,
+  type StoredUpdateSnapshot,
+  toUpdateSnapshot,
+  UPDATE_CHECK_INTERVAL_MS,
+  UPDATER_STORAGE_KEY,
+  type UpdateStatus,
+  writeStoredUpdate,
+} from './client/updater.ts'
+export { UpdatesSettingsStatus, VersionPill } from './client/updater-ui.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'

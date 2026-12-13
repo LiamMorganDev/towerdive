@@ -7,6 +7,7 @@ import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
 import type { HoverLists } from './automations.ts'
 import { type LcuDotKind, type LcuView, lcuView, regionLabel } from './lcu-view.ts'
+import type { DesktopUpdater } from './updater.ts'
 
 /** A champion the hover editor can list (Data Dragon). */
 export type HoverChampion = { key: number; id: string; name: string }
@@ -50,6 +51,8 @@ export type DesktopNav = {
   /** The League client popover / account menu, controlled so the Runes echo line's "Change" can open it. */
   menuOpen: boolean
   setMenuOpen: (open: boolean) => void
+  /** In-app updater state and actions (SPEC §3.2 Auto-update). */
+  updater?: DesktopUpdater | undefined
 }
 
 /** Null on the web: the navbar then shows no client status at all. */
