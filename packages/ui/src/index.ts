@@ -63,7 +63,7 @@ export {
   type UpdateStatus,
   writeStoredUpdate,
 } from './client/updater.ts'
-export { UpdatesSettingsStatus, VersionPill } from './client/updater-ui.tsx'
+export { UpdatesSettingsStatus } from './client/updater-ui.tsx'
 export {
   type DesktopWindow,
   DesktopWindowContext,

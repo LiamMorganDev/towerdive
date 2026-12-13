@@ -2,6 +2,7 @@ import type { LcuChampSelectDetail, LcuStatus } from '@towerdive/shared'
 import { describe, expect, test } from 'vitest'
 import { EOG_FIXTURES } from '../game-summary/fixtures.ts'
 import {
+  automationSummary,
   canRequeue,
   champIdSet,
   chooseHover,
@@ -237,4 +238,24 @@ test('champIdSet: real ids only; the out-of-turn [-1] and odd payloads → unkno
   expect(champIdSet([])).toBeNull()
   expect(champIdSet(null)).toBeNull()
   expect(champIdSet({ error: 'nope' })).toBeNull()
+})
+
+describe('automationSummary', () => {
+  const off = {
+    autoAccept: false,
+    autoHover: false,
+    autoImport: false,
+    autoOpenLive: false,
+    quiet: false,
+    autoOpenSummary: false,
+    autoRequeue: false,
+  }
+  test('counts and lists the on ones in Settings order', () => {
+    expect(automationSummary({ ...off, quiet: true, autoAccept: true })).toBe(
+      '2 of 7 on · Auto-accept ready checks, Quiet in game',
+    )
+  })
+  test('none on', () => {
+    expect(automationSummary(off)).toBe('All 7 off')
+  })
 })

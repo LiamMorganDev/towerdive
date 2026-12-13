@@ -1,6 +1,7 @@
 import { type Account, type AuthProvider, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
 import {
   ChevronDown,
+  ChevronRight,
   Download,
   LogIn,
   LogOut,
@@ -14,26 +15,28 @@ import {
 import { DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
-import { AccountAvatar, PlayerIcon, profileHref, regionOf } from '../account/avatar.tsx'
+import { AccountAvatar, PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
 import { PROVIDER_NAME, ProviderMark } from '../account/provider-marks.tsx'
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
   AccountLcuBadge,
+  type ActProps,
+  AutomationsRow,
   LcuClientSection,
   LcuStatusButton,
   NameOverPhase,
+  popRow,
+  updateSuffix,
   useDesktopNav,
 } from '../client/lcu-status.tsx'
 import { LiveGameBanner } from '../client/live-banner.tsx'
-import { VersionPill } from '../client/updater-ui.tsx'
+import { UpdateBanner, UpdateChip, UpdateFooterLine } from '../client/updater-ui.tsx'
 import { HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
-import { RankEmblem } from '../components/riot-art.tsx'
 import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
-import { rankName } from '../lib/format.ts'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { usePwa } from '../pwa/pwa-context.tsx'
@@ -215,7 +218,6 @@ export function TopNav({
                 Admin
               </span>
             )}
-            {desktop?.nav.updater && <VersionPill updater={desktop.nav.updater} />}
             <AccountMenu onNavigate={onNavigate} />
             <SectionsMenu current={current} onNavigate={onNavigate} />
           </div>
@@ -319,10 +321,11 @@ function GetAppPopover() {
 function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
   const desktop = useDesktopNav()
   const { state } = useAccount()
+  const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
   if (state.status === 'loading') {
     return (
       <>
-        {desktop && <LcuStatusButton {...desktop} />}
+        {desktop && <LcuStatusButton {...desktop} go={go} />}
         <span aria-hidden="true" className="flex h-9 items-center gap-2 pr-2 pl-1">
           <Skeleton className="size-[30px] rounded-full" />
           <Skeleton className="h-3 w-20 max-md:hidden" />
@@ -334,7 +337,7 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
     const off = state.down ? "Can't reach towerdive" : state.providers?.length === 0 ? 'Sign-in is off' : undefined
     return (
       <>
-        {desktop && <LcuStatusButton {...desktop} />}
+        {desktop && <LcuStatusButton {...desktop} go={go} />}
         <SignInMenu off={off} providers={state.providers} onNavigate={onNavigate} />
       </>
     )
@@ -342,8 +345,33 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
   return <SignedInMenu account={state.account} desktop={desktop} onNavigate={onNavigate} />
 }
 
-const MENU_FAVOURITES = 5
+const MENU_FAVOURITES = 6
 
+/** A pick in the signed-in account menu: a `DropdownMenu.Item`, so arrow keys reach every row, link and avatar. */
+function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActProps) {
+  return (
+    <DropdownMenu.Item
+      asChild={!!href}
+      className={className}
+      aria-label={label}
+      title={label}
+      onSelect={(e) => {
+        if (keepOpen) e.preventDefault()
+        onSelect?.()
+      }}
+    >
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          {children}
+        </a>
+      ) : (
+        children
+      )}
+    </DropdownMenu.Item>
+  )
+}
+
+/** Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites strip → [version line] → Settings | Sign out. */
 function SignedInMenu({
   account,
   desktop,
@@ -358,10 +386,17 @@ function SignedInMenu({
   // "You" = the League client's account on desktop (linked or not), else the primary linked account.
   const me = useMyAccount()
   const favs = account.favourites
+  const updater = desktop?.nav.updater
+  const profile = me && {
+    open: () => go(profileHref(me.platform, me.riotId)),
+    iconId: desktop?.view.account?.profileIconId ?? account.primary?.profileIconId ?? null,
+    gameName: me.riotId.gameName,
+    tagLine: me.riotId.tagLine,
+  }
   return (
     <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
       <DropdownMenu.Trigger
-        aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}` : ''}`}
+        aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}${updateSuffix(desktop.nav)}` : ''}`}
         className={cn(
           'group flex items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
           desktop ? 'h-11' : 'h-9 max-md:h-11',
@@ -376,6 +411,7 @@ function SignedInMenu({
         ) : (
           <span className="max-w-32 truncate text-13 max-xl:hidden">{account.displayName}</span>
         )}
+        {updater && <UpdateChip updater={updater} />}
         <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -385,32 +421,29 @@ function SignedInMenu({
           collisionPadding={8}
           className={cn(
             menuContent,
-            'w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto max-h-(--radix-dropdown-menu-content-available-height)',
+            'w-[360px] max-w-[calc(100vw-16px)] overflow-y-auto max-h-(--radix-dropdown-menu-content-available-height)',
           )}
         >
-          {desktop && (
+          {updater && <UpdateBanner updater={updater} Act={MenuAct} />}
+          {desktop ? (
             <>
-              <LcuClientSection {...desktop} />
+              <LcuClientSection {...desktop} Act={MenuAct} profile={profile} />
               <DropdownMenu.Separator className="my-1 seam-t" />
+              <AutomationsRow nav={desktop.nav} Act={MenuAct} go={go} />
             </>
-          )}
-          {me && (
-            <DropdownMenu.Item className={menuItem} onSelect={() => go(profileHref(me.platform, me.riotId))}>
-              <PlayerIcon
-                iconId={desktop?.view.account?.profileIconId ?? account.primary?.profileIconId ?? null}
-                name={me.riotId.gameName}
-                size={24}
-              />
-              <span className="min-w-0">
-                <span className="block text-13 font-semibold">My profile</span>
-                {/* The client section above already shows the Riot ID once League reports it. */}
-                {!desktop?.view.account && (
+          ) : (
+            profile && (
+              <MenuAct onSelect={profile.open} className={popRow}>
+                <PlayerIcon iconId={profile.iconId} name={profile.gameName} size={24} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-13 font-semibold">My profile</span>
                   <span className="block truncate text-12 text-fg-faint">
-                    {me.riotId.gameName}#{me.riotId.tagLine}
+                    {profile.gameName}#{profile.tagLine}
                   </span>
-                )}
-              </span>
-            </DropdownMenu.Item>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
+              </MenuAct>
+            )
           )}
           {!account.primary && (
             <>
@@ -434,40 +467,51 @@ function SignedInMenu({
           {favs.length === 0 ? (
             <p className="px-3 pb-2 text-12 text-fg-faint">Star a profile to pin it here.</p>
           ) : (
-            <>
+            <div className="flex items-center gap-2 px-3 pt-0.5 pb-2">
               {favs.slice(0, MENU_FAVOURITES).map((f) => (
-                <DropdownMenu.Item
+                <MenuAct
                   key={favouriteKey(f)}
-                  className={menuItem}
+                  label={`${f.riotId.gameName}#${f.riotId.tagLine}`}
                   onSelect={() => go(profileHref(f.platform, f.riotId))}
+                  className="grid shrink-0 cursor-pointer place-items-center rounded-full outline-none data-[highlighted]:outline-2 data-[highlighted]:outline-offset-2 data-[highlighted]:outline-accent"
                 >
-                  <FavouriteRow f={f} />
-                </DropdownMenu.Item>
+                  <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={32} />
+                </MenuAct>
               ))}
-              <DropdownMenu.Item
-                className={cn(menuItem, 'text-13 text-accent data-[highlighted]:text-accent')}
+              <MenuAct
                 onSelect={() => go('/settings#settings-account')}
+                label={`All favourites (${favs.length})`}
+                className="ml-auto cursor-pointer rounded-[3px] px-1 text-13 text-accent outline-none hover:underline data-[highlighted]:underline"
               >
-                All favourites{me ? ` (${favs.length})` : ''} ›
-              </DropdownMenu.Item>
+                All ›
+              </MenuAct>
+            </div>
+          )}
+          {updater && <UpdateFooterLine updater={updater} Act={MenuAct} />}
+          {surface === 'web' && (
+            <>
+              <DropdownMenu.Separator className="my-1 seam-t" />
+              <GithubItem />
+              {account.isAdmin && (
+                <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
+                  <ShieldCheck aria-hidden="true" />
+                  Admin
+                </DropdownMenu.Item>
+              )}
             </>
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
-          <DropdownMenu.Item className={menuItem} onSelect={() => go('/settings')}>
-            <Settings aria-hidden="true" />
-            Settings
-          </DropdownMenu.Item>
-          {surface === 'web' && <GithubItem />}
-          {account.isAdmin && surface === 'web' && (
-            <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
-              <ShieldCheck aria-hidden="true" />
-              Admin
-            </DropdownMenu.Item>
-          )}
-          <DropdownMenu.Item className={cn(menuItem, 'text-fg-sub')} onSelect={() => void signOut()}>
-            <LogOut aria-hidden="true" />
-            Sign out
-          </DropdownMenu.Item>
+          <div className="flex items-center gap-1 p-1">
+            <MenuAct onSelect={() => go('/settings')} className={cn(popRow, 'flex-1')}>
+              <Settings className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
+              <span className="text-13 font-medium">Settings</span>
+            </MenuAct>
+            <span aria-hidden="true" className="h-[22px] w-(--seam) shrink-0 bg-seam" />
+            <MenuAct onSelect={() => void signOut()} className={cn(popRow, 'flex-1 text-fg-sub')}>
+              <LogOut className="size-4 shrink-0" aria-hidden="true" />
+              <span className="text-13">Sign out</span>
+            </MenuAct>
+          </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -593,26 +637,6 @@ function SectionDropdown({
 /** "Signed in with Discord" / "Signed in with Discord and Google". */
 export const signedInWith = (a: Account) =>
   `Signed in with ${a.providers.map((p) => PROVIDER_NAME[p]).join(' and ') || 'towerdive'}`
-
-/** Decision 4 C: 24px icon, Name + faint #tag, then the region chip and a 16px Solo/Duo emblem. */
-function FavouriteRow({ f }: { f: Favourite }) {
-  return (
-    <>
-      <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={24} />
-      <span className="min-w-0 flex-1 truncate text-13">
-        {f.riotId.gameName}
-        <span className="text-fg-faint">#{f.riotId.tagLine}</span>
-      </span>
-      <span className="shrink-0 rounded-[3px] bg-raised-2 px-1.5 text-11 leading-[17px] font-semibold text-fg-sub">
-        {regionOf(f.platform)}
-      </span>
-      <span className="grid size-4 shrink-0 place-items-center" title={f.rank ? rankName(f.rank) : 'Unranked'}>
-        {f.rank ? <RankEmblem tier={f.rank.tier} size={16} /> : null}
-        <span className="sr-only">{f.rank ? rankName(f.rank) : 'Unranked'}</span>
-      </span>
-    </>
-  )
-}
 
 /** Decision 6 C: what linking unlocks, and how (web: get the app; desktop: open League). */
 function LinkCard({ surface, openLeague }: { surface: 'web' | 'desktop'; openLeague?: (() => void) | undefined }) {

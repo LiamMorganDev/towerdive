@@ -49,8 +49,8 @@ export type DesktopImport = {
   retry: (part: ImportPart) => void
   dismiss: () => void
   openBuild: (id: string, role?: Role | null) => void
-  /** Opens the League client popover (the echo line's "Change"). */
-  openMenu: () => void
+  /** Opens Settings → Desktop app (the echo line's "Change"). */
+  openSettings: () => void
   /** The banner is on screen (pages without the navbar, like home, have none): the toast then skips Open build. */
   bannerShown: boolean
   setBannerShown: (shown: boolean) => void
@@ -132,7 +132,7 @@ export function useRunesImport(
           {nav.autoImport ? 'On' : 'Off'}
         </b>{' '}
         ·{' '}
-        <button type="button" className={link} onClick={ctx.openMenu}>
+        <button type="button" className={link} onClick={ctx.openSettings}>
           Change
         </button>
       </span>

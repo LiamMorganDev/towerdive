@@ -1,18 +1,8 @@
-import {
-  AlertTriangle,
-  ArrowUp,
-  Check,
-  Clock,
-  Download,
-  ExternalLink,
-  LoaderCircle,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react'
-import { Popover } from 'radix-ui'
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Download, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { cn } from '../lib/utils.ts'
+import type { Act } from './lcu-status.tsx'
 import {
   type DesktopUpdater,
   downloadPercent,
@@ -21,6 +11,7 @@ import {
   formatCheckedTime,
   formatMb,
   releaseUrlFor,
+  updateChip,
 } from './updater.ts'
 
 type StatusCopy = {
@@ -119,196 +110,162 @@ function statusCopy(updater: DesktopUpdater, kind: EffectiveUpdateStatus): Statu
   }
 }
 
-/**
- * Desktop version pill (SPEC §3.2 Auto-update; approved mock 2026-12-13: 1A · 2A · 3A · 4D · 6A).
- * Sits in the navbar right before the League/Account control and top-right on desktop Home.
- */
-export function VersionPill({ updater, className }: { updater: DesktopUpdater; className?: string | undefined }) {
-  const { state } = updater
-  const kind = effectiveUpdateStatus(state, updater.inGame)
-  const pct = downloadPercent(state.downloadedBytes, state.totalBytes)
-  const ver = `v${state.currentVersion}`
-  const next = state.nextVersion ? `v${state.nextVersion}` : null
+/** Small action button inside the popover (Update now, Try again): 26px, condensed caps. */
+export const miniButton =
+  'inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-[5px] px-2.5 font-label text-12 font-semibold tracking-[0.06em] uppercase outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[highlighted]:outline-2 data-[highlighted]:outline-offset-2 data-[highlighted]:outline-accent'
 
-  const pillClass = cn(
-    'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-fc bg-raised px-2.5 text-12 font-semibold whitespace-nowrap text-fg-sub seam transition-colors duration-150 hover:border-seam-strong hover:text-fg max-md:h-9',
-    (kind === 'available' || kind === 'downloading') && 'border-accent/65 bg-accent/13 text-fg hover:border-accent',
-    kind === 'held' && 'border-warn/55 text-warn hover:border-warn hover:text-warn',
-    kind === 'error' && 'border-loss/65 text-loss hover:border-loss hover:text-loss',
-    className,
-  )
-
-  const pillLabel =
-    kind === 'available' && next
-      ? `Update available: ${next}`
-      : kind === 'downloading'
-        ? pct !== null
-          ? `Downloading update: ${pct}%`
-          : 'Downloading update'
-        : kind === 'held' && next
-          ? `Update ${next} held while in game`
-          : kind === 'checking'
-            ? 'Checking for updates'
-            : kind === 'error'
-              ? `Version ${ver}, update check failed`
-              : `towerdive ${ver}, check for updates`
-
+/** Trigger chip (decision 1C): `↑ v0.7.0` / `↓ 64%` / `Held`; nothing when up to date, checking or failed. */
+export function UpdateChip({ updater }: { updater: DesktopUpdater }) {
+  const chip = updateChip(updater.state, updater.inGame)
   return (
-    <Popover.Root>
-      <Popover.Trigger type="button" aria-label={pillLabel} title={pillLabel} className={pillClass}>
-        {kind === 'downloading' ? (
-          <>
-            <Download className="size-3.5 text-accent" strokeWidth={2.2} aria-hidden="true" />
-            <span>{pct !== null ? `${pct}%` : `${formatMb(state.downloadedBytes)} MB`}</span>
-            <span aria-hidden="true" className="h-1 w-[34px] overflow-hidden rounded-[2px] bg-seam max-sm:hidden">
-              <span
-                className={cn(
-                  'block h-full bg-accent transition-[width] duration-200 ease-out-expo',
-                  pct === null &&
-                    'w-2/5 animate-[fc-route-bar_1.2s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none',
-                )}
-                style={pct !== null ? { width: `${pct}%` } : undefined}
-              />
-            </span>
-          </>
-        ) : kind === 'available' && next ? (
-          <>
-            <ArrowUp className="size-3.5 text-accent" strokeWidth={2.4} aria-hidden="true" />
-            <span>{next}</span>
-          </>
-        ) : kind === 'checking' ? (
-          <>
-            <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            <span className="max-sm:sr-only">Checking…</span>
-          </>
-        ) : kind === 'latest' ? (
-          <>
-            <Check className="size-3.5 text-win" strokeWidth={2.4} aria-hidden="true" />
-            <span>{ver}</span>
-          </>
-        ) : kind === 'held' ? (
-          <>
-            <Clock className="size-3.5" aria-hidden="true" />
-            <span>{ver} · Held</span>
-          </>
-        ) : kind === 'error' ? (
-          <>
-            <AlertTriangle className="size-3.5" aria-hidden="true" />
-            <span>{ver}</span>
-          </>
-        ) : (
-          <span>{ver}</span>
-        )}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={8}
-          collisionPadding={8}
-          aria-label="towerdive updates"
-          className="z-50 w-[320px] max-w-[calc(100vw-16px)] overflow-hidden rounded-fc bg-raised seam panel-rim data-[state=open]:animate-[fc-fade-in_150ms_ease-out]"
+    <span aria-live="polite" className="contents">
+      {chip && (
+        <span
+          className={cn(
+            'inline-flex h-5 shrink-0 items-center gap-[3px] rounded-[4px] px-1.5 text-11 font-semibold whitespace-nowrap',
+            chip.kind === 'held' ? 'bg-warn/14 text-warn' : 'bg-accent/16 text-accent',
+          )}
         >
-          <UpdateCardContent updater={updater} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          {chip.kind === 'available' && <ArrowUp className="size-3" strokeWidth={2.6} aria-hidden="true" />}
+          {chip.kind === 'downloading' && <ArrowDown className="size-3" strokeWidth={2.6} aria-hidden="true" />}
+          {chip.text}
+        </span>
+      )}
+    </span>
   )
 }
 
-function UpdateCardContent({ updater }: { updater: DesktopUpdater }) {
+const BANNER: Record<'available' | 'downloading' | 'held' | 'error', string> = {
+  available: 'border-accent/45 bg-accent/11',
+  downloading: 'border-accent/45 bg-accent/11',
+  held: 'border-warn/45 bg-warn/8',
+  error: 'border-loss/45 bg-loss/8',
+}
+
+/** Popover banner (decision 2B): only when an update needs you (available, downloading, held, check failed). */
+export function UpdateBanner({ updater, Act }: { updater: DesktopUpdater; Act: Act }) {
   const { state } = updater
   const kind = effectiveUpdateStatus(state, updater.inGame)
-  const copy = statusCopy(updater, kind)
-  const showDiff = (kind === 'available' || kind === 'downloading' || kind === 'held') && !!state.nextVersion
-  const showNotes = (kind === 'available' || kind === 'held') && state.notes.length > 0
+  if (kind !== 'available' && kind !== 'downloading' && kind !== 'held' && kind !== 'error') return null
+  const next = state.nextVersion ? `v${state.nextVersion}` : 'The new version'
+  const pct = downloadPercent(state.downloadedBytes, state.totalBytes)
   const releaseUrl = state.releaseUrl ?? releaseUrlFor(state.nextVersion)
+  const title = {
+    available: state.nextVersion ? `Update ready · v${state.currentVersion} → ${next}` : 'Update ready',
+    downloading: `Downloading ${next}`,
+    held: `${next} waits for your game to end`,
+    error: "Couldn't check for updates",
+  }[kind]
+  const icon = {
+    available: <ArrowUp className="size-[15px] shrink-0 text-accent" strokeWidth={2.4} aria-hidden="true" />,
+    downloading: <Download className="size-[15px] shrink-0 text-accent" aria-hidden="true" />,
+    held: <Clock className="size-[15px] shrink-0 text-warn" aria-hidden="true" />,
+    error: <AlertTriangle className="size-[15px] shrink-0 text-loss" aria-hidden="true" />,
+  }[kind]
+  return (
+    <div aria-live="polite" className={cn('m-1 rounded-fc border px-3 py-2.5', BANNER[kind])}>
+      <div className="flex items-center gap-1.5 text-13 font-semibold text-fg">
+        {icon}
+        <span className="min-w-0">{title}</span>
+      </div>
+      {kind === 'available' && (
+        <>
+          {state.notes.length > 0 && (
+            <ul className="mt-0.5 mb-2 list-disc pl-[18px] text-12 text-fg-sub">
+              {state.notes.slice(0, 4).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <div className={cn('flex items-center gap-2', state.notes.length === 0 && 'mt-2')}>
+            <Act onSelect={updater.install} className={cn(miniButton, 'bg-accent text-accent-ink hover:bg-accent/85')}>
+              <Download className="size-[13px]" aria-hidden="true" />
+              Update now
+            </Act>
+            <Act
+              href={releaseUrl}
+              className="cursor-pointer rounded-[3px] text-12 font-semibold text-accent no-underline outline-none hover:underline focus-visible:underline data-[highlighted]:underline"
+            >
+              What's new ›
+            </Act>
+          </div>
+        </>
+      )}
+      {kind === 'downloading' && (
+        <div className="mt-1.5 flex items-center gap-2">
+          <div
+            role="progressbar"
+            aria-label="Update download progress"
+            aria-valuenow={pct ?? undefined}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-1 flex-1 overflow-hidden rounded-[2px] bg-seam"
+          >
+            <div
+              className={cn(
+                'h-full bg-accent transition-[width] duration-200 ease-out-expo',
+                pct === null &&
+                  'w-2/5 animate-[fc-route-bar_1.2s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none',
+              )}
+              style={pct !== null ? { width: `${pct}%` } : undefined}
+            />
+          </div>
+          <span className="shrink-0 text-12 text-fg">
+            {pct !== null && state.totalBytes
+              ? `${pct}% · ${formatMb(state.downloadedBytes)}/${formatMb(state.totalBytes)} MB`
+              : `${formatMb(state.downloadedBytes)} MB`}
+          </span>
+        </div>
+      )}
+      {kind === 'held' && (
+        <p className="mt-0.5 text-12 text-fg-sub">Installs when the game ends. Nothing restarts mid-game.</p>
+      )}
+      {kind === 'error' && (
+        <>
+          <p className="mt-0.5 mb-2 text-12 text-fg-sub">Network error. Your version still works.</p>
+          <Act
+            onSelect={updater.check}
+            keepOpen
+            className={cn(miniButton, 'seam border-seam-strong text-fg hover:bg-seam')}
+          >
+            <RefreshCw className="size-[13px]" aria-hidden="true" />
+            Try again
+          </Act>
+        </>
+      )}
+    </div>
+  )
+}
 
+/** Faint version line above the footer (decision 2B) when nothing needs you: up to date, never checked, checking. */
+export function UpdateFooterLine({ updater, Act }: { updater: DesktopUpdater; Act: Act }) {
+  const { state } = updater
+  const kind = effectiveUpdateStatus(state, updater.inGame)
+  if (kind !== 'latest' && kind !== 'idle' && kind !== 'checking') return null
   return (
     <>
-      <div className="flex items-center justify-between gap-2 bg-raised-2 px-3.5 py-2.5 seam-b">
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
-          <span className="label-caps text-12 text-fg">towerdive desktop</span>
+      <div className="my-1 seam-t" />
+      <div aria-live="polite" className="flex min-h-9 items-center gap-2 px-3 py-1 text-12 text-fg-faint">
+        {kind === 'checking' ? (
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        ) : kind === 'latest' ? (
+          <Check className="size-3.5 shrink-0 text-win" strokeWidth={2.4} aria-hidden="true" />
+        ) : null}
+        <span className="min-w-0 flex-1 truncate">
+          {kind === 'checking'
+            ? 'Checking for updates…'
+            : `towerdive v${state.currentVersion}${kind === 'latest' ? ' · Up to date' : ''}`}
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="rounded-[3px] bg-seam px-1.5 py-0.5 text-11 leading-none font-semibold text-fg">
-            v{state.currentVersion}
-          </span>
-          {showDiff && state.nextVersion && (
-            <>
-              <span aria-hidden="true" className="text-11 text-fg-faint">
-                →
-              </span>
-              <span className="rounded-[3px] bg-accent/18 px-1.5 py-0.5 text-11 leading-none font-semibold text-accent">
-                v{state.nextVersion}
-              </span>
-            </>
-          )}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-2.5 p-3.5" aria-live="polite">
-        <div className="flex items-start gap-2.5">
-          <span className={cn('grid size-8 shrink-0 place-items-center rounded-fc seam', copy.wellClass)}>
-            {copy.icon}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-14 leading-tight font-semibold text-fg">{copy.title}</div>
-            <p className="mt-0.5 text-12 leading-snug text-fg-sub">{copy.sub}</p>
-          </div>
-        </div>
-
-        {kind === 'held' && (
-          <div className="inline-flex items-center gap-1.5 rounded-[4px] bg-warn/12 px-2.5 py-1 text-11 font-medium text-warn seam border-warn/40">
-            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>Auto-applies on launch · checks every 4h · held during games</span>
-          </div>
-        )}
-
-        {showNotes && (
-          <ul className="flex list-disc flex-col gap-1 rounded-fc bg-raised-2 py-2 pr-2.5 pl-6 text-12 text-fg-sub seam marker:text-accent">
-            {state.notes.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-
-        {kind === 'downloading' ? (
-          <DownloadProgressBlock state={state} />
-        ) : (
-          <Button
-            variant={copy.ctaVariant}
-            size="sm"
-            className="w-full"
-            disabled={copy.disabled}
-            onClick={() => {
-              if (copy.action === 'check') updater.check()
-              else if (copy.action === 'install') updater.install()
-            }}
+        {kind !== 'checking' && (
+          <Act
+            onSelect={updater.check}
+            keepOpen
+            label="Check for updates"
+            className="-my-1 cursor-pointer rounded-[3px] px-1 py-1 text-12 font-semibold text-accent outline-none hover:underline focus-visible:underline data-[highlighted]:underline"
           >
-            {copy.action === 'install' ? (
-              <Download className="size-3.5" aria-hidden="true" />
-            ) : kind === 'checking' ? (
-              <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            ) : (
-              <RefreshCw className="size-3.5" aria-hidden="true" />
-            )}
-            {copy.cta}
-          </Button>
+            Check
+          </Act>
         )}
-
-        <div className="flex items-center justify-between gap-2 text-11 text-fg-faint">
-          <span>{formatCheckedTime(state.checkedAt)} · Windows x64</span>
-          <a
-            href={releaseUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-accent no-underline hover:underline"
-          >
-            Full changelog
-            <ExternalLink className="size-3" aria-hidden="true" />
-          </a>
-        </div>
       </div>
     </>
   )
@@ -343,7 +300,7 @@ function DownloadProgressBlock({ state }: { state: DesktopUpdater['state'] }) {
           style={pct !== null ? { width: `${pct}%` } : undefined}
         />
       </div>
-      <p className="text-11 text-fg-faint">Safe to close this card — progress stays on the navbar pill.</p>
+      <p className="text-11 text-fg-faint">Safe to leave this page: progress stays on the account button.</p>
     </div>
   )
 }
