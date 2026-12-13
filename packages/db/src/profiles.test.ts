@@ -128,6 +128,13 @@ describe.skipIf(!url)('profiles store', () => {
     expect(await searchProfiles(db, 'OC1', '_est')).toEqual([])
   })
 
+  test('searchProfiles: typos and doubled letters still find the profile', async () => {
+    await saveProfile(db, write([match('TEST_1', '2026-12-09T10:00:00Z')]))
+    expect((await searchProfiles(db, 'OC1', 'Tesst Playr')).map((s) => s.gameName)).toEqual(['Test Player'])
+    expect((await searchProfiles(db, 'OC1', 'testt playerr')).map((s) => s.gameName)).toEqual(['Test Player'])
+    expect(await searchProfiles(db, 'OC1', 'zzqq')).toEqual([])
+  })
+
   test('a Riot id replaces the stored opgg row; seasons older than current - 1 are pruned', async () => {
     await saveProfile(
       db,
