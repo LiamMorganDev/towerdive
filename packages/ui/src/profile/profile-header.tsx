@@ -7,7 +7,7 @@ import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.ts
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { champHref } from '../tiers/parts.tsx'
+import { AppLink, champHref } from '../tiers/parts.tsx'
 import { FavouriteButton } from './nav.tsx'
 
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
@@ -137,10 +137,18 @@ function SummaryLine({ summary }: { summary: Summary }) {
             {sep}
             <span className="whitespace-nowrap">
               best on{' '}
-              <IconLink href={champHref(p.championId)} name={p.championName} size={18} className="mr-1 align-[-4px]">
+              <IconLink
+                href={champHref(p.championId)}
+                name={p.championName}
+                size={18}
+                tabIndex={-1}
+                className="mr-1 align-[-4px]"
+              >
                 <ChampionIcon championId={p.championId} name={p.championName} size={18} className="rounded-[3px]" />
               </IconLink>
-              <Key>{p.championName}</Key>
+              <AppLink href={champHref(p.championId)} className="font-semibold text-fg hover:underline">
+                {p.championName}
+              </AppLink>
             </span>
           </span>
         )

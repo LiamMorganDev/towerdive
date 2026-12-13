@@ -189,7 +189,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
             championId={me.championId}
             name={me.championName}
             size={64}
-            link={{ href: champHref(me.championId, me.role ?? undefined), onNavigate }}
+            link={{ href: champHref(me.championId, me.role ?? undefined), onNavigate, tabIndex: -1 }}
           />
         )}
         <div className="min-w-0">
@@ -197,7 +197,11 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
             {riotId.gameName}
             <span className="font-semibold text-fg-sub">#{riotId.tagLine}</span>
           </h1>
-          {me && <p className="mt-1 text-fg-sub">{subjectLine(me)}</p>}
+          {me && (
+            <p className="mt-1 text-fg-sub">
+              <SubjectLine p={me} onNavigate={onNavigate} />
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 md:ml-auto">
           <span className="label-caps text-13">{queue}</span>
@@ -303,15 +307,26 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
 const shortRole: Record<Role, string> = { TOP: 'Top', JUNGLE: 'Jgl', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Sup' }
 
 /** "Ahri · Mid · Diamond IV 30 LP · 42 games on Ahri this season (60%)" */
-function subjectLine(p: LiveParticipant) {
-  const parts = [p.championName]
-  if (p.role) parts.push(roleLabel[p.role])
-  parts.push(p.rank ? `${rankName(p.rank)} ${p.rank.lp} LP` : 'Unranked')
+function SubjectLine({ p, onNavigate }: { p: LiveParticipant; onNavigate?: Navigate | undefined }) {
+  const rest: string[] = []
+  if (p.role) rest.push(roleLabel[p.role])
+  rest.push(p.rank ? `${rankName(p.rank)} ${p.rank.lp} LP` : 'Unranked')
   if (p.record?.games)
-    parts.push(
+    rest.push(
       `${p.record.games} ${p.record.games === 1 ? 'game' : 'games'} on ${p.championName} this season (${Math.round((p.record.wins * 100) / p.record.games)}%)`,
     )
-  return parts.join(' · ')
+  return (
+    <>
+      <AppLink
+        href={champHref(p.championId, p.role ?? undefined)}
+        onNavigate={onNavigate}
+        className="font-semibold text-fg hover:underline"
+      >
+        {p.championName}
+      </AppLink>
+      {rest.length > 0 && ` · ${rest.join(' · ')}`}
+    </>
+  )
 }
 
 function Bans({
@@ -414,7 +429,16 @@ function Name({
     return (
       <span className="block min-w-0">
         <span className="block truncate font-semibold text-fg-sub">Hidden player</span>
-        <span className="block truncate text-12 text-fg-faint">{p.championName} · the game hides this player</span>
+        <span className="block truncate text-12 text-fg-faint">
+          <AppLink
+            href={champHref(p.championId, p.role ?? undefined)}
+            onNavigate={onNavigate}
+            className="hover:text-fg hover:underline"
+          >
+            {p.championName}
+          </AppLink>
+          {' · the game hides this player'}
+        </span>
       </span>
     )
   return (

@@ -15,7 +15,7 @@ import { itemHref, runeHref, shardHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
-import type { Navigate } from '../tiers/parts.tsx'
+import { AppLink, type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { ItemsPanel, SlotsPanel } from './stats-panels.tsx'
 import { type PatchStart, TrendPanel } from './trend-panel.tsx'
 
@@ -88,7 +88,7 @@ function useArt(d: ChampionStatic, onNavigate?: Navigate) {
   const v = `${CDN}/${d.version}/img`
   return {
     // Items, runes and shards open their stats page (ring + name tip); tree icons and spells don't.
-    item: (id: number, size = 32, decorative?: boolean) => {
+    item: (id: number, size = 32, decorative?: boolean, tabIndex?: number) => {
       const name = d.items[id]
       const icon = (
         <Icon
@@ -100,7 +100,7 @@ function useArt(d: ChampionStatic, onNavigate?: Navigate) {
         />
       )
       return name ? (
-        <IconLink href={itemHref(id, name)} name={name} size={size} onNavigate={onNavigate}>
+        <IconLink href={itemHref(id, name)} name={name} size={size} onNavigate={onNavigate} tabIndex={tabIndex}>
           {icon}
         </IconLink>
       ) : (
@@ -337,7 +337,9 @@ function RunesBody({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtF
           {v.shards.map((s, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: shards repeat (e.g. two Adaptive Force); position is identity
             <li key={i} className="rounded-[3px] px-1.5 py-0.5 text-12 text-fg-sub seam">
-              {SHARD[s] ?? `Shard ${s}`}
+              <AppLink href={shardHref(s)} className="hover:text-fg hover:underline">
+                {SHARD[s] ?? `Shard ${s}`}
+              </AppLink>
             </li>
           ))}
         </ul>
@@ -603,79 +605,81 @@ export function ChampionPage({
     styles
   )
   return (
-    <div className="min-h-dvh">
-      <TopNav onNavigate={onNavigate} />
-      <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-4">
-        <div className="relative isolate flex flex-col gap-4 pb-2">
-          <SplashBand championId={data.champion.id} />
-          <Header d={data} build={b} />
-          <RoleCards builds={builds} role={role} onRole={onRole} />
-        </div>
-        {!b ? (
-          <div className="px-4 md:px-10">
-            <Panel title="Builds">
-              <p className="p-4 text-fg-sub">
-                No {roleLabel[role]} builds for {data.champion.name} yet. They refresh every 4 hours.
-              </p>
-            </Panel>
+    <NavigateContext value={onNavigate}>
+      <div className="min-h-dvh">
+        <TopNav onNavigate={onNavigate} />
+        <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-4">
+          <div className="relative isolate flex flex-col gap-4 pb-2">
+            <SplashBand championId={data.champion.id} />
+            <Header d={data} build={b} />
+            <RoleCards builds={builds} role={role} onRole={onRole} />
           </div>
-        ) : (
-          <>
-            {/* lg+: Runes | Items | Skills + spells */}
-            <div className="grid grid-cols-3 items-start gap-5 px-10 pb-6 max-lg:hidden">
-              <Panel title="Runes" aside={runesAside} headClassName={imp ? 'pr-2' : undefined}>
-                {imp?.row}
-                <RunesBody b={b} d={data} art={art} />
+          {!b ? (
+            <div className="px-4 md:px-10">
+              <Panel title="Builds">
+                <p className="p-4 text-fg-sub">
+                  No {roleLabel[role]} builds for {data.champion.name} yet. They refresh every 4 hours.
+                </p>
               </Panel>
-              <Panel title="Items">
-                <ItemsBody b={b} art={art} />
-              </Panel>
-              <div className="flex flex-col gap-5">
-                <Panel title="Skill order" aside={b.skillOrder[0]?.value.maxOrder.join(' › ')}>
-                  <SkillsBody b={b} art={art} />
+            </div>
+          ) : (
+            <>
+              {/* lg+: Runes | Items | Skills + spells */}
+              <div className="grid grid-cols-3 items-start gap-5 px-10 pb-6 max-lg:hidden">
+                <Panel title="Runes" aside={runesAside} headClassName={imp ? 'pr-2' : undefined}>
+                  {imp?.row}
+                  <RunesBody b={b} d={data} art={art} />
                 </Panel>
-                <Panel title="Summoner spells">
+                <Panel title="Items">
+                  <ItemsBody b={b} art={art} />
+                </Panel>
+                <div className="flex flex-col gap-5">
+                  <Panel title="Skill order" aside={b.skillOrder[0]?.value.maxOrder.join(' › ')}>
+                    <SkillsBody b={b} art={art} />
+                  </Panel>
+                  <Panel title="Summoner spells">
+                    <SpellsBody b={b} art={art} />
+                  </Panel>
+                </div>
+              </div>
+              {/* below lg: the answer first, details fold */}
+              <div className="flex flex-col gap-4 px-4 pb-4 md:px-10 lg:hidden">
+                <Glance b={b} art={art} />
+                <Fold title="Runes" open aside={imp?.button}>
+                  {imp?.row}
+                  <RunesBody b={b} d={data} art={art} />
+                </Fold>
+                <Fold title="Spells">
                   <SpellsBody b={b} art={art} />
-                </Panel>
+                </Fold>
+                <Fold title="Items">
+                  <ItemsBody b={b} art={art} />
+                </Fold>
+                <Fold title="Skill order">
+                  <SkillsBody b={b} art={art} />
+                </Fold>
+              </div>
+            </>
+          )}
+          {b && (
+            <div className="flex flex-col gap-4 px-4 md:px-10 lg:gap-5">
+              <TrendPanel
+                patches={patches.filter((p) => p.role === role)}
+                history={b.history}
+                patchStarts={patchStarts}
+              />
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
+                <SlotsPanel b={b} item={art.item} />
+                <ItemsPanel b={b} item={art.item} name={(id) => data.items[id] ?? `Item ${id}`} />
               </div>
             </div>
-            {/* below lg: the answer first, details fold */}
-            <div className="flex flex-col gap-4 px-4 pb-4 md:px-10 lg:hidden">
-              <Glance b={b} art={art} />
-              <Fold title="Runes" open aside={imp?.button}>
-                {imp?.row}
-                <RunesBody b={b} d={data} art={art} />
-              </Fold>
-              <Fold title="Spells">
-                <SpellsBody b={b} art={art} />
-              </Fold>
-              <Fold title="Items">
-                <ItemsBody b={b} art={art} />
-              </Fold>
-              <Fold title="Skill order">
-                <SkillsBody b={b} art={art} />
-              </Fold>
-            </div>
-          </>
-        )}
-        {b && (
-          <div className="flex flex-col gap-4 px-4 md:px-10 lg:gap-5">
-            <TrendPanel
-              patches={patches.filter((p) => p.role === role)}
-              history={b.history}
-              patchStarts={patchStarts}
-            />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
-              <SlotsPanel b={b} item={art.item} />
-              <ItemsPanel b={b} item={art.item} name={(id) => data.items[id] ?? `Item ${id}`} />
-            </div>
-          </div>
-        )}
-        {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
-        <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-          <p className="max-w-[90ch]">{DISCLAIMER}</p>
-        </footer>
-      </main>
-    </div>
+          )}
+          {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
+          <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
+            <p className="max-w-[90ch]">{DISCLAIMER}</p>
+          </footer>
+        </main>
+      </div>
+    </NavigateContext>
   )
 }
