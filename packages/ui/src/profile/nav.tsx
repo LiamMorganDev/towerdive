@@ -15,6 +15,7 @@ import {
   useDesktopNav,
 } from '../client/lcu-status.tsx'
 import { LiveGameBanner } from '../client/live-banner.tsx'
+import { HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { RankEmblem } from '../components/riot-art.tsx'
@@ -88,23 +89,41 @@ export function TopNav({
   const scrolled = useScrolled()
   // The logo goes home on the web; in the app it goes to your own profile (home when nobody is known yet).
   const desktop = useDesktopNav()
+  const desktopWin = useDesktopWindow()
   const me = useMyAccount()
   const logoHref = desktop && me ? profileHref(me.platform, me.riotId) : '/'
+  const drag = desktopWin ? { 'data-tauri-drag-region': '' } : undefined
   return (
     <>
       <header
+        {...drag}
         className={cn(
           'sticky top-0 z-20 seam-b transition-[background-color] duration-300 ease-out-expo',
+          desktopWin && 'select-none',
           scrolled ? 'bg-ground/72 backdrop-blur-[14px] backdrop-saturate-150' : 'bg-ground',
         )}
-        // Region themes paint their gradient band here (none in the default theme); scrolled, it turns frosted.
+        // Region themes paint their gradient band here (Tower Dusk + 16 region themes); scrolled, it turns frosted.
         style={scrolled ? undefined : { backgroundImage: 'var(--fc-band)' }}
       >
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
+        <div
+          {...drag}
+          className={cn(
+            'flex h-14 items-center gap-3',
+            desktopWin
+              ? 'w-full pr-2.5 pl-4 max-sm:gap-1.5 max-sm:px-2 md:gap-4 md:pl-5'
+              : 'mx-auto max-w-[1440px] px-4 md:gap-6 md:px-10',
+          )}
+        >
           <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
             <Wordmark />
           </AppLink>
-          <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
+          {desktopWin && (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
+              <HistoryArrows className="max-sm:hidden" />
+            </>
+          )}
+          <nav {...drag} aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
             {groups.map((group, gi) => (
               <Fragment key={group[0]?.id ?? gi}>
                 {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
@@ -167,6 +186,12 @@ export function TopNav({
           )}
           <AccountMenu onNavigate={onNavigate} />
           <SectionsMenu current={current} onNavigate={onNavigate} />
+          {desktopWin && (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
+              <WindowControls />
+            </>
+          )}
         </div>
         <ChampSelectBanner />
         <LiveGameBanner current={current} onNavigate={onNavigate} />

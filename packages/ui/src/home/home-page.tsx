@@ -4,6 +4,7 @@ import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DownloadAppButton } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
+import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
 import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { rankName } from '../lib/format.ts'
 import { useMyAccount } from '../lib/my-account.ts'
@@ -32,6 +33,7 @@ export function HomePage({
   index: SearchIndexEntry[]
 }) {
   const env = useSearchEnv()
+  const desktopWin = useDesktopWindow()
   const groups = useSectionGroups()
   const search = useRef<SearchHandle>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -44,8 +46,15 @@ export function HomePage({
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
-      {/* Home has no navbar; the announcement strip still tops the page. */}
-      <SiteBannerSlot />
+      <HomeTitleOverlay />
+      {/* Home has no navbar; the announcement strip still tops the page (clearing the 38px desktop overlay when present). */}
+      {desktopWin ? (
+        <div className="relative z-10 pt-[38px] empty:hidden">
+          <SiteBannerSlot />
+        </div>
+      ) : (
+        <SiteBannerSlot />
+      )}
       {splash && skin !== null && (
         <img
           src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${splash.id}_${skin}.jpg`}
