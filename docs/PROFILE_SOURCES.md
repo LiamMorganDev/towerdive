@@ -92,6 +92,8 @@ Other fields seen, not used: `fetchPlayerLpTimeline(patchVersion)` (per-patch LP
 
 Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source is skipped and the profile is scrapers-only.
 
+**Every Riot call uses a puuid from our own key's account-v1 lookup**, never the stored one: Riot encrypts puuids per API key, so op.gg's (the stored, canonical puuid) gets `400 Exception decrypting` from our key (seen 2026-12-13). The live check maps your own Riot-key puuid back to the stored one only to find your stored record.
+
 | Need | Endpoint | Host |
 |---|---|---|
 | puuid + canonical Riot ID | `account-v1 /riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | regional |

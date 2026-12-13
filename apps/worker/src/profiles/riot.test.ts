@@ -43,7 +43,7 @@ test('match-v5 → candidate (SR keeps roles, ARAM/rotating set role null, Arena
 test('with full scraper data, Riot lists ranked + all queues (deduped) and fetches the ones nobody had', async () => {
   const { riot, calls } = fakeRiot(['KR_8421752997', 'KR_9000000000'], ['KR_9000000000', 'KR_9000000001'])
   const c = await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate(), uggCandidate()], new Set())
-  expect(calls).toEqual(['ids:ranked', 'ids:all', 'match:KR_9000000001', 'match:KR_9000000000'])
+  expect(calls).toEqual(['account', 'ids:ranked', 'ids:all', 'match:KR_9000000001', 'match:KR_9000000000'])
   expect(c?.rank).toBeUndefined()
   expect(c?.level).toBeNull()
 })
@@ -70,5 +70,5 @@ test('20 newer non-ranked games do not truncate older ranked IDs out of gap-fill
   const olderRanked = ['KR_8500000002', 'KR_8500000001']
   const { riot, calls } = fakeRiot(olderRanked, newerNonRanked)
   await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate()], new Set(newerNonRanked))
-  expect(calls).toEqual(['ids:ranked', 'ids:all', 'match:KR_8500000002', 'match:KR_8500000001'])
+  expect(calls).toEqual(['account', 'ids:ranked', 'ids:all', 'match:KR_8500000002', 'match:KR_8500000001'])
 })

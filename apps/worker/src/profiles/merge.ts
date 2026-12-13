@@ -14,7 +14,8 @@ import {
 
 /**
  * Field winner on ties: op.gg (has puuids + all 10 players in its list), then u.gg, then the other scrapers, then Riot (gap-fill only).
- * Only op.gg's and Riot's puuids are ever used: every other site's is its own (Riot encrypts them per key), so it never reaches `puuid` or a match row.
+ * Only op.gg's and Riot's puuids are ever stored: every other site's is its own (Riot encrypts them per key), so it never reaches `puuid` or a match row.
+ * op.gg's is not ours either: Riot calls never use the stored puuid (riot.ts / live check look ours up via account-v1).
  */
 const PRIORITY: ProfileSourceId[] = ['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot']
 /** Sources' start times for one game differ by < 1 s; anything within a minute is the same game. */
