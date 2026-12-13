@@ -1,3 +1,4 @@
+import type { Queue } from '@towerdive/shared'
 import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, test } from 'vitest'
 import {
@@ -139,7 +140,8 @@ describe.skipIf(!url)('accounts store', () => {
     expect(list[0]?.riotId.gameName).toBe('Fav Player 20')
     expect(list[0]).toMatchObject({ profileIconId: null, rank: null, streak: null })
 
-    // A stored profile (saved after the favourite) fills icon, rank and streak: W W L (newest first) → 2W; remake skipped.
+    // A stored profile (saved after the favourite) fills icon, rank and SR-only streak:
+    // ARAM loss (newest) ignored; then W, remake (skipped), W, L → 2W.
     await db.insert(riotAccounts).values({
       puuid: 'acct-test-fav',
       platform: 'EUW1',
@@ -154,18 +156,19 @@ describe.skipIf(!url)('accounts store', () => {
       sources: [],
       refreshedAt: T0,
     })
-    const games: [string, boolean, boolean][] = [
-      ['ACCT_TEST_1', true, false],
-      ['ACCT_TEST_2', false, true], // remake
-      ['ACCT_TEST_3', true, false],
-      ['ACCT_TEST_4', false, false],
-      ['ACCT_TEST_5', true, false],
+    const games: [string, boolean, boolean, Queue][] = [
+      ['ACCT_TEST_0', false, false, 'ARAM'], // non-SR loss: ignored
+      ['ACCT_TEST_1', true, false, 'RANKED_SOLO'],
+      ['ACCT_TEST_2', false, true, 'RANKED_SOLO'], // remake
+      ['ACCT_TEST_3', true, false, 'NORMAL_DRAFT'],
+      ['ACCT_TEST_4', false, false, 'RANKED_SOLO'],
+      ['ACCT_TEST_5', true, false, 'RANKED_SOLO'],
     ]
-    for (const [i, [id, win, remake]] of games.entries()) {
+    for (const [i, [id, win, remake, queue]] of games.entries()) {
       await db.insert(matches).values({
         id,
         platform: 'EUW1',
-        queue: 'RANKED_SOLO',
+        queue,
         patch: '16.24',
         season: 16,
         startedAt: at(-i * 3_600_000),
@@ -183,7 +186,7 @@ describe.skipIf(!url)('accounts store', () => {
         championId: 'Ahri',
         championName: 'Ahri',
         team: 'BLUE',
-        role: 'MIDDLE',
+        role: queue === 'ARAM' ? null : 'MIDDLE',
         win,
         kills: 1,
         deaths: 1,

@@ -64,7 +64,6 @@ export function Encounters({
             value={filter}
             onChange={setFilter}
             label="Show players"
-            className="my-1.5"
             options={[
               { value: 'all', label: 'All' },
               { value: 'with', label: 'With' },

@@ -85,3 +85,29 @@ test('vs figures mark better, worse and about-usual with a glyph-ready tone', ()
   expect(f.Damage).toMatchObject({ value: '44.4k', usual: '20.0k', tone: 'up' })
   expect(f.Vision).toMatchObject({ value: '31', usual: '30', tone: 'flat' })
 })
+
+test('non-SR and role-less games get no baseline or insights, and non-SR games are excluded from SR baselines', () => {
+  const g = make()
+  const srGames = Array.from({ length: 10 }, (_, i) => g(`sr${i}`, { queue: 'RANKED_SOLO', role: 'MIDDLE', cs: 210 }))
+  const aramGames = Array.from({ length: 10 }, (_, i) =>
+    g(`a${i}`, { queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '', cs: 40, deaths: 12 }),
+  )
+  const aram = aramGames[0]
+  if (!aram) throw new Error('aram fixture')
+  expect(baseline(aram, [...srGames, ...aramGames])).toBeNull()
+  expect(matchInsights(aram, [...srGames, ...aramGames])).toEqual([])
+
+  const srTarget = g('target', {
+    queue: 'RANKED_SOLO',
+    role: 'MIDDLE',
+    cs: 210,
+    laneOpponentId: null,
+    laneOpponentName: '',
+  })
+  const b = baseline(srTarget, [srTarget, ...srGames, ...aramGames])
+  expect(b?.games).toHaveLength(10)
+  // ARAM cs (40) did not drag the SR baseline down; null laneOpponentId does not emit a "vs" line.
+  const out = matchInsights(srTarget, [srTarget, ...srGames, ...aramGames])
+  expect(out[0]).toMatchObject({ tone: 'flat' })
+  expect(out.find((i) => /other games vs/.test(i.text))).toBeUndefined()
+})

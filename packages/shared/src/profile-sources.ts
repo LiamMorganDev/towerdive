@@ -28,8 +28,8 @@ export const participantCandidateSchema = z.object({
   profileIconId: z.number().int().min(0).nullable(),
   championKey: championKeySchema,
   team: teamSchema,
-  /** null when the source didn't assign one (rare in Summoner's Rift). */
-  role: roleSchema.nullable(),
+  /** null/undefined on role-less queues (ARAM, URF, rotating modes) or when a source didn't assign one. */
+  role: roleSchema.nullable().optional(),
   win: z.boolean(),
   kills: count,
   deaths: count,
@@ -44,7 +44,7 @@ export const participantCandidateSchema = z.object({
 })
 export type ParticipantCandidate = z.infer<typeof participantCandidateSchema>
 
-/** A finished Summoner's Rift match with all 10 players. */
+/** A finished 5v5 PvP match with all 10 players. */
 export const matchCandidateSchema = z.object({
   /** Riot match-v5 id ("KR_8421752997") when the source knows it; op.gg only has its own opaque id. */
   riotMatchId: z

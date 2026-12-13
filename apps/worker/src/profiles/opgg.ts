@@ -1,6 +1,7 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot API before public launch.
 // Endpoints and shapes: docs/PROFILE_SOURCES.md#opgg.
 import {
+  isSummonersRiftQueue,
   type MatchCandidate,
   type ParticipantCandidate,
   type Platform,
@@ -41,18 +42,18 @@ type OpggParticipant = {
   summoner: Pick<Summoner, 'puuid' | 'game_name' | 'tagline'> & Partial<Pick<Summoner, 'profile_image_url'>>
   champion_id: number
   team_key: 'BLUE' | 'RED'
-  position: string | null
+  position?: string | null
   items: number[]
-  trinket_item: number
+  trinket_item?: number | null
   stats: {
     kill: number
     death: number
     assist: number
-    minion_kill: number
-    neutral_minion_kill: number
+    minion_kill?: number | null
+    neutral_minion_kill?: number | null
     gold_earned: number
     total_damage_dealt_to_champions: number
-    vision_score: number
+    vision_score?: number | null
     result: string
   }
 }
@@ -65,7 +66,7 @@ export type OpggGames = {
     meta_version: string
     game_length_second: number
     is_remake: boolean
-    teams: { key: 'BLUE' | 'RED'; game_stat: { dragon_first: boolean } }[]
+    teams: { key: 'BLUE' | 'RED'; game_stat?: { dragon_first?: boolean } | null }[]
     participants: OpggParticipant[]
   }[]
 }
@@ -90,7 +91,7 @@ const iconId = (url: string | undefined) => {
   return n ? Number(n) : null
 }
 
-function participant(p: OpggParticipant): ParticipantCandidate {
+function participant(p: OpggParticipant, sr: boolean): ParticipantCandidate {
   const items = [...p.items, 0, 0, 0, 0, 0, 0].slice(0, 6)
   return {
     puuid: p.summoner.puuid || null,
@@ -99,16 +100,16 @@ function participant(p: OpggParticipant): ParticipantCandidate {
     profileIconId: iconId(p.summoner.profile_image_url),
     championKey: p.champion_id,
     team: p.team_key,
-    role: ROLE[p.position ?? ''] ?? null,
+    role: sr ? (ROLE[p.position ?? ''] ?? null) : null,
     win: p.stats.result === 'WIN',
     kills: p.stats.kill,
     deaths: p.stats.death,
     assists: p.stats.assist,
-    cs: p.stats.minion_kill + p.stats.neutral_minion_kill,
+    cs: (p.stats.minion_kill ?? 0) + (p.stats.neutral_minion_kill ?? 0),
     damage: p.stats.total_damage_dealt_to_champions,
     gold: p.stats.gold_earned,
-    visionScore: p.stats.vision_score,
-    items: [...items, p.trinket_item],
+    visionScore: p.stats.vision_score ?? 0,
+    items: [...items, p.trinket_item ?? 0],
   }
 }
 
@@ -116,9 +117,11 @@ export function parseOpggProfile(summary: OpggSummary, games: OpggGames): Profil
   const s = summary.data.summoner
   const icon = /profileIcon(\d+)/.exec(s.profile_image_url)?.[1]
   const matches: MatchCandidate[] = games.data
-    .filter((g) => g.queue_id in queueById)
+    .filter((g) => g.queue_id in queueById && g.participants.length === 10)
     .map((g) => {
-      const dragon = g.teams.find((t) => t.game_stat.dragon_first)
+      const queue = queueById[g.queue_id as keyof typeof queueById]
+      const sr = isSummonersRiftQueue(queue)
+      const dragon = sr ? g.teams.find((t) => t.game_stat?.dragon_first) : undefined
       return {
         riotMatchId: null,
         sourceMatchId: g.id,
@@ -128,7 +131,7 @@ export function parseOpggProfile(summary: OpggSummary, games: OpggGames): Profil
         durationSec: g.game_length_second,
         remake: g.is_remake,
         firstDragon: dragon?.key ?? null,
-        participants: g.participants.map(participant),
+        participants: g.participants.map((p) => participant(p, sr)),
       }
     })
   return profileCandidateSchema.parse({

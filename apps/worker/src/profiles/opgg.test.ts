@@ -51,3 +51,22 @@ test('fetchProfile: unknown player → null; renew polls until op.gg says fresh'
   expect(renewals).toBe(2)
   expect(calls).toContain('GET https://lol-api-summoner.op.gg/api/kr/summoners/sid-subject/summary')
 })
+
+test('parses ARAM and URF with role null and skips Arena/Co-op', () => {
+  const base = (games as unknown as OpggGames).data[0]
+  if (!base) throw new Error('expected op.gg fixture game')
+  const aram = {
+    ...base,
+    id: 'aram-1',
+    queue_id: 450,
+    participants: base.participants.map((p) => ({ ...p, position: null, trinket_item: null })),
+  }
+  const urf = { ...base, id: 'urf-1', queue_id: 1900 }
+  const arena = { ...base, id: 'arena-1', queue_id: 1700 }
+  const bots = { ...base, id: 'bots-1', queue_id: 850 }
+  const c = parseOpggProfile(summary as unknown as OpggSummary, { data: [aram, urf, arena, bots] })
+  expect(c.matches.map((m) => m.queueId)).toEqual([450, 1900])
+  expect(c.matches[0]?.firstDragon).toBeNull()
+  expect(c.matches[0]?.participants.every((p) => p.role === null && p.items[6] === 0)).toBe(true)
+  expect(c.matches[1]?.participants.every((p) => p.role === null)).toBe(true)
+})

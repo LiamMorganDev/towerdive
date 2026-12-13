@@ -82,7 +82,10 @@ export function Segmented<T extends string>({
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
       data-slide={box ? '' : undefined}
-      className={cn('group relative inline-flex max-w-full overflow-x-auto rounded-fc seam', className)}
+      className={cn(
+        'group relative inline-flex max-w-full overflow-x-auto rounded-fc seam [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        className,
+      )}
     >
       {/* The seam fill slides to the pressed option; before it is measured the option paints its own. */}
       <Indicator box={box} className="inset-y-0 bg-seam" />
@@ -90,7 +93,7 @@ export function Segmented<T extends string>({
         <ToggleGroup.Item
           key={o.value}
           value={o.value}
-          className="relative h-7 shrink-0 cursor-pointer px-2.5 label-caps text-12 text-fg-sub transition-colors duration-150 hover:text-fg data-[state=on]:bg-seam data-[state=on]:text-fg group-data-[slide]:data-[state=on]:bg-transparent"
+          className="relative h-7 shrink-0 cursor-pointer px-2.5 label-caps text-12 text-fg-sub transition-colors duration-150 hover:text-fg focus-visible:-outline-offset-2 data-[state=on]:bg-seam data-[state=on]:text-fg group-data-[slide]:data-[state=on]:bg-transparent"
         >
           {o.label}
         </ToggleGroup.Item>

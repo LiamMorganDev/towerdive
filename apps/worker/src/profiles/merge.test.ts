@@ -158,3 +158,39 @@ test("champion pool: the first role-split source wins (u.gg, then Blitz); op.gg'
   expect(op.every((c) => c.role)).toBe(true)
   expect(op).toEqual(merge([opggCandidate()]).account.championPool)
 })
+
+test('non-SR queues (ARAM, URF) keep role null for all 10 participants and never pollute op.gg pool role inference', () => {
+  const op = opggCandidate()
+  const srMatch = op.matches[0]
+  if (!srMatch) throw new Error('expected op.gg fixture match')
+  const aramMatch = {
+    ...srMatch,
+    sourceMatchId: 'aram-1',
+    queueId: 450,
+    startedAt: '2026-10-17T12:00:00.000Z',
+    participants: srMatch.participants.map((p) => ({ ...p, role: 'MIDDLE' as const, visionScore: 0 })),
+  }
+  const urfMatch = {
+    ...srMatch,
+    sourceMatchId: 'urf-1',
+    queueId: 1900,
+    startedAt: '2026-10-17T11:00:00.000Z',
+    participants: srMatch.participants.map((p) => ({ ...p, role: null })),
+  }
+  const mixed = merge([{ ...op, matches: [aramMatch, urfMatch, srMatch] }])
+  const aram = mixed.matches.find((m) => m.row.queue === 'ARAM')
+  const urf = mixed.matches.find((m) => m.row.queue === 'URF')
+  const sr = mixed.matches.find((m) => m.row.queue === 'RANKED_SOLO')
+  expect(aram?.row.firstDragon).toBeNull()
+  expect(aram?.participants.every((p) => p.role === null)).toBe(true)
+  expect(aram?.participants.slice(0, 5).every((p) => p.team === 'BLUE')).toBe(true)
+  expect(new Set(aram?.participants.map((p) => p.placement)).size).toBe(10)
+  expect(urf?.participants.every((p) => p.role === null)).toBe(true)
+  expect(sr?.participants.every((p) => p.role !== null)).toBe(true)
+  // op.gg pool fallback infers SR role cleanly from srMatch, ignoring ARAM/URF null roles.
+  expect(mixed.account.championPool.every((c) => c.role === 'MIDDLE')).toBe(true)
+
+  // ARAM-only player with op.gg roleless pool: no fake role inferred, pool stays empty instead of invalid null role.
+  const aramOnly = merge([{ ...op, matches: [aramMatch] }])
+  expect(aramOnly.account.championPool).toEqual([])
+})

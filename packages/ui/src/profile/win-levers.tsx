@@ -1,4 +1,4 @@
-import type { MatchSummary, WinLever } from '@towerdive/shared'
+import { type Insights, isSummonersRiftQueue, type MatchSummary, type WinLever } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { useState } from 'react'
@@ -13,14 +13,25 @@ import { cn } from '../lib/utils.ts'
 
 const PREVIEW = 6
 
-export function WinLevers({ levers, matches, asOf }: { levers: WinLever[]; matches: MatchSummary[]; asOf: string }) {
-  const byId = new Map(matches.map((m) => [m.id, m]))
-  const overall = matches.filter((m) => m.result === 'WIN').length
+export function WinLevers({
+  levers,
+  insights,
+  matches,
+  asOf,
+}: {
+  levers: WinLever[]
+  insights: Insights
+  matches: MatchSummary[]
+  asOf: string
+}) {
+  const byId = new Map(matches.filter((m) => isSummonersRiftQueue(m.queue)).map((m) => [m.id, m]))
+  const totalGames = insights.games
+  const totalWins = insights.sides.blue.wins + insights.sides.red.wins
   return (
     <Panel
       id="levers-h"
       title="Win levers"
-      aside={matches.length > 0 && `Last ${games(matches.length)} · ${pct(overall, matches.length)} overall`}
+      aside={totalGames > 0 && `Last ${games(totalGames)} · ${pct(totalWins, totalGames)} overall`}
     >
       {levers.length === 0 ? (
         <p className="p-4 text-fg-sub">
@@ -28,9 +39,9 @@ export function WinLevers({ levers, matches, asOf }: { levers: WinLever[]; match
         </p>
       ) : (
         <>
-          {matches.length < LOW_SAMPLE && (
+          {totalGames < LOW_SAMPLE && (
             <p className="bg-warn/8 px-4 py-2.5 text-13 text-fg-sub seam-b">
-              Only {games(matches.length)} in, so every lever here is a guess for now.
+              Only {games(totalGames)} in, so every lever here is a guess for now.
             </p>
           )}
           <ul>
@@ -122,7 +133,8 @@ export function ProvingGames({
             <ResultMark result={m.result} withLabel />
             <ChampionIcon championId={m.championId} name={m.championName} size={24} />
             <span className="truncate">
-              {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
+              {m.championName}
+              {m.laneOpponentName && <span className="text-fg-faint"> vs {m.laneOpponentName}</span>}
             </span>
             <span className="text-fg-sub">
               {m.kills}/{m.deaths}/{m.assists}

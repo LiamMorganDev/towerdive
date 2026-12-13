@@ -1,4 +1,4 @@
-import type { MatchSummary } from '@towerdive/shared'
+import { isSummonersRiftQueue, type MatchSummary } from '@towerdive/shared'
 
 export type TimeBucket = { id: string; label: string; hours: string; games: number; wins: number }
 
@@ -10,11 +10,11 @@ const BUCKETS = [
 ]
 
 /**
- * Win rate by the start hour of each game in the viewer's local time, in 6-hour blocks. Remakes don't count;
- * empty blocks are dropped. `hourOf` defaults to the browser's local hour.
+ * Win rate by the start hour of each Summoner's Rift game in the viewer's local time, in 6-hour blocks. Remakes and
+ * non-SR modes don't count; empty blocks are dropped. `hourOf` defaults to the browser's local hour.
  */
 export function timeOfDay(matches: MatchSummary[], hourOf = (iso: string) => new Date(iso).getHours()): TimeBucket[] {
-  const played = matches.filter((m) => m.result !== 'REMAKE')
+  const played = matches.filter((m) => m.result !== 'REMAKE' && isSummonersRiftQueue(m.queue))
   return BUCKETS.map((b, i) => {
     const inBlock = played.filter((m) => Math.floor(hourOf(m.playedAt) / 6) === i)
     return { ...b, games: inBlock.length, wins: inBlock.filter((m) => m.result === 'WIN').length }

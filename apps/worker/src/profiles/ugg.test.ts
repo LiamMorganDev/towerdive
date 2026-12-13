@@ -64,3 +64,37 @@ test('last season: unranked then → null; no history field → no opinion', () 
   const old = { ...p, data: { ...p.data, history: undefined } } as unknown as UggProfile
   expect(parseUggProfile('KR', old, [], { data: {} }, 26)?.lastSeasonRank).toBeUndefined()
 })
+
+test('maps ARAM and rotating modes while skipping Arena/bots/missing queueType and nulling non-SR roles', () => {
+  const baseSummary = p.data.matches?.matchSummaries[0]
+  const baseDetail = (matches as unknown as UggMatches).data.m0
+  if (!baseSummary || !baseDetail) throw new Error('expected u.gg fixture match')
+  const syntheticProfile: UggProfile = {
+    ...p,
+    data: {
+      ...p.data,
+      matches: {
+        matchSummaries: [
+          { ...baseSummary, matchId: 101, queueType: 'howling_abyss_aram' },
+          { ...baseSummary, matchId: 102, queueType: 'urf' },
+          { ...baseSummary, matchId: 103, queueType: 'brawl' },
+          { ...baseSummary, matchId: 104, queueType: 'ARAM_MAYHEM' },
+          { ...baseSummary, matchId: 105, queueType: 'arena' },
+          { ...baseSummary, matchId: 106, queueType: 'coop_vs_ai' },
+          { ...baseSummary, matchId: 107, queueType: null },
+        ],
+      },
+    },
+  }
+  const todo = matchesToFetch(syntheticProfile, 'KR', new Set())
+  expect(todo.map((s) => s.matchId)).toEqual([101, 102, 103, 104])
+  const details: UggMatches = {
+    data: { m0: baseDetail, m1: baseDetail, m2: baseDetail, m3: baseDetail },
+  }
+  const c = parseUggProfile('KR', syntheticProfile, todo, details, 26)
+  expect(c?.matches.map((m) => m.queueId)).toEqual([450, 1900, 2300, 2400])
+  for (const m of c?.matches ?? []) {
+    expect(m.firstDragon).toBeNull()
+    expect(m.participants.every((x) => x.role === null)).toBe(true)
+  }
+})

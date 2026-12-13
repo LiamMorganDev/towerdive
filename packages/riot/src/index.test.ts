@@ -64,3 +64,22 @@ test('spectator and mastery hit the platform host; 404 means not in game / never
     'https://euw1.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/p/by-champion/103',
   ])
 })
+
+test('matchIdsByPuuid omits type query param when undefined so Riot returns all queues', async () => {
+  const urls: string[] = []
+  const riot = createRiotClient({
+    apiKey: 'k',
+    fetch: (async (url: string) => {
+      urls.push(url)
+      return json(200, ['EUW1_1'])
+    }) as typeof fetch,
+  })
+  await riot.matchIdsByPuuid('euw1', 'p', { type: 'ranked', count: 20 })
+  await riot.matchIdsByPuuid('euw1', 'p', { count: 20 })
+  await riot.matchIdsByPuuid('euw1', 'p')
+  expect(urls).toEqual([
+    'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20&type=ranked',
+    'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20',
+    'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20',
+  ])
+})

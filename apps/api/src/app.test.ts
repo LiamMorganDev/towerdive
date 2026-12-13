@@ -4,6 +4,7 @@ import {
   liveResponseSchema,
   type MatchupRow,
   type MergedBuild,
+  matchDetailSchema,
   matchupsResponseSchema,
   mergedBuildSchema,
   mockMatchDetail,
@@ -159,8 +160,10 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
           ]
         : []
     },
-    getMatchDetail: async (_p, id, matchId) =>
-      opts.profile && matchId === opts.profile.matches[0]?.id ? mockMatchDetail(opts.profile.matches[0], id) : null,
+    getMatchDetail: async (_p, id, matchId) => {
+      const m = opts.profile?.matches.find((x) => x.id === matchId)
+      return m ? mockMatchDetail(m, id) : null
+    },
     profiles: {
       status: async () => opts.state ?? 'idle',
       enqueue: async (platform, id, renew) => void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew}`),
@@ -272,12 +275,18 @@ test('POST refresh: renews, with a 2-minute cooldown per profile', async () => {
   expect(old.enqueued).toEqual(['EUW1 Some One#EUW true'])
 })
 
-test('GET match detail', async () => {
+test('GET match detail (SR and non-SR ARAM)', async () => {
   const profile = mockProfile()
   const { app } = setup({ profile })
   const ok = await app.request(`/profiles/euw/Some%20One-EUW/matches/${profile.matches[0]?.id}`)
   expect(ok.status).toBe(200)
-  expect(((await ok.json()) as { participants: unknown[] }).participants).toHaveLength(10)
+  expect(matchDetailSchema.parse(await ok.json()).participants).toHaveLength(10)
+  const aram = profile.matches.find((m) => m.queue === 'ARAM')
+  expect(aram).toBeDefined()
+  const aramRes = await app.request(`/profiles/euw/Some%20One-EUW/matches/${aram?.id}`)
+  expect(aramRes.status).toBe(200)
+  const aramDetail = matchDetailSchema.parse(await aramRes.json())
+  expect(aramDetail.participants.every((p) => p.role === null)).toBe(true)
   expect((await app.request('/profiles/euw/Some%20One-EUW/matches/EUW1_1')).status).toBe(404)
 })
 

@@ -1,4 +1,10 @@
-import type { GameRecord, Insights, MatchSummary, Matchup } from '@towerdive/shared'
+import {
+  type GameRecord,
+  type Insights,
+  isSummonersRiftQueue,
+  type MatchSummary,
+  type Matchup,
+} from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -37,6 +43,7 @@ export function InsightSections({
       </Panel>
     )
   }
+  const srMatches = matches.filter((m) => isSummonersRiftQueue(m.queue))
   const notice = insights.games < 10 && (
     <p className="bg-warn/8 px-4 py-2.5 text-13 text-fg-sub seam-b">
       Only {games(insights.games)} in, so treat these as a guess for now.
@@ -45,13 +52,13 @@ export function InsightSections({
   return (
     <>
       <WinConditions conditions={insights.winConditions} notice={notice} />
-      <LaneMatchups matchups={insights.matchups} matches={matches} asOf={asOf} notice={notice} />
-      <ChampionsRoles insights={insights} matches={matches} asOf={asOf} notice={notice} />
+      <LaneMatchups matchups={insights.matchups} matches={srMatches} asOf={asOf} notice={notice} />
+      <ChampionsRoles insights={insights} matches={srMatches} asOf={asOf} notice={notice} />
       <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-5">
         <SideSplit insights={insights} notice={notice} />
-        <PatchDrift patches={insights.patches} matches={matches} asOf={asOf} notice={notice} />
+        <PatchDrift patches={insights.patches} matches={srMatches} asOf={asOf} notice={notice} />
       </div>
-      <HabitsForm insights={insights} matches={matches} notice={notice} />
+      <HabitsForm insights={insights} matches={srMatches} notice={notice} />
     </>
   )
 }

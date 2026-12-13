@@ -44,7 +44,7 @@ test('maps summoner, rank and 10-player matches; puuid is never taken', () => {
   expect(me?.items).toEqual([3152, 3173, 2055, 4005, 1056, 1082, 3364])
 })
 
-test('skips stored matches, other queues and short rosters', () => {
+test('skips stored matches, non-5v5 queues and short rosters; keeps ARAM/rotating with role null', () => {
   const s = summoner as unknown as DeeplolSummoner
   const all = matches as unknown as DeeplolMatches
   const known = parseDeeplol(s, rank as unknown as DeeplolRank, all, new Set(['KR_8421752997']))
@@ -52,11 +52,19 @@ test('skips stored matches, other queues and short rosters', () => {
   const first = all.match_json_list[0] as DeeplolMatches['match_json_list'][number]
   const odd = {
     match_json_list: [
-      { ...first, match_basic_dict: { ...first.match_basic_dict, queue_id: 450 } },
+      {
+        ...first,
+        match_basic_dict: { ...first.match_basic_dict, match_id: 'KR_1', queue_id: 450 },
+        participants_list: first.participants_list.map((p) => ({ ...p, position: '' })),
+      },
+      { ...first, match_basic_dict: { ...first.match_basic_dict, match_id: 'KR_2', queue_id: 1700 } },
+      { ...first, match_basic_dict: { ...first.match_basic_dict, match_id: 'KR_3', queue_id: 850 } },
       { ...first, participants_list: first.participants_list.slice(0, 9) },
     ],
   }
-  expect(parseDeeplol(s, rank as unknown as DeeplolRank, odd, new Set()).matches).toEqual([])
+  const parsed = parseDeeplol(s, rank as unknown as DeeplolRank, odd, new Set())
+  expect(parsed.matches.map((m) => [m.riotMatchId, m.queueId])).toEqual([['KR_1', 450]])
+  expect(parsed.matches[0]?.participants.every((p) => p.role === null)).toBe(true)
 })
 
 test('unranked player: the empty real response gives rank null', () => {

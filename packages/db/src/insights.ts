@@ -1,4 +1,11 @@
-import type { GameRecord, Insights, Matchup, Role, StatLine } from '@towerdive/shared'
+import {
+  type GameRecord,
+  type Insights,
+  isSummonersRiftQueue,
+  type Matchup,
+  type Role,
+  type StatLine,
+} from '@towerdive/shared'
 import type { LeverGame } from './levers.ts'
 
 /** A matchup needs at least this many games against the same champion (same bar as the matchup lever). */
@@ -13,11 +20,13 @@ const record = (gs: LeverGame[]): GameRecord => ({
 })
 
 /**
- * Side split, lane matchups and habits & form (SPEC §3.1) from the player's own post-game rows. Pure.
- * Remakes don't count. Low-sample rows (< 10 games) are still returned; the UI tags them.
+ * Side split, lane matchups and habits & form (SPEC §3.1) from the player's own post-game Summoner's Rift rows. Pure.
+ * Remakes and non-SR queues don't count. Low-sample rows (< 10 games) are still returned; the UI tags them.
  */
 export function insights(all: LeverGame[]): Insights {
-  const games = all.filter((g) => g.result !== 'REMAKE').sort((a, b) => b.playedAt.localeCompare(a.playedAt))
+  const games = all
+    .filter((g) => g.result !== 'REMAKE' && isSummonersRiftQueue(g.queue))
+    .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
   return {
     games: games.length,
     sides: { blue: record(games.filter((g) => g.side === 'BLUE')), red: record(games.filter((g) => g.side === 'RED')) },

@@ -1,14 +1,14 @@
-import type { MatchDetail, MatchSummary } from '@towerdive/shared'
+import { type MatchDetail, type MatchSummary, type QueueFilter, queueFilterOf } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
-import { ago, duration, games, queueLabel, roleLabel } from '../lib/format.ts'
+import { ago, duration, games, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import type { Navigate } from '../tiers/parts.tsx'
+import { type Navigate, Segmented } from '../tiers/parts.tsx'
 import { Items, MatchDetailView, type OpenProfile } from './match-detail.tsx'
 
 const PAGE = 20
@@ -17,6 +17,41 @@ const th = 'py-2 pr-3 text-left label-caps text-11 font-semibold text-fg-faint f
 const td = 'py-2.5 pr-3 align-middle seam-t first:pl-4 last:pr-4'
 
 export type LoadMatchDetail = (match: MatchSummary) => Promise<MatchDetail>
+
+/** Dynamic queue filter options in canonical order; empty when the player has 0 or 1 distinct queue group. */
+export function queueFilterOptions(matches: MatchSummary[]): { value: QueueFilter; label: string }[] {
+  const present = new Set<QueueFilter>()
+  for (const m of matches) present.add(queueFilterOf(m.queue))
+  if (present.size <= 1) return []
+  return QUEUE_FILTER_ORDER.filter((k) => k === 'ALL' || present.has(k)).map((value) => ({
+    value,
+    label: queueFilterLabel[value],
+  }))
+}
+
+export function filterMatchesByQueue(matches: MatchSummary[], filter: QueueFilter): MatchSummary[] {
+  return filter === 'ALL' ? matches : matches.filter((m) => queueFilterOf(m.queue) === filter)
+}
+
+/** Total games (incl. remakes) and decided W/L counts for the filtered list. */
+export function recordSummary(matches: MatchSummary[]): { total: number; wins: number; losses: number } {
+  let wins = 0
+  let losses = 0
+  for (const m of matches) {
+    if (m.result === 'WIN') wins++
+    else if (m.result === 'LOSS') losses++
+  }
+  return { total: matches.length, wins, losses }
+}
+
+/** Champion meta line: desktop shows role (or "—" on role-less modes); phone folds queue in since Result collapses. */
+export function rowMetaText(m: Pick<MatchSummary, 'queue' | 'role'>): { desktop: string; mobile: string } {
+  const queue = queueLabel[m.queue]
+  return {
+    desktop: m.role ? roleLabel[m.role] : '—',
+    mobile: m.role ? `${queue} · ${roleLabel[m.role]}` : queue,
+  }
+}
 
 export function MatchHistory({
   matches,
@@ -31,10 +66,58 @@ export function MatchHistory({
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
+  const [filter, setFilter] = useState<QueueFilter>('ALL')
   const [count, setCount] = useState(PAGE)
-  const shown = matches.slice(0, count)
+  const [announcement, setAnnouncement] = useState('')
+
+  const options = queueFilterOptions(matches)
+  const hasFilter = filter === 'ALL' || options.some((o) => o.value === filter)
+  const activeFilter: QueueFilter = hasFilter ? filter : 'ALL'
+
+  useEffect(() => {
+    if (!hasFilter) {
+      setFilter('ALL')
+      setCount(PAGE)
+    }
+  }, [hasFilter])
+
+  const filtered = filterMatchesByQueue(matches, activeFilter)
+  const shown = filtered.slice(0, count)
+  const showFilter = options.length > 0
+  const summary = recordSummary(filtered)
+
+  const handleFilterChange = (next: QueueFilter) => {
+    setFilter(next)
+    setCount(PAGE)
+    const nextFiltered = filterMatchesByQueue(matches, next)
+    setAnnouncement(`Showing ${games(nextFiltered.length)} for ${queueFilterLabel[next]}`)
+  }
+
+  const summaryNode = (
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', showFilter && 'max-sm:hidden')}>
+      <span>{games(summary.total)}</span>
+      <span aria-hidden="true">·</span>
+      <span className="font-semibold text-win">{summary.wins}W</span>
+      <span className="font-semibold text-loss">{summary.losses}L</span>
+    </span>
+  )
+
+  const aside =
+    matches.length > 0 &&
+    (showFilter ? (
+      <div className="flex max-w-full min-w-0 items-center justify-end gap-2.5">
+        {summaryNode}
+        <Segmented value={activeFilter} onChange={handleFilterChange} label="Filter by queue" options={options} />
+      </div>
+    ) : (
+      summaryNode
+    ))
+
   return (
-    <Panel id="history-h" title="Match history" aside={matches.length > 0 && games(matches.length)}>
+    <Panel id="history-h" title="Match history" aside={aside}>
+      <span role="status" className="sr-only">
+        {announcement}
+      </span>
       {matches.length === 0 ? (
         <p className="p-4 text-fg-sub">No games on record yet. Play one, hit Update, and it lands here.</p>
       ) : (
@@ -79,9 +162,9 @@ export function MatchHistory({
               ))}
             </tbody>
           </table>
-          {count < matches.length && (
+          {count < filtered.length && (
             <Button variant="ghost" className="w-full rounded-none seam-t" onClick={() => setCount(count + PAGE)}>
-              Show {Math.min(PAGE, matches.length - count)} more
+              Show {Math.min(PAGE, filtered.length - count)} more
             </Button>
           )}
         </>
@@ -119,6 +202,7 @@ function Row({
   const min = m.durationSec / 60
   const detailId = `match-${m.id}`
   const ratio = m.deaths === 0 ? 'Perfect' : `${((m.kills + m.assists) / m.deaths).toFixed(1)} KDA`
+  const meta = rowMetaText(m)
   return (
     <>
       <tr
@@ -131,18 +215,19 @@ function Row({
           m.result === 'REMAKE' && 'bg-fg-faint/10 text-fg-sub hover:bg-fg-faint/14',
         )}
       >
-        <td className={`${td} w-[84px] max-sm:w-8 max-sm:pr-0`}>
+        <td className={`${td} w-[116px] max-sm:w-8 max-sm:pr-0`}>
           <ResultMark result={m.result} withLabel labelClassName="max-sm:sr-only" />
+          <span className="mt-0.5 block truncate label-caps text-11 text-fg-faint max-sm:hidden">
+            {queueLabel[m.queue]}
+          </span>
         </td>
         <td className={td}>
           <span className="flex min-w-0 items-center gap-2.5">
             <ChampionIcon championId={m.championId} name={m.championName} />
             <span className="min-w-0 leading-tight">
               <span className="block truncate">{m.championName}</span>
-              <span className="block truncate text-12 text-fg-faint">
-                {roleLabel[m.role]}
-                {m.queue !== 'RANKED_SOLO' && ` · ${queueLabel[m.queue]}`}
-              </span>
+              <span className="block truncate text-12 text-fg-faint max-sm:hidden">{meta.desktop}</span>
+              <span className="block truncate text-12 text-fg-faint sm:hidden">{meta.mobile}</span>
             </span>
           </span>
         </td>

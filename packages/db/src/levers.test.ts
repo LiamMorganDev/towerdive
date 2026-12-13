@@ -110,4 +110,25 @@ describe('winLevers', () => {
       note: 'Your main role is where you win',
     })
   })
+
+  test('non-SR queues (ARAM, URF, Brawl) never pollute win levers', () => {
+    expect(
+      winLevers([
+        game({ queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '', teamFirstDragon: null }),
+        game({ queue: 'URF', role: null, laneOpponentId: null, laneOpponentName: '', result: 'LOSS', deaths: 12 }),
+      ]),
+    ).toEqual([])
+    const srOnly = [
+      game({ deaths: 2, result: 'WIN' }),
+      game({ deaths: 2, result: 'WIN' }),
+      game({ deaths: 9, result: 'LOSS', role: 'TOP' }),
+    ]
+    const withNonSr = [
+      ...srOnly,
+      game({ queue: 'ARAM', role: null, laneOpponentId: null, deaths: 1, result: 'LOSS', side: 'RED' }),
+      game({ queue: 'URF', role: null, laneOpponentId: null, deaths: 15, result: 'WIN', side: 'BLUE' }),
+      game({ queue: 'BRAWL', role: null, laneOpponentId: null, deaths: 8, result: 'LOSS' }),
+    ]
+    expect(winLevers(withNonSr)).toEqual(winLevers(srOnly))
+  })
 })

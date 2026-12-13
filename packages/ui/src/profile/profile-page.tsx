@@ -161,7 +161,12 @@ export function ProfilePage({
               {state.status === 'ready' && (
                 <>
                   <SeasonCard rank={state.profile.rank} season={state.profile.season} />
-                  <WinLevers levers={state.profile.levers} matches={state.profile.matches} asOf={state.profile.asOf} />
+                  <WinLevers
+                    levers={state.profile.levers}
+                    insights={state.profile.insights}
+                    matches={state.profile.matches}
+                    asOf={state.profile.asOf}
+                  />
                   <InsightSections
                     insights={state.profile.insights}
                     matches={state.profile.matches}

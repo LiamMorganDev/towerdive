@@ -11,7 +11,7 @@ import type {
   YouGame,
   YouMatchup,
 } from '@towerdive/shared'
-import { and, desc, eq, inArray, max, ne, notInArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, max, ne, notInArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { Db } from './index.ts'
 import { riotIdKey } from './profiles.ts'
@@ -221,12 +221,13 @@ export async function youRows(db: Db, puuid: string, season: number): Promise<Yo
         eq(matches.season, season),
         eq(matches.remake, false),
         inArray(matches.queue, [...RANKED]),
+        isNotNull(matchParticipants.role),
       ),
     )
     .orderBy(desc(matches.startedAt))
   // A bad row can put two opponents in one role; keep the first per match.
   const seen = new Set<string>()
-  return rows.filter((r) => !seen.has(r.matchId) && seen.add(r.matchId))
+  return rows.filter((r): r is YouRow => r.role !== null && !seen.has(r.matchId) && Boolean(seen.add(r.matchId)))
 }
 
 const record = (rs: YouRow[]) => ({ games: rs.length, wins: rs.filter((r) => r.win).length })

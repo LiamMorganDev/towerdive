@@ -1,10 +1,9 @@
-import type { MatchSummary, Team, WinLever } from '@towerdive/shared'
+import { isSummonersRiftQueue, type MatchSummary, type Team, type WinLever } from '@towerdive/shared'
 
-/** One of the player's games as the lever maths sees it: the summary plus side, patch (e.g. "16.24"), and the real lane opponent (null = unknown). */
-export type LeverGame = Omit<MatchSummary, 'laneOpponentId'> & {
+/** One of the player's games as the lever maths sees it: the summary plus side and patch (e.g. "16.24"). */
+export type LeverGame = MatchSummary & {
   side: Team
   patch: string
-  laneOpponentId: string | null
 }
 
 /** A matchup lever needs at least this many games against the same champion. */
@@ -14,12 +13,12 @@ const LONG_GAME_SEC = 30 * 60
 const mostCommon = (xs: string[]) => [...Map.groupBy(xs, (x) => x)].sort((a, b) => b[1].length - a[1].length)[0]?.[0]
 
 /**
- * Win levers (SPEC §3.1 Insights) from the player's own post-game rows. Remakes don't count.
+ * Win levers (SPEC §3.1 Insights) from the player's own post-game Summoner's Rift rows. Remakes and non-SR queues don't count.
  * Each lever is a subset of games; a subset that's empty or every game says nothing and is dropped.
  * Low-sample levers (< 10 games) are still returned; the UI tags them.
  */
 export function winLevers(all: LeverGame[]): WinLever[] {
-  const games = all.filter((g) => g.result !== 'REMAKE')
+  const games = all.filter((g) => g.result !== 'REMAKE' && isSummonersRiftQueue(g.queue))
   if (games.length === 0) return []
   const wins = (gs: LeverGame[]) => gs.filter((g) => g.result === 'WIN').length
   const overall = wins(games) / games.length
@@ -45,7 +44,7 @@ export function winLevers(all: LeverGame[]): WinLever[] {
 
   const champ = mostCommon(games.map((g) => g.championId))
   const champName = games.find((g) => g.championId === champ)?.championName
-  const role = mostCommon(games.map((g) => g.role))
+  const role = mostCommon(games.flatMap((g) => (g.role ? [g.role] : [])))
   // Worst record against a lane opponent faced at least MIN_MATCHUP times; ties go to the more-faced one.
   const nemesis = [...Map.groupBy(games, (g) => g.laneOpponentId)]
     .filter(([id, gs]) => id !== null && gs.length >= MIN_MATCHUP)
@@ -72,12 +71,16 @@ export function winLevers(all: LeverGame[]): WinLever[] {
       ['Your comfort pick carries', 'Comfort pick, not your best one'],
       (g) => g.championId === champ,
     ),
-    lever(
-      'off-role',
-      'Off your main role',
-      ['You flex well', 'Your main role is where you win'],
-      (g) => g.role !== role,
-    ),
+    ...(role
+      ? [
+          lever(
+            'off-role',
+            'Off your main role',
+            ['You flex well', 'Your main role is where you win'],
+            (g) => g.role !== null && g.role !== role,
+          ),
+        ]
+      : []),
     lever(
       'session-4-plus',
       'Game 4+ in a session',

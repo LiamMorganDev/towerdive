@@ -17,7 +17,10 @@ describe('summaryKind', () => {
   test('other modes get the card only', () => {
     expect(summaryKind(eog({ gameMode: 'ARAM', queueId: 450 }))).toBe('card')
     expect(summaryKind(EOG_FIXTURES['eog-arena'].eog)).toBe('card')
-    expect(summaryKind(eog({ queueId: 900 }))).toBe('card') // a Rift RGM the server doesn't store
+    // Non-SR rotating modes on CLASSIC map still get card only (no SR debrief).
+    for (const queueId of [900, 1020, 1400, 1900, 2300, 2400, 720]) {
+      expect(summaryKind(eog({ gameMode: 'CLASSIC', queueId }))).toBe('card')
+    }
     expect(summaryKind(eog({ queueId: null }))).toBe('rift')
   })
 })
@@ -49,7 +52,17 @@ describe('leverRows', () => {
   const games = [m, ...Array.from({ length: 9 }, (_, i) => g(`g${i}`, { result: i < 6 ? 'WIN' : 'LOSS' }))]
   const profile: Profile = {
     ...base,
-    matches: [...games, g('remake', { result: 'REMAKE' })],
+    insights: {
+      ...base.insights,
+      games: 10,
+      sides: { blue: { games: 4, wins: 3 }, red: { games: 6, wins: 3 } },
+    },
+    matches: [
+      ...games,
+      g('remake', { result: 'REMAKE' }),
+      g('aram1', { queue: 'ARAM', role: null, result: 'LOSS' }),
+      g('urf1', { queue: 'URF', role: null, result: 'WIN' }),
+    ],
     levers: [
       {
         id: 'blue-side',
@@ -99,6 +112,36 @@ describe('leverRows', () => {
       held: false,
     })
     expect(rows[2]).toMatchObject({ label: 'On red side', happened: 'Red side', games: 6, wins: 3, held: false })
+  })
+
+  test('computes complement from profile.insights on ARAM-heavy profiles where profile.matches has few SR games', () => {
+    const aramHeavy: Profile = {
+      ...base,
+      insights: {
+        ...base.insights,
+        games: 30,
+        sides: { blue: { games: 15, wins: 10 }, red: { games: 15, wins: 8 } },
+      },
+      matches: [
+        m,
+        ...Array.from({ length: 4 }, (_, i) => g(`sr${i}`, { result: 'WIN' })),
+        ...Array.from({ length: 20 }, (_, i) => g(`aram${i}`, { queue: 'ARAM', role: null, result: 'LOSS' })),
+      ],
+      levers: [
+        {
+          id: 'first-dragon',
+          label: 'Your team takes first dragon',
+          note: '',
+          games: 12,
+          wins: 9,
+          display: 'rate',
+          matchIds: ['sr0', 'sr1'],
+        },
+      ],
+    }
+    const out = leverRows(aramHeavy, m, 'RED')
+    // Complement uses insights (30 games, 18 wins) minus lever (12 games, 9 wins) = 18 games, 9 wins.
+    expect(out[0]).toMatchObject({ label: 'Without first dragon', games: 18, wins: 9, held: false })
   })
 })
 

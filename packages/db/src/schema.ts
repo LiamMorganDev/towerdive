@@ -74,7 +74,7 @@ export const riotAccounts = pgTable(
   ],
 )
 
-/** A finished Summoner's Rift match (derived; raw payloads are never stored). */
+/** A finished 5v5 PvP match (derived; raw payloads are never stored). */
 export const matches = pgTable(
   'matches',
   {
@@ -113,7 +113,8 @@ export const matchParticipants = pgTable(
     championId: text('champion_id').notNull(),
     championName: text('champion_name').notNull(),
     team: text('team').$type<Team>().notNull(),
-    role: text('role').$type<Role>().notNull(),
+    /** null on role-less queues (ARAM, URF, rotating modes). */
+    role: text('role').$type<Role>(),
     win: boolean('win').notNull(),
     kills: integer('kills').notNull(),
     deaths: integer('deaths').notNull(),

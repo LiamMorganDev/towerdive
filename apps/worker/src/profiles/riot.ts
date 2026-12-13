@@ -1,6 +1,7 @@
 // Riot API gap-fill (SPEC §2 PoC): only asks Riot for what the scrapers didn't supply.
 import type { RiotClient, RiotMatch, Platform as RiotPlatform } from '@towerdive/riot'
 import {
+  isSummonersRiftQueue,
   type MatchCandidate,
   type Platform,
   type ProfileCandidate,
@@ -21,11 +22,13 @@ const ROLE: Record<string, Role> = {
 const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
 const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
 
-/** match-v5 → candidate; null for queues outside Summoner's Rift history. */
+/** match-v5 → candidate; null for queues outside 5v5 PvP history (Arena, Co-op vs AI, Custom…). */
 export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
   const i = m.info
-  if (!(i.queueId in queueById) || i.participants.length !== 10) return null
-  const first = i.teams.find((t) => t.objectives.dragon.first)
+  const queue = queueById[i.queueId as keyof typeof queueById]
+  if (!queue || i.participants.length !== 10) return null
+  const sr = isSummonersRiftQueue(queue)
+  const first = sr ? i.teams.find((t) => t.objectives?.dragon?.first) : undefined
   return {
     riotMatchId: m.metadata.matchId,
     sourceMatchId: m.metadata.matchId,
@@ -42,7 +45,7 @@ export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
       profileIconId: p.profileIcon ?? null,
       championKey: p.championId,
       team: team(p.teamId),
-      role: ROLE[p.teamPosition] ?? null,
+      role: sr ? (ROLE[p.teamPosition] ?? null) : null,
       win: p.win,
       kills: p.kills,
       deaths: p.deaths,
@@ -101,11 +104,13 @@ export async function riotGapFill(
     ...knownMatchIds,
     ...scraped.flatMap((c) => (c.source === 'deeplol' ? [] : c.matches.flatMap((m) => m.riotMatchId ?? []))),
   ])
-  const lists = await Promise.all(
-    (['ranked', 'normal'] as const).map((type) => riot.matchIdsByPuuid(p, puuid, { type, count: 20 })),
-  )
+  const [rankedIds, allIds] = await Promise.all([
+    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count: 20 }),
+    riot.matchIdsByPuuid(p, puuid, { count: 20 }),
+  ])
   const num = (x: string) => Number(x.split('_')[1])
-  const ids = [...new Set(lists.flat())].sort((a, b) => num(b) - num(a)).slice(0, 20)
+  // Keep both the newest 20 overall games and the newest 20 ranked games so ARAM-heavy history never starves SR analytics.
+  const ids = [...new Set([...allIds.slice(0, 20), ...rankedIds.slice(0, 20)])].sort((a, b) => num(b) - num(a))
   const matches: MatchCandidate[] = []
   for (const mid of ids.filter((x) => !have.has(x))) {
     const m = parseRiotMatch(await riot.match(p, mid))
