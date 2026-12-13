@@ -34,6 +34,7 @@ import {
 import {
   ChampionIcon,
   ChampionPage,
+  ChampionsPage,
   classifyError,
   copyCard,
   type DemoState,
@@ -59,6 +60,7 @@ import {
   meParam,
   ProfilePage,
   type ProfileState,
+  parseChampionsFilters,
   queueName,
   RootErrorScreen,
   RunePage,
@@ -437,6 +439,43 @@ function VsRoute() {
   )
 }
 
+// ─── Champions ───
+
+const championsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/champions',
+  // Role and sort are client-side; the data is the tier list's default scope (newest patch).
+  validateSearch: (s: Record<string, unknown>) => parseChampionsFilters(s),
+  loader: () => api.getTierList({ bracket: DEFAULT_BRACKET, region: DEFAULT_REGION }),
+  component: function ChampionsRoute() {
+    const data = championsRoute.useLoaderData()
+    const filters = championsRoute.useSearch()
+    const navigate = useNavigate({ from: championsRoute.fullPath })
+    return (
+      <ChampionsPage
+        state={{ status: 'ready', res: data.res, names: data.names }}
+        filters={filters}
+        onFilters={(f) => navigate({ search: { ...filters, ...f }, replace: true })}
+        {...useNav()}
+      />
+    )
+  },
+  errorComponent: function ChampionsError({ error }: ErrorComponentProps) {
+    const router = useRouter()
+    const filters = championsRoute.useSearch()
+    const navigate = useNavigate({ from: championsRoute.fullPath })
+    return (
+      <ChampionsPage
+        state={{ status: 'error', message: apiDown(error) }}
+        filters={filters}
+        onFilters={(f) => navigate({ search: { ...filters, ...f }, replace: true })}
+        onRetry={() => router.invalidate()}
+        {...useNav()}
+      />
+    )
+  },
+})
+
 // ─── Tier list ───
 
 const SORTS: TierListSort[] = ['tier', 'win', 'games', 'pick', 'ban', 'you']
@@ -795,6 +834,7 @@ const settingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  championsRoute,
   championRoute,
   vsRoute,
   tierListRoute,
