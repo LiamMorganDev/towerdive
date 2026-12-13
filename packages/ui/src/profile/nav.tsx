@@ -1,11 +1,11 @@
-import { type Account, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
-import { ChevronDown, LogIn, LogOut, Menu, Search, Settings, ShieldCheck, Star } from 'lucide-react'
-import { DropdownMenu } from 'radix-ui'
+import { type Account, type AuthProvider, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
+import { ChevronDown, Download, LogIn, LogOut, Menu, Search, Settings, ShieldCheck, Star } from 'lucide-react'
+import { DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
 import { AccountAvatar, PlayerIcon, profileHref, regionOf } from '../account/avatar.tsx'
-import { DownloadAppButton } from '../account/download-app.tsx'
-import { PROVIDER_NAME } from '../account/provider-marks.tsx'
+import { DOWNLOAD_URL } from '../account/download-app.tsx'
+import { PROVIDER_NAME, ProviderMark } from '../account/provider-marks.tsx'
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
   AccountLcuBadge,
@@ -32,17 +32,19 @@ import { AppLink, type Navigate } from '../tiers/parts.tsx'
 /** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
 export const SECTION_GROUPS = [
   [
-    { id: 'champions', label: 'Champions', href: '/champions' },
-    { id: 'tiers', label: 'Tier list', href: '/tier-list' },
+    { id: 'champions', label: 'Champions', href: '/champions', desc: 'Every champion, with its tier and win rate' },
+    { id: 'tiers', label: 'Tier list', href: '/tier-list', desc: 'Win, pick and ban rate per champion and role' },
   ],
   [
-    { id: 'runes', label: 'Runes', href: '/runes' },
-    { id: 'items', label: 'Items', href: '/items' },
+    { id: 'runes', label: 'Runes', href: '/runes', desc: 'Rune stats across every champion and role' },
+    { id: 'items', label: 'Items', href: '/items', desc: 'Item stats across every champion and role' },
   ],
-  [{ id: 'live', label: 'Live game', href: null }],
+  [{ id: 'live', label: 'Live game', href: null, desc: 'Your current game' }],
 ] as const
 export type Section = (typeof SECTION_GROUPS)[number][number]['id']
-type SectionLink = { id: Section; label: string; href: string | null }
+type SectionLink = { id: Section; label: string; href: string | null; desc: string }
+/** Navbar dropdown name for each multi-section group, keyed by its first section. */
+const GROUP_LABEL: Partial<Record<Section, string>> = { champions: 'Champions', runes: 'Builds' }
 
 /** The section links, with Live game pointing at your own game; it's left out while towerdive doesn't know who you are. */
 export function useSectionGroups(): SectionLink[][] {
@@ -132,30 +134,35 @@ export function TopNav({
           <nav {...drag} aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
             {groups.map((group, gi) => (
               <Fragment key={group[0]?.id ?? gi}>
-                {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
-                {group.map((s) =>
-                  s.href ? (
-                    <AppLink
-                      key={s.id}
-                      href={s.href}
-                      onNavigate={onNavigate}
-                      aria-current={current === s.id ? 'page' : undefined}
-                      className={cn(
-                        'flex items-center border-b-2 px-3 pt-2 pb-1.5 whitespace-nowrap label-caps text-13 transition-colors duration-150 hover:text-fg',
-                        current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
-                      )}
-                    >
-                      {s.label}
-                    </AppLink>
-                  ) : (
-                    <span
-                      key={s.id}
-                      className="flex cursor-default items-center gap-1.5 px-3 py-2 whitespace-nowrap label-caps text-13 text-fg-faint"
-                    >
-                      {s.label}
-                      <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
-                    </span>
-                  ),
+                {/* Dropdowns sit side by side; the rule sets off the plain links after them. */}
+                {gi > 0 && group.length === 1 && (
+                  <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />
+                )}
+                {group.length > 1 && group[0] ? (
+                  <SectionDropdown
+                    label={GROUP_LABEL[group[0].id] ?? group[0].label}
+                    group={group}
+                    current={current}
+                    onNavigate={onNavigate}
+                  />
+                ) : (
+                  group.map((s) =>
+                    s.href ? (
+                      <AppLink
+                        key={s.id}
+                        href={s.href}
+                        onNavigate={onNavigate}
+                        aria-current={current === s.id ? 'page' : undefined}
+                        className={cn(
+                          sectionTab,
+                          current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
+                        )}
+                      >
+                        {s.id === 'live' && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
+                        {s.label}
+                      </AppLink>
+                    ) : null,
+                  )
                 )}
               </Fragment>
             ))}
@@ -165,11 +172,11 @@ export function TopNav({
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K /"
             onClick={() => setSearching(true)}
-            className="ml-auto flex h-9 w-[300px] min-w-[150px] shrink cursor-pointer items-center gap-2 rounded-fc bg-raised px-2.5 text-14 text-fg-faint seam hover:border-seam-strong max-md:hidden"
+            className="mx-auto flex h-9 w-full max-w-[440px] min-w-[150px] flex-1 cursor-pointer items-center gap-2 rounded-fc bg-raised px-2.5 text-14 text-fg-faint seam hover:border-seam-strong max-md:hidden"
           >
-            <Search aria-hidden="true" className="size-4" />
-            Search…
-            <kbd className="ml-auto rounded-[4px] px-1.5 text-12 leading-5 font-semibold whitespace-nowrap seam border-seam-strong">
+            <Search aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">Find players, champions, items…</span>
+            <kbd className="ml-auto rounded-[4px] px-1.5 max-xl:hidden text-12 leading-5 font-semibold whitespace-nowrap seam border-seam-strong">
               Ctrl K
             </kbd>
           </button>
@@ -178,21 +185,28 @@ export function TopNav({
             aria-label="Search"
             aria-haspopup="dialog"
             onClick={() => setSearching(true)}
-            className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub seam hover:border-seam-strong hover:text-fg md:hidden"
+            className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub hover:bg-raised hover:text-fg md:hidden"
           >
             <Search aria-hidden="true" className="size-5" />
           </button>
           {searching && <SearchOverlay onClose={() => setSearching(false)} />}
-          {!desktop && <GithubLink />}
-          <DownloadAppButton className="max-md:hidden" />
-          {adminChip && (
-            <span className="shrink-0 rounded-[3px] bg-accent/13 px-1.5 py-1 text-11 leading-none font-semibold text-accent">
-              Admin
-            </span>
-          )}
-          {desktop?.nav.updater && <VersionPill updater={desktop.nav.updater} />}
-          <AccountMenu onNavigate={onNavigate} />
-          <SectionsMenu current={current} onNavigate={onNavigate} />
+          {/* Actions sit as one tight cluster, apart from search; a rule sets "you" off from the site's own CTA. */}
+          <div className="flex shrink-0 items-center gap-1 md:gap-2">
+            {!desktop && (
+              <>
+                <GetAppPopover />
+                <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong max-md:hidden" />
+              </>
+            )}
+            {adminChip && (
+              <span className="shrink-0 rounded-[3px] bg-accent/13 px-1.5 py-1 text-11 leading-none font-semibold text-accent">
+                Admin
+              </span>
+            )}
+            {desktop?.nav.updater && <VersionPill updater={desktop.nav.updater} />}
+            <AccountMenu onNavigate={onNavigate} />
+            <SectionsMenu current={current} onNavigate={onNavigate} />
+          </div>
           {desktopWin && (
             <>
               <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
@@ -208,32 +222,87 @@ export function TopNav({
   )
 }
 
-/** The source repo, web only (the app's header is already full). */
-function GithubLink() {
+const GITHUB_URL = 'https://github.com/LiamMorganDev/towerdive'
+
+/** GitHub's mark for the menu rows (lucide has none). */
+function GithubMark() {
   return (
-    <a
-      href="https://github.com/LiamMorganDev/towerdive"
-      target="_blank"
-      rel="noopener noreferrer"
-      title="GitHub"
-      className="grid size-9 shrink-0 place-items-center rounded-fc text-fg-faint transition-colors duration-150 hover:bg-raised hover:text-fg max-md:hidden"
-    >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px]" fill="currentColor">
-        <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" />
-      </svg>
-      <span className="sr-only">towerdive on GitHub</span>
-    </a>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" />
+    </svg>
+  )
+}
+
+/** The source repo as a menu row; web only (the app links it from its own settings). */
+function GithubItem() {
+  return (
+    <DropdownMenu.Item asChild className={menuItem}>
+      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+        <GithubMark />
+        GitHub
+      </a>
+    </DropdownMenu.Item>
+  )
+}
+
+/** Web CTA: a popover that says what the Windows app adds before the download. The app itself renders nothing. */
+function GetAppPopover() {
+  const { surface } = useAccount()
+  if (surface !== 'web') return null
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <Button
+          variant="outline"
+          className="data-[state=open]:border-accent data-[state=open]:text-accent max-md:hidden"
+        >
+          <Download aria-hidden="true" />
+          Get the app
+          <ChevronDown aria-hidden="true" />
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-fc bg-raised p-3.5 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]"
+        >
+          <p className="font-label text-17 leading-tight font-bold text-fg">towerdive for Windows</p>
+          <p className="mt-1 text-13 text-fg-sub">Lighter than the overlays you know. No ads, no Overwolf.</p>
+          <ul className="mt-2.5 mb-3 grid gap-1 text-13 text-fg-sub">
+            {[
+              'One-click rune and item import',
+              'Live-game scouting in champ select',
+              'Post-game debrief against your own history',
+            ].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <Button asChild className="w-full">
+            <a href={DOWNLOAD_URL}>
+              <Download aria-hidden="true" />
+              Download for Windows
+            </a>
+          </Button>
+          <p className="mt-2 text-12 text-fg-faint">Windows installer (.exe)</p>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
 function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
   const desktop = useDesktopNav()
-  const { state, openSignIn } = useAccount()
+  const { state } = useAccount()
   if (state.status === 'loading') {
     return (
       <>
         {desktop && <LcuStatusButton {...desktop} />}
-        <span aria-hidden="true" className="flex h-10 items-center gap-2 pr-2 pl-1">
+        <span aria-hidden="true" className="flex h-9 items-center gap-2 pr-2 pl-1">
           <Skeleton className="size-[30px] rounded-full" />
           <Skeleton className="h-3 w-20 max-md:hidden" />
         </span>
@@ -245,33 +314,7 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
     return (
       <>
         {desktop && <LcuStatusButton {...desktop} />}
-        {/* Signed out there's no account menu, so Settings gets its own button. */}
-        <AppLink
-          href="/settings"
-          onNavigate={onNavigate}
-          aria-label="Settings"
-          title="Settings"
-          className="grid size-11 shrink-0 place-items-center rounded-fc text-fg-sub seam hover:border-seam-strong hover:text-fg md:size-9"
-        >
-          <Settings aria-hidden="true" className="size-4" />
-        </AppLink>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!!off}
-          title={off}
-          aria-describedby={off ? 'signin-down' : undefined}
-          onClick={() => openSignIn()}
-          className="max-md:h-11"
-        >
-          <LogIn aria-hidden="true" />
-          <span className="max-sm:sr-only">Sign in</span>
-        </Button>
-        {off && (
-          <span id="signin-down" className="sr-only">
-            {off}
-          </span>
-        )}
+        <SignInMenu off={off} providers={state.providers} onNavigate={onNavigate} />
       </>
     )
   }
@@ -300,7 +343,7 @@ function SignedInMenu({
         aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}` : ''}`}
         className={cn(
           'group flex items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
-          desktop ? 'h-11' : 'h-10 max-md:h-11',
+          desktop ? 'h-11' : 'h-9 max-md:h-11',
         )}
       >
         <span className="relative inline-flex">
@@ -310,7 +353,7 @@ function SignedInMenu({
         {desktop ? (
           <NameOverPhase name={account.displayName} phase={desktop.view.phaseText} />
         ) : (
-          <span className="max-w-32 truncate text-13 max-md:hidden">{account.displayName}</span>
+          <span className="max-w-32 truncate text-13 max-xl:hidden">{account.displayName}</span>
         )}
         <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />
       </DropdownMenu.Trigger>
@@ -393,6 +436,7 @@ function SignedInMenu({
             <Settings aria-hidden="true" />
             Settings
           </DropdownMenu.Item>
+          {surface === 'web' && <GithubItem />}
           {account.isAdmin && surface === 'web' && (
             <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
               <ShieldCheck aria-hidden="true" />
@@ -403,6 +447,122 @@ function SignedInMenu({
             <LogOut aria-hidden="true" />
             Sign out
           </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+const PROVIDERS: AuthProvider[] = ['discord', 'google']
+
+/** Signed out: one "Sign in" menu with the providers, then Settings (and GitHub on the web). */
+function SignInMenu({
+  off,
+  providers = PROVIDERS,
+  onNavigate,
+}: {
+  /** Why sign-in can't start right now; the providers are disabled and it's read out. */
+  off: string | undefined
+  providers?: AuthProvider[] | undefined
+  onNavigate?: Navigate | undefined
+}) {
+  const { signIn, surface } = useAccount()
+  const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
+  const shown = PROVIDERS.filter((p) => providers.includes(p))
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          variant="outline"
+          aria-label="Sign in"
+          className="data-[state=open]:border-accent data-[state=open]:text-accent max-md:size-11 max-md:px-0"
+        >
+          <LogIn aria-hidden="true" />
+          <span className="max-md:hidden">Sign in</span>
+          <ChevronDown aria-hidden="true" className="max-md:hidden" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          className={cn(menuContent, 'w-[260px] max-w-[calc(100vw-16px)]')}
+        >
+          <DropdownMenu.Label className={menuLabel}>Sign in with</DropdownMenu.Label>
+          <div className="grid gap-1.5 px-2 pt-1 pb-2">
+            {shown.map((p) => (
+              <DropdownMenu.Item
+                key={p}
+                disabled={!!off}
+                onSelect={() => signIn(p)}
+                className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-fc bg-ground text-14 font-semibold text-fg outline-none seam transition-colors duration-150 data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[highlighted]:border-accent"
+              >
+                <ProviderMark provider={p} size={16} />
+                {PROVIDER_NAME[p]}
+              </DropdownMenu.Item>
+            ))}
+          </div>
+          <p className="px-3 pb-2 text-12 text-fg-faint">{off ?? 'Sync favourites and settings across devices.'}</p>
+          <DropdownMenu.Separator className="my-1 seam-t" />
+          <DropdownMenu.Item className={menuItem} onSelect={() => go('/settings')}>
+            <Settings aria-hidden="true" />
+            Settings
+          </DropdownMenu.Item>
+          {surface === 'web' && <GithubItem />}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+const sectionTab =
+  'flex items-center gap-1.5 border-b-2 px-3 pt-2 pb-1.5 whitespace-nowrap label-caps text-13 transition-colors duration-150 hover:text-fg'
+
+/** A navbar section group as a dropdown (Champions: index + tier list; Builds: runes + items), each row described. */
+function SectionDropdown({
+  label,
+  group,
+  current,
+  onNavigate,
+}: {
+  label: string
+  group: SectionLink[]
+  current?: Section | undefined
+  onNavigate?: Navigate | undefined
+}) {
+  const on = group.some((s) => s.id === current)
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        className={cn(
+          sectionTab,
+          'group cursor-pointer outline-none focus-visible:text-fg data-[state=open]:text-fg',
+          on ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
+        )}
+      >
+        {label}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-180"
+        />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={4} className={menuContent}>
+          {group.map((s) =>
+            s.href ? (
+              <DropdownMenu.Item key={s.id} asChild className={menuItem}>
+                <AppLink href={s.href} onNavigate={onNavigate} aria-current={current === s.id ? 'page' : undefined}>
+                  <span className="min-w-0">
+                    <span className={cn('block text-14 font-semibold', current === s.id && 'text-accent')}>
+                      {s.label}
+                    </span>
+                    <span className="block text-12 text-fg-faint">{s.desc}</span>
+                  </span>
+                </AppLink>
+              </DropdownMenu.Item>
+            ) : null,
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -472,7 +632,7 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label="Sections"
-        className="grid size-10 shrink-0 place-items-center rounded-fc text-fg-sub hover:bg-raised data-[state=open]:bg-raised lg:hidden"
+        className="grid size-11 shrink-0 place-items-center rounded-fc text-fg-sub hover:bg-raised data-[state=open]:bg-raised md:size-9 lg:hidden"
       >
         <Menu className="size-5" aria-hidden="true" />
       </DropdownMenu.Trigger>
