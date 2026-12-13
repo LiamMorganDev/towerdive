@@ -68,12 +68,15 @@ export function MatchDetailView({
           </ul>
         )}
       </div>
-      <Scoreboard
-        detail={detail}
-        className="lg:col-span-2 xl:grid-cols-2"
-        onOpenProfile={onOpenProfile}
-        onNavigate={onNavigate}
-      />
+      {/* Container query, not xl: the sidebar / desktop window decides the width, and two teams side by side need ~68rem before names get room. */}
+      <div className="@container lg:col-span-2">
+        <Scoreboard
+          detail={detail}
+          className="@[68rem]:grid-cols-2"
+          onOpenProfile={onOpenProfile}
+          onNavigate={onNavigate}
+        />
+      </div>
     </div>
   )
 }
