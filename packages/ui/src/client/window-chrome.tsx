@@ -1,0 +1,191 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { createContext, use } from 'react'
+import { TowerMark } from '../components/brand.tsx'
+import { cn } from '../lib/utils.ts'
+
+/** What the frameless Windows desktop shell gives shared UI (null on the web). */
+export type DesktopWindow = {
+  maximized: boolean
+  focused: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  goBack: () => void
+  goForward: () => void
+  minimize: () => void
+  toggleMaximize: () => void
+  close: () => void
+}
+
+/** Null on the web: TopNav and HomePage render no window controls, arrows or frame edge there. */
+export const DesktopWindowContext = createContext<DesktopWindow | null>(null)
+
+export const useDesktopWindow = () => use(DesktopWindowContext)
+
+/**
+ * Full-perimeter accent hair-ring around the frameless desktop window (approved mock 2026-12-13, pick 3C).
+ * Focused: 48% accent blended into seam + 18% inset accent tint; unfocused: plain seam; maximised: hidden.
+ */
+export function WindowFrame() {
+  const win = useDesktopWindow()
+  if (!win || win.maximized) return null
+  return (
+    <div
+      aria-hidden="true"
+      data-window-frame=""
+      data-focused={win.focused ? 'true' : 'false'}
+      className={cn(
+        'pointer-events-none fixed inset-0 z-[60] border-(length:--seam) transition-[border-color,box-shadow] duration-150',
+        win.focused
+          ? 'border-[color-mix(in_srgb,var(--color-accent)_48%,var(--color-seam))] shadow-[inset_0_0_0_var(--seam)_color-mix(in_srgb,var(--color-accent)_18%,transparent)]'
+          : 'border-seam',
+      )}
+    />
+  )
+}
+
+/** Compact ← / → history navigation arrows for the desktop integrated title bar and Home overlay (pick 5A). */
+export function HistoryArrows({ className }: { className?: string }) {
+  const win = useDesktopWindow()
+  if (!win) return null
+  const btn =
+    'grid h-6 w-[26px] cursor-pointer place-items-center rounded-[4px] text-fg-sub transition-colors duration-150 enabled:hover:bg-raised enabled:hover:text-fg disabled:cursor-default disabled:opacity-35'
+  return (
+    <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
+      <button
+        type="button"
+        aria-label="Back"
+        title="Back (Alt+←)"
+        disabled={!win.canGoBack}
+        onClick={win.goBack}
+        className={btn}
+      >
+        <ChevronLeft className="size-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label="Forward"
+        title="Forward (Alt+→)"
+        disabled={!win.canGoForward}
+        onClick={win.goForward}
+        className={btn}
+      >
+        <ChevronRight className="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+/** Soft rounded desktop window caption buttons: Minimise, Maximise/Restore, Hide to system tray (pick 4A). */
+export function WindowControls({ className }: { className?: string }) {
+  const win = useDesktopWindow()
+  if (!win) return null
+  const btn =
+    'grid h-[26px] w-[30px] shrink-0 cursor-pointer place-items-center rounded-[5px] text-fg-sub transition-colors duration-150 hover:bg-raised hover:text-fg'
+  const maxLabel = win.maximized ? 'Restore down' : 'Maximise'
+  return (
+    <div className={cn('flex shrink-0 items-center gap-[3px]', className)}>
+      <button type="button" aria-label="Minimise" title="Minimise" onClick={win.minimize} className={btn}>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M2 6h8" />
+        </svg>
+      </button>
+      <button type="button" aria-label={maxLabel} title={maxLabel} onClick={win.toggleMaximize} className={btn}>
+        {win.maximized ? (
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            aria-hidden="true"
+          >
+            <rect x="1.8" y="3.5" width="6.7" height="6.7" rx="1" />
+            <path d="M3.8 3.5V2.3c0-.5.4-.8.9-.8h4.8c.5 0 .9.4.9.9v4.8c0 .5-.4.9-.9.9H8.5" />
+          </svg>
+        ) : (
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            aria-hidden="true"
+          >
+            <rect x="2" y="2" width="8" height="8" rx="1.2" />
+          </svg>
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label="Hide to system tray"
+        title="Hide to system tray"
+        onClick={win.close}
+        className={cn(btn, 'hover:bg-loss/18 hover:text-loss')}
+      >
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Transparent 38px drag overlay for navbar-free desktop screens (Home splash, pick 6A, and root crash fallback).
+ * Champion splash bleeds to the top pixel underneath a soft top scrim so brand, arrows and window buttons stay legible.
+ */
+export function HomeTitleOverlay({ minimal }: { minimal?: boolean }) {
+  const win = useDesktopWindow()
+  if (!win) return null
+  return (
+    <div
+      data-tauri-drag-region=""
+      className={cn(
+        'fixed inset-x-0 top-0 z-30 flex h-[38px] items-center gap-2 pr-2.5 pl-3 select-none',
+        'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_72%,transparent)_0%,transparent_100%)]',
+        !win.focused && 'opacity-72',
+      )}
+    >
+      <span
+        data-tauri-drag-region=""
+        className="flex shrink-0 items-center gap-1.5 font-label text-14 leading-none font-bold tracking-[0.01em] text-fg"
+      >
+        <TowerMark className="h-[17px] w-[12px]" />
+        <span data-tauri-drag-region="">
+          tower
+          <span data-tauri-drag-region="" className="text-accent">
+            dive
+          </span>
+        </span>
+      </span>
+      {!minimal && (
+        <>
+          <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75" />
+          <HistoryArrows />
+        </>
+      )}
+      <div data-tauri-drag-region="" className="h-full flex-1" />
+      <WindowControls />
+    </div>
+  )
+}

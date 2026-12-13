@@ -3,5 +3,15 @@
   "identifier": "default",
   "description": "Main window and tray menu capabilities. fs has no static scope: only the path picked in the Save dialog (dialog adds it to the fs scope) can be written.",
   "windows": ["main", "tray"],
-  "permissions": ["core:default", "updater:default", "deep-link:default", "dialog:allow-save", "fs:allow-write-file"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "updater:default",
+    "deep-link:default",
+    "dialog:allow-save",
+    "fs:allow-write-file"
+  ]
 }

@@ -62,6 +62,23 @@ export {
   writeStoredUpdate,
 } from './client/updater.ts'
 export { UpdatesSettingsStatus, VersionPill } from './client/updater-ui.tsx'
+export {
+  type DesktopWindow,
+  DesktopWindowContext,
+  HistoryArrows,
+  HomeTitleOverlay,
+  useDesktopWindow,
+  WindowControls,
+  WindowFrame,
+} from './client/window-chrome.tsx'
+export {
+  canGoBack,
+  canGoForward,
+  type HistoryActionType,
+  type HistoryNavState,
+  initialHistoryNav,
+  stepHistoryNav,
+} from './client/window-history.ts'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'

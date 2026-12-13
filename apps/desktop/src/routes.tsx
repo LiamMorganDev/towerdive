@@ -45,6 +45,7 @@ import {
   ErrorScreen,
   GameSummaryPage,
   HomePage,
+  HomeTitleOverlay,
   ItemPage,
   ItemsPage,
   type LiveDemoState,
@@ -157,8 +158,13 @@ const rootRoute = createRootRoute({
   loader: () => api.getDdVersion().catch(() => undefined),
   staleTime: Number.POSITIVE_INFINITY,
   component: Root,
-  // The root failed, so its providers and navbar didn't render: the standalone screen.
-  errorComponent: ({ error }) => <RootErrorScreen error={error} env={ERROR_ENV} />,
+  // The root failed, so its providers and navbar didn't render: the standalone screen (keep window chrome reachable).
+  errorComponent: ({ error }) => (
+    <>
+      <HomeTitleOverlay minimal />
+      <RootErrorScreen error={error} env={ERROR_ENV} />
+    </>
+  ),
 })
 
 function Root() {
