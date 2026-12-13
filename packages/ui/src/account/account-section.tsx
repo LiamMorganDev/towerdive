@@ -1,14 +1,24 @@
-import { type Account, FAVOURITES_CAP, type LinkedAccount } from '@towerdive/shared'
-import { X } from 'lucide-react'
+import {
+  type Account,
+  type AuthProvider,
+  authProviderSchema,
+  FAVOURITES_CAP,
+  type LinkedAccount,
+  type MergePreview,
+} from '@towerdive/shared'
+import { Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
+import { showToast } from '../components/toast.tsx'
 import { rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import { LinkSwitches } from '../profile/customise-form.tsx'
 import { favouriteKey, useAccount } from './account-context.tsx'
 import { AccountAvatar, PlayerIcon, regionOf } from './avatar.tsx'
 import { DeleteAccountDialog } from './delete-dialog.tsx'
-import { PROVIDER_NAME } from './provider-marks.tsx'
+import { MergeDialog } from './merge-dialog.tsx'
+import { PROVIDER_NAME, ProviderMark } from './provider-marks.tsx'
 
 const row = 'flex min-h-13 flex-wrap items-center gap-2.5 px-4 py-2.5 not-last:seam-b'
 const meta = 'text-12 text-fg-faint'
@@ -39,6 +49,7 @@ function LeagueAccounts({ account }: { account: Account }) {
     try {
       await f(puuid)
     } catch {
+      showToast({ id: 'links', tone: 'error', title: "Couldn't change that account", meta: 'Try again in a moment' })
     } finally {
       setBusy(null)
     }
@@ -83,16 +94,20 @@ function LeagueAccounts({ account }: { account: Account }) {
                   {now !== null && ` · ${seen(l.lastSeenAt, now)}`}
                 </span>
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="max-md:h-11"
-                disabled={busy !== null}
-                aria-label={`Unlink ${l.riotId.gameName}#${l.riotId.tagLine}`}
-                onClick={() => run(l.puuid, unlink)}
-              >
-                Unlink
-              </Button>
+              {/* Switches + Unlink wrap as one group, right-aligned, when the row is narrow. */}
+              <span className="ml-auto flex items-center gap-2.5">
+                <LinkSwitches link={l} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="max-md:h-11"
+                  disabled={busy !== null}
+                  aria-label={`Unlink ${l.riotId.gameName}#${l.riotId.tagLine}`}
+                  onClick={() => run(l.puuid, unlink)}
+                >
+                  Unlink
+                </Button>
+              </span>
             </div>
           ))}
         </fieldset>
@@ -105,6 +120,130 @@ function LeagueAccounts({ account }: { account: Account }) {
 }
 
 const SHOWN = 4
+
+/** Decision 14 B: one row per provider: connected handle + Disconnect (never the last), or Connect. */
+function SignInMethods({ account }: { account: Account }) {
+  const { connect, disconnect } = useAccount()
+  const [busy, setBusy] = useState(false)
+  const only = account.providers.length <= 1
+  const off = async (p: AuthProvider) => {
+    setBusy(true)
+    try {
+      const r = await disconnect(p)
+      showToast(
+        r === 'last'
+          ? { id: 'connect', tone: 'error', title: "You can't disconnect your only sign-in" }
+          : { id: 'connect', title: `${PROVIDER_NAME[p]} disconnected` },
+      )
+    } catch {
+      showToast({ id: 'connect', tone: 'error', title: `Couldn't disconnect ${PROVIDER_NAME[p]}`, meta: 'Try again' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      {authProviderSchema.options.map((p) => {
+        const on = account.signIns.filter((s) => s.provider === p)
+        const handle = on.find((s) => s.handle)?.handle
+        return (
+          <div key={p} className={row}>
+            <span className="grid size-7 shrink-0 place-items-center">
+              <ProviderMark provider={p} size={22} />
+            </span>
+            <span className="min-w-[120px] flex-1">
+              <span className="block text-14 text-fg">{PROVIDER_NAME[p]}</span>
+              <span className={cn('block truncate', meta)}>
+                {on.length ? (handle ?? 'Connected') : 'Not connected'}
+              </span>
+            </span>
+            {on.length ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="max-md:h-11"
+                disabled={only || busy}
+                aria-describedby={only ? 'only-sign-in' : undefined}
+                onClick={() => void off(p)}
+              >
+                Disconnect
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" className="max-md:h-11" disabled={busy} onClick={() => connect(p)}>
+                <Plus aria-hidden="true" />
+                Connect
+              </Button>
+            )}
+          </div>
+        )
+      })}
+      {only && (
+        <p id="only-sign-in" className={cn(row, meta, 'min-h-0')}>
+          You can't disconnect your only sign-in. Connect another first.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The Connect round trip comes back to /settings?section=account with `connected=<provider|already>`,
+ * `connectError=1` or `merge=<token>` (the merge dialog). Toasts, opens the dialog, then drops the flags.
+ */
+function useConnectReturn() {
+  const { mergePreview, merge } = useAccount()
+  const [offer, setOffer] = useState<{ token: string; preview: MergePreview } | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per page load
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    const connected = u.searchParams.get('connected')
+    const token = u.searchParams.get('merge')
+    if (connected === 'already') showToast({ id: 'connect', title: 'Already connected' })
+    else if (connected) {
+      const p = authProviderSchema.safeParse(connected)
+      if (p.success) showToast({ id: 'connect', title: `${PROVIDER_NAME[p.data]} connected` })
+    } else if (u.searchParams.has('connectError'))
+      showToast({ id: 'connect', tone: 'error', title: "Couldn't connect that login", meta: 'Nothing was changed' })
+    if (token)
+      mergePreview(token).then(
+        (preview) => setOffer({ token, preview }),
+        (e) =>
+          showToast({
+            id: 'connect',
+            tone: 'error',
+            title:
+              e instanceof Error && e.message === 'protected' ? "That account can't be merged" : 'That merge expired',
+            meta: e instanceof Error && e.message === 'protected' ? undefined : 'Connect the login again to retry',
+          }),
+      )
+    for (const k of ['connected', 'connectError', 'merge']) u.searchParams.delete(k)
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash)
+  }, [])
+  return {
+    preview: offer?.preview ?? null,
+    cancel: () => setOffer(null),
+    merge: async () => {
+      if (!offer) return
+      try {
+        await merge(offer.token)
+        setOffer(null)
+        showToast({
+          id: 'connect',
+          title: 'Accounts merged',
+          meta: `${offer.preview.other.displayName} is now part of this account`,
+        })
+      } catch (e) {
+        setOffer(null)
+        showToast({
+          id: 'connect',
+          tone: 'error',
+          title: e instanceof Error && e.message === 'protected' ? "That account can't be merged" : "Couldn't merge",
+          meta: 'Nothing was changed',
+        })
+      }
+    },
+  }
+}
 
 function Favourites({ account }: { account: Account }) {
   const { removeFavourite } = useAccount()
@@ -164,6 +303,7 @@ function Favourites({ account }: { account: Account }) {
 export function AccountSection({ account }: { account: Account }) {
   const { signOut, deleteAccount } = useAccount()
   const [deleting, setDeleting] = useState(false)
+  const merging = useConnectReturn()
   const providers = account.providers.map((p) => PROVIDER_NAME[p]).join(' and ')
   return (
     <div className="flex flex-col gap-4">
@@ -172,10 +312,7 @@ export function AccountSection({ account }: { account: Account }) {
           <AccountAvatar account={account} size={36} />
           <span className="min-w-[140px] flex-1">
             <b className="block truncate font-semibold text-fg">{account.displayName}</b>
-            <span className={cn('block', meta)}>
-              Signed in with {providers}
-              {account.providers.length > 1 && ' (same email)'}
-            </span>
+            <span className={cn('block', meta)}>Signed in with {providers}</span>
           </span>
           <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => void signOut()}>
             Sign out
@@ -183,13 +320,16 @@ export function AccountSection({ account }: { account: Account }) {
         </div>
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Sign-in methods">
+          <SignInMethods account={account} />
+        </Panel>
         <Panel title="League accounts" aside={`${account.linked.length} linked`}>
           <LeagueAccounts account={account} />
         </Panel>
-        <Panel title="Favourites" aside={`${account.favourites.length}/${FAVOURITES_CAP}`}>
-          <Favourites account={account} />
-        </Panel>
       </div>
+      <Panel title="Favourites" aside={`${account.favourites.length}/${FAVOURITES_CAP}`}>
+        <Favourites account={account} />
+      </Panel>
       <Panel title="Danger zone" className="border-[color-mix(in_oklab,var(--color-loss)_40%,var(--color-seam))]">
         <div className={row}>
           <span className="min-w-[140px] flex-1">
@@ -204,6 +344,7 @@ export function AccountSection({ account }: { account: Account }) {
         </div>
       </Panel>
       <DeleteAccountDialog account={account} open={deleting} onOpenChange={setDeleting} onDelete={deleteAccount} />
+      <MergeDialog preview={merging.preview} onCancel={merging.cancel} onMerge={merging.merge} />
     </div>
   )
 }

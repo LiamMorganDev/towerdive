@@ -34,21 +34,29 @@ import {
   itemChampionsQuerySchema,
   type LinkInput,
   type LinkResult,
+  type LinkVisibility,
   type LiveResponse,
   linkInputSchema,
   linkPatchSchema,
+  linkVisibilitySchema,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
   type MergedBuild,
+  type MergePreview,
+  type MergeSide,
+  type MyCustomisation,
   matchupQuerySchema,
   type PatchStat,
   type Platform,
   type Profile,
+  type ProfileCustomisationPatch,
+  type ProfileOwner,
   type ProfileResponse,
   type ProfileSuggestion,
   platformBySlug,
   platformSlugSchema,
+  profileCustomisationPatchSchema,
   profileSearchQuerySchema,
   type RefreshState,
   type RiotId,
@@ -80,9 +88,12 @@ import { cumulativeSeries } from './admin/github-releases.ts'
 import { AlreadyQueued, type SystemProbe } from './admin/system.ts'
 import {
   type AuthConfig,
+  DESKTOP_CODE_MS,
   desktopCodes,
+  MERGE_TOKEN_MS,
   OAUTH_COOKIE,
   OAUTH_TTL_SEC,
+  oneTime,
   randomToken,
   SESSION_COOKIE,
   SESSION_COOKIE_SEC,
@@ -91,6 +102,7 @@ import {
   verifySession,
   withFlag,
 } from './auth.ts'
+import { checkBio } from './bio-filter.ts'
 
 export type ProfileRefresher = {
   status(platform: Platform, riotId: RiotId): Promise<RefreshState>
@@ -183,6 +195,17 @@ export type AccountStore = {
   linkRiotAccount(userId: string, input: LinkInput): Promise<LinkResult>
   unlinkRiotAccount(userId: string, puuid: string): Promise<boolean>
   setPrimaryLink(userId: string, puuid: string): Promise<boolean>
+  /** Connect: `attached`, `same` (already theirs) or the other user owning the identity. */
+  attachOAuthIdentity(userId: string, p: OAuthProfile): Promise<'attached' | 'same' | { otherUserId: string }>
+  removeOAuthIdentity(userId: string, provider: AuthProvider): Promise<'removed' | 'last' | 'none'>
+  mergeSide(userId: string): Promise<MergeSide | null>
+  /** One transaction; also audit-logs it (actor = `intoId`). False when either user is gone. */
+  mergeUsers(intoId: string, fromId: string): Promise<boolean>
+  getCustomisation(userId: string): Promise<MyCustomisation>
+  saveCustomisation(userId: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation>
+  setLinkVisibility(userId: string, puuid: string, v: LinkVisibility): Promise<boolean>
+  ownerForPuuid(puuid: string): Promise<ProfileOwner | null>
+  clearBio(userId: string): Promise<boolean>
 }
 
 type Env = { Variables: { userId: string; sid: string } }
@@ -238,10 +261,22 @@ export function createApp(deps: AppDeps) {
   // The desktop app's webview calls the api directly: Tauri prod origin + Vite dev origin only.
   const desktopCors = cors({
     origin: ['http://tauri.localhost', 'http://localhost:1420'],
-    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
   })
   const codes = desktopCodes(() => now().getTime())
+  const clock = () => now().getTime()
+  /** Desktop Connect: one-time code → the signed-in user, passed to the link-mode start route in the browser. */
+  const linkCodes = oneTime<string>(DESKTOP_CODE_MS, clock)
+  /** Link-mode OAuth state → the user connecting (server-side: the pending cookie is not signed). */
+  const linkStates = oneTime<string>(OAUTH_TTL_SEC * 1000, clock)
+  const mergeOffers = oneTime<{ into: string; from: string; provider: AuthProvider }>(MERGE_TOKEN_MS, clock)
+  const settingsUrl = (params: Record<string, string>) => {
+    const u = new URL('/settings', deps.auth.webUrl)
+    u.searchParams.set('section', 'account')
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v)
+    return u.toString()
+  }
   const cookieOpts = {
     path: '/',
     httpOnly: true,
@@ -264,6 +299,12 @@ export function createApp(deps: AppDeps) {
     return p.success && deps.auth.providers[p.data] ? p.data : null
   }
   const body = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => undefined)
+  /** The browser's own session (link-mode start is a top-level navigation, so the cookie comes along). */
+  const cookieUser = async (c: Context) => {
+    const t = getCookie(c, SESSION_COOKIE)
+    const sid = t ? await verifySession(t, deps.auth.secret) : null
+    return sid ? ((await deps.accounts.useSession(sid))?.userId ?? null) : null
+  }
   const adminIds = new Set(deps.admin.ids)
   const account = async (userId: string) => deps.accounts.getAccount(userId, adminIds.has(userId))
   /** After `authed`: 404 (not 403) so /admin doesn't reveal itself. */
@@ -296,13 +337,27 @@ export function createApp(deps: AppDeps) {
     .get('/auth/providers', (c) =>
       c.json({ providers: authProviderSchema.options.filter((p) => deps.auth.providers[p]) }),
     )
-    .get('/auth/:provider/start', (c) => {
+    .get('/auth/:provider/start', async (c) => {
       const p = provider(c.req.param('provider'))
       const client = sessionClientSchema.safeParse(c.req.query('client') ?? 'web')
       if (!p || !client.success) return c.json({ error: 'unknown provider' }, 404)
       const state = randomToken()
       const verifier = randomToken()
-      const pending = { state, verifier, client: client.data, return: safeReturn(c.req.query('return')) }
+      // mode=link (Settings → Connect): the browser's session, or a desktop link code, names the user to connect to.
+      const link = c.req.query('mode') === 'link'
+      if (link) {
+        const code = c.req.query('code')
+        const userId = code ? linkCodes.take(code) : await cookieUser(c)
+        if (!userId) return c.redirect(settingsUrl({ connectError: '1' }), 302)
+        linkStates.put(state, userId)
+      }
+      const pending = {
+        state,
+        verifier,
+        client: link ? 'web' : client.data,
+        return: safeReturn(c.req.query('return')),
+        ...(link && { mode: 'link' }),
+      }
       // Path '/': behind the proxy the api lives under /api, so '/auth' would never match.
       setCookie(c, OAUTH_COOKIE, JSON.stringify(pending), {
         path: '/',
@@ -315,7 +370,7 @@ export function createApp(deps: AppDeps) {
     })
     .get('/auth/:provider/callback', async (c) => {
       const p = provider(c.req.param('provider'))
-      let pending: { state?: string; verifier?: string; client?: string; return?: string } = {}
+      let pending: { state?: string; verifier?: string; client?: string; return?: string; mode?: string } = {}
       try {
         pending = JSON.parse(getCookie(c, OAUTH_COOKIE) ?? '{}')
       } catch {}
@@ -327,7 +382,25 @@ export function createApp(deps: AppDeps) {
       const code = c.req.query('code')
       const client = p && deps.auth.providers[p]
       if (!p || !client || !code || !pending.verifier || !pending.state || c.req.query('state') !== pending.state)
-        return fail()
+        return pending.mode === 'link' ? c.redirect(settingsUrl({ connectError: '1' }), 302) : fail()
+      if (pending.mode === 'link') {
+        // Connect to the signed-in user. Sign-in gating doesn't apply: no new user is ever created here.
+        const linkUser = linkStates.take(pending.state)
+        if (!linkUser) return c.redirect(settingsUrl({ connectError: '1' }), 302)
+        try {
+          const profile = { provider: p, ...(await client.profile(code, pending.verifier)) }
+          const r = await deps.accounts.attachOAuthIdentity(linkUser, profile)
+          if (r === 'attached') return c.redirect(settingsUrl({ connected: p }), 302)
+          if (r === 'same') return c.redirect(settingsUrl({ connected: 'already' }), 302)
+          return c.redirect(
+            settingsUrl({ merge: mergeOffers.issue({ into: linkUser, from: r.otherUserId, provider: p }) }),
+            302,
+          )
+        } catch (e) {
+          console.error('oauth connect failed', p, e)
+          return c.redirect(settingsUrl({ connectError: '1' }), 302)
+        }
+      }
       let userId: string | null
       try {
         const mode = (await store.getSettings()).signIns
@@ -410,6 +483,50 @@ export function createApp(deps: AppDeps) {
     .delete('/me/links/:puuid', authed, async (c) => {
       const ok = await deps.accounts.unlinkRiotAccount(c.get('userId'), c.req.param('puuid'))
       return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
+    })
+    .patch('/me/links/:puuid/visibility', authed, async (c) => {
+      const b = linkVisibilitySchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad visibility' }, 400)
+      const ok = await deps.accounts.setLinkVisibility(c.get('userId'), c.req.param('puuid'), b.data)
+      return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
+    })
+    .get('/me/customisation', authed, async (c) => c.json(await deps.accounts.getCustomisation(c.get('userId'))))
+    .put('/me/customisation', authed, async (c) => {
+      const b = profileCustomisationPatchSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad customisation' }, 400)
+      const bioError = b.data.bio ? checkBio(b.data.bio) : null
+      if (bioError) return c.json({ error: bioError }, 400)
+      return c.json(await deps.accounts.saveCustomisation(c.get('userId'), b.data))
+    })
+    .post('/me/link-code', authed, (c) => c.json({ code: linkCodes.issue(c.get('userId')) }))
+    .delete('/me/providers/:provider', authed, async (c) => {
+      const p = authProviderSchema.safeParse(c.req.param('provider'))
+      if (!p.success) return c.json({ error: 'unknown provider' }, 404)
+      const r = await deps.accounts.removeOAuthIdentity(c.get('userId'), p.data)
+      if (r === 'last') return c.json({ error: 'only sign-in' }, 409)
+      if (r === 'none') return c.json({ error: 'not connected' }, 404)
+      return c.json(await account(c.get('userId')))
+    })
+    .get('/me/merge/:token', authed, async (c) => {
+      const offer = mergeOffers.peek(c.req.param('token'))
+      if (!offer || offer.into !== c.get('userId')) return c.json({ error: 'merge expired' }, 404)
+      if (adminIds.has(offer.from) && !adminIds.has(offer.into)) return c.json({ error: 'protected' }, 403)
+      const [current, other] = await Promise.all([
+        deps.accounts.mergeSide(offer.into),
+        deps.accounts.mergeSide(offer.from),
+      ])
+      if (!current || !other) return c.json({ error: 'merge expired' }, 404)
+      return c.json({ provider: offer.provider, current, other } satisfies MergePreview)
+    })
+    .post('/me/merge/:token', authed, async (c) => {
+      const token = c.req.param('token')
+      const offer = mergeOffers.peek(token)
+      if (!offer || offer.into !== c.get('userId')) return c.json({ error: 'merge expired' }, 404)
+      // An admin account never disappears into a non-admin one.
+      if (adminIds.has(offer.from) && !adminIds.has(offer.into)) return c.json({ error: 'protected' }, 403)
+      mergeOffers.take(token)
+      if (!(await deps.accounts.mergeUsers(offer.into, offer.from))) return c.json({ error: 'merge expired' }, 404)
+      return c.json(await account(offer.into))
     })
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
     .get('/site-config', async (c) => c.json(await getSiteConfig()))
@@ -533,6 +650,21 @@ export function createApp(deps: AppDeps) {
         targetId: id,
         targetLabel: t.user.user.displayName,
         details: { old: `${link.riotId.gameName}#${link.riotId.tagLine}` },
+      })
+      return c.body(null, 204)
+    })
+    .post('/admin/users/:id/clear-bio', async (c) => {
+      const id = c.req.param('id')
+      const t = await target(c, id)
+      if (t.res) return t.res
+      const { bio } = await deps.accounts.getCustomisation(id)
+      if (!bio || !(await deps.accounts.clearBio(id))) return c.json({ error: 'no bio' }, 404)
+      await audit(c, {
+        action: 'user.clear_bio',
+        targetType: 'user',
+        targetId: id,
+        targetLabel: t.user.user.displayName,
+        details: { old: bio },
       })
       return c.body(null, 204)
     })
@@ -676,7 +808,8 @@ export function createApp(deps: AppDeps) {
         await deps.profiles.enqueue(who.platform, who.riotId, false)
         refresh = 'queued'
       }
-      return c.json({ profile, refresh } satisfies ProfileResponse)
+      const owner = profile?.puuid ? await deps.accounts.ownerForPuuid(profile.puuid) : null
+      return c.json({ profile, refresh, owner } satisfies ProfileResponse)
     })
     .post('/profiles/:platform/:riotId/refresh', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

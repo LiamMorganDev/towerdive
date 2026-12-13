@@ -55,6 +55,18 @@ function paint(id: ThemeId) {
 }
 let fadeTimer: ReturnType<typeof setTimeout> | undefined
 
+/**
+ * The theme layers, top wins: `visit` (a profile's theme while it's open) > `auto` (desktop champion match) > the saved
+ * theme. Clearing a layer shows the one below again.
+ */
+export function themeLayers(initial: ThemeId) {
+  const l: { saved: ThemeId; auto: ThemeId | null; visit: ThemeId | null } = { saved: initial, auto: null, visit: null }
+  return {
+    l,
+    shown: (): ThemeId => l.visit ?? l.auto ?? l.saved,
+  }
+}
+
 type ThemeCtx = {
   /** The saved theme. */
   theme: ThemeId
@@ -65,6 +77,8 @@ type ThemeCtx = {
   /** Desktop champion auto-match: painted over the saved theme while set, never saved. */
   auto: ThemeId | null
   setAuto: (id: ThemeId | null) => void
+  /** A visited profile's theme: painted over everything while set (the profile page clears it on leave), never saved. */
+  setVisit: (id: ThemeId | null) => void
 }
 
 const ThemeContext = createContext<ThemeCtx | null>(null)
@@ -80,33 +94,53 @@ export function ThemeProvider({
   children: ReactNode
 }) {
   const [theme, setState] = useState(initial)
-  // `preview` stays one function for the app's life, so effects can depend on it; it reads the saved theme here.
-  const saved = useRef(initial)
+  // The callbacks stay one function each for the app's life, so effects can depend on them; they read the layers here.
+  const layers = useRef(themeLayers(initial)).current
   const [auto, setAutoState] = useState<ThemeId | null>(null)
-  const autoRef = useRef<ThemeId | null>(null)
   const setTheme = useCallback(
     (id: ThemeId) => {
-      saved.current = id
+      layers.l.saved = id
       setState(id)
       backend.save(id)
       pushSetting({ theme: id })
-      paint(id)
+      // A pick shows at once (even over auto-match, as before); only a visited profile's theme stays on top.
+      paint(layers.l.visit ?? id)
     },
-    [backend],
+    [backend, layers],
   )
-  const preview = useCallback((id: ThemeId | null) => paint(id ?? autoRef.current ?? saved.current), [])
-  const setAuto = useCallback((id: ThemeId | null) => {
-    autoRef.current = id
-    setAutoState(id)
-    paint(id ?? saved.current)
-  }, [])
-  const value = useMemo(() => ({ theme, setTheme, preview, auto, setAuto }), [theme, setTheme, preview, auto, setAuto])
+  const preview = useCallback((id: ThemeId | null) => paint(id ?? layers.shown()), [layers])
+  const setAuto = useCallback(
+    (id: ThemeId | null) => {
+      layers.l.auto = id
+      setAutoState(id)
+      paint(layers.shown())
+    },
+    [layers],
+  )
+  const setVisit = useCallback(
+    (id: ThemeId | null) => {
+      layers.l.visit = id
+      paint(layers.shown())
+    },
+    [layers],
+  )
+  const value = useMemo(
+    () => ({ theme, setTheme, preview, auto, setAuto, setVisit }),
+    [theme, setTheme, preview, auto, setAuto, setVisit],
+  )
   return <ThemeContext value={value}>{children}</ThemeContext>
 }
 
 /** The theme API; outside a provider it reads as the default and changes nothing. */
 export function useTheme(): ThemeCtx {
   return (
-    use(ThemeContext) ?? { theme: DEFAULT_THEME, setTheme: () => {}, preview: () => {}, auto: null, setAuto: () => {} }
+    use(ThemeContext) ?? {
+      theme: DEFAULT_THEME,
+      setTheme: () => {},
+      preview: () => {},
+      auto: null,
+      setAuto: () => {},
+      setVisit: () => {},
+    }
   )
 }

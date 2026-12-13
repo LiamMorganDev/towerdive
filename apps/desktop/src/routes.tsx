@@ -762,7 +762,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
     api.refreshProfile(player).then(
       () => {
         setFailed(false)
-        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued' }))
+        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued', owner: r?.owner ?? null }))
       },
       () => setFailed(true),
     )
@@ -797,6 +797,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       loadDetail={(m) => api.getMatchDetail({ ...player, matchId: m.id })}
       loadLiveStatus={loadLiveStatus}
       {...useNav()}
+      owner={res?.owner}
     />
   )
 }

@@ -1,10 +1,13 @@
 import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie } from '@tanstack/react-start/server'
-import { createAccountClient, SignedOutError } from '@towerdive/client'
+import { AccountError, createAccountClient, SignedOutError } from '@towerdive/client'
 import {
   type Account,
   type AuthProvider,
+  authProviderSchema,
   favouriteInputSchema,
+  linkVisibilitySchema,
+  profileCustomisationPatchSchema,
   type UserSettings,
   userSettingsPatchSchema,
 } from '@towerdive/shared'
@@ -27,6 +30,8 @@ async function withToken<T>(f: (token: string) => Promise<T>): Promise<T> {
       clearSession()
       throw new Error('signed out')
     }
+    // The code ("bio_link", "protected", …) is what the UI reads; keep it as the message across the server fn.
+    if (e instanceof AccountError) throw new Error(e.code)
     throw e
   }
 }
@@ -102,3 +107,35 @@ export const getSettings = createServerFn({ method: 'GET' }).handler(
 export const patchSettings = createServerFn({ method: 'POST' })
   .validator((d: unknown) => userSettingsPatchSchema.parse(d))
   .handler(({ data }) => withToken((t) => accounts().patchSettings(t, data)))
+
+const providerOf = (d: unknown) => ({
+  provider: authProviderSchema.parse((d as { provider?: unknown } | null)?.provider),
+})
+const tokenOf = (d: unknown) => {
+  const v = (d as { token?: unknown } | null)?.token
+  if (typeof v !== 'string' || !/^[\w-]{16,100}$/.test(v)) throw new Error('bad token')
+  return { token: v }
+}
+
+export const disconnectProvider = createServerFn({ method: 'POST' })
+  .validator(providerOf)
+  .handler(({ data }) => withToken((t) => accounts().disconnect(t, data.provider)))
+
+export const setLinkVisibility = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => ({
+    puuid: puuid(d).puuid,
+    v: linkVisibilitySchema.parse((d as { v?: unknown } | null)?.v),
+  }))
+  .handler(({ data }) => withToken((t) => accounts().setLinkVisibility(t, data.puuid, data.v)))
+
+export const saveCustomisation = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => profileCustomisationPatchSchema.parse(d))
+  .handler(({ data }) => withToken((t) => accounts().saveCustomisation(t, data)))
+
+export const getMergePreview = createServerFn({ method: 'GET' })
+  .validator(tokenOf)
+  .handler(({ data }) => withToken((t) => accounts().mergePreview(t, data.token)))
+
+export const mergeAccounts = createServerFn({ method: 'POST' })
+  .validator(tokenOf)
+  .handler(({ data }) => withToken((t) => accounts().merge(t, data.token)))

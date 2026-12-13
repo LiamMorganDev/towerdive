@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { createAccountClient, SignedOutError, signInUrl } from '@towerdive/client'
+import { connectUrl, createAccountClient, createClient, SignedOutError, signInUrl } from '@towerdive/client'
 import type { Account, AuthProvider, LinkInput } from '@towerdive/shared'
 import {
   type AccountBackend,
@@ -19,6 +19,7 @@ import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState 
 // Desktop sign-in (SPEC §3.2): system browser → api OAuth → towerdive://auth?code= → exchange → Credential Manager.
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 const accounts = createAccountClient({ apiUrl: API })
+const data = createClient({ apiUrl: API })
 /** The browser has this long to finish (then the waiting toast gives up). */
 export const WAIT_MS = 10 * 60_000
 const WAIT_TOAST = 'auth-wait'
@@ -231,6 +232,26 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
       },
       getSettings: () => authed((t) => accounts.getSettings(t)),
       patchSettings: (p) => authed((t) => accounts.patchSettings(t, p)),
+      // Connect runs in the system browser (a one-time link code stands in for the session); a merge is confirmed on
+      // the website. Coming back to the app refreshes the account.
+      connect: async (provider) => {
+        try {
+          const code = await authed((t) => accounts.linkCode(t))
+          const url = connectUrl(API, provider, code)
+          if (isTauri()) await invoke('auth_open_browser', { url })
+          else window.open(url, '_blank')
+          showToast({ id: 'connect', title: 'Finish connecting in your browser', meta: 'Merges are confirmed there' })
+          window.addEventListener('focus', () => tok.current && void load(tok.current), { once: true })
+        } catch {
+          showToast({ id: 'connect', tone: 'error', title: "Couldn't start connecting", meta: 'Try again' })
+        }
+      },
+      disconnect: (p) => authed((t) => accounts.disconnect(t, p)),
+      setLinkVisibility: (p, v) => authed((t) => accounts.setLinkVisibility(t, p, v)),
+      saveCustomisation: (p) => authed((t) => accounts.saveCustomisation(t, p)),
+      mergePreview: (m) => authed((t) => accounts.mergePreview(t, m)),
+      merge: (m) => authed((t) => accounts.merge(t, m)),
+      championSkins: (id) => data.getChampionSkins(id),
       openLeague: () => {
         if (isTauri())
           void invoke('open_league').catch(() =>
@@ -243,7 +264,7 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
           )
       },
     }),
-    [state, signIn, authed],
+    [state, signIn, authed, load],
   )
 
   return (

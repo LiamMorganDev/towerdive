@@ -87,6 +87,8 @@ export const auditActionSchema = z.enum([
   'user.sign_out',
   'user.unlink',
   'user.delete',
+  'user.merge',
+  'user.clear_bio',
   'settings.banner',
   'settings.maintenance',
   'settings.sign_ins',
@@ -210,6 +212,8 @@ export const adminUserDetailSchema = z.object({
     z.object({ client: sessionClientSchema, createdAt: z.iso.datetime(), lastSeenAt: z.iso.datetime() }),
   ),
   counts: adminUserCountsSchema,
+  /** Their profile bio ('' = none); admins can clear it. */
+  bio: z.string(),
   /** This user's audit rows, newest first (≤ 50). */
   audit: z.array(auditRowSchema),
 })

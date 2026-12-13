@@ -744,6 +744,8 @@ export function mockAccount(): Account {
     primary: true,
     linkedAt: '2026-11-02T18:00:00.000Z',
     lastSeenAt: '2026-12-11T09:00:00.000Z',
+    showLook: true,
+    listAsAlt: true,
   }
   const fav = (gameName: string, tagLine: string, profileIconId: number, i: number): Favourite => ({
     riotId: { gameName, tagLine },
@@ -757,6 +759,8 @@ export function mockAccount(): Account {
     displayName: 'Nightlane',
     avatarUrl: null,
     providers: ['discord'],
+    signIns: [{ provider: 'discord', handle: 'nightlane@example.com', connectedAt: '2026-11-02T18:00:00.000Z' }],
+    customisation: { splash: null, theme: null, favChampions: [], bio: '', savedAt: null },
     linked: [me],
     primary: me,
     favourites: [

@@ -71,6 +71,10 @@ export const adminUnlinkUser = createServerFn({ method: 'POST' })
   .validator((d: unknown) => ({ id: idOf(d).id, puuid: str(100)((d as { puuid?: unknown }).puuid) }))
   .handler(({ data }) => withToken((t) => admin().unlinkUser(t, data.id, data.puuid)))
 
+export const adminClearBio = createServerFn({ method: 'POST' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().clearBio(t, data.id)))
+
 export const adminDeleteUser = createServerFn({ method: 'POST' })
   .validator(idOf)
   .handler(({ data }) => withToken((t) => admin().deleteUser(t, data.id)))

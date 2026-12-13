@@ -164,3 +164,99 @@ test('sign-ins closed: a non-admin is turned away before any write (existing use
   expect(accounts.users.size).toBe(2)
   expect(accounts.users.get('user-2')?.name).toBe(before)
 })
+
+/** Link-mode start (with the browser's session cookie or a desktop link code) → callback; returns the callback. */
+async function connect(
+  app: ReturnType<typeof setup>['app'],
+  auth: { token?: string; code?: string },
+  provider = 'other',
+) {
+  const q = auth.code ? `mode=link&code=${auth.code}` : 'mode=link'
+  const start = await app.request(`/auth/discord/start?${q}`, {
+    headers: auth.token ? { Cookie: `td_session=${auth.token}` } : {},
+  })
+  const loc = start.headers.get('location') ?? ''
+  if (!loc.startsWith('https://provider.test')) return start
+  const state = new URL(loc).searchParams.get('state')
+  const cookie = (start.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+  return app.request(`/auth/discord/callback?code=${provider}&state=${state}`, { headers: { Cookie: cookie } })
+}
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' })
+
+test('connect: a new identity attaches (no email match), own → already, signed out → authError', async () => {
+  const { app, accounts } = setup()
+  const token = tokenFrom(await signIn(app))
+  const res = await connect(app, { token }, 'third')
+  expect(res.headers.get('location')).toBe('https://web.test/settings?section=account&connected=discord')
+  expect(res.headers.get('set-cookie') ?? '').not.toMatch(/td_session=[^;]/)
+  expect(accounts.users.get('user-1')?.ids.has('discord:discord-3')).toBe(true)
+  const again = await connect(app, { token }, 'third')
+  expect(again.headers.get('location')).toBe('https://web.test/settings?section=account&connected=already')
+  const anon = await connect(app, {})
+  expect(anon.headers.get('location')).toBe('https://web.test/settings?section=account&connectError=1')
+})
+
+test('connect works while sign-ins are closed (no new user is created)', async () => {
+  const { app, admin, accounts } = setup()
+  const token = tokenFrom(await signIn(app))
+  await admin.deps.store.patchSettings({ signIns: 'closed' }, 'x', false)
+  const res = await connect(app, { token }, 'third')
+  expect(res.headers.get('location')).toMatch(/connected=discord$/)
+  expect(accounts.users.size).toBe(1)
+})
+
+test('desktop connect: a 60 s single-use link code stands in for the cookie', async () => {
+  const { app, accounts } = setup()
+  const token = tokenFrom(await signIn(app))
+  const { code } = (await (await app.request('/me/link-code', { method: 'POST', headers: bearer(token) })).json()) as {
+    code: string
+  }
+  expect((await connect(app, { code }, 'third')).headers.get('location')).toMatch(/connected=discord$/)
+  expect(accounts.users.get('user-1')?.ids.size).toBe(2)
+  expect((await connect(app, { code }, 'third')).headers.get('location')).toMatch(/connectError=1$/)
+})
+
+test('connect a login owned by another account → merge offer; merge moves it and deletes the other', async () => {
+  const { app, accounts } = setup()
+  await signIn(app, 'client=web&return=/', 'other')
+  const token = tokenFrom(await signIn(app))
+  const other = (await accounts.store.findOAuthUser('discord', 'discord-2')) ?? ''
+  const me = (await accounts.store.findOAuthUser('discord', 'discord-1')) ?? ''
+  const res = await connect(app, { token }, 'other')
+  const merge = new URL(res.headers.get('location') ?? '').searchParams.get('merge') ?? ''
+  expect(merge).not.toBe('')
+  const preview = await app.request(`/me/merge/${merge}`, { headers: bearer(token) })
+  expect(await preview.json()).toMatchObject({
+    provider: 'discord',
+    current: { displayName: 'liam.plays' },
+    other: { displayName: 'other.person' },
+  })
+  // Someone else's token never works.
+  const stranger = tokenFrom(await signIn(app, 'client=web&return=/', 'third'))
+  expect((await app.request(`/me/merge/${merge}`, { method: 'POST', headers: bearer(stranger) })).status).toBe(404)
+  const done = await app.request(`/me/merge/${merge}`, { method: 'POST', headers: bearer(token) })
+  expect(done.status).toBe(200)
+  expect(accounts.merges).toEqual([{ into: me, from: other }])
+  expect(accounts.users.has(other)).toBe(false)
+  expect((await app.request(`/me/merge/${merge}`, { method: 'POST', headers: bearer(token) })).status).toBe(404)
+})
+
+test('merge: an admin account is never merged into a non-admin (403)', async () => {
+  const { app, accounts } = setup(['user-1'])
+  await signIn(app, 'client=web&return=/', 'other') // user-1, admin
+  const token = tokenFrom(await signIn(app)) // user-2
+  const res = await connect(app, { token }, 'other')
+  const merge = new URL(res.headers.get('location') ?? '').searchParams.get('merge') ?? ''
+  expect((await app.request(`/me/merge/${merge}`, { headers: bearer(token) })).status).toBe(403)
+  expect((await app.request(`/me/merge/${merge}`, { method: 'POST', headers: bearer(token) })).status).toBe(403)
+  expect(accounts.users.has('user-1')).toBe(true)
+})
+
+test('disconnect: 409 on the last sign-in, 404 when not connected', async () => {
+  const { app } = setup()
+  const token = tokenFrom(await signIn(app))
+  const del = (p: string) => app.request(`/me/providers/${p}`, { method: 'DELETE', headers: bearer(token) })
+  expect((await del('discord')).status).toBe(409)
+  expect((await del('google')).status).toBe(404)
+  expect((await del('github')).status).toBe(404)
+})

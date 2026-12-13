@@ -26,6 +26,7 @@ import {
   matches,
   mergedBuilds,
   oauthAccounts,
+  profileCustomisations,
   riotAccounts,
   sessions,
   siteSettings,
@@ -169,7 +170,7 @@ export async function getAdminUser(
 ): Promise<AdminUserDetail | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
-  const [identities, links, sess, [favs], [settings], audit] = await Promise.all([
+  const [identities, links, sess, [favs], [settings], audit, [look]] = await Promise.all([
     db
       .select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt })
       .from(oauthAccounts)
@@ -184,6 +185,10 @@ export async function getAdminUser(
     db.select({ n: count() }).from(favourites).where(eq(favourites.userId, userId)),
     db.select({ n: count() }).from(userSettings).where(eq(userSettings.userId, userId)),
     listAudit(db, { limit: 50, target: userId }),
+    db
+      .select({ bio: profileCustomisations.bio })
+      .from(profileCustomisations)
+      .where(eq(profileCustomisations.userId, userId)),
   ])
   return {
     user: {
@@ -204,6 +209,7 @@ export async function getAdminUser(
       favourites: favs?.n ?? 0,
       hasSettings: (settings?.n ?? 0) > 0,
     },
+    bio: look?.bio ?? '',
     audit: audit.rows,
   }
 }

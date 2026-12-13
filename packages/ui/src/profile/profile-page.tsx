@@ -1,15 +1,19 @@
-import type { Profile, RiotId } from '@towerdive/shared'
+import type { Profile, ProfileOwner, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
 import { DISCLAIMER } from '../stats/parts.tsx'
+import { isThemeId } from '../themes/registry.ts'
+import { useTheme } from '../themes/theme.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
+import { CustomiseDrawer } from './customise-drawer.tsx'
+import { useCustomiseDraft } from './customise-form.tsx'
 import { Encounters } from './encounters.tsx'
 import { InsightSections } from './insights.tsx'
 import { InsightsShell } from './insights-shell.tsx'
@@ -35,6 +39,8 @@ export type ProfilePageProps = {
   onNavigate?: Navigate | undefined
   /** Is this player in a game? Checked once per view through the api (cached); omit to hide the Live game button. */
   loadLiveStatus?: LoadLiveStatus | undefined
+  /** The towerdive owner's look (`ProfileResponse.owner`): null = not linked to a user, or its Look is off. */
+  owner?: ProfileOwner | null | undefined
 }
 
 /** The profile tab bar: the mauve underline slides to the active tab. */
@@ -62,9 +68,41 @@ export function ProfilePage({
   loadDetail,
   onNavigate,
   loadLiveStatus,
+  owner,
 }: ProfilePageProps) {
-  const { isFavourite, toggleFavourite } = useAccount()
+  const { account, isFavourite, toggleFavourite } = useAccount()
   const [inGame, setInGame] = useState(false)
+  const profile = state.status === 'ready' ? state.profile : null
+  // Owner: signed in and this page's puuid is one of the account's links. They see "Edit look" even with Look off.
+  const link = profile && account?.linked.find((l) => l.puuid === profile.puuid)
+  const saved = account?.customisation
+  const [editing, setEditing] = useState(false)
+  const look = useCustomiseDraft(saved ?? { splash: null, theme: null, favChampions: [], bio: '' }, () =>
+    setEditing(false),
+  )
+  // What the header shows: the live draft while editing; the owner's saved look (fresher than the api's copy) when
+  // Look is on; otherwise what the api sent.
+  const shown: ProfileOwner | null =
+    link && saved
+      ? editing
+        ? { ...look.draft, alts: owner?.alts ?? [] }
+        : link.showLook
+          ? { ...saved, alts: owner?.alts ?? [] }
+          : null
+      : (owner ?? null)
+  // The visited profile's theme repaints the app (over the saved theme and desktop auto-match); leaving restores it.
+  const { setVisit } = useTheme()
+  const visit = shown?.theme
+  useEffect(() => {
+    setVisit(isThemeId(visit) ? visit : null)
+  }, [visit, setVisit])
+  useEffect(() => () => setVisit(null), [setVisit])
+  const mostPlayed = profile
+    ? [...profile.championPool]
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 5)
+        .map((c) => c.championId)
+    : []
   return (
     // Panels deep in the tabs (pool, insights, encounters) link champions without threading onNavigate down.
     <NavigateContext value={onNavigate}>
@@ -78,8 +116,21 @@ export function ProfilePage({
               profile={state.profile}
               onUpdate={onUpdate}
               updating={updating}
+              owner={shown}
+              themeChip={!link}
+              editLook={
+                link
+                  ? {
+                      onClick: () => {
+                        look.reset()
+                        setEditing(true)
+                      },
+                      dot: !saved?.savedAt,
+                    }
+                  : undefined
+              }
               favourite={
-                state.profile.synthetic
+                state.profile.synthetic || link
                   ? undefined
                   : {
                       on: isFavourite(state.profile.platform, state.profile.riotId),
@@ -195,6 +246,15 @@ export function ProfilePage({
             <p className="max-w-[90ch]">{DISCLAIMER}</p>
           </footer>
         </main>
+        {link && account && (
+          <CustomiseDrawer
+            open={editing}
+            onClose={() => setEditing(false)}
+            look={look}
+            mostPlayed={mostPlayed}
+            links={account.linked}
+          />
+        )}
       </div>
     </NavigateContext>
   )

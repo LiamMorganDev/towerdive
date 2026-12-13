@@ -23,6 +23,8 @@ export type AdminApi = {
   signOutUser: (id: string) => Promise<{ count: number }>
   unlinkUser: (id: string, puuid: string) => Promise<void>
   deleteUser: (id: string) => Promise<void>
+  /** Profile bio → '' (audit-logged). */
+  clearBio: (id: string) => Promise<void>
   settings: () => Promise<AdminSettings>
   patchSettings: (patch: SiteSettingsPatch, opts?: { undo?: boolean }) => Promise<SiteSettings>
   releases: () => Promise<AdminReleases>

@@ -1,4 +1,4 @@
-import type { Profile, Summary } from '@towerdive/shared'
+import type { Profile, ProfileOwner, Summary } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
@@ -7,7 +7,9 @@ import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.ts
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import { isThemeId } from '../themes/registry.ts'
 import { AppLink, champHref } from '../tiers/parts.tsx'
+import { AltsMenu, championName, EditLookChip, FavStack, MemberBadge, ThemeChip, useChampions } from './look.tsx'
 import { FavouriteButton } from './nav.tsx'
 
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
@@ -20,8 +22,17 @@ export function ProfileHeader({
   updating,
   favourite,
   live,
+  owner,
+  themeChip,
+  editLook,
 }: {
   profile: Profile
+  /** The towerdive owner's look (decisions 1-5): splash, badge, bio, favourites, alts. null/undefined = stock header. */
+  owner?: ProfileOwner | null | undefined
+  /** Visitors seeing the profile's theme get the info chip (decision 6). */
+  themeChip?: boolean | undefined
+  /** The page's owner: the "Edit look" chip (decision 8), with a dot until the first save (decision 9). */
+  editLook?: { onClick: () => void; dot: boolean } | undefined
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
   /** The star (decision 7): shown signed in or out; signed out it opens the named sign-in dialog. */
@@ -29,25 +40,38 @@ export function ProfileHeader({
   /** Live game button (`InGameButton`); while the player is in a game it's the primary action and Update steps down. */
   live?: { node: ReactNode; inGame: boolean } | undefined
 }) {
-  // The header art is the player's most-played champion.
+  // The header art: the owner's chosen splash, else the player's most-played champion.
   const top = profile.championPool.reduce<Profile['championPool'][number] | undefined>(
     (a, c) => (!a || c.games > a.games ? c : a),
     undefined,
   )
+  const champions = useChampions()
+  const splash = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
+  const favIds = owner?.favChampions ?? []
+  // Phone: the theme chip sits above the name instead of over it.
+  const chip = themeChip && isThemeId(owner?.theme ?? null)
   return (
-    <section aria-label="Player" data-enter="" className={cn(shell, 'relative isolate')} style={shellStyle}>
-      {top && <SplashBand championId={top.championId} position="50% 30%" />}
+    <section
+      aria-label="Player"
+      data-enter=""
+      className={cn(shell, 'relative isolate', editLook && 'max-md:pb-14', chip && 'max-md:pt-11')}
+      style={shellStyle}
+    >
+      {splash && <SplashBand championId={splash.championId} skinNum={splash.skinNum} position="50% 30%" />}
+      {themeChip && owner && <ThemeChip theme={owner.theme} />}
+      {editLook && <EditLookChip {...editLook} />}
       <div className="relative shrink-0 self-start">
         <ProfileIcon iconId={profile.profileIconId} className="size-16! md:size-22!" />
         <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[3px] bg-ground px-1.5 py-0.5 text-11 leading-none font-semibold seam">
           {profile.level}
         </span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-3', chip && 'md:pr-44')}>
         <div className="min-w-0">
           <h1 className="font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">
             {profile.riotId.gameName}
             <span className="font-semibold text-fg-faint"> #{profile.riotId.tagLine}</span>
+            {owner && <MemberBadge />}
           </h1>
           <p className="mt-1.5 text-13 text-pretty text-fg-sub">
             {platformLabel[profile.platform]}
@@ -56,6 +80,8 @@ export function ProfileHeader({
             {profile.synthetic && <span className="text-fg-faint"> · Synthetic demo data</span>}
           </p>
         </div>
+        {owner?.bio && <p className="max-w-[60ch] text-14 text-fg-sub [overflow-wrap:anywhere]">{owner.bio}</p>}
+        <FavStack ids={favIds} names={favIds.map((id) => championName(champions, id))} />
         <div className="flex flex-wrap items-center gap-3">
           <Button
             size="sm"
@@ -68,6 +94,7 @@ export function ProfileHeader({
           </Button>
           {live?.node}
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
+          {owner && <AltsMenu alts={owner.alts} />}
           <span className="text-12 text-fg-faint" aria-live="polite">
             {updating ? 'Fetching your latest games…' : `Updated ${ago(profile.refreshedAt, profile.asOf)}`}
           </span>

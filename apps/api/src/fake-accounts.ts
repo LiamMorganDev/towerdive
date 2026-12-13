@@ -3,9 +3,12 @@
 import { settingsAuditInputs } from '@towerdive/db'
 import {
   type AuditRow,
+  type AuthProvider,
+  EMPTY_CUSTOMISATION,
   FAVOURITES_CAP,
   type Favourite,
   type LinkedAccount,
+  type MyCustomisation,
   SITE_SETTINGS_DEFAULTS,
   type SiteSettings,
   scraperSourceIdSchema,
@@ -22,6 +25,9 @@ export function fakeAccounts() {
   const favs = new Map<string, Favourite[]>()
   const links = new Map<string, LinkedAccount[]>()
   const settings = new Map<string, UserSettings>()
+  const looks = new Map<string, MyCustomisation>()
+  const merges: { into: string; from: string }[] = []
+  const providersOf = (u: { ids: Set<string> }) => [...new Set([...u.ids].map((i) => i.split(':')[0] as AuthProvider))]
   let n = 0
   const store: AccountStore = {
     findOAuthUser: async (provider, id) => {
@@ -54,7 +60,13 @@ export function fakeAccounts() {
       return {
         displayName: u.name,
         avatarUrl: null,
-        providers: ['discord'],
+        providers: providersOf(u),
+        signIns: [...u.ids].map((i) => ({
+          provider: i.split(':')[0] as AuthProvider,
+          handle: null,
+          connectedAt: '2026-12-12T10:00:00.000Z',
+        })),
+        customisation: looks.get(userId) ?? { ...EMPTY_CUSTOMISATION, savedAt: null },
         linked: l,
         primary: l.find((x) => x.primary) ?? null,
         favourites: favs.get(userId) ?? [],
@@ -95,7 +107,16 @@ export function fakeAccounts() {
       const at = new Date().toISOString()
       links.set(userId, [
         ...list,
-        { ...input, profileIconId: input.profileIconId ?? null, rank: null, primary, linkedAt: at, lastSeenAt: at },
+        {
+          ...input,
+          profileIconId: input.profileIconId ?? null,
+          rank: null,
+          primary,
+          linkedAt: at,
+          lastSeenAt: at,
+          showLook: true,
+          listAsAlt: true,
+        },
       ])
       return { firstTime: true, primary }
     },
@@ -113,8 +134,82 @@ export function fakeAccounts() {
       for (const l of list) l.primary = l.puuid === puuid
       return true
     },
+    attachOAuthIdentity: async (userId, p) => {
+      const key = `${p.provider}:${p.providerUserId}`
+      for (const [uid, u] of users) if (u.ids.has(key)) return uid === userId ? 'same' : { otherUserId: uid }
+      users.get(userId)?.ids.add(key)
+      return 'attached'
+    },
+    removeOAuthIdentity: async (userId, provider) => {
+      const u = users.get(userId)
+      const mine = [...(u?.ids ?? [])].filter((i) => i.startsWith(`${provider}:`))
+      if (!u || mine.length === 0) return 'none'
+      if (mine.length === u.ids.size) return 'last'
+      for (const i of mine) u.ids.delete(i)
+      return 'removed'
+    },
+    mergeSide: async (userId) => {
+      const u = users.get(userId)
+      return u
+        ? {
+            displayName: u.name,
+            providers: providersOf(u),
+            createdAt: '2026-12-12T10:00:00.000Z',
+            links: links.get(userId)?.length ?? 0,
+            favourites: favs.get(userId)?.length ?? 0,
+          }
+        : null
+    },
+    mergeUsers: async (into, from) => {
+      const a = users.get(into)
+      const b = users.get(from)
+      if (!a || !b || into === from) return false
+      for (const i of b.ids) a.ids.add(i)
+      links.set(into, [...(links.get(into) ?? []), ...(links.get(from) ?? []).map((l) => ({ ...l, primary: false }))])
+      users.delete(from)
+      merges.push({ into, from })
+      return true
+    },
+    getCustomisation: async (userId) => looks.get(userId) ?? { ...EMPTY_CUSTOMISATION, savedAt: null },
+    saveCustomisation: async (userId, patch) => {
+      const next = {
+        ...EMPTY_CUSTOMISATION,
+        ...looks.get(userId),
+        ...patch,
+        savedAt: '2026-12-13T10:00:00.000Z',
+      } as MyCustomisation
+      looks.set(userId, next)
+      return next
+    },
+    setLinkVisibility: async (userId, puuid, v) => {
+      const l = links.get(userId)?.find((x) => x.puuid === puuid)
+      if (!l) return false
+      Object.assign(l, v)
+      return true
+    },
+    ownerForPuuid: async (puuid) => {
+      for (const [uid, list] of links) {
+        const l = list.find((x) => x.puuid === puuid)
+        if (!l) continue
+        if (!l.showLook) return null
+        const { savedAt: _, ...look } = looks.get(uid) ?? { ...EMPTY_CUSTOMISATION, savedAt: null }
+        return {
+          ...look,
+          alts: list
+            .filter((x) => x.puuid !== puuid && x.listAsAlt)
+            .map(({ platform, riotId, profileIconId, rank }) => ({ platform, riotId, profileIconId, rank })),
+        }
+      }
+      return null
+    },
+    clearBio: async (userId) => {
+      const l = looks.get(userId)
+      if (!l) return false
+      l.bio = ''
+      return true
+    },
   }
-  return { store, sessions, users, links }
+  return { store, sessions, users, links, looks, merges }
 }
 
 /** In-memory admin deps over `fakeAccounts()`. `ids` = ADMIN_USER_IDS. */
@@ -192,6 +287,7 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
           links: l,
           sessions: [],
           counts: { sessions: mine, signIns: u.ids.size, links: l.length, favourites: 0, hasSettings: false },
+          bio: acc.looks.get(id)?.bio ?? '',
           audit: [],
         }
       },
@@ -250,6 +346,7 @@ export const fakeProvider: OAuthClient = {
   url: (state) => new URL(`https://provider.test/authorize?state=${state}`),
   profile: async (code) => {
     if (code === 'other') return { ...fakeProfile, providerUserId: 'discord-2', displayName: 'other.person' }
+    if (code === 'third') return { ...fakeProfile, providerUserId: 'discord-3', email: null, displayName: 'third' }
     if (code !== 'good') throw new Error('bad code')
     return fakeProfile
   },

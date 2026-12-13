@@ -40,6 +40,10 @@ export function describe(row: AuditRow): { text: ReactNode; detail?: string | un
       return { text: <>unlinked a Riot account from {target}</>, ...(typeof d.old === 'string' && { detail: d.old }) }
     case 'user.delete':
       return { text: <>deleted {target}</> }
+    case 'user.merge':
+      return { text: <>merged {target} into their account</> }
+    case 'user.clear_bio':
+      return { text: <>cleared the bio of {target}</>, ...(typeof d.old === 'string' && { detail: quote(d.old) }) }
     case 'queue.run':
       return { text: <>ran the {target} queue now</> }
     case 'queue.retry_failed':

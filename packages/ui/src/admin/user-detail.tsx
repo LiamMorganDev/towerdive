@@ -1,5 +1,5 @@
 import type { AdminUserDetail } from '@towerdive/shared'
-import { ChevronLeft, LogOut, Trash2, Unlink } from 'lucide-react'
+import { ChevronLeft, Eraser, LogOut, Trash2, Unlink } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { profileHref, regionOf } from '../account/avatar.tsx'
@@ -25,7 +25,7 @@ import {
 } from './parts.tsx'
 import { useQuery } from './use-query.ts'
 
-type Dialog = 'signout' | 'unlink' | 'delete' | null
+type Dialog = 'signout' | 'unlink' | 'delete' | 'bio' | null
 
 function Rows({ children }: { children: React.ReactNode }) {
   return <div className="px-4 py-1">{children}</div>
@@ -241,6 +241,10 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
                 <Unlink aria-hidden="true" />
                 Unlink Riot account…
               </Button>
+              <Button variant="danger" className="max-md:h-11" disabled={!d.bio} onClick={() => setDialog('bio')}>
+                <Eraser aria-hidden="true" />
+                Clear bio
+              </Button>
               <Button variant="danger" className="max-md:h-11" onClick={() => setDialog('delete')}>
                 <Trash2 aria-hidden="true" />
                 Delete account
@@ -263,6 +267,27 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
           const r = await act.run('signout', () => api.signOutUser(u.id), {
             ok: (v) => `Signed out ${u.displayName} on ${plural(v.count, 'session')}`,
             fail: "Couldn't sign them out",
+            meta: 'Logged',
+          })
+          if (r.ok) {
+            close()
+            reload()
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === 'bio'}
+        onClose={close}
+        title={`Clear ${u.displayName}'s bio?`}
+        description={`"${d.bio}" goes from every profile that shows their look.`}
+        confirm="Clear bio"
+        busyLabel="Clearing…"
+        danger
+        busy={act.busy === 'bio'}
+        onConfirm={async () => {
+          const r = await act.run('bio', () => api.clearBio(u.id), {
+            ok: `Cleared ${u.displayName}'s bio`,
+            fail: "Couldn't clear the bio",
             meta: 'Logged',
           })
           if (r.ok) {

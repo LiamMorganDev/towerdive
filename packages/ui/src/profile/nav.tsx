@@ -96,7 +96,7 @@ export function TopNav({
   const desktopWin = useDesktopWindow()
   const me = useMyAccount()
   const myProfile = desktop && me ? profileHref(me.platform, me.riotId) : null
-  const here = decodeURIComponent(window.location.pathname).toLowerCase()
+  const here = myProfile ? decodeURIComponent(window.location.pathname).toLowerCase() : ''
   const mine = myProfile && decodeURIComponent(myProfile).toLowerCase()
   const onMyProfile = !!mine && (here === mine || here.startsWith(`${mine}/`))
   const logoHref = myProfile && !onMyProfile ? myProfile : '/'
