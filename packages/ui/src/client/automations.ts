@@ -65,6 +65,12 @@ export function parseOwned(raw: unknown): Set<number> | null {
   return out.size ? out : null
 }
 
+/** `pickable-` / `bannable-champion-ids` → real champion ids; null when unknown (outside your turn the client says `[-1]`). */
+export function champIdSet(raw: unknown): Set<number> | null {
+  const ids = Array.isArray(raw) ? raw.filter((c): c is number => typeof c === 'number' && c > 0) : []
+  return ids.length ? new Set(ids) : null
+}
+
 /**
  * What to hover now, or null. Only on your own action that isn't completed and has nothing hovered (never overwrites
  * a hover you made), once per action id (`done`). Picks: in planning or on your pick turn. Bans: on your ban turn.

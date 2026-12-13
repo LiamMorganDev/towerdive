@@ -4,6 +4,7 @@ import { type LcuChampSelectDetail, type LcuStatus, lcuChampSelectDetailSchema }
 import {
   ChampionIcon,
   canRequeue,
+  champIdSet,
   chooseHover,
   countdownAlive,
   type DesktopNav,
@@ -259,27 +260,28 @@ export function useAutomations(nav: DesktopNav) {
     }
   }, [inChamp])
 
-  // Pickable / bannable once per champ select (the hover waits for them).
+  // Pickable / bannable, re-read when your ban or pick turn starts (the hover waits for them): outside your turn
+  // the client answers `[-1]`, which would skip every champion.
   const champKeys = nav.champions?.map((c) => c.key)
   const [avail, setAvail] = useState<{ pickable: Set<number> | null; bannable: Set<number> | null } | null>(null)
   const haveChamps = !!champKeys
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per champ select (fakes wait for the champion list)
+  const turn = `${!!detail?.banAction?.isInProgress}${!!detail?.pickAction?.isInProgress}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: per champ select + turn change (fakes wait for the champion list)
   useEffect(() => {
-    if (!inChamp || (!isTauri() && !haveChamps)) return setAvail(null)
+    setAvail(null)
+    if (!inChamp || (!isTauri() && !haveChamps)) return
     let live = true
     const all = champKeys ?? []
     Promise.all([
       get<number[]>('/lol-champ-select/v1/pickable-champion-ids', all).catch(() => null),
       get<number[]>('/lol-champ-select/v1/bannable-champion-ids', all).catch(() => null),
     ]).then(([p, b]) => {
-      if (!live) return
-      const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0
-      setAvail({ pickable: ok(p) ? new Set(p) : null, bannable: ok(b) ? new Set(b) : null })
+      if (live) setAvail({ pickable: champIdSet(p), bannable: champIdSet(b) })
     })
     return () => {
       live = false
     }
-  }, [inChamp, haveChamps])
+  }, [inChamp, haveChamps, turn])
 
   const done = useRef(new Set<number>())
   useEffect(() => {

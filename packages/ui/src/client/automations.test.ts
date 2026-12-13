@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { EOG_FIXTURES } from '../game-summary/fixtures.ts'
 import {
   canRequeue,
+  champIdSet,
   chooseHover,
   countdownAlive,
   emptyHoverLists,
@@ -228,4 +229,12 @@ test('toastsHeld: only with quiet on while the game runs', () => {
   expect(toastsHeld(false, at('InProgress'))).toBe(false)
   expect(toastsHeld(true, at('EndOfGame'))).toBe(false)
   expect(toastsHeld(true, { state: 'notRunning' })).toBe(false)
+})
+
+test('champIdSet: real ids only; the out-of-turn [-1] and odd payloads → unknown', () => {
+  expect(champIdSet([234, 77])).toEqual(new Set([234, 77]))
+  expect(champIdSet([-1])).toBeNull()
+  expect(champIdSet([])).toBeNull()
+  expect(champIdSet(null)).toBeNull()
+  expect(champIdSet({ error: 'nope' })).toBeNull()
 })
