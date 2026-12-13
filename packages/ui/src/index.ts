@@ -12,6 +12,7 @@ export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './cha
 export type { PatchStart } from './champion/trend-panel.tsx'
 export {
   canRequeue,
+  champIdSet,
   chooseHover,
   countdownAlive,
   emptyHoverLists,
