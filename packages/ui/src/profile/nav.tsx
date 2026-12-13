@@ -87,10 +87,15 @@ export function TopNav({
   const groups = useSectionGroups()
   useSearchShortcut(() => setSearching(true))
   const scrolled = useScrolled()
-  // The logo goes home on the web; in the app it goes to your own profile (home when nobody is known yet).
+  // The logo goes home on the web; in the app it goes to your own profile (home when nobody is known yet,
+  // or when you're already on it). `desktop` is only true in the client-only Tauri app, so `window` is safe.
   const desktop = useDesktopNav()
   const me = useMyAccount()
-  const logoHref = desktop && me ? profileHref(me.platform, me.riotId) : '/'
+  const myProfile = desktop && me ? profileHref(me.platform, me.riotId) : null
+  const here = decodeURIComponent(window.location.pathname).toLowerCase()
+  const mine = myProfile && decodeURIComponent(myProfile).toLowerCase()
+  const onMyProfile = !!mine && (here === mine || here.startsWith(`${mine}/`))
+  const logoHref = myProfile && !onMyProfile ? myProfile : '/'
   return (
     <>
       <header
