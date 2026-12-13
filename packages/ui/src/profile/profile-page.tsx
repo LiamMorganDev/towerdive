@@ -16,7 +16,6 @@ import { CustomiseDrawer } from './customise-drawer.tsx'
 import { useCustomiseDraft } from './customise-form.tsx'
 import { Encounters } from './encounters.tsx'
 import { InsightSections } from './insights.tsx'
-import { InsightsShell } from './insights-shell.tsx'
 import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
 import { TopNav } from './nav.tsx'
 import { ProfileHeader, ProfileHeaderBlank, ProfileHeaderSkeleton } from './profile-header.tsx'
@@ -225,7 +224,6 @@ export function ProfilePage({
                     />
                   </>
                 )}
-                <InsightsShell />
               </div>
             </Tabs.Content>
             <Tabs.Content value="encounters" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">

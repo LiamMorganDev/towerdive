@@ -1,9 +1,13 @@
 import { isSummonersRiftQueue, type MatchSummary, type Team, type WinLever } from '@towerdive/shared'
 
-/** One of the player's games as the lever maths sees it: the summary plus side and patch (e.g. "16.24"). */
+/** One of the player's games as the lever/insights maths sees it: the summary plus side, patch, gold and team totals. */
 export type LeverGame = MatchSummary & {
   side: Team
   patch: string
+  gold?: number
+  teamKills?: number
+  teamDamage?: number
+  teamGold?: number
 }
 
 /** A matchup lever needs at least this many games against the same champion. */

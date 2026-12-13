@@ -270,6 +270,36 @@ const statLineSchema = z.object({
 })
 export type StatLine = z.infer<typeof statLineSchema>
 
+/** Six Summoner's Rift playstyle axes (SPEC §3.1). */
+export const playstyleAxisIdSchema = z.enum(['combat', 'damage', 'farming', 'survival', 'vision', 'economy'])
+export type PlaystyleAxisId = z.infer<typeof playstyleAxisIdSchema>
+
+export const playstyleAxisSchema = z.object({
+  id: playstyleAxisIdSchema,
+  label: z.string(),
+  /** 0–100 score calibrated so 50 = typical baseline for the player's main role. */
+  score: z.number().int().min(0).max(100),
+  /** Primary average readout (e.g. "58% KP · 6.4 K/g"). */
+  raw: z.string(),
+  /** Average in wins (e.g. "63% KP"), or "—" when there are no wins. */
+  winRaw: z.string(),
+  /** Average in losses (e.g. "51% KP"), or "—" when there are no losses. */
+  lossRaw: z.string(),
+  /** One-line plain explanation of what drives this axis. */
+  note: z.string(),
+})
+export type PlaystyleAxis = z.infer<typeof playstyleAxisSchema>
+
+export const playstyleSchema = z.object({
+  /** Main role used to calibrate the 50-ring baseline; null when there are no SR games. */
+  role: roleSchema.nullable(),
+  /** Up to 2 factual standout traits (e.g. "High Damage", "Low Deaths"); empty under 10 games or with no standout. */
+  traits: z.array(z.string()).max(2),
+  /** Six axes in fixed radar order: combat, damage, farming, survival, vision, economy. Empty when games === 0. */
+  axes: z.array(playstyleAxisSchema),
+})
+export type Playstyle = z.infer<typeof playstyleSchema>
+
 /**
  * Insights sections beyond win levers (SPEC §3.1), from the player's own post-game rows (remakes excluded).
  * Structured facts, not prose; the header summary line (summaryLine in @towerdive/db) is built from them.
@@ -291,6 +321,7 @@ export const insightsSchema = z.object({
     bySessionGame: z.array(recordSchema.extend({ game: z.number().int().min(1).max(4) })),
   }),
   winConditions: z.object({ wins: statLineSchema, losses: statLineSchema }),
+  playstyle: playstyleSchema,
   /** Roles in Role Order (TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY), only roles played; champions within a role by games desc, then wins desc, then name. */
   roles: z.array(
     recordSchema.extend({

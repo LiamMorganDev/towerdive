@@ -1,5 +1,6 @@
 // SYNTHETIC demo data for UI work. Not real players or real games.
 import type { Account, Favourite, LinkedAccount } from '../account.ts'
+import { computePlaystyle } from '../playstyle.ts'
 import type {
   ChampionPoolEntry,
   Encounter,
@@ -338,6 +339,7 @@ function buildInsights(matches: MatchSummary[]): Insights {
       wins: statLine(matches.filter((m) => m.result === 'WIN')),
       losses: statLine(matches.filter((m) => m.result === 'LOSS')),
     },
+    playstyle: computePlaystyle(matches),
     roles: ORDER.flatMap((role) => {
       const ms = matches.filter((m) => m.role === role)
       const champions = [...Map.groupBy(ms, (m) => m.championId)]
