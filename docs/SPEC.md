@@ -162,3 +162,16 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
   - **Entity links everywhere**: every champion, item and rune shown on site and app links to its page, except inside an already interactive element (e.g. a click-to-expand row, whose expanded content should include the entity link instead).
   - **Fuzzy search**: universal search should tolerate typos / doubled letters (e.g. "shawzyy" finds "shawzzyy"); exact matching keeps missing friends' profiles.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
+
+## 9. Feature ideas (not scheduled)
+
+Ideas to scope later; not v1 commitments. Each still goes through the Riot policy gate (§5).
+
+- **Outliers / hidden gems.** Surface champion+role combos and champion+build combos (item, rune or full-build path) with exceptional win rates vs the norm. Small samples are fine, but floor at **> 10 games**; show the game count and the "Low sample" tag so it reads as a lead, not a fact.
+- **Patch diff ("what changed this patch").** Current patch vs previous patch, ranked by biggest win-rate movement:
+  - item win rate overall;
+  - item win rate on a specific champion;
+  - champion win rate overall;
+  - champion win rate in a specific role.
+  Show both patches' win rate, the delta and game counts; same sample floor as above. Fits the Champions / Tier list sections or its own page.
+- Data note: both need per-patch aggregates over our own match rows (champion × role × item/build), so they depend on the Riot crawler having enough volume, not scraped build pages.
