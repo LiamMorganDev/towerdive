@@ -9,6 +9,7 @@ import {
   readStoredUpdate,
   releaseUrlFor,
   type StoredUpdateSnapshot,
+  sanitizeLaunchUpdate,
   toUpdateSnapshot,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATER_STORAGE_KEY,
@@ -132,16 +133,34 @@ function fromSnapshot(currentVersion: string, snap: StoredUpdateSnapshot | null)
   }
 }
 
+const UPDATER_SYNC_EVENT = 'towerdive:updater-sync'
+
+function publishStoredUpdate(snap: StoredUpdateSnapshot) {
+  writeStoredUpdate(localStorage, snap)
+  // `storage` events only fire in other windows; notify same-window subscribers (e.g. `useDesktopUpdater`).
+  window.dispatchEvent(new Event(UPDATER_SYNC_EVENT))
+}
+
+/** Clears stale in-flight or already-installed snapshots persisted before an app restart. */
+export function clearStaleLaunchUpdate() {
+  const prev = readStoredUpdate(localStorage)
+  const cleaned = sanitizeLaunchUpdate(prev, pkg.version)
+  if (cleaned && cleaned !== prev) {
+    publishStoredUpdate(cleaned)
+  }
+}
+
 /**
  * Fresh launch silent updater (SPEC §3.2 Auto-update; approved 6A): applies silently on launch if an update exists,
  * and records the check result to shared storage so the in-app pill reflects the launch check.
  */
 export function runLaunchUpdateCheck() {
+  let startedDownload = false
   check()
     .then(async (update) => {
       const checkedAt = Date.now()
       if (!update) {
-        writeStoredUpdate(localStorage, {
+        publishStoredUpdate({
           status: 'latest',
           nextVersion: null,
           notes: [],
@@ -156,7 +175,7 @@ export function runLaunchUpdateCheck() {
       let totalBytes: number | null = null
       let downloadedBytes = 0
       const publish = () =>
-        writeStoredUpdate(localStorage, {
+        publishStoredUpdate({
           status: 'downloading',
           nextVersion: update.version,
           notes,
@@ -165,6 +184,7 @@ export function runLaunchUpdateCheck() {
           totalBytes,
           error: null,
         })
+      startedDownload = true
       publish()
       await update.downloadAndInstall((event: DownloadEvent) => {
         if (event.event === 'Started') {
@@ -181,6 +201,17 @@ export function runLaunchUpdateCheck() {
     })
     .catch((err: unknown) => {
       console.warn('launch update check failed', err)
+      if (startedDownload) {
+        publishStoredUpdate({
+          status: 'error',
+          nextVersion: null,
+          notes: [],
+          checkedAt: Date.now(),
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: err instanceof Error ? err.message : 'Could not install the update. Try again in a moment.',
+        })
+      }
     })
 }
 
@@ -209,22 +240,27 @@ export function useDesktopUpdater(inGame: boolean): DesktopUpdater {
     })
   }, [])
 
-  // Read exact bundled Tauri version and sync with updates triggered from the tray window.
+  // Read exact bundled Tauri version and sync with updates from the launch check or tray window.
   useEffect(() => {
     if (!isTauri()) return
     getVersion().then(
       (v) => setState((prev) => (prev.currentVersion === v ? prev : { ...prev, currentVersion: v })),
       () => {},
     )
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== UPDATER_STORAGE_KEY) return
+    const syncFromStorage = () => {
       const snap = readStoredUpdate(localStorage)
       if (!snap) return
       setState((prev) => fromSnapshot(prev.currentVersion, snap))
     }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== UPDATER_STORAGE_KEY) return
+      syncFromStorage()
+    }
     window.addEventListener('storage', onStorage)
+    window.addEventListener(UPDATER_SYNC_EVENT, syncFromStorage)
     return () => {
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener(UPDATER_SYNC_EVENT, syncFromStorage)
     }
   }, [])
 

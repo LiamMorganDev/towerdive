@@ -9,6 +9,7 @@ import {
   RELEASES_URL,
   readStoredUpdate,
   releaseUrlFor,
+  sanitizeLaunchUpdate,
   UPDATER_STORAGE_KEY,
   writeStoredUpdate,
 } from './updater.ts'
@@ -99,5 +100,99 @@ describe('updater helpers', () => {
     })
     map.set(UPDATER_STORAGE_KEY, '{"status":"bogus"}')
     expect(readStoredUpdate(store)).toBeNull()
+  })
+
+  it('clears stale downloading/checking and already-installed snapshots on launch', () => {
+    const t = 1_700_000_000_000
+    // Post-update restart: storage still holds 100% downloading for the newly installed version.
+    expect(
+      sanitizeLaunchUpdate(
+        {
+          status: 'downloading',
+          nextVersion: '0.3.1',
+          notes: ['Fix'],
+          checkedAt: t,
+          downloadedBytes: 100,
+          totalBytes: 100,
+          error: null,
+        },
+        '0.3.1',
+      ),
+    ).toEqual({
+      status: 'latest',
+      nextVersion: null,
+      notes: [],
+      checkedAt: t,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    })
+
+    // Interrupted download for a different version resets to idle.
+    expect(
+      sanitizeLaunchUpdate(
+        {
+          status: 'downloading',
+          nextVersion: '0.3.2',
+          notes: ['Next'],
+          checkedAt: t,
+          downloadedBytes: 50,
+          totalBytes: 100,
+          error: null,
+        },
+        '0.3.1',
+      ),
+    ).toEqual({
+      status: 'idle',
+      nextVersion: null,
+      notes: [],
+      checkedAt: t,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    })
+
+    // Stale checking resets to idle; available matching current version resolves to latest.
+    expect(
+      sanitizeLaunchUpdate(
+        {
+          status: 'checking',
+          nextVersion: null,
+          notes: [],
+          checkedAt: t,
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: null,
+        },
+        '0.3.1',
+      )?.status,
+    ).toBe('idle')
+    expect(
+      sanitizeLaunchUpdate(
+        {
+          status: 'available',
+          nextVersion: 'v0.3.1',
+          notes: ['Fix'],
+          checkedAt: t,
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: null,
+        },
+        '0.3.1',
+      )?.status,
+    ).toBe('latest')
+
+    // Available for a newer version and terminal states pass through untouched.
+    const avail = {
+      status: 'available' as const,
+      nextVersion: '0.3.2',
+      notes: ['Next'],
+      checkedAt: t,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    }
+    expect(sanitizeLaunchUpdate(avail, '0.3.1')).toBe(avail)
+    expect(sanitizeLaunchUpdate(null, '0.3.1')).toBeNull()
   })
 })
