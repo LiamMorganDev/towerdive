@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod lcu;
+pub mod tray;
 
 use std::sync::Arc;
 
@@ -83,10 +84,7 @@ pub fn run() {
     tauri::Builder::default()
         // First: a second launch (e.g. from a towerdive:// link) hands its URL to this instance and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
+            tray::show_main(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
@@ -117,6 +115,7 @@ pub fn run() {
             }));
             lcu.spawn();
             app.manage(lcu);
+            tray::setup(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -135,7 +134,8 @@ pub fn run() {
             auth::auth_token_set,
             auth::auth_token_delete,
             auth::auth_open_browser,
-            auth::open_league
+            auth::open_league,
+            tray::tray_action
         ])
         .run(tauri::generate_context!())
         .expect("error while running towerdive");
