@@ -8,6 +8,7 @@ import { IconLink } from '../components/icon-link.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Art, SplashBand } from '../components/riot-art.tsx'
+import { ShareButton } from '../components/share-button.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from '../lib/sample.ts'
 import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
@@ -196,9 +197,9 @@ function Header({ d, build }: { d: ChampionStatic; build: MergedBuild | undefine
             : `${d.champion.title} · Emerald+ · All regions`}
         </p>
       </div>
-      {build && (
-        <>
-          <dl className="ml-auto flex flex-wrap gap-5">
+      <div className="ml-auto flex flex-wrap items-center gap-5">
+        {build && (
+          <dl className="flex flex-wrap gap-5">
             <div>
               <dt className="label-caps text-11 text-fg-faint">Win rate</dt>
               <dd className="font-label text-24 leading-tight font-bold">
@@ -212,15 +213,22 @@ function Header({ d, build }: { d: ChampionStatic; build: MergedBuild | undefine
               </dd>
             </div>
           </dl>
-          <ul aria-label="Data sources" className="flex basis-full flex-wrap gap-1.5">
-            {build.sources.map((s) => (
-              <li key={s.source} className="rounded-[3px] bg-raised px-2 py-0.5 text-12 text-fg-sub seam">
-                {SOURCE_NAME[s.source]} · {s.patch}
-                {s.patch !== build.patch && <span className="text-warn"> last patch</span>} · {count(s.games)} games
-              </li>
-            ))}
-          </ul>
-        </>
+        )}
+        <ShareButton
+          title={
+            build ? `${d.champion.name} ${roleLabel[build.role]} build · towerdive` : `${d.champion.name} · towerdive`
+          }
+        />
+      </div>
+      {build && (
+        <ul aria-label="Data sources" className="flex basis-full flex-wrap gap-1.5">
+          {build.sources.map((s) => (
+            <li key={s.source} className="rounded-[3px] bg-raised px-2 py-0.5 text-12 text-fg-sub seam">
+              {SOURCE_NAME[s.source]} · {s.patch}
+              {s.patch !== build.patch && <span className="text-warn"> last patch</span>} · {count(s.games)} games
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

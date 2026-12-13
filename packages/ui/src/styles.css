@@ -851,3 +851,12 @@
     transition-duration: 0s !important;
   }
 }
+
+/* Installed PWA standalone mode: native overscroll feel and clean tap highlights on iOS/Android. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}

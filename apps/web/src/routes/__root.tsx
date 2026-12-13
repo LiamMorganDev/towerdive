@@ -18,6 +18,7 @@ import {
   DEFAULT_THEME,
   MaintenanceScreen,
   markHydrated,
+  PwaProvider,
   RootErrorScreen,
   type SearchEnv,
   SearchEnvContext,
@@ -58,12 +59,17 @@ export const Route = createRootRoute({
   head: ({ loaderData }) => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
       // The theme's ground colour; theme.tsx updates it on a switch.
       { name: 'theme-color', content: loaderData?.themeColor ?? '#100f1c' },
+      // PWA installability & iOS standalone status bar.
+      { name: 'mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+      { name: 'apple-mobile-web-app-title', content: 'towerdive' },
     ],
     links: [
       { rel: 'stylesheet', href: styles },
@@ -210,23 +216,25 @@ function RootDocument() {
       <body>
         <RouteProgress />
         <ThemeProvider initial={theme} backend={cookieThemeBackend}>
-          <AccountProvider backend={backend}>
-            <SiteConfigProvider config={config}>
-              <SearchEnvContext value={env}>
-                {down && config ? (
-                  <MaintenanceScreen
-                    message={config.maintenance.message}
-                    onRetry={() => router.invalidate()}
-                    onNavigate={(href) => navigate({ href })}
-                  />
-                ) : (
-                  <Outlet />
-                )}
-              </SearchEnvContext>
-            </SiteConfigProvider>
-            <AuthToasts expired={account.status === 'out' && !!account.expired} />
-            <ToastStack />
-          </AccountProvider>
+          <PwaProvider>
+            <AccountProvider backend={backend}>
+              <SiteConfigProvider config={config}>
+                <SearchEnvContext value={env}>
+                  {down && config ? (
+                    <MaintenanceScreen
+                      message={config.maintenance.message}
+                      onRetry={() => router.invalidate()}
+                      onNavigate={(href) => navigate({ href })}
+                    />
+                  ) : (
+                    <Outlet />
+                  )}
+                </SearchEnvContext>
+              </SiteConfigProvider>
+              <AuthToasts expired={account.status === 'out' && !!account.expired} />
+              <ToastStack />
+            </AccountProvider>
+          </PwaProvider>
         </ThemeProvider>
         <Scripts />
       </body>

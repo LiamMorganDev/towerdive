@@ -1,12 +1,15 @@
+import { Check, Smartphone } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { AccountSection } from '../account/account-section.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
+import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { ProfileSection } from '../profile/profile-section.tsx'
+import { type PwaContextValue, usePwa } from '../pwa/pwa-context.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
@@ -232,11 +235,47 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
   ]
 }
 
+function WebAppSection({ pwa }: { pwa: PwaContextValue }) {
+  return (
+    <div className="p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-14 font-semibold text-fg">
+            Install towerdive
+            {(pwa.standalone || pwa.installed) && (
+              <span className="inline-flex items-center gap-1 rounded-[3px] bg-win/15 px-1.5 py-0.5 label-caps text-10 leading-none text-win">
+                <Check aria-hidden="true" className="size-3" />
+                Installed
+              </span>
+            )}
+          </div>
+          <p className="mt-1 max-w-[60ch] text-13 text-pretty text-fg-sub">
+            {pwa.standalone
+              ? "You're running towerdive as an installed app. Recently visited profiles, champions, items and runes stay available offline."
+              : pwa.canInstall
+                ? 'Launch full-screen from your home screen with offline access to recently visited pages and quick-launch icon shortcuts.'
+                : pwa.installed
+                  ? 'towerdive is installed on this device. Open it from your home screen or app launcher for full-screen mode.'
+                  : 'Open towerdive in Chrome, Edge, or Safari on iOS to install it to your home screen for full-screen launch and offline caching.'}
+          </p>
+        </div>
+        {pwa.canInstall && (
+          <Button onClick={() => void pwa.install()} className="shrink-0 max-sm:h-11 max-sm:w-full">
+            <Smartphone aria-hidden="true" />
+            {pwa.platform === 'ios' ? 'Add to Home Screen' : 'Install app'}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** The sections every surface shows: Appearance, Account + Profile while signed in, Desktop app inside the desktop app. */
 export function useSettingsSections(): SettingsSection[] {
   const desktop = useDesktopNav()
   const groups = useDesktopSettingsGroups()
   const { account } = useAccount()
+  const pwa = usePwa()
   const updater = desktop?.nav.updater
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
@@ -246,6 +285,7 @@ export function useSettingsSections(): SettingsSection[] {
           { id: 'profile', title: 'Profile', content: <ProfileSection account={account} /> },
         ]
       : []),
+    ...(pwa && !desktop ? [{ id: 'app', title: 'App', content: <WebAppSection pwa={pwa} /> }] : []),
     ...(groups.length
       ? [
           {

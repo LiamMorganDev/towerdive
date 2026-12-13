@@ -73,7 +73,7 @@ export function HomePage({
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_70%,transparent),var(--color-ground)_78%)]"
       />
-      <DownloadAppButton className="absolute top-4 right-4 md:top-5 md:right-10" />
+      <DownloadAppButton className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] md:top-5 md:right-10" />
       {/* Desktop-only: sits below the 38px title overlay. */}
       {desktop?.nav.updater && (
         <VersionPill
