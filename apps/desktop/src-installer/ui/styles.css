@@ -1,0 +1,1403 @@
+/* ─── Self-hosted towerdive fonts (Barlow + Barlow Condensed, SIL OFL) ─── */
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/barlow-400-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/barlow-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-700-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-700-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-700-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-700-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ─── Catppuccin Mocha Tokens (DESIGN.md) ─── */
+:root,
+[data-theme="towerdive"] {
+  color-scheme: dark;
+  --fc-ground: #11111b;
+  --fc-raised: #1e1e2e;
+  --fc-raised-2: #181825;
+  --fc-seam: #313244;
+  --fc-seam-strong: #45475a;
+  --fc-fg: #cdd6f4;
+  --fc-fg-sub: #a6adc8;
+  --fc-fg-faint: #9399b2;
+  --fc-accent: #cba6f7;
+  --fc-accent-ink: #11111b;
+  --fc-win: #89b4fa;
+  --fc-loss: #f38ba8;
+  --fc-warn: #f9e2af;
+  --fc-radius: 6px;
+  --seam: 1px;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* One Device Pixel Rule */
+@media (min-resolution: 1.25dppx) {
+  :root {
+    --seam: 0.8px;
+  }
+}
+@media (min-resolution: 1.5dppx) {
+  :root {
+    --seam: 0.667px;
+  }
+}
+@media (min-resolution: 2dppx) {
+  :root {
+    --seam: 0.5px;
+  }
+}
+@media (min-resolution: 3dppx) {
+  :root {
+    --seam: 0.334px;
+  }
+}
+
+/* ─── Base & Browser Surfaces ─── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--fc-ground);
+  color: var(--fc-fg);
+  font-family: "Barlow", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--fc-accent);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--fc-accent) 35%, transparent);
+  color: var(--fc-fg);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--fc-seam-strong);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--fc-fg-faint);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fc-accent);
+  outline-offset: 2px;
+}
+
+/* Headings get script focus for screen readers; WebView2 marks that :focus-visible on load. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reduced motion */
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ─── Root & Window Shell ─── */
+.app-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--fc-ground);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Standalone browser QA framing when opened in a wide desktop tab without native WebView2 */
+html.preview-framed body {
+  background: #0b0b12;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+html.preview-framed .app-root {
+  width: 640px;
+  height: 440px;
+  max-width: 100%;
+  max-height: 100%;
+  border: var(--seam) solid var(--fc-seam-strong);
+  border-radius: 10px;
+}
+
+html.preview-framed.mode-updater .app-root {
+  width: 368px;
+  height: 116px;
+}
+
+@media (max-width: 700px) {
+  html.preview-framed body {
+    padding: 0;
+    display: block;
+    background: var(--fc-ground);
+  }
+  html.preview-framed .app-root {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+  }
+  html.preview-framed.mode-updater .app-root {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+/* ─── Pick 2A: Quiet Scoreboard Titlebar ─── */
+.win-titlebar {
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  background: var(--fc-raised-2);
+  border-bottom: var(--seam) solid var(--fc-seam);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: none;
+  cursor: default;
+}
+
+.win-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--fc-fg);
+}
+
+.wordmark-accent {
+  color: var(--fc-accent);
+}
+
+.ver-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--fc-seam);
+  color: var(--fc-fg-sub);
+  white-space: nowrap;
+}
+
+.win-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.win-ctrl {
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fc-fg-sub);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+
+.win-ctrl:hover {
+  background: var(--fc-raised);
+  color: var(--fc-fg);
+}
+
+.win-ctrl.close:hover {
+  background: color-mix(in oklab, var(--fc-loss) 22%, var(--fc-raised));
+  color: var(--fc-loss);
+}
+
+/* ─── Pick 1B: Persistent Top Step Strip ─── */
+.step-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 22px;
+  background: var(--fc-ground);
+  border-bottom: var(--seam) solid var(--fc-seam);
+  user-select: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.step-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fc-fg-faint);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.step-item.active {
+  color: var(--fc-accent);
+}
+
+.step-item.done {
+  color: var(--fc-win);
+}
+
+.step-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--fc-seam-strong);
+  flex: 0 0 auto;
+}
+
+.step-item.active .step-pip {
+  background: var(--fc-accent);
+}
+
+.step-item.done .step-pip {
+  background: var(--fc-win);
+}
+
+/* ─── Main Body ─── */
+.win-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fc-seam-strong) transparent;
+  padding: 18px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.win-body-animate {
+  animation: fc-enter 240ms var(--ease-expo) both;
+}
+
+@keyframes fc-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fc-dive {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-14deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(4px) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+
+.dive-anim {
+  animation: fc-dive 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+/* Typography */
+.label-caps {
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.wiz-h1 {
+  margin: 0;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.15;
+  color: var(--fc-fg);
+  text-wrap: balance;
+}
+
+.wiz-h1-lg {
+  font-size: 28px;
+}
+
+.wiz-h2 {
+  margin: 0;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--fc-fg);
+}
+
+.wiz-lead {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--fc-fg-sub);
+  max-width: 58ch;
+}
+
+.inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--fc-fg);
+  background: var(--fc-raised-2);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: var(--seam) solid var(--fc-seam);
+  overflow-wrap: anywhere;
+}
+
+/* ─── Panels & Rows ─── */
+.td-panel {
+  background: var(--fc-raised);
+  border: var(--seam) solid var(--fc-seam);
+  border-radius: var(--fc-radius);
+  box-shadow: inset 0 1px 0 rgba(205, 214, 244, 0.06);
+  overflow: hidden;
+}
+
+.td-panel.nested {
+  background: var(--fc-raised-2);
+  box-shadow: none;
+}
+
+.spec-grid {
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.spec-label {
+  color: var(--fc-fg-faint);
+}
+
+.spec-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fc-fg);
+  margin-top: 2px;
+}
+
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 14px;
+  border-top: var(--seam) solid var(--fc-seam);
+}
+
+.opt-row:first-child {
+  border-top: none;
+}
+
+.opt-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fc-fg);
+  line-height: 1.3;
+}
+
+.opt-desc {
+  font-size: 12px;
+  color: var(--fc-fg-sub);
+  line-height: 1.35;
+}
+
+/* ─── Pick 4D: League Duo-Partner Status Line ─── */
+.league-callout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: var(--fc-radius);
+  background: var(--fc-raised-2);
+  border: var(--seam) solid var(--fc-seam);
+  font-size: 12.5px;
+  color: var(--fc-fg-sub);
+}
+
+/* Shape-First Status Marks (DESIGN.md) */
+.status-dot-ok {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--fc-win);
+  flex: 0 0 auto;
+}
+
+.status-dot-muted {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fc-fg-faint);
+  flex: 0 0 auto;
+}
+
+.status-diamond-err {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--fc-loss);
+  flex: 0 0 auto;
+}
+
+/* ─── Pick 3B: Selectable Option Cards + Folder UX ─── */
+.opt-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.opt-card {
+  position: relative;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: var(--fc-radius);
+  background: var(--fc-raised);
+  border: var(--seam) solid var(--fc-seam);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+
+.opt-card:hover {
+  border-color: var(--fc-seam-strong);
+}
+
+.opt-card[aria-checked="true"] {
+  border-color: var(--fc-accent);
+  box-shadow: inset 0 0 0 1px var(--fc-accent);
+  background: color-mix(in oklab, var(--fc-accent) 7%, var(--fc-raised));
+}
+
+.opt-card .opt-label {
+  padding-right: 24px;
+}
+
+.opt-card .opt-desc {
+  margin-top: 3px;
+}
+
+.opt-card-check {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--fc-seam);
+  color: transparent;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.opt-card[aria-checked="true"] .opt-card-check {
+  background: var(--fc-accent);
+  color: var(--fc-accent-ink);
+}
+
+/* Folder Field */
+.folder-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.folder-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.folder-hint {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+}
+
+.folder-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--fc-radius);
+  background: var(--fc-raised);
+  border: var(--seam) solid var(--fc-seam);
+  color: var(--fc-fg);
+  font-size: 13px;
+  transition: border-color 140ms;
+}
+
+.folder-input::placeholder {
+  color: var(--fc-fg-faint);
+}
+
+.folder-input:hover {
+  border-color: var(--fc-seam-strong);
+}
+
+.folder-input:focus {
+  border-color: var(--fc-accent);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--fc-accent);
+}
+
+.folder-input.is-invalid {
+  border-color: var(--fc-loss);
+}
+
+.folder-input.is-invalid:focus {
+  border-color: var(--fc-loss);
+  box-shadow: inset 0 0 0 1px var(--fc-loss);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--fc-loss);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+/* Read-only static metadata row in Modify mode */
+.static-meta-row {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.static-meta-left {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.static-meta-path {
+  font-size: 13px;
+  color: var(--fc-fg);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.static-meta-note {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ─── Buttons (DESIGN.md) ─── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--fc-radius);
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  border: none;
+  flex: 0 0 auto;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms,
+    transform 120ms var(--ease-expo);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.btn-primary {
+  background: var(--fc-accent);
+  color: var(--fc-accent-ink);
+}
+
+.btn-primary:hover {
+  background: color-mix(in oklab, var(--fc-accent) 85%, white);
+}
+
+.btn-primary:active {
+  background: color-mix(in oklab, var(--fc-accent) 75%, black);
+}
+
+.btn-outline {
+  background: var(--fc-ground);
+  color: var(--fc-fg);
+  border: var(--seam) solid var(--fc-seam);
+}
+
+.btn-outline:hover {
+  border-color: var(--fc-accent);
+  color: var(--fc-accent);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--fc-fg-sub);
+}
+
+.btn-ghost:hover {
+  background: var(--fc-raised);
+  color: var(--fc-fg);
+}
+
+.btn-danger-outline {
+  background: var(--fc-ground);
+  color: var(--fc-loss);
+  border: var(--seam) solid color-mix(in oklab, var(--fc-loss) 45%, var(--fc-seam));
+}
+
+.btn-danger-outline:hover {
+  border-color: var(--fc-loss);
+  background: color-mix(in oklab, var(--fc-loss) 10%, var(--fc-ground));
+}
+
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.btn-lg {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 13px;
+}
+
+/* ─── towerdive Switch (exact 36×20) ─── */
+.td-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: none;
+  padding: 0;
+  background: var(--fc-seam);
+  transition: background-color 150ms;
+}
+
+.td-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--fc-fg-faint);
+  transition:
+    transform 150ms ease-out,
+    background-color 150ms;
+}
+
+.td-switch[aria-checked="true"] {
+  background: var(--fc-accent);
+}
+
+.td-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+  background: var(--fc-accent-ink);
+}
+
+/* ─── Pick 5A: Installing Progress & Stage Checklist ─── */
+.prog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prog-pct {
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--fc-accent);
+}
+
+.prog-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--fc-seam);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.prog-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--fc-accent);
+  transition: width 360ms var(--ease-expo);
+}
+
+.prog-panel {
+  padding: 12px 14px;
+}
+
+.prog-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prog-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--fc-fg-faint);
+}
+
+.prog-step-row.done {
+  color: var(--fc-fg-sub);
+}
+
+.prog-step-row.active {
+  color: var(--fc-fg);
+  font-weight: 600;
+}
+
+.prog-step-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.prog-step-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background: var(--fc-seam);
+  color: var(--fc-fg-faint);
+}
+
+.prog-step-row.active .prog-step-icon {
+  background: color-mix(in oklab, var(--fc-accent) 20%, transparent);
+  color: var(--fc-accent);
+}
+
+.prog-step-row.done .prog-step-icon {
+  background: color-mix(in oklab, var(--fc-win) 18%, transparent);
+  color: var(--fc-win);
+}
+
+.prog-step-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.prog-step-state {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+  flex: 0 0 auto;
+}
+
+.prog-step-row.active .prog-step-state {
+  color: var(--fc-accent);
+  font-weight: 500;
+}
+
+/* ─── Pick 6A: Ready Screen & Launch Handoff ─── */
+.done-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 11px;
+  padding: 6px 0 2px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.done-launch-panel {
+  width: 100%;
+  max-width: 440px;
+  margin-top: 2px;
+  text-align: left;
+}
+
+/* ─── Pick 7C: Manage Grouped Action Rows ─── */
+.manage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.manage-title-wrap {
+  min-width: 0;
+}
+
+.manage-path {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-row {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  border-top: var(--seam) solid var(--fc-seam);
+  color: var(--fc-fg-sub);
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+
+.action-row:first-child {
+  border-top: none;
+}
+
+.action-row:hover {
+  background: var(--fc-raised-2);
+  color: var(--fc-fg);
+}
+
+.action-row-danger .opt-label,
+.action-row-danger .action-row-chev {
+  color: var(--fc-loss);
+}
+
+.action-row-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.action-row-chev {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--fc-fg-faint);
+}
+
+/* ─── Error / Recovery Screen ─── */
+.err-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.err-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--fc-loss) 14%, transparent);
+  color: var(--fc-loss);
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.err-lead {
+  max-width: 46ch;
+}
+
+.err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.err-details {
+  width: 100%;
+  max-width: 480px;
+  text-align: left;
+  margin-top: 4px;
+}
+
+.err-details summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 12.5px;
+  color: var(--fc-fg-faint);
+  padding: 2px 4px;
+  user-select: none;
+}
+
+.err-details summary:hover {
+  color: var(--fc-fg-sub);
+}
+
+.err-pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  max-height: 116px;
+  overflow: auto;
+  border-radius: var(--fc-radius);
+  background: var(--fc-raised-2);
+  border: var(--seam) solid var(--fc-seam);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fc-fg-sub);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fc-seam-strong) transparent;
+}
+
+.err-copy-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-copy-details {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+/* ─── Footer & Riot Disclaimer ─── */
+.win-footer {
+  flex: 0 0 auto;
+  padding: 12px 22px;
+  background: var(--fc-raised-2);
+  border-top: var(--seam) solid var(--fc-seam);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-meta {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.win-disclaimer {
+  flex: 0 0 auto;
+  padding: 6px 22px;
+  background: var(--fc-ground);
+  border-top: var(--seam) solid var(--fc-seam);
+  font-size: 11px;
+  color: var(--fc-fg-faint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.disclaimer-spec {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* ─── AppDialog Modal Overlay (Uninstall & Cancel Confirm) ─── */
+.app-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(17, 17, 27, 0.76);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: fc-fade 150ms ease-out both;
+}
+
+@keyframes fc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.app-dialog {
+  width: 100%;
+  max-width: 420px;
+  background: var(--fc-raised);
+  border: var(--seam) solid var(--fc-seam-strong);
+  border-radius: var(--fc-radius);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.app-dialog-body {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--fc-fg-sub);
+  line-height: 1.45;
+}
+
+.app-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* ─── Pick 8A: Auto-Updater Mini Card (368×116) ─── */
+.updater-shell {
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  background: var(--fc-ground);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  user-select: none;
+  cursor: default;
+}
+
+.updater-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.updater-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.updater-title {
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fc-fg);
+  line-height: 1.1;
+}
+
+.updater-sub {
+  font-size: 12px;
+  color: var(--fc-fg-faint);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Responsive safety (zero horizontal overflow at narrow widths) ─── */
+@media (max-width: 520px) {
+  .win-body {
+    padding: 16px;
+  }
+  .win-footer {
+    padding: 10px 16px;
+  }
+  .win-disclaimer {
+    padding: 6px 16px;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .step-strip {
+    padding: 8px 16px;
+    gap: 12px;
+  }
+  .opt-cards {
+    grid-template-columns: 1fr;
+  }
+  .spec-grid {
+    grid-template-columns: 1fr;
+  }
+  .static-meta-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}

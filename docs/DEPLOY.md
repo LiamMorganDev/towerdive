@@ -25,7 +25,7 @@ The only way to ship. "Release" (from the user) means run all of these, in order
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | PR to `release`, push to `release` | pnpm install, Turbo typecheck + Biome + Vitest + build; `docker` job builds the prod images, boots the prod stack (`up --wait`, curls api + web) and, on a `release` push only, pushes exactly those images as `ghcr.io/liammorgandev/towerdive-{api,worker,web}:<sha>` (public packages); Tauri job on windows-latest (`check:rust` then `tauri build --no-bundle`) |
-| `release-desktop.yml` | `workflow_run` of CI green on a `release` push, only if `apps/desktop/package.json` version has no `desktop-vX.Y.Z` release | `tauri-action` on windows-latest (NSIS), sign updater artifacts (`tauri.release.conf.json` turns them on), publish GitHub Release `desktop-vX.Y.Z` with `latest.json` for the updater |
+| `release-desktop.yml` | `workflow_run` of CI green on a `release` push, only if `apps/desktop/package.json` version has no `desktop-vX.Y.Z` release | `scripts/build-installer.mjs --sign` on windows-latest: builds `towerdive.exe`, embeds it in the custom setup wizard (`apps/desktop/src-installer`), signs it for the updater and writes `latest.json`; `gh release create` publishes GitHub Release `desktop-vX.Y.Z` |
 
 ## Server
 
@@ -118,8 +118,8 @@ Logs: `deploy/logs/deploy/deploy-<date>.log` (script) and `deploy/logs/docker/do
 
 - Windows only. Unsigned during PoC (SmartScreen warning); add Azure Trusted Signing before public launch.
 - Tauri updater signing key in GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; leave unset when the key has no password, GitHub refuses empty secrets). Public key is in `apps/desktop/src-tauri/tauri.conf.json`; updater endpoint `https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json`. The app checks it on each fresh launch (release builds only) and installs silently.
-- The site's **Download app** button (navbar + home, web only) links to `/download` on the web server: it reads `latest.json` from the latest release and 302s to its setup `.exe` (cached 10 min; unreachable → the releases page). Keep `includeUpdaterJson` on, or the button falls back to the releases page.
-- `release-desktop.yml` bakes `VITE_API_URL=https://towerdive.mayzr.online/api` into the bundle (unset → `http://localhost:3000`). Local installer: `pnpm --filter desktop tauri build` (output in `apps/desktop/src-tauri/target/release/bundle/nsis/`).
+- The site's **Download app** button (navbar + home, web only) links to `/download` on the web server: it reads `latest.json` from the latest release and 302s to its setup `.exe` (cached 10 min; unreachable → the releases page). Keep `latest.json` in the release (`build-installer.mjs --sign --tag --repo` writes it), or the button falls back to the releases page.
+- `release-desktop.yml` bakes `VITE_API_URL=https://towerdive.mayzr.online/api` into the bundle (unset → `http://localhost:3000`). Local installer: `pnpm --filter desktop build:installer` (output `apps/desktop/src-installer/target/release/bundle/towerdive_<version>_x64-setup.exe`); needs the MSVC Rust toolchain: `build.rs` refuses windows-gnu, which can't link the WebView2 loader statically). The setup exe is a per-user Rust + WebView2 wizard (no admin): install, rerun to modify/uninstall, and NSIS-style `/P /S /UPDATE /R /ARGS` switches so `tauri-plugin-updater` can run it. Preview any screen without installing: `towerdive-setup.exe --preview <welcome|options|installing|done|manage|modify|uninstall|updater|error>`.
 
 ## Secrets
 

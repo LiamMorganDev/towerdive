@@ -54,23 +54,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/desktop/src-installer
       - run: pnpm install --frozen-lockfile
-      # tauri-action builds the NSIS installer, signs updater artifacts and uploads latest.json to the release.
-      - uses: tauri-apps/tauri-action@v0
+      # Builds towerdive.exe, packages the custom Windows installer, signs it, and generates latest.json.
+      - name: Build and sign custom Windows installer
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           # Baked into the desktop bundle at build time; unset falls back to localhost.
           VITE_API_URL: https://towerdive.mayzr.online/api
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          tauriScript: pnpm tauri
-          args: --config src-tauri/tauri.release.conf.json
-          commitish: ${{ github.event.workflow_run.head_sha }}
-          tagName: ${{ needs.version.outputs.tag }}
-          releaseName: towerdive desktop ${{ needs.version.outputs.tag }}
-          releaseBody: See the commit log for changes.
-          releaseDraft: false
-          includeUpdaterJson: true
+        run: |
+          node scripts/build-installer.mjs \
+            --sign \
+            --tag "${{ needs.version.outputs.tag }}" \
+            --repo "${{ github.repository }}"
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./apps/desktop/package.json').version")"
+          bundle="apps/desktop/src-installer/target/release/bundle"
+          gh release create "${{ needs.version.outputs.tag }}" \
+            "${bundle}/towerdive_${version}_x64-setup.exe" \
+            "${bundle}/towerdive_${version}_x64-setup.exe.sig" \
+            "${bundle}/latest.json" \
+            --target "${{ github.event.workflow_run.head_sha }}" \
+            --title "towerdive desktop ${{ needs.version.outputs.tag }}" \
+            --notes "See the commit log for changes."
