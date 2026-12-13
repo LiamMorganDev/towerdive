@@ -6,6 +6,7 @@ import { ChampionIcon } from '../components/riot-art.tsx'
 import { games, pct, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
+import { champHref } from '../tiers/parts.tsx'
 
 const PREVIEW = 7
 
@@ -27,7 +28,12 @@ export function ChampionPool({ pool }: { pool: ChampionPoolEntry[] }) {
                   key={`${c.role}-${c.championId}`}
                   className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 seam-b last:border-b-0"
                 >
-                  <ChampionIcon championId={c.championId} name={c.championName} size={32} />
+                  <ChampionIcon
+                    championId={c.championId}
+                    name={c.championName}
+                    size={32}
+                    link={{ href: champHref(c.championId, c.role) }}
+                  />
                   <span className="min-w-0 leading-tight">
                     <span className="block truncate font-medium">{c.championName}</span>
                     <span className="block text-12 text-fg-faint">{roleLabel[c.role]}</span>

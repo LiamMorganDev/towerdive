@@ -2,10 +2,12 @@ import type { Profile, Summary } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
+import { IconLink } from '../components/icon-link.tsx'
 import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import { champHref } from '../tiers/parts.tsx'
 import { FavouriteButton } from './nav.tsx'
 
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
@@ -135,12 +137,9 @@ function SummaryLine({ summary }: { summary: Summary }) {
             {sep}
             <span className="whitespace-nowrap">
               best on{' '}
-              <ChampionIcon
-                championId={p.championId}
-                name={p.championName}
-                size={18}
-                className="mr-1 rounded-[3px] align-[-4px]"
-              />
+              <IconLink href={champHref(p.championId)} name={p.championName} size={18} className="mr-1 align-[-4px]">
+                <ChampionIcon championId={p.championId} name={p.championName} size={18} className="rounded-[3px]" />
+              </IconLink>
               <Key>{p.championName}</Key>
             </span>
           </span>

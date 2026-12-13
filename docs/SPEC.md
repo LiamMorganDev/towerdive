@@ -156,10 +156,10 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
   - **D. LCU UI**: *merged* (status button, account dot, popover; champ-select banner, Import and toasts came with E). Covers the account-button status, the champ select banner, Import in the Runes panel, toasts, the auto-import toggle and the "You" tag.
   - **E. Import writes + auto-import on lock-in**: *merged* (slice 3: Import in the Runes header, champ-select banner, toast, auto-import on lock-in); live check in a real champ select still pending.
   - Not desktop: Live game page *merged* (see above); OAuth accounts + favourites *merged* (desktop sign-in + LCU auto-link, Account section in Settings; decisions 2026-12-11 in §3.1 / §4).
+- **Entity links everywhere** (noted 2026-12-12): *built* 2026-12-13. Every champion, item and rune shown on site and app links to its page (`ChampionIcon` / `ItemIcon` `link`, `IconLink`), except inside an already interactive element: a click-to-expand row's expanded content carries the link instead (lane matchups and champions & roles: "{Champion} →" in the games header; champion-page matchups: "{Champion} →" beside "Full matchup →"; match history: the scoreboard). Not linked: search results, settings pickers, desktop automation rows, the champ-select banner (it has Open build), the live page's secondary rune tree (no tree page).
 - **Future plans** (noted 2026-12-12, not built):
   - **Runes page keystones**: a keystone section, or keystones highlighted, since they matter most.
   - **Navbar wordmark on own profile**: where the wordmark links to your own profile (desktop), clicking it while already on your profile goes to Home (`/`) instead.
-  - **Entity links everywhere**: every champion, item and rune shown on site and app links to its page, except inside an already interactive element (e.g. a click-to-expand row, whose expanded content should include the entity link instead).
   - **Fuzzy search**: universal search should tolerate typos / doubled letters (e.g. "shawzyy" finds "shawzzyy"); exact matching keeps missing friends' profiles.
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
 

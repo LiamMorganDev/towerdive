@@ -121,7 +121,13 @@ function MatchupRow({ m, proving, asOf }: { m: Matchup; proving: MatchSummary[];
           />
         </Collapsible.Trigger>
         <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-[fc-collapse_180ms_ease-out] data-[state=open]:animate-[fc-expand_200ms_cubic-bezier(0.16,1,0.3,1)]">
-          <ProvingGames proving={proving} games={m.games} wins={m.wins} asOf={asOf} />
+          <ProvingGames
+            proving={proving}
+            games={m.games}
+            wins={m.wins}
+            asOf={asOf}
+            champion={{ id: m.championId, name: m.championName }}
+          />
         </Collapsible.Content>
       </li>
     </Collapsible.Root>

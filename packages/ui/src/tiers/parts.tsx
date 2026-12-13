@@ -1,6 +1,6 @@
 import type { TierBracket, TierLetter, TierRegion } from '@towerdive/shared'
 import { ToggleGroup } from 'radix-ui'
-import type { ComponentProps, MouseEvent } from 'react'
+import { type ComponentProps, createContext, type MouseEvent, useContext } from 'react'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 
@@ -140,6 +140,8 @@ export function FilterSelect<T extends string>({
 }
 
 export type Navigate = (href: string) => void
+/** A page's navigate function for links deep in its tree (profile panels), so it needn't be threaded through every prop. */
+export const NavigateContext = createContext<Navigate | undefined>(undefined)
 /** A real link (works without JS, opens in a new tab) that routes in-app when the app gives a navigate function. */
 export function AppLink({
   href,
@@ -147,11 +149,13 @@ export function AppLink({
   onClick,
   ...rest
 }: ComponentProps<'a'> & { href: string; onNavigate?: Navigate | undefined }) {
+  const fromPage = useContext(NavigateContext)
+  const navigate = onNavigate ?? fromPage
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)
-    if (e.defaultPrevented || !onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    if (e.defaultPrevented || !navigate || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
-    onNavigate(href)
+    navigate(href)
   }
   return <a href={href} onClick={click} {...rest} />
 }

@@ -11,7 +11,7 @@ import { baseline, baselineLabel, vsFigures } from '../lib/match-insights.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { type OpenProfile, Scoreboard, TrendGlyph } from '../profile/match-detail.tsx'
-import type { Navigate } from '../tiers/parts.tsx'
+import { champHref, type Navigate } from '../tiers/parts.tsx'
 import { type LeverRow, leadLine, leverRows, metBefore } from './model.ts'
 
 /** The server side of the summary: Riot's match data via refreshProfile → match detail. */
@@ -154,7 +154,12 @@ export function Debrief({
                 key={`${r.player.gameName}#${r.player.tagLine}`}
                 className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-2.5 not-first:seam-t"
               >
-                <ChampionIcon championId={r.player.championId} name={r.player.championName} size={28} />
+                <ChampionIcon
+                  championId={r.player.championId}
+                  name={r.player.championName}
+                  size={28}
+                  link={{ href: champHref(r.player.championId), onNavigate }}
+                />
                 <div className="min-w-0">
                   <div className="truncate font-semibold">
                     {onOpenProfile ? (
