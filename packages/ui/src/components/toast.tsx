@@ -143,7 +143,7 @@ function DrainBar({ ms, startedAt }: { ms: number; startedAt?: number | undefine
 export function ToastStack({ children, held }: { children?: ReactNode; held?: boolean | undefined }) {
   const list = useToasts()
   return (
-    <div className="fixed right-4 bottom-4 z-45 grid w-[360px] max-w-[calc(100%-32px)] gap-2">
+    <div className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-45 grid w-[360px] max-w-[calc(100%-32px)] gap-2">
       {!held && children}
       <div role="status" aria-live="polite" className="grid gap-2 empty:hidden">
         {!held && list.map((t) => <ToastCard key={t.id} t={t} />)}

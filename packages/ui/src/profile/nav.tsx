@@ -1,5 +1,16 @@
 import { type Account, type AuthProvider, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
-import { ChevronDown, Download, LogIn, LogOut, Menu, Search, Settings, ShieldCheck, Star } from 'lucide-react'
+import {
+  ChevronDown,
+  Download,
+  LogIn,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  ShieldCheck,
+  Smartphone,
+  Star,
+} from 'lucide-react'
 import { DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
@@ -25,6 +36,7 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { rankName } from '../lib/format.ts'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
+import { usePwa } from '../pwa/pwa-context.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
 import { useSearchShortcut } from '../search/shortcut.ts'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
@@ -106,7 +118,7 @@ export function TopNav({
       <header
         {...drag}
         className={cn(
-          'sticky top-0 z-20 seam-b transition-[background-color] duration-300 ease-out-expo',
+          'sticky top-0 z-20 pt-[env(safe-area-inset-top)] seam-b transition-[background-color] duration-300 ease-out-expo',
           desktopWin && 'select-none',
           scrolled ? 'bg-ground/72 backdrop-blur-[14px] backdrop-saturate-150' : 'bg-ground',
         )}
@@ -248,6 +260,7 @@ function GithubItem() {
 /** Web CTA: a popover that says what the Windows app adds before the download. The app itself renders nothing. */
 function GetAppPopover() {
   const { surface } = useAccount()
+  const pwa = usePwa()
   if (surface !== 'web') return null
   return (
     <Popover.Root>
@@ -289,6 +302,14 @@ function GetAppPopover() {
             </a>
           </Button>
           <p className="mt-2 text-12 text-fg-faint">Windows installer (.exe)</p>
+          {pwa?.canInstall && (
+            <div className="mt-3 pt-3 seam-t">
+              <Button variant="outline" className="w-full" onClick={() => void pwa.install()}>
+                <Smartphone aria-hidden="true" />
+                Install web app
+              </Button>
+            </div>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -628,6 +649,7 @@ function LinkCard({ surface, openLeague }: { surface: 'web' | 'desktop'; openLea
 /** Below lg the section links fold into a menu. */
 function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; onNavigate?: Navigate | undefined }) {
   const groups = useSectionGroups()
+  const pwa = usePwa()
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
@@ -657,6 +679,15 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
               )}
             </Fragment>
           ))}
+          {pwa?.canInstall && (
+            <>
+              <DropdownMenu.Separator className="my-1 seam-t" />
+              <DropdownMenu.Item className={menuItem} onSelect={() => void pwa.install()}>
+                <Smartphone aria-hidden="true" />
+                Install app
+              </DropdownMenu.Item>
+            </>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

@@ -89,6 +89,7 @@ export { MaintenanceScreen } from './components/maintenance-screen.tsx'
 export { Panel } from './components/panel.tsx'
 export { ResultMark } from './components/result-mark.tsx'
 export { ChampionIcon, ProfileIcon, RankEmblem, setDdragonVersion } from './components/riot-art.tsx'
+export { ShareButton } from './components/share-button.tsx'
 export {
   bannerHash,
   bannerHeadScript,
@@ -125,6 +126,22 @@ export { LiveView, type LiveViewProps } from './live/live-view.tsx'
 export type { LiveStatic } from './live/parts.tsx'
 export { type DemoState, demoStates, useDemoProfile } from './profile/demo.ts'
 export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile/profile-page.tsx'
+export {
+  canNativeShare,
+  detectPwaPlatform,
+  isIosSafari,
+  isStandaloneMode,
+  type PwaPlatform,
+  type ShareResult,
+  sharePage,
+} from './pwa/pwa.ts'
+export {
+  type InstallOutcome,
+  type PwaContextValue,
+  PwaProvider,
+  registerServiceWorker,
+  usePwa,
+} from './pwa/pwa-context.tsx'
 export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
 export { readRegion } from './search/region.ts'
 export {

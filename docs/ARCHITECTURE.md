@@ -7,7 +7,7 @@
 | Repo | pnpm + Turborepo monorepo, public GitHub repo `towerdive` |
 | Runtime / tooling | Node 26 (`.nvmrc`; `.npmrc` `use-node-version` makes pnpm run scripts on it), pnpm, Biome (lint + format), Vitest, TypeScript 7 strict, Vite 8 (Rolldown), React Compiler on (Babel preset via `@rolldown/plugin-babel`) |
 | Desktop | Tauri 2 (Rust shell: LCU client, tray, deep links, updater, overlay window) + React 19 UI, Windows only |
-| Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional), Nitro Node server output (`.output/server/index.mjs`) |
+| Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional), Nitro Node server output (`.output/server/index.mjs`); installable PWA (`public/site.webmanifest`, `public/sw.js`, `public/offline.html`, `PwaProvider` in `packages/ui/src/pwa/`) |
 | Shared UI | `packages/ui`: React 19, Tailwind 4, shadcn/Radix, Motion; region theme tokens. Charts: Recharts 3 through shadcn's `Chart` (`components/chart.tsx`, themed from the `--color-*` tokens); loaded lazily (`React.lazy`) so only `/admin` and the champion trend panel fetch it. The admin views are the `@towerdive/ui/admin` subpath export |
 | API | Hono on Node, Zod validation, Hono RPC typed client used by web + desktop |
 | DB | Postgres 17 + Drizzle ORM/migrations (migrations run as a deploy gate) |
