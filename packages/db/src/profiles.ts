@@ -1,5 +1,5 @@
 import type { MatchDetail, MatchSummary, Platform, Profile, ProfileSuggestion, RiotId } from '@towerdive/shared'
-import { and, desc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
@@ -36,19 +36,24 @@ export const riotIdKey = (id: RiotId) => `${id.gameName}#${id.tagLine}`.toLowerC
 /** LIKE pattern for a typed prefix: lower-cased like `riotIdKey`, with `\`, `%` and `_` escaped so they match literally. */
 export const likePrefix = (prefix: string) => `${prefix.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
 
-/** Stored profiles on one platform whose Riot ID starts with `prefix`, most recently refreshed first. */
+/**
+ * Stored profiles on one platform matching `query`: Riot ID prefix first, then fuzzy (pg_trgm word similarity
+ * ≥ 0.6, so "shawzyy" finds "shawzzyy"), closest first, ties by most recent refresh.
+ */
 export async function searchProfiles(
   db: Db,
   platform: Platform,
-  prefix: string,
+  query: string,
   limit = 5,
 ): Promise<ProfileSuggestion[]> {
-  // shortcut: a generic prepared-statement plan may skip the prefix index; fine at this table size, re-check with real data.
+  const q = query.toLowerCase()
+  const prefix = like(riotAccounts.riotIdKey, likePrefix(q))
+  // shortcut: a generic prepared-statement plan may skip the prefix/trigram indexes; fine at this table size, re-check with real data.
   const rows = await db
     .select()
     .from(riotAccounts)
-    .where(and(eq(riotAccounts.platform, platform), like(riotAccounts.riotIdKey, likePrefix(prefix))))
-    .orderBy(desc(riotAccounts.refreshedAt))
+    .where(and(eq(riotAccounts.platform, platform), or(prefix, sql`${q} <% ${riotAccounts.riotIdKey}`)))
+    .orderBy(desc(prefix), desc(sql`word_similarity(${q}, ${riotAccounts.riotIdKey})`), desc(riotAccounts.refreshedAt))
     .limit(Math.min(limit, 5))
   return rows.map((r) => ({
     platform: r.platform,

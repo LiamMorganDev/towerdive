@@ -76,6 +76,8 @@ export const riotAccounts = pgTable(
     uniqueIndex('riot_accounts_platform_riot_id_key').on(t.platform, t.riotIdKey),
     // Serves the search-as-you-type prefix match (`like 'abc%'`), which a plain btree can't under a non-C collation.
     index('riot_accounts_riot_id_key_prefix').on(t.platform, t.riotIdKey.op('text_pattern_ops')),
+    // Serves the fuzzy match (`q <% riot_id_key`, pg_trgm word similarity) for typos and doubled letters.
+    index('riot_accounts_riot_id_key_trgm').using('gin', t.riotIdKey.op('gin_trgm_ops')),
   ],
 )
 

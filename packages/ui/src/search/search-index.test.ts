@@ -1,6 +1,6 @@
 import type { ProfileSuggestion, SearchIndexEntry } from '@towerdive/shared'
 import { expect, test } from 'vitest'
-import { fold, matchScore, parseRiotId, prepare, rankRows, searchEntries } from './search-index.ts'
+import { fold, matchScore, parseRiotId, prepare, rankRows, searchEntries, typoPrefix } from './search-index.ts'
 
 const e = (type: SearchIndexEntry['type'], id: string, name: string, slug?: string): SearchIndexEntry => ({
   type,
@@ -67,7 +67,7 @@ test('# puts the typed Riot ID first, stored profiles after it', () => {
   const { rows, idError } = rankRows(
     'Nightlane#EUW',
     INDEX,
-    [player('Nightlane', 'EUW'), player('Nightlane', 'EUW2')],
+    { q: 'nightlane', list: [player('Nightlane', 'EUW'), player('Nightlane', 'EUW2')] },
     'euw',
   )
   expect(idError).toBeNull()
@@ -81,7 +81,7 @@ test('# puts the typed Riot ID first, stored profiles after it', () => {
 })
 
 test('# with a missing tag says what is missing and lists only stored profiles', () => {
-  const r = rankRows('Nightlane#', INDEX, [player('Nightlane', 'EUW')], 'euw')
+  const r = rankRows('Nightlane#', INDEX, { q: 'Nightlane', list: [player('Nightlane', 'EUW')] }, 'euw')
   expect(r.idError).toBe('Add the tag, like Name#EUW')
   expect(r.rows.map((x) => x.typed)).toEqual([undefined])
   expect(parseRiotId('#EUW')).toEqual({ error: 'Type a Riot ID, like Name#EUW' })
@@ -90,7 +90,7 @@ test('# with a missing tag says what is missing and lists only stored profiles',
 })
 
 test('stored profiles share the list: a better entity match wins, an equal one sorts after it', () => {
-  const rows = rankRows('co', INDEX, [player('Cozy', 'EUW')], 'euw').rows.map((r) => r.name)
+  const rows = rankRows('co', INDEX, { q: 'co', list: [player('Cozy', 'EUW')] }, 'euw').rows.map((r) => r.name)
   expect(rows.at(-1)).toBe('Cozy#EUW')
   expect(rows[0]).toBe('Corki')
 })
@@ -98,10 +98,34 @@ test('stored profiles share the list: a better entity match wins, an equal one s
 test('late lookup results the text no longer prefixes, or from another region, are dropped', () => {
   const na: ProfileSuggestion = { ...player('Cozy', 'NA1'), platform: 'NA1' }
   expect(
-    rankRows('coz', INDEX, [player('Cozy', 'EUW'), na, player('Corvid', '0451')], 'euw').rows.map((r) => r.name),
+    rankRows('coz', INDEX, { q: 'co', list: [player('Cozy', 'EUW'), na, player('Corvid', '0451')] }, 'euw').rows.map(
+      (r) => r.name,
+    ),
   ).toEqual(['Cozy#EUW'])
 })
 
 test('a profile page url keeps spaces encoded', () => {
-  expect(rankRows('Hide on bush#KR1', INDEX, [], 'kr').rows[0]?.href).toBe('/profile/kr/Hide%20on%20bush-KR1')
+  expect(rankRows('Hide on bush#KR1', INDEX, { q: '', list: [] }, 'kr').rows[0]?.href).toBe(
+    '/profile/kr/Hide%20on%20bush-KR1',
+  )
+})
+
+test('typos: a word starts with the text give or take 1 edit (4+ chars) or 2 (8+ chars)', () => {
+  expect(typoPrefix('shawzzyy#euw', 'shawzyy')).toBe(true) // doubled letter missing
+  expect(typoPrefix('infinity edge', 'infinty')).toBe(true)
+  expect(typoPrefix('infinity edge', 'infnty edg')).toBe(true) // 2 edits at 8+ chars
+  expect(typoPrefix('ahri', 'ahr')).toBe(false) // under 4 chars: no typo room
+  expect(typoPrefix('corki', 'zxcv')).toBe(false)
+  expect(names('kaisaa')).toEqual(["Kai'Sa"])
+  expect(names('rabadosn')).toEqual(["Rabadon's Deathcap"])
+  expect(matchScore('infinity edge', 'infinty')).toBe(3)
+})
+
+test('fuzzy profile hits show only for the text they were looked up for, after exact matches', () => {
+  const fuzzy = { q: 'shawzyy', list: [player('shawzzyy', 'EUW')] }
+  expect(rankRows('shawzyy', INDEX, fuzzy, 'euw').rows.map((r) => r.name)).toEqual(['shawzzyy#EUW'])
+  // Text moved on, lookup not back yet: the old fuzzy hit no longer fits, so it goes.
+  expect(rankRows('shawzyyx', INDEX, fuzzy, 'euw').rows).toEqual([])
+  const rows = rankRows('cork', INDEX, { q: 'cork', list: [player('Corkk', 'EUW'), player('Crok', 'EUW')] }, 'euw')
+  expect(rows.rows.map((r) => r.name)).toEqual(['Corki', 'Corkk#EUW', 'Crok#EUW'])
 })

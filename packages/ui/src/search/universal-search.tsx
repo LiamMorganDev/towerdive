@@ -34,6 +34,8 @@ const LOOKUP_CUTOFF_MS = 300
 const LOOKUP_DEBOUNCE_MS = 150
 const MIN_LOOKUP_CHARS = 2
 const ART = 'https://ddragon.leagueoflegends.com/cdn/img'
+/** Stored-profile lookup results with the text they were asked for. */
+const NO_PLAYERS = { q: '', list: [] as ProfileSuggestion[] }
 const PLACEHOLDER = { home: 'Find a player, champion, item or rune…', palette: 'Find players, champions, items…' }
 
 type Opt = { id: string; row: Row; me?: ProfileSuggestion | null | undefined; recent?: boolean; fav?: boolean }
@@ -107,7 +109,7 @@ export function UniversalSearch({
   const [q, setQ] = useState(initialQuery)
   const [region, setRegion] = useState<PlatformSlug>('euw')
   const [recents, setRecents] = useState<Row[]>([])
-  const [players, setPlayers] = useState<ProfileSuggestion[]>([])
+  const [players, setPlayers] = useState<{ q: string; list: ProfileSuggestion[] }>(NO_PLAYERS)
   const [meLoaded, setMeLoaded] = useState<{ key: string; info: ProfileSuggestion } | null>(null)
   const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(0)
@@ -137,7 +139,7 @@ export function UniversalSearch({
     if (text.length < MIN_LOOKUP_CHARS) return
     let stale = false
     const t = setTimeout(() => {
-      cutOff(env.lookup(region, text).catch(none)).then((r) => !stale && setPlayers(r))
+      cutOff(env.lookup(region, text).catch(none)).then((list) => !stale && setPlayers({ q: text, list }))
     }, LOOKUP_DEBOUNCE_MS)
     return () => {
       stale = true
@@ -362,7 +364,7 @@ export function UniversalSearch({
               if (!r.success) return
               setRegion(r.data)
               writeRegion(r.data)
-              setPlayers([])
+              setPlayers(NO_PLAYERS)
               inputRef.current?.focus()
             }}
             aria-label="Region"
