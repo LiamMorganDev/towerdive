@@ -161,7 +161,10 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
       }
       const code = url.searchParams.get('code')
       if (!code) {
-        failed(() => provider && signIn(provider))
+        // The api sends ?error=signins_paused when an admin paused sign-ins; retrying won't help.
+        if (url.searchParams.get('error') === 'signins_paused')
+          showToast({ id: 'auth', tone: 'error', title: 'Sign-ins are paused', meta: 'Try again later' })
+        else failed(() => provider && signIn(provider))
         return
       }
       try {

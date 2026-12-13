@@ -22,6 +22,8 @@ export type RefreshDeps = {
   stored: (platform: Platform, riotId: RiotId) => Promise<StoredMatchRef[]>
   save: (w: ProfileWrite) => Promise<void>
   now?: () => Date
+  /** One source's fetch finished (ok = it didn't throw): the admin panel's per-source record. */
+  onResult?: (id: string, ok: boolean) => void
 }
 
 /**
@@ -36,6 +38,9 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
   const results = await Promise.allSettled(
     sources.map((s) => s.fetchProfile(platform, riotId, { knownMatchIds, renew })),
   )
+  sources.forEach((s, i) => {
+    deps.onResult?.(s.id, results[i]?.status === 'fulfilled')
+  })
   const failed = sources.flatMap((s, i) => {
     const r = results[i]
     return r?.status === 'rejected' ? [`${s.id}: ${String(r.reason)}`] : []

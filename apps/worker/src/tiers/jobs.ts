@@ -1,6 +1,7 @@
 import { type Db, KEEP_TIER_PATCHES, replaceTierPatch, tierPatches, tierRanks, trimTierPatches } from '@towerdive/db'
 import type { MatchupRow, TierRow, TierSource } from '@towerdive/shared'
 import type { Job } from 'bullmq'
+import { allSources, type SourceControl } from '../admin.ts'
 import { championKeys } from '../builds/refresh.ts'
 import { championLookup } from '../profiles/champions.ts'
 import { createBlitz } from './blitz.ts'
@@ -31,6 +32,7 @@ export async function refreshTiers(
   store: TierStore,
   sources: TierSource[],
   live: { patches: string[]; championKeys: number[]; championId: ChampionIds },
+  onResult?: (id: string, ok: boolean) => void,
 ): Promise<Record<string, { tiers: number; matchups: number; sources: string[] } | 'frozen' | 'no data'>> {
   const [current, previous] = live.patches
   if (!current) throw new Error('no live patch')
@@ -47,8 +49,10 @@ export async function refreshTiers(
     for (const s of sources) {
       try {
         const r = await s.fetchPatch(patch, live.championKeys)
+        onResult?.(s.id, true)
         if (r) fetched.push({ id: s.id, ...r })
       } catch (e) {
+        onResult?.(s.id, false)
         console.error(`tiers ${s.id} ${patch}:`, e)
       }
     }
@@ -85,26 +89,29 @@ export function dbTierStore(db: Db): TierStore {
   }
 }
 
-export function tiersProcessor(db: Db) {
+export function tiersProcessor(db: Db, control: SourceControl = allSources) {
   return async (job: Job) => {
     if (job.name !== 'tiers:all') throw new Error(`unknown tiers job ${job.name}`)
     // One gate for every source: at most one request a second.
     const fetchJson = throttled(getJson, 1000)
+    const sources = await control.enabled([
+      createOpgg(fetchJson),
+      createUgg(fetchJson),
+      createBlitz(fetchJson),
+      createLolalytics(fetchJson),
+      createDeeplol(fetchJson),
+    ])
+    if (sources.length === 0) return { skipped: 'every tier source is switched off' }
     const [patches, lookup, keys] = await Promise.all([livePatches(), championLookup(), championKeys()])
     return refreshTiers(
       dbTierStore(db),
-      [
-        createOpgg(fetchJson),
-        createUgg(fetchJson),
-        createBlitz(fetchJson),
-        createLolalytics(fetchJson),
-        createDeeplol(fetchJson),
-      ],
+      sources,
       {
         patches,
         championKeys: keys,
         championId: (key) => lookup(key).id,
       },
+      (id, ok) => void control.record(id, ok),
     )
   }
 }

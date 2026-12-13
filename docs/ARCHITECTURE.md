@@ -8,12 +8,12 @@
 | Runtime / tooling | Node 26 (`.nvmrc`; `.npmrc` `use-node-version` makes pnpm run scripts on it), pnpm, Biome (lint + format), Vitest, TypeScript 7 strict, Vite 8 (Rolldown), React Compiler on (Babel preset via `@rolldown/plugin-babel`) |
 | Desktop | Tauri 2 (Rust shell: LCU client, tray, deep links, updater, overlay window) + React 19 UI, Windows only |
 | Website | TanStack Start (React 19, Vite, TanStack Router + Query, SSR optional), Nitro Node server output (`.output/server/index.mjs`) |
-| Shared UI | `packages/ui`: React 19, Tailwind 4, shadcn/Radix, Motion; region theme tokens |
+| Shared UI | `packages/ui`: React 19, Tailwind 4, shadcn/Radix, Motion; region theme tokens. Charts: Recharts 3 through shadcn's `Chart` (`components/chart.tsx`, themed from the `--color-*` tokens); loaded lazily (`React.lazy`) so only `/admin` and the champion trend panel fetch it. The admin views are the `@towerdive/ui/admin` subpath export |
 | API | Hono on Node, Zod validation, Hono RPC typed client used by web + desktop |
 | DB | Postgres 17 + Drizzle ORM/migrations (migrations run as a deploy gate) |
 | Jobs | BullMQ + Redis 7 (Riot fetches, refreshes, scraping, aggregation, per-region rate limits) |
 | Auth | Discord + Google OAuth (arctic), self-issued JWT (jose) carrying a `sessions` row id (revocable) |
-| Observability | Sentry (api, web, desktop crash reports), self-hosted Umami (web only) |
+| Observability | Sentry (api, web, desktop crash reports), self-hosted Umami (web only; tracking script + admin Visitors embed, see Admin panel) |
 
 ## Layout
 
@@ -27,7 +27,7 @@ packages/
   shared/     Zod schemas + inferred types (single source for api, web, desktop)
   client/     browser-safe data layer: `createClient({ apiUrl })` = every page's api calls + Data Dragon shaping (`client.ts`, `dd.ts`, pure helpers in `pure.ts`); used by web server fns and directly by desktop
   db/         Drizzle schema + migrations
-  ui/         shared React components + themes (design system: DESIGN.md); `search/` (universal search: combobox, index ranking, recents, region, shortcuts), `home/` (Home page), `stats/` (item, rune and shard pages, `/items`, `/runes`), `components/icon-link.tsx`
+  ui/         shared React components + themes; `admin/` (admin panel views, `@towerdive/ui/admin`) (design system: DESIGN.md); `search/` (universal search: combobox, index ranking, recents, region, shortcuts), `home/` (Home page), `stats/` (item, rune and shard pages, `/items`, `/runes`), `components/icon-link.tsx`
   riot/       typed Riot API client + region routing + rate limiter
 ```
 
@@ -59,6 +59,20 @@ web server fns ──HTTP (@towerdive/client)───────────�
 - Search: `GET /search/profiles?platform=euw&q=` → `profileSuggestion[]` (`profileSearchQuerySchema`, q 2–30 chars, 400 on bad input). `searchProfiles` (`packages/db/src/profiles.ts`) prefix-matches `riot_id_key` on one platform (LIKE, escaped), newest `refreshed_at` first, top 5 (the route passes 5). Served by the index `riot_accounts_riot_id_key_prefix` (`platform, riot_id_key text_pattern_ops`, migration `0006_profile_search_index`). Data layer (`packages/client/src/client.ts`; web server fns in `apps/web/src/server/stats.ts` wrap it with `API_URL`, the desktop calls it directly; the lookups never throw): `searchProfiles` (1.5 s timeout), `getMeSuggestion` (exact row for "me", or null), `getSearchIndex` (the static index: champions, shop items, runes, shards, built by `buildSearchIndex` in `pure.ts`; roles from `GET /tiers?role=ALL&bracket=EMERALD_PLUS&region=GLOBAL`, a degraded index without roles is kept 60 s, else 1 h; per-process cache), `getEntityNames` (item names by id for match rows), `getDdVersion` (live Data Dragon version; the root route passes it to `setDdragonVersion` so art URLs track the patch). Shared (`packages/shared`): `profileSuggestionSchema`, `profileSearchQuerySchema`, `searchIndexEntrySchema` (`search.ts`); `SHARDS` (shard names, art, rows; `shards.ts`); `slugify` / `entitySlug` (`slug.ts`, `<id>-<slug>` page segment).
 - Riot fetch (public launch): worker pulls match ids, fetches match + timeline, derives participant rows, discards raw JSON.
 
+## Admin panel
+
+Private `/admin` on the web (SPEC §3.1). Access is `ADMIN_USER_IDS` (comma-separated user ids, read by the api at start).
+
+- **Api** (`apps/api/src/app.ts`, helpers in `apps/api/src/admin/`): `.use('/admin/*', authed, admin)`; the `admin` middleware answers **404** (not 403) to anyone not in `ADMIN_USER_IDS`, so the panel doesn't reveal itself. `GET /me` carries `isAdmin`. Routes: `GET /admin/overview` (users, 30-day sign-ups, versions, release series, health + 30-day snapshot series, queue counts, 3 newest releases), `GET /admin/system` (services, queues, 24 h throughput, data counts, last runs, per-source status), `POST /admin/queues/:name/{run,retry-failed,clear-failed}` (`run` only for `builds`, `tiers`: a one-off job with the scheduler's job name, 409 if one is queued/active), `GET /admin/users?q&sort=joined|active&page` (50 a page; q matches display name, OAuth email or Riot ID), `GET /admin/users/:id`, `POST /admin/users/:id/sign-out`, `DELETE /admin/users/:id/links/:puuid`, `DELETE /admin/users/:id` (all three 403 on an admin target and write an audit row), `GET|PATCH /admin/settings` (`?undo=1` marks the audit row as an undo), `GET /admin/visitors` (`{ shareUrl }` from `UMAMI_SHARE_URL`, null = unset), `GET /admin/releases`, `GET /admin/audit?before&limit&target`. Zod contracts live in `packages/shared/src/admin.ts`, queries in `packages/db/src/admin.ts`, calls in `packages/client/src/admin.ts` (`createAdminClient`).
+- **Public** `GET /site-config` → `{ banner, maintenance, signIns }` (`siteConfigSchema`), no auth, cached 30 s in memory (dropped on a settings change). Web root loader (`server/site-config.ts`) and desktop (`site-config.tsx`, polls every 60 s while visible) read it; a failed read fails open (no banner, no maintenance). The OAuth callback reads the sign-in mode (SPEC §4).
+- **Web**: `/admin` layout route (`routes/admin*.tsx`) calls the api through server fns (`server/admin.ts`, session cookie never reaches browser JS) and turns a 404 / signed-out answer into `notFound()`. The account menu shows "Admin" only when `isAdmin`.
+- **Versions**: the root `package.json` `version` is the site/server version (`apps/api/src/admin/version.ts` reads it once at start; "deployed" = api process start). Desktop version = newest `desktop-v*` GitHub release. Bumped per server release ([DEPLOY.md § Releasing](DEPLOY.md#releasing)).
+- **Releases**: `GET /admin/releases` fetches `https://api.github.com/repos/LiamMorganDev/towerdive/releases?per_page=30` (public, no token), drops drafts, splits by tag prefix (`site-v`, `desktop-v`), keeps the 10 newest each, parses the notes (`- **Lead.** text` bullets + an optional `Behind the scenes:` line), caches 10 min in memory. GitHub down → 502 and the page's error state.
+- **Redis keys** (names in `packages/shared/src/admin.ts`): `td:worker:heartbeat` (JSON `{ startedAt }`, worker sets it every 10 s with a 30 s TTL; gone = worker down); `td:health:snapshots` (list of `<epoch ms>:<services ok>`, one every 5 min from the worker, capped at 30 days; Overview's Health sparkline shows the daily minimum); `td:source:<id>:<YYYY-MM-DD>` (hash per scraper per UTC day: `ok`, `failed`, `lastRunAt`, `lastOkAt`; 8-day TTL; feeds the 7-day bars). Throughput is BullMQ metrics: every worker runs with `metrics: { maxDataPoints: MetricsTime.ONE_WEEK }` and the api reads `queue.getMetrics('completed' | 'failed')`, bucketed per hour for the last 24 h.
+- **Worker** (`apps/worker/src/admin.ts`): `sourceControl` reads `site_settings.sources` at the start of every builds / tiers / profiles job and drops switched-off scrapers (all off → the job returns `skipped`), and records each adapter fetch as ok / failed in the day hash; the heartbeat; the health snapshots (compact version of the System page's six checks); a daily prune of `admin_audit` rows older than 1 year.
+- **Tables**: `site_settings`, `admin_audit` (Core tables below).
+- **Umami**: the web adds `<script defer src=UMAMI_SCRIPT_URL data-website-id=UMAMI_WEBSITE_ID>` to every page when both web env vars are set. The admin Visitors page embeds `UMAMI_SHARE_URL` (read by the api, and by the worker for its Umami health check) in an iframe; Umami must allow framing by the web origin ([DEPLOY.md § Umami](DEPLOY.md#umami-analytics)).
+
 ## Core tables (sketch)
 
 | Table | Purpose |
@@ -68,6 +82,8 @@ web server fns ──HTTP (@towerdive/client)───────────�
 | `user_riot_links` | auto-linked via desktop LCU; puuid unique (one owner, latest link wins), one `primary` per user = "me" (first link; primary unlinked → the most recently seen link) |
 | `user_riot_link_history` | user + puuid ever linked: `POST /me/links` answers `firstTime` from it, so the app shows the "Linked … · Undo" toast once, and an unlinked account relinks silently |
 | `favourites` | saved players (= followed; no separate follows table) |
+| `site_settings` | one row (id 1): `data` jsonb = `siteSettingsSchema` (banner, maintenance, sign-ins mode, scraper source switches), `updated_at`, `updated_by`; no row = `SITE_SETTINGS_DEFAULTS` (migration 0008) |
+| `admin_audit` | every admin action: bigserial id (the list's `before` cursor), admin id, action, target type/id/label (label kept so a deleted user still reads), `details` jsonb (old → new, count, undo), created at; indexes on created at + target id; no FKs; pruned after 1 year (migration 0008) |
 | `riot_accounts` | puuid, Riot ID (+ lower-case lookup key; btree `(platform, riot_id_key text_pattern_ops)` for the search prefix match, migration 0006), platform, level, icon, rank jsonb, last season's final rank jsonb (u.gg), season champion pool jsonb, sources, last refreshed (built) |
 | `rank_history` | Solo/Duo snapshots: puuid, season (patch major, = newest stored `matches.season`), taken at, tier, division, LP, W/L. PK puuid + taken at. `saveProfile` adds a row only when the rank or W/L changed; no FK (a Riot ID move deletes the account row, not its history). Keeps current + previous season (built) |
 | `matches` | Riot match id (or `opgg:<hash>`), platform, queue, patch, season, start, duration, remake, winning side, first dragon (built). Keeps current + previous season |

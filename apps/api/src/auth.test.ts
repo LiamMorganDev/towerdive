@@ -2,13 +2,14 @@ import { accountSchema } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { type AppDeps, createApp } from './app.ts'
 import { safeReturn, signSession, verifySession, withFlag } from './auth.ts'
-import { fakeAccounts, testAuth } from './fake-accounts.ts'
+import { fakeAccounts, fakeAdmin, testAuth } from './fake-accounts.ts'
 
-function setup() {
+function setup(adminIds: string[] = []) {
   const accounts = fakeAccounts()
+  const admin = fakeAdmin(accounts, adminIds)
   const auth = testAuth()
-  const app = createApp({ accounts: accounts.store, auth } as unknown as AppDeps)
-  return { app, accounts, auth }
+  const app = createApp({ accounts: accounts.store, admin: admin.deps, auth } as unknown as AppDeps)
+  return { app, accounts, auth, admin }
 }
 
 /** Runs start → callback; returns the callback response. */
@@ -125,4 +126,41 @@ test('favourites, settings, links and delete', async () => {
 
   expect((await send('DELETE', '/me')).status).toBe(204)
   expect((await send('GET', '/me')).status).toBe(401)
+})
+
+test('sign-ins existing: a known identity gets in, a new one is sent back with authError=signins_paused', async () => {
+  const { app, admin } = setup()
+  expect((await signIn(app)).headers.get('location')).toBe('https://web.test/tier-list?signedIn=discord')
+  await admin.deps.store.patchSettings({ signIns: 'existing' }, 'x', false)
+  expect((await signIn(app)).headers.get('location')).toBe('https://web.test/tier-list?signedIn=discord')
+  const blocked = await signIn(app, 'client=web&return=/tier-list', 'other')
+  expect(blocked.headers.get('location')).toBe('https://web.test/tier-list?authError=signins_paused')
+  expect(blocked.headers.get('set-cookie') ?? '').not.toMatch(/td_session=[^;]/)
+  const desktop = await signIn(app, 'client=desktop', 'other')
+  expect(desktop.headers.get('location')).toBe('towerdive://auth?error=signins_paused')
+})
+
+test('sign-ins closed: only ADMIN_USER_IDS get in, even if they already have an account', async () => {
+  const { app, admin } = setup(['user-1'])
+  await signIn(app) // creates user-1
+  await admin.deps.store.patchSettings({ signIns: 'closed' }, 'x', false)
+  expect((await signIn(app)).headers.get('location')).toBe('https://web.test/tier-list?signedIn=discord')
+  const other = await signIn(app, 'client=web&return=/tier-list', 'other')
+  expect(other.headers.get('location')).toBe('https://web.test/tier-list?authError=signins_paused')
+  const { app: app2, admin: a2 } = setup()
+  await signIn(app2)
+  await a2.deps.store.patchSettings({ signIns: 'closed' }, 'x', false)
+  expect((await signIn(app2)).headers.get('location')).toBe('https://web.test/tier-list?authError=signins_paused')
+})
+
+test('sign-ins closed: a non-admin is turned away before any write (existing user keeps their old name)', async () => {
+  const { app, accounts, admin } = setup(['user-1'])
+  await signIn(app) // user-1 (admin) exists
+  await signIn(app, 'client=web&return=/', 'other') // user-2 exists, still open
+  await admin.deps.store.patchSettings({ signIns: 'closed' }, 'x', false)
+  const before = accounts.users.get('user-2')?.name
+  const res = await signIn(app, 'client=web&return=/', 'other')
+  expect(res.headers.get('location')).toBe('https://web.test/?authError=signins_paused')
+  expect(accounts.users.size).toBe(2)
+  expect(accounts.users.get('user-2')?.name).toBe(before)
 })

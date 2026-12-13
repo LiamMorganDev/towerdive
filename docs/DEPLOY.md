@@ -11,12 +11,14 @@ The only way to ship. "Release" (from the user) means run all of these, in order
 
 1. **Clean `main`.** Everything merged, `git status` clean, `main` == `origin/main`.
 2. **Gate.** `pnpm check` and `pnpm --filter desktop check:rust` both pass.
-3. **Desktop version.** If anything under `apps/desktop/` or a package it uses (`packages/client`, `shared`, `ui`) changed since the last `desktop-v*` release, bump `version` in `apps/desktop/package.json` (semver: patch = fixes, minor = features). No bump = no new installer and no auto-update. `tauri.conf.json` reads this version; don't set it anywhere else.
-4. **Commit + push `main`.** `release: desktop vX.Y.Z` (or `release: server` when only the server ships). The pre-push hook re-runs the gate.
-5. **Push `release`.** `git push origin main:release` (fast-forward only; never force).
-6. **Watch.** `gh run list --branch release` → CI (its `docker` job pushes the server images), then `release-desktop.yml` (if the version is new). On a red run, fix on `main` and repeat from step 2. Vantage deploys the server only once every run on the commit is green, so a red desktop release also holds the server back.
-7. **Verify.** Desktop: `gh release view desktop-vX.Y.Z` lists the `*-setup.exe`, its `.sig` and `latest.json`, and `latest.json`'s `version` is `X.Y.Z` (installed apps update on their next launch). Server: Vantage's Deploy tab shows the release sha *Deployed*, `https://towerdive.mayzr.online/api/health` is up, and `ssh root@192.168.0.121 cat /opt/towerdive/deploy/logs/last-deployed-hash` is the release sha.
-8. **Report** what shipped (server / desktop version) and any step that was skipped.
+3. **Site version.** If anything under `apps/api`, `apps/worker`, `apps/web`, `packages/db`, `packages/shared`, `packages/riot` or the compose/deploy files changed since the last `site-v*` release, bump `version` in the **root** `package.json` (semver: patch = fixes, minor = features). The admin panel shows it as the site version; the api reads it once at start.
+4. **Desktop version.** If anything under `apps/desktop/` or a package it uses (`packages/client`, `shared`, `ui`) changed since the last `desktop-v*` release, bump `version` in `apps/desktop/package.json` (semver: patch = fixes, minor = features). No bump = no new installer and no auto-update. `tauri.conf.json` reads this version; don't set it anywhere else.
+5. **Commit + push `main`.** `release: desktop vX.Y.Z` (or `release: server` when only the server ships). The pre-push hook re-runs the gate.
+6. **Push `release`.** `git push origin main:release` (fast-forward only; never force).
+7. **Watch.** `gh run list --branch release` → CI (its `docker` job pushes the server images), then `release-desktop.yml` (if the version is new). On a red run, fix on `main` and repeat from step 2. Vantage deploys the server only once every run on the commit is green, so a red desktop release also holds the server back.
+8. **Verify.** Desktop: `gh release view desktop-vX.Y.Z` lists the `*-setup.exe`, its `.sig` and `latest.json`, and `latest.json`'s `version` is `X.Y.Z` (installed apps update on their next launch). Server: Vantage's Deploy tab shows the release sha *Deployed*, `https://towerdive.mayzr.online/api/health` is up, and `ssh root@192.168.0.121 cat /opt/towerdive/deploy/logs/last-deployed-hash` is the release sha.
+9. **Release notes.** Write plain-English notes for each surface that shipped (what changed for a user, not commits), in a file in your scratch folder, one `- **Lead.** text` bullet per change and optionally one last line `Behind the scenes: …` for infra/refactors. The admin Releases page parses exactly this shape. Site: `gh release create site-vX.Y.Z --target release --latest=false --title "Site vX.Y.Z" --notes-file <file>`. **`--latest=false` is required**: the desktop updater reads `releases/latest/download/latest.json`, so a site release marked latest would break auto-update. Desktop: after `release-desktop.yml` publishes `desktop-vX.Y.Z`, set its body in the same bullet format (`gh release edit desktop-vX.Y.Z --notes-file <file>`).
+10. **Report** what shipped (server / desktop version) and any step that was skipped.
 
 ## GitHub workflows
 
@@ -58,6 +60,17 @@ One hostname, `towerdive.mayzr.online` (Cloudflare proxied; its free cert covers
   ```
 
 So `PUBLIC_API_URL=https://towerdive.mayzr.online/api`, `WEB_URL=https://towerdive.mayzr.online`, `COOKIE_DOMAIN` empty (web + api share one host, host-only cookie), desktop `VITE_API_URL=https://towerdive.mayzr.online/api`.
+
+### Umami (analytics)
+
+Self-hosted Umami (`towerdive-umami`, compose profile `analytics`, published on `127.0.0.1:3002` of the VM) feeds the web's tracking script and the admin **Visitors** page. One-time setup, for the user, on the server and in the proxy:
+
+1. Start it: `docker compose --profile analytics up -d` in `/opt/towerdive/deploy` (needs `UMAMI_DB_PASSWORD` / `UMAMI_APP_SECRET` in `.env`). Log in at its URL (default `admin` / `umami`; change the password at once), add a website `towerdive.mayzr.online`, note its **website id**, then **Settings → Share URL** (website's Share tab) for the public share link.
+2. **Expose it at `stats.towerdive.mayzr.online`**: a second nginx-proxy-manager proxy host (Cloudflare proxied, same `*.mayzr.online` cert, Force SSL, Websockets on) forwarding `http` → `192.168.0.121` : `3002`. The proxy runs on another host and the compose file publishes Umami on `127.0.0.1:3002` only, so first change its `ports` to `["3002:3000"]` (LAN-published like api/web);
+3. **Allow framing by the web origin.** The Visitors page iframes the share URL from `https://towerdive.mayzr.online`, and Umami's default `X-Frame-Options: SAMEORIGIN` blocks that. In the proxy host's Advanced tab: `proxy_hide_header X-Frame-Options;` and `add_header Content-Security-Policy "frame-ancestors https://towerdive.mayzr.online" always;`. If the web later sets its own CSP, its `script-src` and `frame-src` must include `https://stats.towerdive.mayzr.online` (the tracking script and the iframe).
+4. Set in the server `.env`: `UMAMI_SHARE_URL` (the share link from step 1), `UMAMI_SCRIPT_URL=https://stats.towerdive.mayzr.online/script.js`, `UMAMI_WEBSITE_ID`; then redeploy (or `docker compose up -d`) so the containers pick them up.
+
+Unset `UMAMI_SHARE_URL` = Visitors shows "Umami isn't set up"; unset script URL or website id = no tracking script.
 
 ### Vantage
 
@@ -112,5 +125,7 @@ Logs: `deploy/logs/deploy/deploy-<date>.log` (script) and `deploy/logs/docker/do
 GitHub Actions secrets + server `.env` (`/opt/towerdive/deploy/.env`) only (repo is public). Vantage's GitHub token and webhook secret live in Vantage. `.env` and `.env.example` stay structurally identical.
 
 Accounts (server `.env`, `# ─── Auth ───`): `AUTH_JWT_SECRET` (32+ random bytes, e.g. `openssl rand -base64 48`; **the api refuses to start without it**; changing it signs everyone out), `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (a provider with an empty pair is off: its tile is hidden; both off disables Sign in), `PUBLIC_API_URL` (`https://towerdive.mayzr.online/api`), `WEB_URL` (`https://towerdive.mayzr.online`), `COOKIE_DOMAIN` (empty: web + api share one host). Register the OAuth redirect URIs `{PUBLIC_API_URL}/auth/discord/callback` and `{PUBLIC_API_URL}/auth/google/callback` in each provider console.
+
+Admin panel and analytics (server `.env`, `# ─── Admin ───` and `# ─── Umami (analytics profile) ───`): `ADMIN_USER_IDS` (comma-separated towerdive user ids allowed into `/admin`, also the only accounts that can sign in while sign-ins are Closed; empty = nobody; find yours with `select id, display_name from users`) → **api**; `UMAMI_SHARE_URL` (Umami share link the Visitors page embeds) → **api** and **worker** (the System page and the worker's health snapshots HEAD it; the worker also gets `API_URL=http://towerdive-api:3000` to check the api); `UMAMI_SCRIPT_URL` + `UMAMI_WEBSITE_ID` (tracking script) → **web** only. All optional (`${…:-}` in `docker-compose.prod.yml`), and read at container start, so a change needs `docker compose up -d`.
 
 `workflow_run` workflows run from the file on the default branch (`main`), so workflow changes must reach `main` before they take effect on `release`.

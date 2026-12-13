@@ -3,6 +3,7 @@ import { Fragment, useRef, useState } from 'react'
 import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
+import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { rankName } from '../lib/format.ts'
 import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
@@ -42,6 +43,8 @@ export function HomePage({
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
+      {/* Home has no navbar; the announcement strip still tops the page. */}
+      <SiteBannerSlot />
       {splash && skin !== null && (
         <img
           src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${splash.id}_${skin}.jpg`}

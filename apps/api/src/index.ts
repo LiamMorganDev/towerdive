@@ -2,34 +2,51 @@ import { serve } from '@hono/node-server'
 import {
   addFavourite,
   championPatchStats,
+  countNewUsers,
+  countUsers,
   createDb,
   createSession,
+  dataCounts,
   deleteSession,
   deleteUser,
+  deleteUserSessions,
+  findOAuthUser,
   findPuuid,
   getAccount,
+  getAdminUser,
   getMatchDetail,
   getMatchups,
   getProfile,
   getSettings,
+  getSiteSettings,
   getTiers,
   getVs,
+  insertAudit,
   itemChampions,
   itemStats,
   latestMergedBuilds,
   linkRiotAccount,
+  listAdminUsers,
+  listAudit,
   patchSettings,
+  patchSiteSettings,
   removeFavourite,
   runeChampions,
   runeStats,
   searchProfiles,
   setPrimaryLink,
+  signupsPerDay,
   unlinkRiotAccount,
   upsertOAuthUser,
   useSession,
   youRows,
 } from '@towerdive/db'
+import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
+import { Queue } from 'bullmq'
 import { Redis } from 'ioredis'
+import { createReleases } from './admin/github-releases.ts'
+import { createSystem } from './admin/system.ts'
+import { appVersion, startedAt } from './admin/version.ts'
 import { createApp } from './app.ts'
 import { oauthClients } from './auth.ts'
 import { createLiveQueue } from './live-queue.ts'
@@ -45,6 +62,16 @@ const jwtSecret = process.env.AUTH_JWT_SECRET ?? ''
 if (Buffer.byteLength(jwtSecret) < 32) throw new Error('AUTH_JWT_SECRET must be 32+ bytes')
 const env = (k: string) => process.env[k] || undefined
 const pair = (id: string | undefined, secret: string | undefined) => (id && secret ? { id, secret } : undefined)
+const adminIds = (env('ADMIN_USER_IDS') ?? '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean)
+const queues = {
+  builds: new Queue('builds', { connection: redis }),
+  tiers: new Queue('tiers', { connection: redis }),
+  profiles: new Queue(PROFILES_QUEUE, { connection: redis }),
+  live: new Queue(LIVE_QUEUE, { connection: redis }),
+}
 const publicApiUrl = env('PUBLIC_API_URL') ?? 'http://localhost:3000'
 const app = createApp({
   latestMergedBuilds: (key) => latestMergedBuilds(db, key),
@@ -68,11 +95,12 @@ const app = createApp({
     },
   },
   accounts: {
-    upsertOAuthUser: (p) => upsertOAuthUser(db, p),
+    findOAuthUser: (provider, id) => findOAuthUser(db, provider, id),
+    upsertOAuthUser: (p, allowCreate) => upsertOAuthUser(db, p, new Date(), allowCreate),
     createSession: (userId, client) => createSession(db, userId, client),
     useSession: (id) => useSession(db, id),
     deleteSession: (id) => deleteSession(db, id),
-    getAccount: (userId) => getAccount(db, userId),
+    getAccount: (userId, isAdmin) => getAccount(db, userId, isAdmin),
     deleteUser: (userId) => deleteUser(db, userId),
     getSettings: (userId) => getSettings(db, userId),
     patchSettings: (userId, patch) => patchSettings(db, userId, patch),
@@ -81,6 +109,34 @@ const app = createApp({
     linkRiotAccount: (userId, input) => linkRiotAccount(db, userId, input),
     unlinkRiotAccount: (userId, puuid) => unlinkRiotAccount(db, userId, puuid),
     setPrimaryLink: (userId, puuid) => setPrimaryLink(db, userId, puuid),
+  },
+  admin: {
+    ids: adminIds,
+    store: {
+      listUsers: (q) => listAdminUsers(db, q, adminIds),
+      getUser: (id) => getAdminUser(db, id, adminIds),
+      countUsers: () => countUsers(db),
+      countNewUsers: () => countNewUsers(db),
+      signups: () => signupsPerDay(db),
+      signOutUser: (id) => deleteUserSessions(db, id),
+      insertAudit: async (a) => void (await insertAudit(db, a)),
+      listAudit: (q) => listAudit(db, q),
+      getSettings: () => getSiteSettings(db),
+      patchSettings: (patch, adminId, undo) => patchSiteSettings(db, patch, adminId, new Date(), undo),
+      dataCounts: () => dataCounts(db),
+    },
+    system: createSystem({
+      db,
+      redis,
+      queues,
+      riotKeySet: !!env('RIOT_API_KEY'),
+      umamiShareUrl: env('UMAMI_SHARE_URL'),
+      version: appVersion,
+      startedAt,
+    }),
+    releases: createReleases(),
+    umamiShareUrl: env('UMAMI_SHARE_URL'),
+    version: { site: appVersion, deployedAt: startedAt.toISOString() },
   },
   auth: {
     secret: new TextEncoder().encode(jwtSecret),

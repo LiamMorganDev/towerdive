@@ -53,6 +53,7 @@ import {
   liveDemoStates,
   liveHref,
   lpText,
+  MaintenanceScreen,
   MatchupsPanel,
   markHydrated,
   meParam,
@@ -73,15 +74,18 @@ import {
   type TierListFilters,
   TierListPage,
   type TierListSort,
+  useAccount,
   useDemoProfile,
   useMe,
   useSettingsSections,
+  useSiteConfig,
   VsPage,
 } from '@towerdive/ui'
 import { use, useEffect, useMemo, useRef, useState } from 'react'
 import pkg from '../package.json' with { type: 'json' }
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
+import { useRefreshSiteConfig } from './site-config.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
 const api = createClient({ apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000' })
@@ -174,6 +178,11 @@ function Root() {
   // Same as the web root: the first page shows its figures as-is, later pages count up.
   useEffect(markHydrated, [])
   const loading = useRouterState({ select: (s) => s.status === 'pending' })
+  const config = useSiteConfig()
+  const { account } = useAccount()
+  const refreshConfig = useRefreshSiteConfig()
+  // Maintenance hides the app's pages from everyone but admins (the api and worker keep running).
+  const down = !!config?.maintenance.on && !account?.isAdmin
   return (
     <>
       {loading && (
@@ -187,7 +196,15 @@ function Root() {
       )}
       <SearchEnvContext value={env}>
         <ImportProvider api={api}>
-          <Outlet />
+          {down && config ? (
+            <MaintenanceScreen
+              message={config.maintenance.message}
+              onRetry={refreshConfig}
+              onNavigate={(href) => navigate({ href })}
+            />
+          ) : (
+            <Outlet />
+          )}
         </ImportProvider>
       </SearchEnvContext>
     </>

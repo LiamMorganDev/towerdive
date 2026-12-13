@@ -1,5 +1,5 @@
 import { type Account, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
-import { ChevronDown, LogIn, LogOut, Menu, Search, Settings, Star } from 'lucide-react'
+import { ChevronDown, LogIn, LogOut, Menu, Search, Settings, ShieldCheck, Star } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
@@ -16,7 +16,8 @@ import {
 import { LiveGameBanner } from '../client/live-banner.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
-import { ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
+import { RankEmblem } from '../components/riot-art.tsx'
+import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { rankName } from '../lib/format.ts'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
@@ -71,7 +72,10 @@ function useScrolled() {
 export function TopNav({
   current,
   onNavigate,
+  adminChip,
 }: {
+  /** Shows the "Admin" chip before the account menu (the /admin screens). */
+  adminChip?: boolean | undefined
   /** The section this page belongs to. */
   current?: Section | undefined
   /** Routes section links in-app; without it they are plain links. */
@@ -86,78 +90,86 @@ export function TopNav({
   const me = useMyAccount()
   const logoHref = desktop && me ? profileHref(me.platform, me.riotId) : '/'
   return (
-    <header
-      className={cn(
-        'sticky top-0 z-20 seam-b transition-[background-color] duration-300 ease-out-expo',
-        scrolled ? 'bg-ground/72 backdrop-blur-[14px] backdrop-saturate-150' : 'bg-ground',
-      )}
-      // Region themes paint their gradient band here (none in the default theme); scrolled, it turns frosted.
-      style={scrolled ? undefined : { backgroundImage: 'var(--fc-band)' }}
-    >
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
-        <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
-          <Wordmark />
-        </AppLink>
-        <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
-          {groups.map((group, gi) => (
-            <Fragment key={group[0]?.id ?? gi}>
-              {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
-              {group.map((s) =>
-                s.href ? (
-                  <AppLink
-                    key={s.id}
-                    href={s.href}
-                    onNavigate={onNavigate}
-                    aria-current={current === s.id ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center border-b-2 px-3 pt-2 pb-1.5 whitespace-nowrap label-caps text-13 transition-colors duration-150 hover:text-fg',
-                      current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
-                    )}
-                  >
-                    {s.label}
-                  </AppLink>
-                ) : (
-                  <span
-                    key={s.id}
-                    className="flex cursor-default items-center gap-1.5 px-3 py-2 whitespace-nowrap label-caps text-13 text-fg-faint"
-                  >
-                    {s.label}
-                    <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
-                  </span>
-                ),
-              )}
-            </Fragment>
-          ))}
-        </nav>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-keyshortcuts="Control+K /"
-          onClick={() => setSearching(true)}
-          className="ml-auto flex h-9 w-[300px] min-w-[150px] shrink cursor-pointer items-center gap-2 rounded-fc bg-raised px-2.5 text-14 text-fg-faint seam hover:border-seam-strong max-md:hidden"
-        >
-          <Search aria-hidden="true" className="size-4" />
-          Search…
-          <kbd className="ml-auto rounded-[4px] px-1.5 text-12 leading-5 font-semibold whitespace-nowrap seam border-seam-strong">
-            Ctrl K
-          </kbd>
-        </button>
-        <button
-          type="button"
-          aria-label="Search"
-          aria-haspopup="dialog"
-          onClick={() => setSearching(true)}
-          className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub seam hover:border-seam-strong hover:text-fg md:hidden"
-        >
-          <Search aria-hidden="true" className="size-5" />
-        </button>
-        {searching && <SearchOverlay onClose={() => setSearching(false)} />}
-        <AccountMenu onNavigate={onNavigate} />
-        <SectionsMenu current={current} onNavigate={onNavigate} />
-      </div>
-      <ChampSelectBanner />
-      <LiveGameBanner current={current} onNavigate={onNavigate} />
-    </header>
+    <>
+      <header
+        className={cn(
+          'sticky top-0 z-20 seam-b transition-[background-color] duration-300 ease-out-expo',
+          scrolled ? 'bg-ground/72 backdrop-blur-[14px] backdrop-saturate-150' : 'bg-ground',
+        )}
+        // Region themes paint their gradient band here (none in the default theme); scrolled, it turns frosted.
+        style={scrolled ? undefined : { backgroundImage: 'var(--fc-band)' }}
+      >
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:gap-6 md:px-10">
+          <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
+            <Wordmark />
+          </AppLink>
+          <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
+            {groups.map((group, gi) => (
+              <Fragment key={group[0]?.id ?? gi}>
+                {gi > 0 && <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />}
+                {group.map((s) =>
+                  s.href ? (
+                    <AppLink
+                      key={s.id}
+                      href={s.href}
+                      onNavigate={onNavigate}
+                      aria-current={current === s.id ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center border-b-2 px-3 pt-2 pb-1.5 whitespace-nowrap label-caps text-13 transition-colors duration-150 hover:text-fg',
+                        current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
+                      )}
+                    >
+                      {s.label}
+                    </AppLink>
+                  ) : (
+                    <span
+                      key={s.id}
+                      className="flex cursor-default items-center gap-1.5 px-3 py-2 whitespace-nowrap label-caps text-13 text-fg-faint"
+                    >
+                      {s.label}
+                      <span className="rounded-[3px] bg-seam px-1 text-11 leading-[15px] text-fg-sub">Soon</span>
+                    </span>
+                  ),
+                )}
+              </Fragment>
+            ))}
+          </nav>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K /"
+            onClick={() => setSearching(true)}
+            className="ml-auto flex h-9 w-[300px] min-w-[150px] shrink cursor-pointer items-center gap-2 rounded-fc bg-raised px-2.5 text-14 text-fg-faint seam hover:border-seam-strong max-md:hidden"
+          >
+            <Search aria-hidden="true" className="size-4" />
+            Search…
+            <kbd className="ml-auto rounded-[4px] px-1.5 text-12 leading-5 font-semibold whitespace-nowrap seam border-seam-strong">
+              Ctrl K
+            </kbd>
+          </button>
+          <button
+            type="button"
+            aria-label="Search"
+            aria-haspopup="dialog"
+            onClick={() => setSearching(true)}
+            className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub seam hover:border-seam-strong hover:text-fg md:hidden"
+          >
+            <Search aria-hidden="true" className="size-5" />
+          </button>
+          {searching && <SearchOverlay onClose={() => setSearching(false)} />}
+          {adminChip && (
+            <span className="shrink-0 rounded-[3px] bg-accent/13 px-1.5 py-1 text-11 leading-none font-semibold text-accent">
+              Admin
+            </span>
+          )}
+          <AccountMenu onNavigate={onNavigate} />
+          <SectionsMenu current={current} onNavigate={onNavigate} />
+        </div>
+        <ChampSelectBanner />
+        <LiveGameBanner current={current} onNavigate={onNavigate} />
+      </header>
+      <SiteBannerSlot />
+    </>
   )
 }
 
@@ -328,6 +340,12 @@ function SignedInMenu({
             <Settings aria-hidden="true" />
             Settings
           </DropdownMenu.Item>
+          {account.isAdmin && surface === 'web' && (
+            <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
+              <ShieldCheck aria-hidden="true" />
+              Admin
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item className={cn(menuItem, 'text-fg-sub')} onSelect={() => void signOut()}>
             <LogOut aria-hidden="true" />
             Sign out

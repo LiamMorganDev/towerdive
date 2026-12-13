@@ -87,13 +87,7 @@ export function DeleteAccountDialog({
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="outline"
-            size="sm"
-            disabled={!ok || busy}
-            className="border-[color-mix(in_oklab,var(--color-loss)_50%,var(--color-seam))] text-loss hover:border-loss hover:text-loss"
-          >
+          <Button type="submit" variant="danger" size="sm" disabled={!ok || busy}>
             {busy ? 'Deleting…' : 'Delete account'}
           </Button>
         </div>

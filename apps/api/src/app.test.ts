@@ -1,5 +1,6 @@
 import type { YouRow } from '@towerdive/db'
 import {
+  adminOverviewSchema,
   healthSchema,
   liveResponseSchema,
   type MatchupRow,
@@ -17,8 +18,9 @@ import {
   vsResponseSchema,
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
-import { createApp } from './app.ts'
-import { fakeAccounts, testAuth } from './fake-accounts.ts'
+import { type AppDeps, createApp } from './app.ts'
+import { signSession } from './auth.ts'
+import { fakeAccounts, fakeAdmin, testAuth } from './fake-accounts.ts'
 
 const build: MergedBuild = {
   championKey: 266,
@@ -97,13 +99,15 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const enqueued: string[] = []
   const calls: unknown[] = []
   const searches: string[] = []
+  const acc = fakeAccounts()
   const app = createApp({
-    accounts: fakeAccounts().store,
+    accounts: acc.store,
+    admin: fakeAdmin(acc).deps,
     auth: testAuth(),
     tiers: {
       get: async (q) => {
         calls.push(q)
-        const has = q.region === 'GLOBAL'
+        const has = q.region === 'GLOBAL' || q.region === 'EUW'
         return {
           rows: has && (q.role === 'ALL' || q.role === 'TOP') ? [tierRow] : [],
           patch: '16.24',
@@ -281,10 +285,10 @@ test('GET match detail', async () => {
   expect((await app.request('/profiles/euw/Some%20One-EUW/matches/EUW1_1')).status).toBe(404)
 })
 
-test('GET /tiers: defaults to All ranks Global All, newest patch', async () => {
+test('GET /tiers: defaults to All ranks EUW All, newest patch', async () => {
   const { app, calls } = setup()
   const body = tiersResponseSchema.parse(await (await app.request('/tiers')).json())
-  expect(calls[0]).toEqual({ role: 'ALL', bracket: 'ALL', region: 'GLOBAL' })
+  expect(calls[0]).toEqual({ role: 'ALL', bracket: 'ALL', region: 'EUW' })
   expect(body.rows).toEqual([tierRow])
   expect(body.meta).toMatchObject({ patch: '16.24', notFetched: false, games: 300 })
   expect(body.you).toBeNull()
@@ -389,6 +393,7 @@ test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the
   expect((await app.request('/vantage/ping')).status).toBe(503)
   const keyed = createApp({
     accounts: fakeAccounts().store,
+    admin: fakeAdmin(fakeAccounts()).deps,
     auth: testAuth(),
     vantage: { key: 'k3y', commit: 'abcdef1234567890' },
     now: () => NOW,
@@ -403,4 +408,185 @@ test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the
     version: 'abcdef1',
     commit: 'abcdef1234567890',
   })
+})
+
+// ─── Admin ───
+
+function adminSetup() {
+  const acc = fakeAccounts()
+  const admin = fakeAdmin(acc, ['user-1'])
+  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth() } as unknown as AppDeps)
+  /** Signs in as a fresh user (user-1 is the first = the admin) and returns request headers. */
+  const user = async (name: string) => {
+    const id = (await acc.store.upsertOAuthUser(
+      {
+        provider: 'discord',
+        providerUserId: name,
+        email: null,
+        emailVerified: false,
+        displayName: name,
+        avatarUrl: null,
+      },
+      true,
+    )) as string
+    const { id: sid } = await acc.store.createSession(id, 'web')
+    return {
+      id,
+      h: { Authorization: `Bearer ${await signSession(sid, testAuth().secret)}`, 'Content-Type': 'application/json' },
+    }
+  }
+  return { app, acc, admin, user }
+}
+
+test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin; /me carries isAdmin', async () => {
+  const { app, user } = adminSetup()
+  const root = await user('root') // user-1
+  const pleb = await user('pleb')
+  for (const [m, path] of [
+    ['GET', '/admin/overview'],
+    ['GET', '/admin/system'],
+    ['GET', '/admin/users'],
+    ['GET', '/admin/users/user-1'],
+    ['POST', '/admin/users/user-1/sign-out'],
+    ['DELETE', '/admin/users/user-1'],
+    ['DELETE', '/admin/users/user-1/links/p1'],
+    ['GET', '/admin/settings'],
+    ['PATCH', '/admin/settings'],
+    ['GET', '/admin/releases'],
+    ['GET', '/admin/audit'],
+    ['POST', '/admin/queues/builds/run'],
+  ] as const) {
+    expect((await app.request(path, { method: m, headers: pleb.h })).status, `${m} ${path}`).toBe(404)
+    expect((await app.request(path, { method: m })).status, `${m} ${path} signed out`).toBe(401)
+  }
+  expect((await app.request('/admin/overview', { headers: root.h })).status).toBe(200)
+  expect(await (await app.request('/me', { headers: root.h })).json()).toMatchObject({ isAdmin: true, id: root.id })
+  expect(((await (await app.request('/me', { headers: pleb.h })).json()) as { isAdmin: boolean }).isAdmin).toBe(false)
+})
+
+test('/admin/overview survives GitHub being down; /admin/releases 502s', async () => {
+  const { app, admin, user } = adminSetup()
+  const root = await user('root')
+  admin.state.releasesFail = true
+  const o = adminOverviewSchema.parse(await (await app.request('/admin/overview', { headers: root.h })).json())
+  expect(o.versions).toMatchObject({ site: '0.4.0', desktop: null, releasedAt: null })
+  expect(o.newestReleases).toEqual([])
+  expect(o.services.map((x) => x.id)).toEqual(['api', 'riot', 'umami'])
+  expect(o.health).toMatchObject({ ok: 1, total: 2, problems: ['Riot API key: Key not set'] })
+  expect((await app.request('/admin/releases', { headers: root.h })).status).toBe(502)
+})
+
+test('user actions: admin targets are refused (403), others work and write an audit row each', async () => {
+  const { app, acc, admin, user } = adminSetup()
+  const root = await user('root')
+  const pleb = await user('pleb')
+  const send = (method: string, path: string) => app.request(path, { method, headers: root.h })
+  await acc.store.linkRiotAccount(pleb.id, {
+    puuid: 'p1',
+    platform: 'EUW1',
+    riotId: { gameName: 'Mine', tagLine: 'EUW' },
+  })
+
+  for (const [m, path] of [
+    ['POST', `/admin/users/${root.id}/sign-out`],
+    ['DELETE', `/admin/users/${root.id}/links/p1`],
+    ['DELETE', `/admin/users/${root.id}`],
+  ] as const) {
+    expect((await send(m, path)).status, path).toBe(403)
+  }
+  expect(admin.audit).toHaveLength(0)
+  expect((await send('DELETE', '/admin/users/nobody')).status).toBe(404)
+
+  expect(await (await send('POST', `/admin/users/${pleb.id}/sign-out`)).json()).toEqual({ count: 1 })
+  expect((await send('DELETE', `/admin/users/${pleb.id}/links/p9`)).status).toBe(404)
+  expect((await send('DELETE', `/admin/users/${pleb.id}/links/p1`)).status).toBe(204)
+  expect((await send('DELETE', `/admin/users/${pleb.id}`)).status).toBe(204)
+  expect(admin.audit.map((a) => [a.action, a.targetType, a.targetId, a.targetLabel, a.adminId])).toEqual([
+    ['user.delete', 'user', pleb.id, 'pleb', root.id],
+    ['user.unlink', 'user', pleb.id, 'pleb', root.id],
+    ['user.sign_out', 'user', pleb.id, 'pleb', root.id],
+  ])
+  expect(admin.audit[1]?.details).toEqual({ old: 'Mine#EUW' })
+})
+
+test('settings: bad patch → 400; each changed panel is audited old → new; Undo is flagged; unchanged panels are not', async () => {
+  const { app, admin, user } = adminSetup()
+  const root = await user('root')
+  const patch = (body: unknown, q = '') =>
+    app.request(`/admin/settings${q}`, { method: 'PATCH', headers: root.h, body: JSON.stringify(body) })
+  for (const bad of [
+    {},
+    { signIns: 'nobody' },
+    { banner: { on: true, text: 'x'.repeat(201), tone: 'info' } },
+    { banner: { on: true, text: 'hi', tone: 'info', link: 'javascript:alert(1)' } },
+    { nope: 1 },
+  ]) {
+    expect((await patch(bad)).status, JSON.stringify(bad)).toBe(400)
+  }
+  expect(admin.audit).toHaveLength(0)
+
+  expect((await patch({ banner: { on: true, text: 'x', tone: 'info', linkLabel: 'y'.repeat(41) } })).status).toBe(400)
+  const banner = {
+    on: true,
+    text: 'Back soon',
+    tone: 'warn',
+    link: 'https://example.com/s',
+    linkLabel: ' Status page ',
+  }
+  expect((await patch({ banner, signIns: 'open' })).status).toBe(200)
+  expect(admin.audit.map((a) => [a.action, a.targetId])).toEqual([['settings.banner', 'banner']])
+  expect(admin.audit[0]?.details).toMatchObject({
+    old: { on: false, text: '', tone: 'info' },
+    new: { text: 'Back soon' },
+  })
+
+  await patch({ banner: { on: false, text: '', tone: 'info' } }, '?undo=1')
+  expect(admin.audit[0]?.details).toMatchObject({ undo: true, new: { on: false } })
+
+  const cfg = (await (await app.request('/site-config')).json()) as Record<string, unknown>
+  expect(Object.keys(cfg).sort()).toEqual(['banner', 'maintenance', 'signIns']) // public: no source switches
+  expect(cfg.banner).toEqual({ on: false, text: '', tone: 'info' }) // cache dropped by the PATCH
+})
+
+test('queues: run only for builds/tiers; retry/clear audited with counts', async () => {
+  const { app, admin, user } = adminSetup()
+  const root = await user('root')
+  const post = (path: string) => app.request(path, { method: 'POST', headers: root.h })
+  expect((await post('/admin/queues/live/run')).status).toBe(400)
+  expect((await post('/admin/queues/nope/run')).status).toBe(404)
+  expect((await post('/admin/queues/builds/explode')).status).toBe(404)
+  expect(await (await post('/admin/queues/tiers/run')).json()).toEqual({ count: 1 })
+  await post('/admin/queues/live/retry-failed')
+  await post('/admin/queues/profiles/clear-failed')
+  expect(admin.queueCalls).toEqual(['tiers run', 'live retry-failed', 'profiles clear-failed'])
+  expect(admin.audit.map((a) => a.action)).toEqual(['queue.clear_failed', 'queue.retry_failed', 'queue.run'])
+})
+
+test('/admin/users and /admin/audit reject bad queries', async () => {
+  const { app, user } = adminSetup()
+  const root = await user('root')
+  for (const q of [
+    '/admin/users?sort=bogus',
+    '/admin/users?dir=sideways',
+    '/admin/users?sort=name;drop',
+    '/admin/users?page=0',
+    '/admin/audit?limit=1000',
+  ]) {
+    expect((await app.request(q, { headers: root.h })).status, q).toBe(400)
+  }
+})
+
+test('/admin/visitors hands the Umami share URL to admins only; run now → 409 while that job is queued, no audit row', async () => {
+  const { app, admin, user } = adminSetup()
+  const root = await user('root')
+  const pleb = await user('pleb')
+  expect(await (await app.request('/admin/visitors', { headers: root.h })).json()).toEqual({
+    shareUrl: 'https://stats.example.test/share/abc',
+  })
+  expect((await app.request('/admin/visitors', { headers: pleb.h })).status).toBe(404)
+  admin.state.busy = true
+  const res = await app.request('/admin/queues/builds/run', { method: 'POST', headers: root.h })
+  expect(res.status).toBe(409)
+  expect(await res.json()).toEqual({ error: 'builds is already running or queued' })
+  expect(admin.audit).toHaveLength(0)
 })

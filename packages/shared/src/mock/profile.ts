@@ -764,6 +764,8 @@ export function mockAccount(): Account {
       fav('paperplanes', 'EUW', 4655, 1),
       fav('quietcarry', 'WEST', 3478, 2),
     ],
+    isAdmin: false,
+    id: 'mock-user',
   }
 }
 

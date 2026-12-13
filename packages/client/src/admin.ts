@@ -1,0 +1,122 @@
+import {
+  type AdminOverview,
+  type AdminQueueName,
+  type AdminReleases,
+  type AdminSettings,
+  type AdminSystem,
+  type AdminUserDetail,
+  type AdminUsers,
+  type AdminUsersQuery,
+  type AdminVisitors,
+  type AuditPage,
+  type AuditQuery,
+  adminOverviewSchema,
+  adminReleasesSchema,
+  adminSettingsSchema,
+  adminSystemSchema,
+  adminUserDetailSchema,
+  adminUsersSchema,
+  adminVisitorsSchema,
+  auditPageSchema,
+  type SiteConfig,
+  type SiteSettings,
+  type SiteSettingsPatch,
+  siteConfigSchema,
+  siteSettingsSchema,
+} from '@towerdive/shared'
+import { SignedOutError } from './account.ts'
+
+/** A non-2xx admin reply. 404 = not an admin (or the thing is gone); 502 = GitHub/Redis behind the api failed. */
+export class AdminApiError extends Error {
+  readonly status: number
+  constructor(status: number, what: string) {
+    super(`${what} → ${status}`)
+    this.status = status
+  }
+}
+
+/** Public site settings (banner, maintenance, sign-ins): no token. Web server fns and the desktop poll this. */
+export async function fetchSiteConfig(apiUrl: string): Promise<SiteConfig> {
+  const res = await fetch(`${apiUrl.replace(/\/+$/, '')}/site-config`, { signal: AbortSignal.timeout(5000) })
+  if (!res.ok) throw new Error(`GET /site-config → ${res.status}`)
+  return siteConfigSchema.parse(await res.json())
+}
+
+const qs = (o: Record<string, string | number | undefined>) => {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '') q.set(k, String(v))
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+/**
+ * Admin calls with a session token (Bearer), like `createAccountClient`. 401 → `SignedOutError`; any other non-2xx →
+ * `AdminApiError` with `.status`.
+ */
+export function createAdminClient({ apiUrl }: { apiUrl: string }) {
+  const api = apiUrl.replace(/\/+$/, '')
+  async function call<T>(
+    token: string,
+    method: string,
+    path: string,
+    parse: (x: unknown) => T,
+    body?: unknown,
+  ): Promise<T> {
+    const res = await fetch(`${api}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+      // Releases hit GitHub and system probes Redis/Umami: give them room.
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (res.status === 401) throw new SignedOutError()
+    if (!res.ok) throw new AdminApiError(res.status, `${method} ${path}`)
+    return parse(res.status === 204 ? undefined : await res.json())
+  }
+  const none = () => undefined
+  const countOf = (x: unknown) => ({ count: Number((x as { count: unknown }).count) })
+  const e = encodeURIComponent
+  return {
+    overview: (token: string): Promise<AdminOverview> =>
+      call(token, 'GET', '/admin/overview', (x) => adminOverviewSchema.parse(x)),
+    system: (token: string): Promise<AdminSystem> =>
+      call(token, 'GET', '/admin/system', (x) => adminSystemSchema.parse(x)),
+    users: (token: string, q: Partial<AdminUsersQuery>): Promise<AdminUsers> =>
+      call(token, 'GET', `/admin/users${qs(q)}`, (x) => adminUsersSchema.parse(x)),
+    /** null when the user is gone. */
+    user: async (token: string, id: string): Promise<AdminUserDetail | null> => {
+      try {
+        return await call(token, 'GET', `/admin/users/${e(id)}`, (x) => adminUserDetailSchema.parse(x))
+      } catch (err) {
+        if (err instanceof AdminApiError && err.status === 404) return null
+        throw err
+      }
+    },
+    signOutUser: (token: string, id: string): Promise<{ count: number }> =>
+      call(token, 'POST', `/admin/users/${e(id)}/sign-out`, countOf),
+    unlinkUser: (token: string, id: string, puuid: string): Promise<void> =>
+      call(token, 'DELETE', `/admin/users/${e(id)}/links/${e(puuid)}`, none),
+    deleteUser: (token: string, id: string): Promise<void> => call(token, 'DELETE', `/admin/users/${e(id)}`, none),
+    settings: (token: string): Promise<AdminSettings> =>
+      call(token, 'GET', '/admin/settings', (x) => adminSettingsSchema.parse(x)),
+    /** `undo` marks the audit row as an Undo re-save. */
+    patchSettings: (token: string, patch: SiteSettingsPatch, opts?: { undo?: boolean }): Promise<SiteSettings> =>
+      call(token, 'PATCH', `/admin/settings${opts?.undo ? '?undo=1' : ''}`, (x) => siteSettingsSchema.parse(x), patch),
+    /** Umami share URL for the Visitors embed (null = not set up). */
+    visitors: (token: string): Promise<AdminVisitors> =>
+      call(token, 'GET', '/admin/visitors', (x) => adminVisitorsSchema.parse(x)),
+    releases: (token: string): Promise<AdminReleases> =>
+      call(token, 'GET', '/admin/releases', (x) => adminReleasesSchema.parse(x)),
+    audit: (token: string, q: Partial<AuditQuery>): Promise<AuditPage> =>
+      call(token, 'GET', `/admin/audit${qs(q)}`, (x) => auditPageSchema.parse(x)),
+    queueAction: (
+      token: string,
+      name: AdminQueueName,
+      action: 'run' | 'retry-failed' | 'clear-failed',
+    ): Promise<{ count: number }> => call(token, 'POST', `/admin/queues/${e(name)}/${action}`, countOf),
+  }
+}
+export type AdminClient = ReturnType<typeof createAdminClient>

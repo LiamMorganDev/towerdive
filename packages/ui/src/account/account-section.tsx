@@ -198,12 +198,7 @@ export function AccountSection({ account }: { account: Account }) {
               Removes sign-in, links, favourites and synced settings. Public profiles stay.
             </span>
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-[color-mix(in_oklab,var(--color-loss)_50%,var(--color-seam))] text-loss hover:border-loss hover:text-loss max-md:h-11"
-            onClick={() => setDeleting(true)}
-          >
+          <Button variant="danger" size="sm" className="max-md:h-11" onClick={() => setDeleting(true)}>
             Delete account
           </Button>
         </div>
