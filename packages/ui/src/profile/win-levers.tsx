@@ -10,6 +10,7 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { ago, games, pct, record } from '../lib/format.ts'
 import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
+import { AppLink, champHref } from '../tiers/parts.tsx'
 
 const PREVIEW = 6
 
@@ -89,6 +90,7 @@ export function ProvingGames({
   wins,
   asOf,
   heading,
+  champion,
   className,
 }: {
   proving: MatchSummary[]
@@ -97,6 +99,8 @@ export function ProvingGames({
   asOf: string
   /** Prefix for the header line, e.g. "Patch 16.23". */
   heading?: string
+  /** The row's champion, linked here because its own icon sits inside the click-to-expand trigger. */
+  champion?: { id: string; name: string } | undefined
   className?: string
 }) {
   const [all, setAll] = useState(false)
@@ -109,8 +113,15 @@ export function ProvingGames({
           {heading && `${heading} · `}
           {all || proving.length <= PREVIEW ? 'All' : `Latest ${shown.length} of`} {games(n)}
         </span>
-        <span>
-          {wins}W {losses}L
+        <span className="flex items-baseline gap-3">
+          {champion && (
+            <AppLink href={champHref(champion.id)} className="text-accent hover:underline">
+              {champion.name} →
+            </AppLink>
+          )}
+          <span>
+            {wins}W {losses}L
+          </span>
         </span>
       </div>
       <ul>
@@ -120,7 +131,12 @@ export function ProvingGames({
             className="grid grid-cols-[60px_24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-13 seam-t"
           >
             <ResultMark result={m.result} withLabel />
-            <ChampionIcon championId={m.championId} name={m.championName} size={24} />
+            <ChampionIcon
+              championId={m.championId}
+              name={m.championName}
+              size={24}
+              link={{ href: champHref(m.championId, m.role) }}
+            />
             <span className="truncate">
               {m.championName} <span className="text-fg-faint">vs {m.laneOpponentName}</span>
             </span>

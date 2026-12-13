@@ -68,11 +68,21 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
 
         <section aria-labelledby="vs-h" data-enter="">
           <div className="mb-1.5 flex items-center justify-between gap-3">
-            <ChampionIcon championId={a.id} name={a.name} size={40} />
+            <ChampionIcon
+              championId={a.id}
+              name={a.name}
+              size={40}
+              link={{ href: champHref(a.id, role ?? undefined), onNavigate }}
+            />
             <h1 id="vs-h" className="text-center font-label text-22 leading-tight font-bold">
               {a.name} vs {b.name}
             </h1>
-            <ChampionIcon championId={b.id} name={b.name} size={40} />
+            <ChampionIcon
+              championId={b.id}
+              name={b.name}
+              size={40}
+              link={{ href: champHref(b.id, role ?? undefined), onNavigate }}
+            />
           </div>
           {m ? (
             <>

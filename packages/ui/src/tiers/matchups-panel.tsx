@@ -9,7 +9,7 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { COLLAPSE } from '../profile/insights-more.tsx'
-import { AppLink, compact, MATCHUP_LOW_SAMPLE, type Navigate, vsHref } from './parts.tsx'
+import { AppLink, champHref, compact, MATCHUP_LOW_SAMPLE, type Navigate, vsHref } from './parts.tsx'
 
 export type MatchupsPanelProps = {
   champion: { id: string; name: string }
@@ -129,6 +129,13 @@ function MatchupItem({ r, ctx }: { r: MatchupRow; ctx: Ctx }) {
               className="text-accent hover:underline"
             >
               Full matchup →
+            </AppLink>
+            <AppLink
+              href={champHref(r.opponentId, ctx.role)}
+              onNavigate={ctx.onNavigate}
+              className="text-accent hover:underline"
+            >
+              {name} →
             </AppLink>
           </div>
         </Collapsible.Content>

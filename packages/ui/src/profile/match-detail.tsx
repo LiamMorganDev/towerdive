@@ -10,7 +10,7 @@ import { baseline, baselineLabel, type MatchInsight, matchInsights, type Tone } 
 import { isLowSample } from '../lib/sample.ts'
 import { itemHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
-import type { Navigate } from '../tiers/parts.tsx'
+import { champHref, type Navigate } from '../tiers/parts.tsx'
 
 export type OpenProfile = (id: RiotId) => void
 
@@ -247,7 +247,12 @@ function Team({
               </td>
               <td className="py-1.5 pr-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  <ChampionIcon championId={p.championId} name={p.championName} size={24} />
+                  <ChampionIcon
+                    championId={p.championId}
+                    name={p.championName}
+                    size={24}
+                    link={{ href: champHref(p.championId, p.role), onNavigate }}
+                  />
                   {onOpenProfile && !p.isPlayer ? (
                     <button
                       type="button"

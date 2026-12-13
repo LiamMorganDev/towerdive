@@ -70,18 +70,22 @@ export function Art({
   )
 }
 
+/** `link` makes the icon open the champion's page (ring + name tip, see `IconLink`). */
 export function ChampionIcon({
   championId,
   name,
   size = 28,
   className,
+  link,
 }: {
   championId: string
   name: string
   size?: number
   className?: string | undefined
+  /** `name` overrides the tip (e.g. "Banned: Ahri"). */
+  link?: { href: string; name?: string; onNavigate?: Navigate | undefined; tabIndex?: number | undefined } | undefined
 }) {
-  return (
+  const art = (
     <Art
       src={`${ddragon()}/champion/${championId}.png`}
       fallback={name.slice(0, 2)}
@@ -90,6 +94,13 @@ export function ChampionIcon({
       imgClassName="scale-110"
       className={cn('rounded-[4px] bg-raised-2 seam', className)}
     />
+  )
+  return link ? (
+    <IconLink size={size} name={name} {...link}>
+      {art}
+    </IconLink>
+  ) : (
+    art
   )
 }
 

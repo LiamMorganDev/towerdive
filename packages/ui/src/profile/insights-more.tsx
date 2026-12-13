@@ -245,6 +245,7 @@ function RoleChampions({
                       games={c.games}
                       wins={c.wins}
                       asOf={asOf}
+                      champion={{ id: c.championId, name: c.championName }}
                       className="bg-transparent px-0 pt-0.5 pb-1.5"
                     />
                   </div>

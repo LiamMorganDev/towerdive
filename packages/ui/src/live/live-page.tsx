@@ -13,15 +13,17 @@ import { CloudOff } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
+import { IconLink } from '../components/icon-link.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { platformLabel, rankName, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
+import { runeHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER } from '../stats/parts.tsx'
-import { AppLink, type Navigate } from '../tiers/parts.tsx'
+import { AppLink, champHref, type Navigate } from '../tiers/parts.tsx'
 import { type LiveStatic, masteryText, useGameClock } from './parts.tsx'
 
 export type LiveState =
@@ -182,7 +184,14 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
         data-enter=""
         className="mb-4 flex flex-wrap items-center gap-4 rounded-fc bg-raised p-4 seam panel-rim"
       >
-        {me && <ChampionIcon championId={me.championId} name={me.championName} size={64} />}
+        {me && (
+          <ChampionIcon
+            championId={me.championId}
+            name={me.championName}
+            size={64}
+            link={{ href: champHref(me.championId, me.role ?? undefined), onNavigate }}
+          />
+        )}
         <div className="min-w-0">
           <h1 className="font-label text-24 leading-none font-bold [overflow-wrap:anywhere] md:text-30">
             {riotId.gameName}
@@ -225,10 +234,10 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
                   <SideSquare team="BLUE" />
                   {TEAM_LABEL.BLUE}
                 </span>
-                <Bans bans={bans('BLUE')} art={art} />
+                <Bans bans={bans('BLUE')} art={art} onNavigate={onNavigate} />
               </span>
               <span className="flex items-center gap-2.5">
-                <Bans bans={bans('RED')} art={art} />
+                <Bans bans={bans('RED')} art={art} onNavigate={onNavigate} />
                 <span className="flex items-center gap-2 label-caps text-13">
                   {TEAM_LABEL.RED}
                   <SideSquare team="RED" />
@@ -270,7 +279,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
                     <SideSquare team={t} />
                     {TEAM_LABEL[t]}
                   </span>
-                  <Bans bans={bans(t)} art={art} />
+                  <Bans bans={bans(t)} art={art} onNavigate={onNavigate} />
                 </div>
                 {(t === 'BLUE' ? blue : red).map((p, i) => (
                   <PhoneRow
@@ -305,7 +314,15 @@ function subjectLine(p: LiveParticipant) {
   return parts.join(' · ')
 }
 
-function Bans({ bans, art }: { bans: LiveGame['bans']; art: LiveStatic | null }) {
+function Bans({
+  bans,
+  art,
+  onNavigate,
+}: {
+  bans: LiveGame['bans']
+  art: LiveStatic | null
+  onNavigate?: Navigate | undefined
+}) {
   if (!bans.length) return null
   return (
     <ul className="flex items-center gap-1.5" aria-label="Bans">
@@ -313,9 +330,20 @@ function Bans({ bans, art }: { bans: LiveGame['bans']; art: LiveStatic | null })
         const c = art?.champions[b.championKey]
         const name = c?.name ?? `Champion ${b.championKey}`
         return (
-          <li key={b.championKey} className="relative inline-flex opacity-75 grayscale" title={`Banned: ${name}`}>
-            <ChampionIcon championId={c?.id ?? String(b.championKey)} name={name} size={24} />
-            <span className="sr-only">Banned: {name}</span>
+          <li key={b.championKey} className="relative inline-flex opacity-75 grayscale">
+            {c ? (
+              <ChampionIcon
+                championId={c.id}
+                name={name}
+                size={24}
+                link={{ href: champHref(c.id), name: `Banned: ${name}`, onNavigate }}
+              />
+            ) : (
+              <>
+                <ChampionIcon championId={String(b.championKey)} name={name} size={24} />
+                <span className="sr-only">Banned: {name}</span>
+              </>
+            )}
             <span
               aria-hidden="true"
               className="absolute inset-0 bg-[linear-gradient(135deg,transparent_46%,var(--color-loss)_47%_53%,transparent_54%)]"
@@ -327,28 +355,46 @@ function Bans({ bans, art }: { bans: LiveGame['bans']; art: LiveStatic | null })
   )
 }
 
-function Kit({ p, art }: { p: LiveParticipant; art: LiveStatic | null }) {
+function Kit({
+  p,
+  art,
+  onNavigate,
+}: {
+  p: LiveParticipant
+  art: LiveStatic | null
+  onNavigate?: Navigate | undefined
+}) {
   const spell = (id: number) => {
     const s = art?.spells[id]
     return <Icon src={`${DD}/${art?.version}/img/spell/${s?.image}`} name={s?.name ?? `Spell ${id}`} size={16} />
   }
-  const rune = (id: number | null) => {
+  // `link`: keystones have a rune page; the secondary tree doesn't.
+  const rune = (id: number | null, link?: boolean) => {
     const r = id === null ? undefined : art?.runes[id]
-    return r ? (
-      <Icon src={`${DD}/img/${r.icon}`} name={r.name} size={16} round />
+    if (!r || id === null) return <span className="size-4 rounded-full bg-seam" />
+    const icon = <Icon src={`${DD}/img/${r.icon}`} name={r.name} size={16} round title={!link} decorative={link} />
+    return link ? (
+      <IconLink href={runeHref(id, r.name)} name={r.name} size={16} onNavigate={onNavigate} className="rounded-full">
+        {icon}
+      </IconLink>
     ) : (
-      <span className="size-4 rounded-full bg-seam" />
+      icon
     )
   }
   return (
     <span className="flex shrink-0 items-center gap-1">
-      <ChampionIcon championId={p.championId} name={p.championName} size={32} />
+      <ChampionIcon
+        championId={p.championId}
+        name={p.championName}
+        size={32}
+        link={{ href: champHref(p.championId, p.role ?? undefined), onNavigate }}
+      />
       <span className="grid gap-0.5">
         {spell(p.spells[0])}
         {spell(p.spells[1])}
       </span>
       <span className="grid gap-0.5">
-        {rune(p.keystone)}
+        {rune(p.keystone, true)}
         {rune(p.subStyle)}
       </span>
     </span>
@@ -470,11 +516,11 @@ function PairHalf({
         <>
           <RecordCell p={p} />
           {who}
-          <Kit p={p} art={art} />
+          <Kit p={p} art={art} onNavigate={onNavigate} />
         </>
       ) : (
         <>
-          <Kit p={p} art={art} />
+          <Kit p={p} art={art} onNavigate={onNavigate} />
           {who}
           <RecordCell p={p} />
         </>
@@ -505,7 +551,7 @@ function PhoneRow({
         p.subject && 'bg-accent/8',
       )}
     >
-      <Kit p={p} art={art} />
+      <Kit p={p} art={art} onNavigate={onNavigate} />
       <span className="min-w-0">
         <Name p={p} profileHref={profileHref} onNavigate={onNavigate} />
         {!p.hidden && (

@@ -4,7 +4,7 @@ import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
 import { ago, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { Segmented } from '../tiers/parts.tsx'
+import { champHref, Segmented } from '../tiers/parts.tsx'
 import type { OpenProfile } from './match-detail.tsx'
 
 type Filter = 'all' | 'with' | 'against'
@@ -285,9 +285,16 @@ function Champs({ e }: { e: Encounter }) {
   return (
     <span className="flex shrink-0 items-center gap-[3px]">
       {e.champions.slice(0, 3).map((c) => (
-        <span key={c.championId} title={`${c.championName} · ${c.games} ${c.games === 1 ? 'game' : 'games'}`}>
-          <ChampionIcon championId={c.championId} name={c.championName} size={24} />
-        </span>
+        <ChampionIcon
+          key={c.championId}
+          championId={c.championId}
+          name={c.championName}
+          size={24}
+          link={{
+            href: champHref(c.championId),
+            name: `${c.championName} · ${c.games} ${c.games === 1 ? 'game' : 'games'}`,
+          }}
+        />
       ))}
       {more > 0 && <span className="ml-0.5 text-11 text-fg-faint">+{more}</span>}
       <span className="sr-only">{e.champions.map((c) => c.championName).join(', ')}</span>

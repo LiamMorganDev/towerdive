@@ -222,7 +222,13 @@ function ChampName({ r, ctx, size = 28 }: { r: TierRow; ctx: Ctx; size?: number 
   const n = ctx.name(r.championId)
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <ChampionIcon championId={r.championId} name={n} size={size} />
+      {/* The name beside it links too: keep the icon out of the tab order. */}
+      <ChampionIcon
+        championId={r.championId}
+        name={n}
+        size={size}
+        link={{ href: champHref(r.championId, r.role), onNavigate: ctx.onNavigate, tabIndex: -1 }}
+      />
       <span className="min-w-0">
         <AppLink
           href={champHref(r.championId, r.role)}
@@ -258,8 +264,17 @@ function Counters({ r, ctx }: { r: TierRow; ctx: Ctx }) {
   return (
     <span className="inline-flex gap-2">
       {r.counters.map((c) => (
-        <span key={c.championKey} className="grid justify-items-center" title={`vs ${ctx.name(c.championId)}`}>
-          <ChampionIcon championId={c.championId} name={ctx.name(c.championId)} size={20} />
+        <span key={c.championKey} className="grid justify-items-center">
+          <ChampionIcon
+            championId={c.championId}
+            name={ctx.name(c.championId)}
+            size={20}
+            link={{
+              href: champHref(c.championId, r.role),
+              name: `vs ${ctx.name(c.championId)}`,
+              onNavigate: ctx.onNavigate,
+            }}
+          />
           <span className={cn('text-11', wr(c) < 0.5 ? 'text-loss' : 'text-win')}>
             <span className="sr-only">{ctx.name(c.championId)}: </span>
             {winPct(c.wins, c.games, 0)}
