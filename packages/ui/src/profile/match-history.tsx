@@ -114,7 +114,7 @@ export function MatchHistory({
     ))
 
   return (
-    <Panel id="history-h" title="Last dives" aside={aside}>
+    <Panel id="history-h" title="Match history" aside={aside}>
       <span role="status" className="sr-only">
         {announcement}
       </span>
