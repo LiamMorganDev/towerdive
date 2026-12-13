@@ -19,6 +19,19 @@
         "minWidth": 900,
         "minHeight": 600,
         "backgroundColor": "#11111b"
+      },
+      {
+        "label": "tray",
+        "title": "towerdive",
+        "width": 284,
+        "height": 320,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true
       }
     ],
     "security": { "csp": null }

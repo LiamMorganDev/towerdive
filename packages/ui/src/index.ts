@@ -41,6 +41,7 @@ export {
   type PartState,
 } from './client/import-ui.tsx'
 export { type DesktopNav, DesktopNavContext, type HoverChampion } from './client/lcu-status.tsx'
+export { type TrayAccount, TrayMenu, type TrayUpdate } from './client/tray-menu.tsx'
 export { TowerMark } from './components/brand.tsx'
 export { Button, buttonVariants } from './components/button.tsx'
 export { markHydrated } from './components/count-up.tsx'

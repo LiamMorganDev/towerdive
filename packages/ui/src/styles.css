@@ -759,6 +759,13 @@
     animation-delay: calc(min(sibling-index() - 1, 6) * 45ms);
   }
 }
+/* Desktop tray menu (client/tray-menu.tsx): rises 12px and grows from the tray icon side. */
+@keyframes fc-tray-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
 /* Error screen (error-screen.tsx): lines fade up 6px in sequence, 40ms apart; the tower mark dives in once. */
 @keyframes fc-up {
   from {

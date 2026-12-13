@@ -82,6 +82,7 @@ import { use, useEffect, useMemo, useRef, useState } from 'react'
 import pkg from '../package.json' with { type: 'json' }
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
+import { useTrayBridge, useTrayOpen } from './tray.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
 const api = createClient({ apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000' })
@@ -167,7 +168,10 @@ function Root() {
     }),
     [navigate],
   )
-  setDdragonVersion(rootRoute.useLoaderData())
+  const ddVersion = rootRoute.useLoaderData()
+  setDdragonVersion(ddVersion)
+  useTrayBridge(api, ddVersion)
+  useTrayOpen((href) => navigate({ href }))
   useAutoOpenLive()
   useGameSummaryData(api)
   useAutoOpenGameSummary()
