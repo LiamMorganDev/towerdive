@@ -18,11 +18,12 @@ import { type TimeBucket, timeOfDay } from '../lib/time-of-day.ts'
 import { cn } from '../lib/utils.ts'
 import { Columns, SectionHead } from './insight-parts.tsx'
 import { ChampionsRoles, PatchDrift, WinConditions } from './insights-more.tsx'
+import { PlaystyleRadar } from './playstyle-radar.tsx'
 import { ProvingGames } from './win-levers.tsx'
 
 /**
- * Insights sections beyond win levers (SPEC §3.1), in order: win conditions, lane matchups, champions & roles,
- * side split beside patch drift, habits & form. With no games, one panel explains what fills in.
+ * Insights sections beyond win levers (SPEC §3.1), in order: playstyle radar, win conditions, lane matchups,
+ * champions & roles, side split beside patch drift, habits & form. With no games, one panel explains what fills in.
  */
 export function InsightSections({
   insights,
@@ -37,8 +38,8 @@ export function InsightSections({
     return (
       <Panel title="Insights">
         <p className="p-4 text-fg-sub">
-          Insights read your own games for patterns: what your wins look like, roles and champions, lane matchups, side,
-          streaks, sessions and patches. Play a few games and they fill in here.
+          Insights read your own games for patterns: playstyle shape, what your wins look like, roles and champions,
+          lane matchups, side, streaks, sessions and patches. Play a few games and they fill in here.
         </p>
       </Panel>
     )
@@ -51,6 +52,7 @@ export function InsightSections({
   )
   return (
     <>
+      <PlaystyleRadar playstyle={insights.playstyle} games={insights.games} notice={notice} />
       <WinConditions conditions={insights.winConditions} notice={notice} />
       <LaneMatchups matchups={insights.matchups} matches={srMatches} asOf={asOf} notice={notice} />
       <ChampionsRoles insights={insights} matches={srMatches} asOf={asOf} notice={notice} />

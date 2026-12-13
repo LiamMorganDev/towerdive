@@ -45,6 +45,7 @@ describe('insights', () => {
       matchups: { best: [], worst: [] },
       form: { recent: [], streak: null, longestWin: 0, longestLoss: 0, bySessionGame: [] },
       winConditions: { wins: zeroLine, losses: zeroLine },
+      playstyle: { role: null, traits: [], axes: [] },
       roles: [],
       patches: [],
     }
@@ -212,5 +213,43 @@ describe('insights', () => {
     ]
     expect(insights(mixed)).toEqual(insights(sr))
     expect(insights([game({ queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '' })]).games).toBe(0)
+  })
+
+  test('playstyle: six role-calibrated axes, win/loss splits, and traits only at 10+ games', () => {
+    const midGames = Array.from({ length: 10 }, (_, i) =>
+      game({
+        role: 'MIDDLE',
+        result: i < 6 ? 'WIN' : 'LOSS',
+        kills: i < 6 ? 8 : 3,
+        deaths: i < 6 ? 2 : 5,
+        assists: 7,
+        cs: 225,
+        damage: 28_000,
+        gold: 13_000,
+        visionScore: 22,
+        durationSec: 1800,
+        teamKills: 24,
+        teamDamage: 95_000,
+        teamGold: 55_000,
+      }),
+    )
+    const p = insights(midGames).playstyle
+    expect(p.role).toBe('MIDDLE')
+    expect(p.axes.map((a) => a.id)).toEqual(['combat', 'damage', 'farming', 'survival', 'vision', 'economy'])
+    for (const ax of p.axes) {
+      expect(ax.score).toBeGreaterThanOrEqual(0)
+      expect(ax.score).toBeLessThanOrEqual(100)
+      expect(ax.winRaw).not.toBe('—')
+      expect(ax.lossRaw).not.toBe('—')
+    }
+    expect(p.traits.length).toBeGreaterThan(0)
+    expect(p.traits.length).toBeLessThanOrEqual(2)
+
+    // Under 10 games → no standout trait chips, single-side losses → "—"
+    const thin = insights([game({ role: 'UTILITY', result: 'WIN', cs: 30, gold: 8500, visionScore: 60 })]).playstyle
+    expect(thin.role).toBe('UTILITY')
+    expect(thin.traits).toEqual([])
+    expect(thin.axes.find((a) => a.id === 'farming')?.note).toContain('gold/min')
+    expect(thin.axes.every((a) => a.lossRaw === '—')).toBe(true)
   })
 })

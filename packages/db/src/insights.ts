@@ -1,4 +1,5 @@
 import {
+  computePlaystyle,
   type GameRecord,
   type Insights,
   isSummonersRiftQueue,
@@ -36,6 +37,7 @@ export function insights(all: LeverGame[]): Insights {
       wins: statLine(games.filter((g) => g.result === 'WIN')),
       losses: statLine(games.filter((g) => g.result === 'LOSS')),
     },
+    playstyle: computePlaystyle(games),
     roles: roles(games),
     patches: patches(games),
   }

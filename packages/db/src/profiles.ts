@@ -231,8 +231,13 @@ export function toProfile(
   const allSession = sessionGames(mine.map((r) => r.m))
   const srSession = sessionGames(srRows.map((r) => r.m))
   const toGame = ({ m, p }: { m: MatchRow; p: ParticipantRow }, session: Map<string, number>): LeverGame => {
+    const participants = byMatch.get(m.id)
     // Role-less modes (ARAM, URF, rotating) have no lane opponent: never pair two null-role enemies.
-    const opp = p.role !== null ? byMatch.get(m.id)?.find((x) => x.team !== p.team && x.role === p.role) : undefined
+    const opp = p.role !== null ? participants?.find((x) => x.team !== p.team && x.role === p.role) : undefined
+    const teammates = participants?.filter((x) => x.team === p.team) ?? []
+    const teamKills = teammates.length ? teammates.reduce((s, x) => s + x.kills, 0) : undefined
+    const teamDamage = teammates.length ? teammates.reduce((s, x) => s + x.damage, 0) : undefined
+    const teamGold = teammates.length ? teammates.reduce((s, x) => s + x.gold, 0) : undefined
     return {
       id: m.id,
       queue: m.queue,
@@ -245,6 +250,10 @@ export function toProfile(
       assists: p.assists,
       cs: p.cs,
       damage: p.damage,
+      gold: p.gold,
+      ...(teamKills !== undefined && { teamKills }),
+      ...(teamDamage !== undefined && { teamDamage }),
+      ...(teamGold !== undefined && { teamGold }),
       visionScore: p.visionScore,
       durationSec: m.durationSec,
       playedAt: m.startedAt.toISOString(),
@@ -260,7 +269,15 @@ export function toProfile(
   }
   const srGames = srRows.map((r) => toGame(r, srSession))
   const summaries: MatchSummary[] = mine.map((r) => {
-    const { side: _, patch: __, ...g } = toGame(r, isSummonersRiftQueue(r.m.queue) ? srSession : allSession)
+    const {
+      side: _,
+      patch: __,
+      gold: ___,
+      teamKills: ____,
+      teamDamage: _____,
+      teamGold: ______,
+      ...g
+    } = toGame(r, isSummonersRiftQueue(r.m.queue) ? srSession : allSession)
     return g
   })
   const stats = insights(srGames)
