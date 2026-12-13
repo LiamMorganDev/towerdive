@@ -20,7 +20,7 @@ import {
 import { expect, test } from 'vitest'
 import { type AppDeps, createApp } from './app.ts'
 import { signSession } from './auth.ts'
-import { fakeAccounts, fakeAdmin, testAuth } from './fake-accounts.ts'
+import { fakeAccounts, fakeAdmin, fakeProfile, testAuth } from './fake-accounts.ts'
 
 const build: MergedBuild = {
   championKey: 266,
@@ -234,7 +234,7 @@ test('GET /builds 400s on a bad champion key', async () => {
 test('GET /profiles: unknown → null profile + a queued refresh', async () => {
   const { app, enqueued } = setup()
   const res = await app.request('/profiles/euw/Some%20One-EUW')
-  expect(profileResponseSchema.parse(await res.json())).toEqual({ profile: null, refresh: 'queued' })
+  expect(profileResponseSchema.parse(await res.json())).toEqual({ profile: null, refresh: 'queued', owner: null })
   expect(enqueued).toEqual(['EUW1 Some One#EUW false'])
 })
 
@@ -255,6 +255,7 @@ test('GET /profiles: a not_found job is reported and not re-queued', async () =>
   expect(await (await app.request('/profiles/euw/Some%20One-EUW')).json()).toEqual({
     profile: null,
     refresh: 'not_found',
+    owner: null,
   })
   expect(enqueued).toEqual([])
 })
@@ -589,4 +590,70 @@ test('/admin/visitors hands the Umami share URL to admins only; run now → 409 
   expect(res.status).toBe(409)
   expect(await res.json()).toEqual({ error: 'builds is already running or queued' })
   expect(admin.audit).toHaveLength(0)
+})
+
+test('customisation: save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
+  const acc = fakeAccounts()
+  const app = createApp({
+    accounts: acc.store,
+    admin: fakeAdmin(acc).deps,
+    auth: testAuth(),
+    getProfile: async () => ({ ...mockProfile(), puuid: 'p-main' }),
+    profiles: { status: async () => 'idle', enqueue: async () => {} },
+  } as unknown as AppDeps)
+  const uid = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  const s = await acc.store.createSession(uid, 'web')
+  const h = {
+    Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+  const put = (b: unknown) => app.request('/me/customisation', { method: 'PUT', headers: h, body: JSON.stringify(b) })
+  expect((await put({ bio: 'my site www.me.test' })).status).toBe(400)
+  expect(await (await put({ bio: 'you retard' })).json()).toEqual({ error: 'bio_blocked' })
+  expect(await (await put({ bio: 'see example.com' })).json()).toEqual({ error: 'bio_link' })
+  expect((await put({ bio: 'x'.repeat(101) })).status).toBe(400)
+  expect((await put({ favChampions: ['Thresh', 'Thresh'] })).status).toBe(400)
+  expect((await put({ favChampions: ['A', 'B', 'C', 'D'] })).status).toBe(400)
+  const ok = await put({ bio: '  Hook main.  ', theme: 'shadow-isles', splash: { championId: 'Thresh', skinNum: 13 } })
+  expect(await ok.json()).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles' })
+
+  for (const [puuid, gameName] of [
+    ['p-main', 'Main'],
+    ['p-alt', 'Alt'],
+    ['p-hidden', 'Hidden'],
+  ] as const)
+    await acc.store.linkRiotAccount(uid, { puuid, platform: 'EUW1', riotId: { gameName, tagLine: 'EUW' } })
+  const vis = (puuid: string, b: unknown) =>
+    app.request(`/me/links/${puuid}/visibility`, { method: 'PATCH', headers: h, body: JSON.stringify(b) })
+  expect((await vis('p-hidden', { listAsAlt: false })).status).toBe(200)
+  expect((await vis('p-nope', { listAsAlt: false })).status).toBe(404)
+  expect((await vis('p-alt', {})).status).toBe(400)
+
+  const view = async () => profileResponseSchema.parse(await (await app.request('/profiles/euw/Main-EUW')).json())
+  const r = await view()
+  expect(r.owner?.theme).toBe('shadow-isles')
+  expect(r.owner?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt'])
+  const raw = JSON.stringify(r)
+  expect(raw).not.toContain(uid)
+  expect(raw).not.toContain('liam.plays')
+  expect(raw).not.toContain('me@example.com')
+  await vis('p-main', { showLook: false })
+  expect((await view()).owner).toBeNull()
+})
+
+test('admin clear bio: audit-logged; nothing to clear → 404', async () => {
+  const acc = fakeAccounts()
+  const admin = fakeAdmin(acc, ['user-1'])
+  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth() } as unknown as AppDeps)
+  const adminId = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  const target =
+    (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile, providerUserId: 'x2' }, true)) ?? ''
+  const s = await acc.store.createSession(adminId, 'web')
+  const h = { Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}` }
+  const clear = () => app.request(`/admin/users/${target}/clear-bio`, { method: 'POST', headers: h })
+  expect((await clear()).status).toBe(404)
+  await acc.store.saveCustomisation(target, { bio: 'rude words' })
+  expect((await clear()).status).toBe(204)
+  expect((await acc.store.getCustomisation(target)).bio).toBe('')
+  expect(admin.audit[0]).toMatchObject({ action: 'user.clear_bio', targetId: target, details: { old: 'rude words' } })
 })

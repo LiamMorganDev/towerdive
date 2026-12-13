@@ -4,13 +4,20 @@ import {
   type Account,
   type AccountRank,
   type AuthProvider,
+  EMPTY_CUSTOMISATION,
   FAVOURITES_CAP,
   type Favourite,
   type FavouriteInput,
   type LinkedAccount,
   type LinkInput,
   type LinkResult,
+  type LinkVisibility,
+  type MergeSide,
+  type MyCustomisation,
   type Platform,
+  type ProfileCustomisation,
+  type ProfileCustomisationPatch,
+  type ProfileOwner,
   type Rank,
   type SessionClient,
   type Streak,
@@ -20,10 +27,12 @@ import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { riotIdKey } from './profiles.ts'
 import {
+  adminAudit,
   favourites,
   matches,
   matchParticipants,
   oauthAccounts,
+  profileCustomisations,
   riotAccounts,
   sessions,
   userRiotLinkHistory,
@@ -388,6 +397,8 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
     primary: l.isPrimary,
     linkedAt: l.linkedAt.toISOString(),
     lastSeenAt: l.lastSeenAt.toISOString(),
+    showLook: l.showLook,
+    listAsAlt: l.listAsAlt,
   }))
 }
 
@@ -395,19 +406,26 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
 export async function getAccount(db: Db, userId: string, isAdmin = false): Promise<Account | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
-  const [providers, linked, favs] = await Promise.all([
+  const [providers, linked, favs, customisation] = await Promise.all([
     db
-      .select({ provider: oauthAccounts.provider })
+      .select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt })
       .from(oauthAccounts)
       .where(eq(oauthAccounts.userId, userId))
       .orderBy(asc(oauthAccounts.createdAt), asc(oauthAccounts.provider)),
     listLinks(db, userId),
     listFavourites(db, userId),
+    getCustomisation(db, userId),
   ])
   return {
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     providers: [...new Set(providers.map((p) => p.provider))],
+    signIns: providers.map((p) => ({
+      provider: p.provider,
+      handle: p.email,
+      connectedAt: p.createdAt.toISOString(),
+    })),
+    customisation,
     linked,
     primary: linked.find((l) => l.primary) ?? null,
     favourites: favs,
@@ -419,4 +437,272 @@ export async function getAccount(db: Db, userId: string, isAdmin = false): Promi
 /** Deletes the user and everything hanging off it (sessions, identities, links, favourites, settings; FK cascade). */
 export async function deleteUser(db: Db, userId: string): Promise<void> {
   await db.delete(users).where(eq(users.id, userId))
+}
+
+// ─── Connect / disconnect / merge (SPEC §4) ───
+
+/**
+ * Connects a provider identity to the signed-in user, whatever its email. `attached` = new identity, now theirs;
+ * `same` = already theirs (no-op); otherwise the other user owning it (the caller offers a merge).
+ */
+export async function attachOAuthIdentity(
+  db: Db,
+  userId: string,
+  p: OAuthProfile,
+  now = new Date(),
+): Promise<'attached' | 'same' | { otherUserId: string }> {
+  const email = p.email?.trim().toLowerCase() || null
+  return db.transaction(async (tx) => {
+    const [known] = await tx
+      .select({ userId: oauthAccounts.userId })
+      .from(oauthAccounts)
+      .where(and(eq(oauthAccounts.provider, p.provider), eq(oauthAccounts.providerUserId, p.providerUserId)))
+    if (known) return known.userId === userId ? 'same' : { otherUserId: known.userId }
+    await tx.insert(oauthAccounts).values({
+      provider: p.provider,
+      providerUserId: p.providerUserId,
+      userId,
+      email,
+      emailVerified: p.emailVerified,
+      createdAt: now,
+    })
+    return 'attached'
+  })
+}
+
+/** Disconnects every identity of `provider` from the user. `last` = refused, it would leave no sign-in. */
+export async function removeOAuthIdentity(
+  db: Db,
+  userId: string,
+  provider: AuthProvider,
+): Promise<'removed' | 'last' | 'none'> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ provider: oauthAccounts.provider })
+      .from(oauthAccounts)
+      .where(eq(oauthAccounts.userId, userId))
+    const mine = rows.filter((r) => r.provider === provider).length
+    if (mine === 0) return 'none'
+    if (mine === rows.length) return 'last'
+    await tx.delete(oauthAccounts).where(and(eq(oauthAccounts.userId, userId), eq(oauthAccounts.provider, provider)))
+    return 'removed'
+  })
+}
+
+/** One side of the merge dialog; null when the user is gone. */
+export async function mergeSide(db: Db, userId: string): Promise<MergeSide | null> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId))
+  if (!user) return null
+  const [ids, links, favs] = await Promise.all([
+    db
+      .select({ provider: oauthAccounts.provider })
+      .from(oauthAccounts)
+      .where(eq(oauthAccounts.userId, userId))
+      .orderBy(asc(oauthAccounts.createdAt)),
+    db.select({ n: sql<number>`count(*)::int` }).from(userRiotLinks).where(eq(userRiotLinks.userId, userId)),
+    db.select({ n: sql<number>`count(*)::int` }).from(favourites).where(eq(favourites.userId, userId)),
+  ])
+  return {
+    displayName: user.displayName,
+    providers: [...new Set(ids.map((i) => i.provider))],
+    createdAt: user.createdAt.toISOString(),
+    links: links[0]?.n ?? 0,
+    favourites: favs[0]?.n ?? 0,
+  }
+}
+
+/**
+ * Merges `fromId` into `intoId` in one transaction: identities, Riot links (+ history) and favourites move (deduped,
+ * newest first, capped); `intoId`'s settings keys and customisation fields win, `fromId`'s fill gaps; `intoId`'s
+ * primary link stays (else `fromId`'s). Then `fromId` is deleted (its sessions with it) and the merge is audit-logged
+ * with `intoId` as actor. False when either user is gone or they're the same.
+ */
+export async function mergeUsers(db: Db, intoId: string, fromId: string, now = new Date()): Promise<boolean> {
+  if (intoId === fromId) return false
+  return db.transaction(async (tx) => {
+    const both = await tx
+      .select()
+      .from(users)
+      .where(inArray(users.id, [intoId, fromId]))
+    const from = both.find((u) => u.id === fromId)
+    if (both.length !== 2 || !from) return false
+
+    await tx.update(oauthAccounts).set({ userId: intoId }).where(eq(oauthAccounts.userId, fromId))
+
+    const [intoPrimary] = await tx
+      .select({ puuid: userRiotLinks.puuid })
+      .from(userRiotLinks)
+      .where(and(eq(userRiotLinks.userId, intoId), eq(userRiotLinks.isPrimary, true)))
+    await tx
+      .update(userRiotLinks)
+      .set({ userId: intoId, ...(intoPrimary && { isPrimary: false }) })
+      .where(eq(userRiotLinks.userId, fromId))
+    await promotePrimary(tx, intoId)
+    const history = await tx
+      .select({ puuid: userRiotLinkHistory.puuid })
+      .from(userRiotLinkHistory)
+      .where(eq(userRiotLinkHistory.userId, fromId))
+    if (history.length)
+      await tx
+        .insert(userRiotLinkHistory)
+        .values(history.map((h) => ({ userId: intoId, puuid: h.puuid })))
+        .onConflictDoNothing()
+
+    // Favourites: union by platform + Riot ID (newest save wins), newest first, oldest beyond the cap dropped.
+    const favs = await tx
+      .select()
+      .from(favourites)
+      .where(inArray(favourites.userId, [intoId, fromId]))
+    const byKey = new Map<string, (typeof favs)[number]>()
+    for (const f of favs) {
+      const k = `${f.platform}:${f.riotIdKey}`
+      const had = byKey.get(k)
+      if (!had || f.createdAt > had.createdAt) byKey.set(k, f)
+    }
+    const kept = [...byKey.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.riotIdKey.localeCompare(b.riotIdKey))
+      .slice(0, FAVOURITES_CAP)
+    await tx.delete(favourites).where(inArray(favourites.userId, [intoId, fromId]))
+    if (kept.length) await tx.insert(favourites).values(kept.map((f) => ({ ...f, userId: intoId })))
+
+    // Settings: into's keys win (jsonb `||` keeps the right side).
+    const settings = await tx
+      .select()
+      .from(userSettings)
+      .where(inArray(userSettings.userId, [intoId, fromId]))
+    const sFrom = settings.find((s) => s.userId === fromId)
+    if (sFrom) {
+      const data = { ...sFrom.data, ...settings.find((s) => s.userId === intoId)?.data }
+      await tx
+        .insert(userSettings)
+        .values({ userId: intoId, data, updatedAt: now })
+        .onConflictDoUpdate({ target: userSettings.userId, set: { data, updatedAt: now } })
+    }
+
+    // Customisation: into's fields win, from's fill empty ones.
+    const looks = await tx
+      .select()
+      .from(profileCustomisations)
+      .where(inArray(profileCustomisations.userId, [intoId, fromId]))
+    const lFrom = looks.find((l) => l.userId === fromId)
+    if (lFrom) {
+      const lInto = looks.find((l) => l.userId === intoId)
+      const keepSplash = lInto?.splashChampion != null
+      const row = {
+        splashChampion: keepSplash ? lInto.splashChampion : lFrom.splashChampion,
+        splashSkin: keepSplash ? lInto.splashSkin : lFrom.splashSkin,
+        theme: lInto?.theme ?? lFrom.theme,
+        favChampions: lInto?.favChampions.length ? lInto.favChampions : lFrom.favChampions,
+        bio: lInto?.bio || lFrom.bio,
+        updatedAt: now,
+      }
+      await tx
+        .insert(profileCustomisations)
+        .values({ userId: intoId, ...row })
+        .onConflictDoUpdate({ target: profileCustomisations.userId, set: row })
+    }
+
+    await tx.delete(users).where(eq(users.id, fromId))
+    await tx.insert(adminAudit).values({
+      adminId: intoId,
+      action: 'user.merge',
+      targetType: 'user',
+      targetId: fromId,
+      targetLabel: from.displayName,
+      details: { new: intoId },
+      createdAt: now,
+    })
+    return true
+  })
+}
+
+// ─── Profile customisation (SPEC §3.1) ───
+
+type LookRow = typeof profileCustomisations.$inferSelect
+const toLook = (r: LookRow | undefined): ProfileCustomisation =>
+  r
+    ? {
+        splash: r.splashChampion != null ? { championId: r.splashChampion, skinNum: r.splashSkin ?? 0 } : null,
+        theme: r.theme,
+        favChampions: r.favChampions,
+        bio: r.bio,
+      }
+    : { ...EMPTY_CUSTOMISATION }
+
+export async function getCustomisation(db: Db, userId: string): Promise<MyCustomisation> {
+  const [r] = await db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, userId))
+  return { ...toLook(r), savedAt: r?.updatedAt.toISOString() ?? null }
+}
+
+/** Applies a validated patch (each field replaces) and returns the result. */
+export async function saveCustomisation(
+  db: Db,
+  userId: string,
+  patch: ProfileCustomisationPatch,
+  now = new Date(),
+): Promise<MyCustomisation> {
+  const cur = await getCustomisation(db, userId)
+  const next = { ...cur, ...patch }
+  const row = {
+    splashChampion: next.splash?.championId ?? null,
+    splashSkin: next.splash?.skinNum ?? null,
+    theme: next.theme,
+    favChampions: next.favChampions,
+    bio: next.bio,
+    updatedAt: now,
+  }
+  await db
+    .insert(profileCustomisations)
+    .values({ userId, ...row })
+    .onConflictDoUpdate({ target: profileCustomisations.userId, set: row })
+  return getCustomisation(db, userId)
+}
+
+/** Admin "Clear bio". False when the user never saved a customisation. */
+export async function clearBio(db: Db, userId: string, now = new Date()): Promise<boolean> {
+  const r = await db
+    .update(profileCustomisations)
+    .set({ bio: '', updatedAt: now })
+    .where(eq(profileCustomisations.userId, userId))
+    .returning({ userId: profileCustomisations.userId })
+  return r.length > 0
+}
+
+/** The Look / List as alt switches on one of the user's links. False = not theirs. */
+export async function setLinkVisibility(db: Db, userId: string, puuid: string, v: LinkVisibility): Promise<boolean> {
+  const r = await db
+    .update(userRiotLinks)
+    .set(v)
+    .where(and(eq(userRiotLinks.userId, userId), eq(userRiotLinks.puuid, puuid)))
+    .returning({ puuid: userRiotLinks.puuid })
+  return r.length > 0
+}
+
+/**
+ * The public `owner` block of a profile: null unless the puuid is linked to a user and its Look is on. `alts` = the
+ * user's other links with "List as alt" on (hidden ones never leave the db).
+ */
+export async function ownerForPuuid(db: Db, puuid: string): Promise<ProfileOwner | null> {
+  const [link] = await db.select().from(userRiotLinks).where(eq(userRiotLinks.puuid, puuid))
+  if (!link?.showLook) return null
+  const [look, others] = await Promise.all([
+    db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, link.userId)),
+    db
+      .select({ link: userRiotLinks, account: riotAccounts })
+      .from(userRiotLinks)
+      .leftJoin(riotAccounts, eq(riotAccounts.puuid, userRiotLinks.puuid))
+      .where(
+        and(eq(userRiotLinks.userId, link.userId), ne(userRiotLinks.puuid, puuid), eq(userRiotLinks.listAsAlt, true)),
+      )
+      .orderBy(desc(userRiotLinks.isPrimary), desc(userRiotLinks.lastSeenAt)),
+  ])
+  return {
+    ...toLook(look[0]),
+    alts: others.map(({ link: l, account: a }) => ({
+      platform: l.platform as Platform,
+      riotId: { gameName: l.gameName, tagLine: l.tagLine },
+      profileIconId: a?.profileIconId ?? l.profileIconId ?? null,
+      rank: toRank(a?.rank),
+    })),
+  }
 }

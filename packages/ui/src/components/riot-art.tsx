@@ -157,15 +157,24 @@ export function ItemIcon({
  * contrast. Decorative: hidden from assistive tech; fades in once loaded and disappears if the CDN fails. The parent
  * must be `relative isolate`.
  */
-export function SplashBand({ championId, position = '50% 22%' }: { championId: string; position?: string }) {
+export function SplashBand({
+  championId,
+  skinNum = 0,
+  position = '50% 22%',
+}: {
+  championId: string
+  /** A skin with its own splash (chromas use their parent's); 0 = the default skin. */
+  skinNum?: number | undefined
+  position?: string
+}) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   if (state === 'failed') return null
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <img
         // Keyed so a new champion starts its fade from zero.
-        key={championId}
-        src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_0.jpg`}
+        key={`${championId}_${skinNum}`}
+        src={artSrc.splash(championId, skinNum)}
         alt=""
         decoding="async"
         // The server-rendered image can finish before hydration, when React would miss its load event.

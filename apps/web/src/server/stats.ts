@@ -7,6 +7,15 @@ export const getRunesPage = createServerFn({ method: 'GET' }).handler(() => clie
 export const getSearchIndex = createServerFn({ method: 'GET' }).handler(() => client().getSearchIndex())
 export const getHomeSplash = createServerFn({ method: 'GET' }).handler(() => client().getHomeSplash())
 
+/** The profile Background picker's skin strip. */
+export const getChampionSkins = createServerFn({ method: 'GET' })
+  .validator((d: unknown) => {
+    const id = (d as { id?: unknown } | null)?.id
+    if (typeof id !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(id)) throw new Error('bad champion')
+    return { id }
+  })
+  .handler(({ data }) => client().getChampionSkins(data.id))
+
 export const searchProfiles = createServerFn({ method: 'GET' })
   .validator((d: { platform: string; q: string }) => ({ platform: String(d.platform), q: String(d.q) }))
   .handler(({ data }) => client().searchProfiles(data.platform, data.q))

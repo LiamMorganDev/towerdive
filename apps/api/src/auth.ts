@@ -29,8 +29,10 @@ export const SESSION_COOKIE = 'td_session'
 /** Holds state + PKCE verifier between start and callback (api host only). 10 min = the desktop wait. */
 export const OAUTH_COOKIE = 'td_oauth'
 export const OAUTH_TTL_SEC = 10 * 60
-/** Desktop one-time code lifetime. */
+/** Desktop one-time code lifetime (sign-in codes and Connect link codes). */
 export const DESKTOP_CODE_MS = 60_000
+/** A pending merge offer (Settings → Merge dialog) stays valid this long. */
+export const MERGE_TOKEN_MS = 10 * 60_000
 /** Cookie lifetime; the sessions row decides real expiry (90-day sliding). */
 export const SESSION_COOKIE_SEC = 400 * 86_400
 
@@ -129,20 +131,34 @@ export function oauthClients(env: {
   return out
 }
 
-/** Single-use desktop codes (60 s). In memory: one api instance; a restart only costs a retry. */
-export function desktopCodes(now: () => number = Date.now) {
-  const codes = new Map<string, { token: string; expires: number }>()
+/** Single-use values with a lifetime, by key. In memory: one api instance; a restart only costs a retry. */
+export function oneTime<T>(ttlMs: number, now: () => number = Date.now) {
+  const items = new Map<string, { value: T; expires: number }>()
+  const sweep = () => {
+    for (const [k, v] of items) if (v.expires <= now()) items.delete(k)
+  }
   return {
-    issue(token: string): string {
-      for (const [k, v] of codes) if (v.expires <= now()) codes.delete(k)
-      const code = randomToken()
-      codes.set(code, { token, expires: now() + DESKTOP_CODE_MS })
-      return code
+    put(key: string, value: T) {
+      sweep()
+      items.set(key, { value, expires: now() + ttlMs })
     },
-    take(code: string): string | null {
-      const v = codes.get(code)
-      codes.delete(code)
-      return v && v.expires > now() ? v.token : null
+    /** Stores `value` under a new random key and returns the key. */
+    issue(value: T): string {
+      const key = randomToken()
+      this.put(key, value)
+      return key
+    },
+    peek(key: string): T | null {
+      const v = items.get(key)
+      return v && v.expires > now() ? v.value : null
+    },
+    take(key: string): T | null {
+      const v = this.peek(key)
+      items.delete(key)
+      return v
     },
   }
 }
+
+/** Single-use desktop codes (60 s): code → session token. */
+export const desktopCodes = (now: () => number = Date.now) => oneTime<string>(DESKTOP_CODE_MS, now)

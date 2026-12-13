@@ -3,7 +3,11 @@ import type {
   AuthProvider,
   Favourite,
   FavouriteInput,
+  LinkVisibility,
+  MergePreview,
+  MyCustomisation,
   Platform,
+  ProfileCustomisationPatch,
   RiotId,
   UserSettings,
 } from '@towerdive/shared'
@@ -47,6 +51,18 @@ export type AccountBackend = {
   patchSettings: (patch: UserSettings) => Promise<unknown>
   /** Desktop: bring the League client up (the not-linked card's "Open League"). */
   openLeague?: (() => void) | undefined
+  /** Settings → Connect: OAuth in link mode (web: this tab; desktop: the system browser with a one-time link code). */
+  connect: (provider: AuthProvider) => void | Promise<void>
+  /** "last" = refused, it's the only sign-in. */
+  disconnect: (provider: AuthProvider) => Promise<Account | 'last'>
+  setLinkVisibility: (puuid: string, v: LinkVisibility) => Promise<Account>
+  /** Rejects with the api's error code as the message ("bio_link", "bio_blocked") when the bio is refused. */
+  saveCustomisation: (patch: ProfileCustomisationPatch) => Promise<MyCustomisation>
+  /** Rejects with "protected" (admin into non-admin) or "merge expired". */
+  mergePreview: (token: string) => Promise<MergePreview>
+  merge: (token: string) => Promise<Account>
+  /** A champion's skins with their own splash, default first (the Background picker). */
+  championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
 }
 
 /** The desktop app's GitHub releases (the not-linked card and the You column prompt on the web). */
@@ -71,6 +87,13 @@ type Ctx = {
   openLeague?: (() => void) | undefined
   /** The shell's state changed (sign-in finished, session expired). */
   setState: (s: AccountState) => void
+  connect: (provider: AuthProvider) => void
+  disconnect: (provider: AuthProvider) => Promise<'done' | 'last'>
+  setLinkVisibility: (puuid: string, v: LinkVisibility) => Promise<void>
+  saveCustomisation: (patch: ProfileCustomisationPatch) => Promise<MyCustomisation>
+  mergePreview: (token: string) => Promise<MergePreview>
+  merge: (token: string) => Promise<void>
+  championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
 }
 
 /** Signed out with no way in: api down, or no OAuth provider configured on the server. */
@@ -93,6 +116,13 @@ const FALLBACK: Ctx = {
   unlink: noop,
   deleteAccount: noop,
   setState: () => {},
+  connect: () => {},
+  disconnect: async () => 'done',
+  setLinkVisibility: noop,
+  saveCustomisation: () => Promise.reject(new Error('signed out')),
+  mergePreview: () => Promise.reject(new Error('signed out')),
+  merge: noop,
+  championSkins: async () => [{ num: 0, name: 'Default' }],
 }
 
 /** Signed-out outside a provider (tests, previews). */
@@ -241,6 +271,26 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       },
       openLeague: backend.openLeague,
       setState,
+      connect: (provider) => void b.current.connect(provider),
+      disconnect: async (provider) => {
+        const a = await b.current.disconnect(provider)
+        if (a === 'last') return 'last'
+        setState({ status: 'in', account: a })
+        return 'done'
+      },
+      setLinkVisibility: async (puuid, v) => {
+        setState({ status: 'in', account: await b.current.setLinkVisibility(puuid, v) })
+      },
+      saveCustomisation: async (patch) => {
+        const c = await b.current.saveCustomisation(patch)
+        setState((s) => (s.status === 'in' ? { status: 'in', account: { ...s.account, customisation: c } } : s))
+        return c
+      },
+      mergePreview: (token) => b.current.mergePreview(token),
+      merge: async (token) => {
+        setState({ status: 'in', account: await b.current.merge(token) })
+      },
+      championSkins: (id) => b.current.championSkins(id),
     }),
     [state, account, backend.surface, backend.openLeague, isFavourite, toggleFavourite, removeFavourite],
   )

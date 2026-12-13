@@ -7,7 +7,7 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
-import { signInUrl } from '@towerdive/client'
+import { connectUrl, signInUrl } from '@towerdive/client'
 import { type AuthProvider, authProviderSchema, type SearchIndexEntry } from '@towerdive/shared'
 import {
   type AccountBackend,
@@ -34,18 +34,23 @@ import { useEffect, useMemo } from 'react'
 import {
   addFavourite,
   deleteAccount,
+  disconnectProvider,
   getAccountState,
+  getMergePreview,
   getPublicApiUrl,
   getSettings,
+  mergeAccounts,
   patchSettings,
   removeFavourite,
+  saveCustomisation,
+  setLinkVisibility,
   setPrimaryLink,
   signOut,
   unlinkAccount,
   type WebAccountState,
 } from '../server/account.ts'
 import { getSiteConfig } from '../server/site-config.ts'
-import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
+import { getChampionSkins, getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
 
@@ -139,6 +144,13 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
       deleteAccount: () => deleteAccount(),
       getSettings: () => getSettings(),
       patchSettings: (data) => patchSettings({ data }),
+      connect: (provider) => window.location.assign(connectUrl(publicApiUrl, provider)),
+      disconnect: (provider) => disconnectProvider({ data: { provider } }),
+      setLinkVisibility: (puuid, v) => setLinkVisibility({ data: { puuid, v } }),
+      saveCustomisation: (data) => saveCustomisation({ data }),
+      mergePreview: (token) => getMergePreview({ data: { token } }),
+      merge: (token) => mergeAccounts({ data: { token } }),
+      championSkins: (id) => getChampionSkins({ data: { id } }),
     }),
     [state, publicApiUrl],
   )

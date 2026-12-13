@@ -2,23 +2,42 @@ import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, test } from 'vitest'
 import {
   addFavourite,
+  attachOAuthIdentity,
+  clearBio,
   createSession,
   deleteSession,
   deleteUser,
   getAccount,
+  getCustomisation,
   getSettings,
   linkRiotAccount,
   listFavourites,
+  mergeSide,
+  mergeUsers,
+  ownerForPuuid,
   patchSettings,
   removeFavourite,
+  removeOAuthIdentity,
   SESSION_TTL_MS,
+  saveCustomisation,
+  setLinkVisibility,
   setPrimaryLink,
   unlinkRiotAccount,
   upsertOAuthUser,
   useSession,
 } from './accounts.ts'
 import { createDb } from './index.ts'
-import { favourites, matches, matchParticipants, oauthAccounts, riotAccounts, sessions, users } from './schema.ts'
+import {
+  adminAudit,
+  favourites,
+  matches,
+  matchParticipants,
+  oauthAccounts,
+  profileCustomisations,
+  riotAccounts,
+  sessions,
+  users,
+} from './schema.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
 const url = process.env.DATABASE_URL
@@ -32,6 +51,13 @@ describe.skipIf(!url)('accounts store', () => {
       .select({ id: oauthAccounts.userId })
       .from(oauthAccounts)
       .where(like(oauthAccounts.providerUserId, 'acct-test-%'))
+    if (ids.length)
+      await db.delete(adminAudit).where(
+        inArray(
+          adminAudit.adminId,
+          ids.map((i) => i.id),
+        ),
+      )
     if (ids.length)
       await db.delete(users).where(
         inArray(
@@ -214,10 +240,112 @@ describe.skipIf(!url)('accounts store', () => {
     await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'Gone Soon', tagLine: 'EUW' } })
     await linkRiotAccount(db, u, link('x', 'Linked').input)
     await createSession(db, u, 'web')
+    await saveCustomisation(db, u, { bio: 'bye' })
     await deleteUser(db, u)
+    expect(await db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, u))).toEqual([])
     expect(await getAccount(db, u)).toBeNull()
     expect(await getSettings(db, u)).toEqual({})
     expect(await db.select().from(favourites).where(eq(favourites.userId, u))).toEqual([])
     expect(await db.select().from(sessions).where(eq(sessions.userId, u))).toEqual([])
+  })
+
+  const profile = (provider: 'discord' | 'google', id: string) => ({
+    provider,
+    providerUserId: `acct-test-${id}`,
+    email: `${id}@other.test`,
+    emailVerified: true,
+    displayName: `name-${id}`,
+    avatarUrl: null,
+  })
+
+  test("connect: a new identity attaches whatever its email; own → same; another user's → that user", async () => {
+    const u = await sign('discord', 'c1', 'c1@example.com')
+    const v = await sign('google', 'c2', 'c2@example.com')
+    expect(await attachOAuthIdentity(db, u, profile('google', 'c3'), T0)).toBe('attached')
+    expect(await attachOAuthIdentity(db, u, profile('google', 'c3'))).toBe('same')
+    expect(await attachOAuthIdentity(db, u, profile('google', 'c2'))).toEqual({ otherUserId: v })
+    const acc = await getAccount(db, u)
+    expect(acc?.providers).toEqual(['discord', 'google'])
+    expect(acc?.signIns.map((s) => s.handle)).toEqual(['c1@example.com', 'c3@other.test'])
+    // Disconnect: refused on the last sign-in, unknown provider → none.
+    expect(await removeOAuthIdentity(db, u, 'google')).toBe('removed')
+    expect(await removeOAuthIdentity(db, u, 'discord')).toBe('last')
+    expect(await removeOAuthIdentity(db, u, 'google')).toBe('none')
+    expect((await getAccount(db, u))?.providers).toEqual(['discord'])
+  })
+
+  test('merge: identities, links, favourites (deduped, newest first, cap 20) move; current user wins the rest', async () => {
+    const u = await sign('discord', 'm1', null)
+    const v = await sign('google', 'm2', null)
+    await linkRiotAccount(db, u, link('mu', 'Mine').input, at(0))
+    await linkRiotAccount(db, v, link('mv', 'Theirs').input, at(1000))
+    await linkRiotAccount(db, v, link('mv2', 'Theirs Two').input, at(2000))
+    const fav = (n: number) => ({ platform: 'EUW1' as const, riotId: { gameName: `Merge Fav ${n}`, tagLine: 'EUW' } })
+    for (let i = 0; i < 12; i++) await addFavourite(db, u, fav(i), at(i * 1000))
+    for (let i = 8; i < 20; i++) await addFavourite(db, v, fav(i + 2), at(i * 1000 + 500))
+    await addFavourite(db, v, fav(5), at(50_000)) // shared: the newer save wins
+    await patchSettings(db, u, { theme: 'noxus' })
+    await patchSettings(db, v, { theme: 'ionia', searchRegion: 'kr' })
+    await saveCustomisation(db, u, { theme: 'zaun', bio: '' })
+    await saveCustomisation(db, v, { theme: 'ionia', bio: 'their bio', favChampions: ['Thresh'] })
+    await createSession(db, v, 'web')
+    expect(await mergeSide(db, v)).toMatchObject({ providers: ['google'], links: 2, favourites: 13 })
+
+    expect(await mergeUsers(db, u, v, at(60_000))).toBe(true)
+    const acc = await getAccount(db, u)
+    expect(acc?.providers).toEqual(['discord', 'google'])
+    expect(acc?.linked.map((l) => l.riotId.gameName).sort()).toEqual(['Mine', 'Theirs', 'Theirs Two'])
+    expect(acc?.primary?.riotId.gameName).toBe('Mine')
+    expect(acc?.favourites).toHaveLength(20)
+    expect(acc?.favourites[0]?.riotId.gameName).toBe('Merge Fav 5')
+    expect(acc?.favourites.filter((f) => f.riotId.gameName === 'Merge Fav 5')).toHaveLength(1)
+    expect(acc?.favourites.at(-1)?.riotId.gameName).toBe('Merge Fav 2') // 22 unique: the 2 oldest dropped
+    expect(await getSettings(db, u)).toEqual({ theme: 'noxus', searchRegion: 'kr' })
+    expect(acc?.customisation).toMatchObject({ theme: 'zaun', bio: 'their bio', favChampions: ['Thresh'] })
+    expect(await db.select().from(users).where(eq(users.id, v))).toEqual([])
+    expect(await db.select().from(sessions).where(eq(sessions.userId, v))).toEqual([])
+    const [row] = await db.select().from(adminAudit).where(eq(adminAudit.targetId, v))
+    expect(row).toMatchObject({ adminId: u, action: 'user.merge', targetLabel: 'name-m2' })
+    expect(await mergeUsers(db, u, v)).toBe(false) // gone
+  })
+
+  test("merge: no primary on the current user → the other user's primary", async () => {
+    const u = await sign('discord', 'n1', null)
+    const v = await sign('google', 'n2', null)
+    await linkRiotAccount(db, v, link('nv', 'Their Main').input, at(0))
+    await mergeUsers(db, u, v)
+    expect((await getAccount(db, u))?.primary?.riotId.gameName).toBe('Their Main')
+  })
+
+  test('customisation: patch per field, visibility switches, owner block hides look-off and unlisted alts', async () => {
+    const u = await sign('discord', 'o1', null)
+    expect((await getCustomisation(db, u)).savedAt).toBeNull()
+    await saveCustomisation(db, u, { splash: { championId: 'Thresh', skinNum: 13 }, bio: 'hi' }, T0)
+    const saved = await saveCustomisation(db, u, { theme: 'shadow-isles' }, T0)
+    expect(saved).toEqual({
+      splash: { championId: 'Thresh', skinNum: 13 },
+      theme: 'shadow-isles',
+      favChampions: [],
+      bio: 'hi',
+      savedAt: T0.toISOString(),
+    })
+    await linkRiotAccount(db, u, link('oa', 'Main').input, at(0))
+    await linkRiotAccount(db, u, link('ob', 'Alt Shown').input, at(1000))
+    await linkRiotAccount(db, u, link('oc', 'Alt Hidden').input, at(2000))
+    expect(await setLinkVisibility(db, u, 'acct-test-oc', { listAsAlt: false })).toBe(true)
+    expect(await setLinkVisibility(db, u, 'acct-test-nope', { listAsAlt: false })).toBe(false)
+    const owner = await ownerForPuuid(db, 'acct-test-oa')
+    expect(owner?.theme).toBe('shadow-isles')
+    expect(owner?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt Shown'])
+    expect(JSON.stringify(owner)).not.toContain(u)
+    await setLinkVisibility(db, u, 'acct-test-oa', { showLook: false })
+    expect(await ownerForPuuid(db, 'acct-test-oa')).toBeNull()
+    expect(await ownerForPuuid(db, 'acct-test-unlinked')).toBeNull()
+    expect((await getAccount(db, u))?.linked.find((l) => l.puuid === 'acct-test-oa')).toMatchObject({
+      showLook: false,
+      listAsAlt: true,
+    })
+    expect(await clearBio(db, u)).toBe(true)
+    expect((await getCustomisation(db, u)).bio).toBe('')
   })
 })

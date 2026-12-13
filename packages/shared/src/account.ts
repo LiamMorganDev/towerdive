@@ -31,8 +31,83 @@ export const linkedAccountSchema = z.object({
   primary: z.boolean(),
   linkedAt: z.iso.datetime(),
   lastSeenAt: z.iso.datetime(),
+  /** This profile shows the user's customisation (default on). Off = the page looks stock to visitors. */
+  showLook: z.boolean(),
+  /** Listed in the user's other profiles' "N other accounts" menu (default on). */
+  listAsAlt: z.boolean(),
 })
 export type LinkedAccount = z.infer<typeof linkedAccountSchema>
+
+/** `PATCH /me/links/:puuid/visibility` body: the per-account Look / List as alt switches. */
+export const linkVisibilitySchema = z
+  .object({ showLook: z.boolean(), listAsAlt: z.boolean() })
+  .partial()
+  .refine((v) => v.showLook !== undefined || v.listAsAlt !== undefined, 'nothing to change')
+export type LinkVisibility = z.infer<typeof linkVisibilitySchema>
+
+/** One sign-in identity on the account (Settings → Sign-in methods). */
+export const signInMethodSchema = z.object({
+  provider: authProviderSchema,
+  /** The identity's email as the provider gave it; null when none. */
+  handle: z.string().nullable(),
+  connectedAt: z.iso.datetime(),
+})
+export type SignInMethod = z.infer<typeof signInMethodSchema>
+
+// ─── Profile customisation (SPEC §3.1) ───
+
+/** Bio length cap (plain text, no links; the api also runs a word filter). */
+export const BIO_MAX = 100
+/** Favourite champions shown on the profile header. */
+export const FAV_CHAMPIONS_MAX = 3
+/** Data Dragon champion id ("MonkeyKing"). */
+const championIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9]+$/)
+  .max(40)
+
+/** One customisation per towerdive user, shown on every linked account with Look on. */
+export const profileCustomisationSchema = z.object({
+  /** Header splash; null = most-played champion's default splash. */
+  splash: z.object({ championId: championIdSchema, skinNum: z.number().int().min(0).max(999) }).nullable(),
+  /** Profile theme id (packages/ui themes/registry.ts; the ui ignores unknown ids); null = no repaint for visitors. */
+  theme: z.string().max(40).nullable(),
+  favChampions: z
+    .array(championIdSchema)
+    .max(FAV_CHAMPIONS_MAX)
+    .refine((a) => new Set(a).size === a.length, 'duplicate champion'),
+  bio: z.string().trim().max(BIO_MAX),
+})
+export type ProfileCustomisation = z.infer<typeof profileCustomisationSchema>
+/** `PUT /me/customisation` body: any subset of the fields (each replaces). */
+export const profileCustomisationPatchSchema = profileCustomisationSchema.partial()
+export type ProfileCustomisationPatch = z.infer<typeof profileCustomisationPatchSchema>
+export const EMPTY_CUSTOMISATION: ProfileCustomisation = { splash: null, theme: null, favChampions: [], bio: '' }
+/** `GET /me/customisation`; `savedAt` null until the first save (the owner's "Edit look" dot). */
+export const myCustomisationSchema = profileCustomisationSchema.extend({ savedAt: z.iso.datetime().nullable() })
+export type MyCustomisation = z.infer<typeof myCustomisationSchema>
+/** `PUT /me/customisation` 400 codes for the bio field. */
+export const bioErrorSchema = z.enum(['bio_link', 'bio_blocked'])
+export type BioError = z.infer<typeof bioErrorSchema>
+
+/** One side of the merge dialog. */
+export const mergeSideSchema = z.object({
+  displayName: z.string(),
+  providers: z.array(authProviderSchema),
+  createdAt: z.iso.datetime(),
+  links: z.number().int().min(0),
+  favourites: z.number().int().min(0),
+})
+export type MergeSide = z.infer<typeof mergeSideSchema>
+/** `GET /me/merge/:token`: the login that belongs to another account, and both accounts. */
+export const mergePreviewSchema = z.object({
+  provider: authProviderSchema,
+  current: mergeSideSchema,
+  other: mergeSideSchema,
+})
+export type MergePreview = z.infer<typeof mergePreviewSchema>
+/** `POST /me/link-code` reply: a 60 s one-time code the desktop app passes to `/auth/:provider/start?mode=link`. */
+export const linkCodeSchema = z.object({ code: z.string() })
 
 /** A saved player. Icon/rank/streak come from the stored profile; a favourite of an unstored profile has none. */
 export const favouriteSchema = z.object({
@@ -53,6 +128,10 @@ export const accountSchema = z.object({
   /** Primary link's icon is preferred by the UI; this is the provider avatar (null = none). */
   avatarUrl: z.url().nullable(),
   providers: z.array(authProviderSchema),
+  /** Each connected identity, oldest first (Settings → Sign-in methods). */
+  signIns: z.array(signInMethodSchema),
+  /** The profile customisation (Settings → Profile, the profile drawer). */
+  customisation: myCustomisationSchema,
   /** Every linked League account, most recently seen first. */
   linked: z.array(linkedAccountSchema),
   /** The primary linked account ("me"), null when nothing is linked. */

@@ -100,6 +100,8 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
     unlinkUser: (token: string, id: string, puuid: string): Promise<void> =>
       call(token, 'DELETE', `/admin/users/${e(id)}/links/${e(puuid)}`, none),
     deleteUser: (token: string, id: string): Promise<void> => call(token, 'DELETE', `/admin/users/${e(id)}`, none),
+    clearBio: (token: string, id: string): Promise<void> =>
+      call(token, 'POST', `/admin/users/${e(id)}/clear-bio`, none),
     settings: (token: string): Promise<AdminSettings> =>
       call(token, 'GET', '/admin/settings', (x) => adminSettingsSchema.parse(x)),
     /** `undo` marks the audit row as an Undo re-save. */

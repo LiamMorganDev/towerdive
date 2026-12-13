@@ -6,6 +6,7 @@ import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
+import { ProfileSection } from '../profile/profile-section.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
@@ -231,7 +232,7 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
   ]
 }
 
-/** The sections every surface shows: Appearance, Desktop app inside the desktop app, Account while signed in. */
+/** The sections every surface shows: Appearance, Account + Profile while signed in, Desktop app inside the desktop app. */
 export function useSettingsSections(): SettingsSection[] {
   const desktop = useDesktopNav()
   const groups = useDesktopSettingsGroups()
@@ -239,6 +240,12 @@ export function useSettingsSections(): SettingsSection[] {
   const updater = desktop?.nav.updater
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
+    ...(account
+      ? [
+          { id: 'account', title: 'Account', content: <AccountSection account={account} />, bare: true },
+          { id: 'profile', title: 'Profile', content: <ProfileSection account={account} /> },
+        ]
+      : []),
     ...(groups.length
       ? [
           {
@@ -274,9 +281,6 @@ export function useSettingsSections(): SettingsSection[] {
           },
         ]
       : []),
-    ...(account
-      ? [{ id: 'account', title: 'Account', content: <AccountSection account={account} />, bare: true }]
-      : []),
   ]
 }
 
@@ -293,12 +297,17 @@ export function SettingsPage({
     setActive(id)
     document.getElementById(`settings-${id}`)?.scrollIntoView({ block: 'start' })
   }
-  // "/settings#settings-account" (the menu's "All favourites ›") lands on that section.
+  // "/settings#settings-account" (the menu's "All favourites ›") or "?section=account" (the Connect round trip) lands
+  // on that section.
   const ids = sections.map((s) => s.id).join()
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the section list changes (Account appears)
   useEffect(() => {
-    const id = window.location.hash.replace(/^#settings-/, '')
-    if (id && sections.some((s) => s.id === id)) go(id)
+    const id =
+      window.location.hash.replace(/^#settings-/, '') || new URLSearchParams(window.location.search).get('section')
+    if (!id || !sections.some((s) => s.id === id)) return
+    // After the router's own scroll restoration, which would put the page back at the top.
+    const t = setTimeout(() => go(id), 50)
+    return () => clearTimeout(t)
   }, [ids])
   return (
     <div className="min-h-dvh">

@@ -38,7 +38,7 @@ import type {
   RunesStatic,
   ShardPageData,
 } from '@towerdive/ui'
-import { DD, ddStatic, json, skinsOf, splashSkinOf } from './dd.ts'
+import { DD, ddStatic, json, skinsOf, splashSkinNamesOf, splashSkinOf } from './dd.ts'
 import {
   buildSearchIndex,
   coreReplacingBoots,
@@ -241,6 +241,13 @@ export function createClient({ apiUrl }: ClientConfig) {
       indexCache = { at: Date.now(), degraded, data }
       data.catch(() => (indexCache = undefined))
       return data
+    },
+
+    /** The profile Background picker's skin strip: skins with their own splash, default first ("Default" named). */
+    async getChampionSkins(id: string): Promise<{ num: number; name: string }[]> {
+      const dd = await ddStatic()
+      const skins = await splashSkinNamesOf(dd.version, id)
+      return skins.map((s) => (s.num === 0 ? { num: 0, name: 'Default' } : s))
     },
 
     /** Home's splash: a random champion and a random one of its skins (default only when the skin list fails). */

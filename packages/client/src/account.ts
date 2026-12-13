@@ -8,7 +8,14 @@ import {
   favouriteSchema,
   type LinkInput,
   type LinkResult,
+  type LinkVisibility,
+  linkCodeSchema,
   linkResultSchema,
+  type MergePreview,
+  type MyCustomisation,
+  mergePreviewSchema,
+  myCustomisationSchema,
+  type ProfileCustomisationPatch,
   type SessionClient,
   sessionTokenSchema,
   type UserSettings,
@@ -27,6 +34,22 @@ export function signInUrl(publicApiUrl: string, provider: AuthProvider, client: 
   const q = new URLSearchParams({ client })
   if (returnPath) q.set('return', returnPath)
   return `${publicApiUrl.replace(/\/+$/, '')}/auth/${provider}/start?${q}`
+}
+
+/** Settings → Connect: the api's link-mode start (the browser's session cookie, or a desktop link `code`, names the user). */
+export function connectUrl(publicApiUrl: string, provider: AuthProvider, code?: string) {
+  const q = new URLSearchParams({ mode: 'link' })
+  if (code) q.set('code', code)
+  return `${publicApiUrl.replace(/\/+$/, '')}/auth/${provider}/start?${q}`
+}
+
+/** A refused account change the UI explains: a bio the filter rejects, the last sign-in, a protected/expired merge. */
+export class AccountError extends Error {
+  readonly code: string
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
 }
 
 /**
@@ -52,6 +75,14 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
       signal: AbortSignal.timeout(5000),
     })
     if (res.status === 401) throw new SignedOutError()
+    // 400/403/404/409 with an error code the UI explains (bio filter, last sign-in, protected merge).
+    if ([400, 403, 404].includes(res.status) && path.startsWith('/me/')) {
+      const code = await res
+        .json()
+        .then((b: { error?: unknown }) => (typeof b.error === 'string' ? b.error : ''))
+        .catch(() => '')
+      throw new AccountError(code || String(res.status))
+    }
     if (!res.ok && res.status !== 409) throw new Error(`${method} ${path} → ${res.status}`)
     return {
       status: res.status,
@@ -86,6 +117,25 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
       (await call(token, 'DELETE', `/me/links/${encodeURIComponent(puuid)}`, acc)).data,
     setPrimary: async (token: string, puuid: string): Promise<Account> =>
       (await call(token, 'PATCH', `/me/links/${encodeURIComponent(puuid)}`, acc, { primary: true })).data,
+    /** Settings → Sign-in methods: disconnect a provider. "last" = refused, it's the only sign-in. */
+    disconnect: async (token: string, provider: AuthProvider): Promise<Account | 'last'> => {
+      const r = await call(token, 'DELETE', `/me/providers/${provider}`, acc)
+      return r.status === 409 ? 'last' : r.data
+    },
+    /** Desktop Connect: a 60 s one-time code for `connectUrl`. */
+    linkCode: async (token: string): Promise<string> =>
+      (await call(token, 'POST', '/me/link-code', (x) => linkCodeSchema.parse(x))).data.code,
+    /** Throws `AccountError('protected' | 'merge expired')`. */
+    mergePreview: async (token: string, mergeToken: string): Promise<MergePreview> =>
+      (await call(token, 'GET', `/me/merge/${encodeURIComponent(mergeToken)}`, (x) => mergePreviewSchema.parse(x)))
+        .data,
+    merge: async (token: string, mergeToken: string): Promise<Account> =>
+      (await call(token, 'POST', `/me/merge/${encodeURIComponent(mergeToken)}`, acc)).data,
+    /** Throws `AccountError('bio_link' | 'bio_blocked' | 'bad customisation')`. */
+    saveCustomisation: async (token: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation> =>
+      (await call(token, 'PUT', '/me/customisation', (x) => myCustomisationSchema.parse(x), patch)).data,
+    setLinkVisibility: async (token: string, puuid: string, v: LinkVisibility): Promise<Account> =>
+      (await call(token, 'PATCH', `/me/links/${encodeURIComponent(puuid)}/visibility`, acc, v)).data,
     /** Sign-in options the api has keys for (no session needed). */
     getProviders: async (): Promise<AuthProvider[]> => {
       const res = await fetch(`${api}/auth/providers`, { signal: AbortSignal.timeout(5000) })

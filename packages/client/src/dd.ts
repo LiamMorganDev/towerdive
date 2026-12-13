@@ -75,3 +75,9 @@ export const splashSkinOf = (version: string, id: string, num: number): Promise<
     const splash = splashSkinFor(s, num)
     return { num: splash, name: s.find((x) => x.num === splash)?.name ?? 'default' }
   })
+/** A champion's skins with their own splash (chromas excluded), default first, as { num, name } ("default" → the champion's name is the caller's). */
+export const splashSkinNamesOf = (version: string, id: string): Promise<{ num: number; name: string }[]> =>
+  skinList(version, id).then((s) => {
+    const own = s.filter((x) => x.parentSkin === undefined).map((x) => ({ num: x.num, name: x.name }))
+    return own.some((x) => x.num === 0) ? own : [{ num: 0, name: 'default' }, ...own]
+  })

@@ -700,6 +700,14 @@
     opacity: 0.25;
   }
 }
+/* The Customise sheet on phones (decision 10 B). */
+@keyframes fc-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
 /* Search dropdown / overlay open: quick fade with a 4px drop. */
 @keyframes fc-drop-in {
   from {

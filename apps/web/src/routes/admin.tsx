@@ -2,6 +2,7 @@ import { createFileRoute, notFound, Outlet, useNavigate, useRouterState } from '
 import { type AdminApi, AdminApiProvider, AdminShell, type AdminVersions, sectionOf } from '@towerdive/ui/admin'
 import { useCallback } from 'react'
 import {
+  adminClearBio,
   adminDeleteUser,
   adminPatchSettings,
   adminQueueAction,
@@ -25,6 +26,7 @@ const adminApi: AdminApi = {
   signOutUser: (id) => adminSignOutUser({ data: { id } }),
   unlinkUser: (id, puuid) => adminUnlinkUser({ data: { id, puuid } }),
   deleteUser: (id) => adminDeleteUser({ data: { id } }),
+  clearBio: (id) => adminClearBio({ data: { id } }),
   settings: () => getAdminSettings(),
   patchSettings: (patch, opts) => adminPatchSettings({ data: { patch, undo: opts?.undo === true } }),
   releases: () => getAdminReleases(),

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { accountRankSchema, profileCustomisationSchema } from './account.ts'
 import { championKeySchema, patchSchema } from './builds.ts'
 import {
   type Platform,
@@ -133,6 +134,25 @@ export const profileJobId = (platform: Platform, riotId: RiotId) =>
 export const refreshStateSchema = z.enum(['idle', 'queued', 'not_found', 'failed'])
 export type RefreshState = z.infer<typeof refreshStateSchema>
 
-/** GET /profiles/:platform/:riotId */
-export const profileResponseSchema = z.object({ profile: profileSchema.nullable(), refresh: refreshStateSchema })
+/** Another of the owner's League accounts, listed in the profile's "N other accounts" menu. */
+export const profileAltSchema = z.object({
+  platform: platformSchema,
+  riotId: riotIdSchema,
+  profileIconId: z.number().int().min(0).nullable(),
+  rank: accountRankSchema.nullable(),
+})
+export type ProfileAlt = z.infer<typeof profileAltSchema>
+/**
+ * The towerdive user's customisation on a linked account whose Look is on. Never carries the user id, email, display
+ * name or avatar; `alts` holds only links with "List as alt" on.
+ */
+export const profileOwnerSchema = profileCustomisationSchema.extend({ alts: z.array(profileAltSchema) })
+export type ProfileOwner = z.infer<typeof profileOwnerSchema>
+
+/** GET /profiles/:platform/:riotId. `owner` null = not linked to a towerdive user, or its Look is off. */
+export const profileResponseSchema = z.object({
+  profile: profileSchema.nullable(),
+  refresh: refreshStateSchema,
+  owner: profileOwnerSchema.nullable().optional(),
+})
 export type ProfileResponse = z.infer<typeof profileResponseSchema>

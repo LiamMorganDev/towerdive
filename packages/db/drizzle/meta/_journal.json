@@ -71,6 +71,13 @@
       "when": 1797163036346,
       "tag": "0009_profile_fuzzy_search",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797177768647,
+      "tag": "0010_bright_silver_surfer",
+      "breakpoints": true
     }
   ]
 }
