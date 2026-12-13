@@ -10,7 +10,7 @@ import { guessRoles } from './roles.ts'
 export type LiveDeps = {
   riot: RiotClient
   champions: () => Promise<ChampionLookup>
-  /** Stored puuid for a Riot ID (saves the account-v1 call). */
+  /** Stored puuid for a Riot ID (op.gg's key, not ours): only to find your own stored record. */
   findPuuid: (platform: Platform, riotId: RiotId) => Promise<string | null>
   records: (players: { puuid: string; championId: string }[]) => Promise<Map<string, LiveRecord | null>>
   roleGames: (keys: number[]) => Promise<Map<number, Partial<Record<Role, number>>>>
@@ -31,9 +31,8 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
   const { platform, riotId, full } = job
   const p = platform.toLowerCase() as RiotPlatform
   const checkedAt = (deps.now?.() ?? new Date()).toISOString()
-  const puuid =
-    (await deps.findPuuid(platform, riotId)) ??
-    (await deps.riot.accountByRiotId(p, riotId.gameName, riotId.tagLine))?.puuid
+  // Our own key's puuid: Riot encrypts puuids per key, so the stored (scraped) one gets a 400 from spectator.
+  const puuid = (await deps.riot.accountByRiotId(p, riotId.gameName, riotId.tagLine))?.puuid
   if (!puuid) throw new PlayerNotFound(`not found: ${riotId.gameName}#${riotId.tagLine}`)
   const g = await deps.riot.activeGame(p, puuid)
   if (!g) return { inGame: false, checkedAt }
@@ -53,6 +52,9 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
   if (!full) return { ...status, game: null }
 
   const seen = g.participants.filter((x) => !isHidden(x)) as (RiotLiveParticipant & { puuid: string })[]
+  // Stored match rows use the scraped puuid: map yours to it so your own record is found.
+  const stored = await deps.findPuuid(platform, riotId)
+  const dbPuuid = (x: string) => (x === puuid && stored ? stored : x)
   const [ranks, records] = await Promise.all([
     Promise.all(
       seen.map((x) =>
@@ -65,11 +67,11 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
         ),
       ),
     ),
-    deps.records(seen.map((x) => ({ puuid: x.puuid, championId: champ(x.championId).id }))),
+    deps.records(seen.map((x) => ({ puuid: dbPuuid(x.puuid), championId: champ(x.championId).id }))),
   ])
   const rankOf = new Map<string, Rank | null>(seen.map((x, i) => [x.puuid, ranks[i] ?? null]))
   // Mastery only where there's no record to show (decision 7C).
-  const needMastery = seen.filter((x) => !records.get(x.puuid)?.games)
+  const needMastery = seen.filter((x) => !records.get(dbPuuid(x.puuid))?.games)
   const mastery = new Map(
     await Promise.all(
       needMastery.map(
@@ -110,7 +112,7 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
       hidden,
       riotId: hidden ? null : parseRiotId(x.riotId),
       rank: hidden || !x.puuid ? null : (rankOf.get(x.puuid) ?? null),
-      record: hidden || !x.puuid ? null : (records.get(x.puuid) ?? null),
+      record: hidden || !x.puuid ? null : (records.get(dbPuuid(x.puuid)) ?? null),
       mastery: m ? { level: m.championLevel, points: m.championPoints } : null,
       subject: x.puuid === puuid,
     }

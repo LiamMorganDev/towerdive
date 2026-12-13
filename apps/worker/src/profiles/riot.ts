@@ -72,14 +72,11 @@ export async function riotGapFill(
   knownMatchIds: ReadonlySet<string>,
 ): Promise<ProfileCandidate | null> {
   const p = platform.toLowerCase() as RiotPlatform
-  let puuid = scraped.find((c) => c.puuid)?.puuid ?? null
-  let id = riotId
-  if (!puuid) {
-    const acct = await riot.accountByRiotId(p, riotId.gameName, riotId.tagLine)
-    if (!acct) return null
-    puuid = acct.puuid
-    id = { gameName: acct.gameName, tagLine: acct.tagLine }
-  }
+  // Always our own key's puuid: Riot encrypts puuids per key, so a scraped one (op.gg's too) gets a 400 from Riot.
+  const acct = await riot.accountByRiotId(p, riotId.gameName, riotId.tagLine)
+  if (!acct) return null
+  const puuid = acct.puuid
+  const id = { gameName: acct.gameName, tagLine: acct.tagLine }
   const needSummoner = !scraped.some((c) => c.level) || !scraped.some((c) => c.profileIconId !== null)
   const summoner = needSummoner ? await riot.summonerByPuuid(p, puuid) : null
 

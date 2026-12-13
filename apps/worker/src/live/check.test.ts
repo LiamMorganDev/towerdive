@@ -121,3 +121,25 @@ test('guessRoles: Smite is jungle, the rest by role share', () => {
   expect(guessRoles(t, games)).toEqual(['MIDDLE', 'BOTTOM', 'UTILITY', 'TOP', 'JUNGLE'])
   expect(guessRoles(t.slice(0, 4), games)).toEqual([null, null, null, null])
 })
+
+test("spectator uses our key's puuid; the stored (scraped) one only finds your own record", async () => {
+  const seen: string[] = []
+  const d = deps({
+    activeGame: async (_p: string, puuid: string) => {
+      seen.push(puuid)
+      return game as RiotLiveGame
+    },
+  })
+  d.findPuuid = async () => 'puuid-opgg'
+  const asked: string[] = []
+  const records = d.records
+  d.records = async (ps) => {
+    asked.push(...ps.map((p) => p.puuid))
+    return records(ps)
+  }
+  const s = await checkLive(job, d)
+  expect(seen).toEqual(['puuid-me'])
+  expect(asked).toContain('puuid-opgg')
+  expect(asked).not.toContain('puuid-me')
+  expect(s.inGame && s.game?.participants.find((p) => p.subject)?.record).toEqual({ games: 20, wins: 12 })
+})
