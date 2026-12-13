@@ -131,29 +131,33 @@
  * every --fc-* var below. Ids and names live in src/themes/registry.ts; themes.test.ts checks every block
  * (contrast, hue gaps, all vars set). Region themes restyle more than colour: --fc-band paints the navbar,
  * --fc-texture (+ -size) the profile header backdrop (region gradient + accent motif), --fc-radius the corners.
- * The default, "towerdive" (Catppuccin Mocha), stays plain: no band, no texture.
+ * The default, "towerdive" (Tower Dusk), sets a dusk band and a diagonal-hatch texture like the regions.
  */
 :root,
 [data-theme="towerdive"] {
+  /* Tower Dusk: Catppuccin Mocha tones pushed toward violet dusk, mauve accent, diagonal "dive" hatch. */
   color-scheme: dark;
-  --fc-ground: #11111b; /* crust: page ground */
-  --fc-raised: #1e1e2e; /* base: panels, inputs */
-  --fc-raised-2: #181825; /* mantle: panel headers, nested rows */
-  --fc-seam: #313244; /* surface0: every rule */
-  --fc-seam-strong: #45475a; /* surface1: control borders, skeletons */
-  --fc-fg: #cdd6f4;
-  --fc-fg-sub: #a6adc8;
-  --fc-fg-faint: #9399b2; /* overlay2: ≥4.5:1 on panels and win/loss tints */
-  --fc-warn: #f9e2af; /* yellow: low-sample tag */
+  --fc-ground: #100f1c; /* page ground */
+  --fc-raised: #1d1b2e; /* panels, inputs */
+  --fc-raised-2: #171528; /* panel headers, nested rows */
+  --fc-seam: #332f4d; /* every rule */
+  --fc-seam-strong: #4a4568; /* control borders, skeletons */
+  --fc-fg: #d6dbf5;
+  --fc-fg-sub: #aab0d0;
+  --fc-fg-faint: #9599b8; /* ≥4.5:1 on panels and win/loss tints */
+  --fc-warn: #f9e2af; /* low-sample tag */
   /* Win/loss (and blue/red side). Always paired with a round / diamond mark. */
   --fc-win: #89b4fa;
   --fc-loss: #f38ba8;
   --fc-accent: #cba6f7; /* nav, selection, focus, primary action */
-  --fc-accent-ink: #11111b;
-  --fc-band: none; /* navbar backdrop; region themes set their gradient */
-  --fc-texture: none; /* profile header backdrop; region themes set gradient + motif */
-  --fc-texture-size: auto;
-  --fc-radius: 6px;
+  --fc-accent-ink: #100f1c;
+  --fc-band: linear-gradient(120deg, #2a1f45 0%, #100f1c 55%, #16213d 100%);
+  --fc-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M0 28L28 0' stroke='%23cba6f7' stroke-opacity='0.08'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 85% 0%, #cba6f733, transparent 60%),
+    linear-gradient(120deg, #2a1f45 0%, #100f1c 60%, #16213d 100%);
+  --fc-texture-size: 28px 28px, cover, cover;
+  --fc-radius: 8px;
 }
 
 /* ─── Region themes (SPEC §3.1). Generated from the approved mock's palettes; fg tones tuned to ≥4.5:1. ─── */

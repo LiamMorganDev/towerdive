@@ -45,7 +45,7 @@ export const Route = createRootRoute({
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
       // The theme's ground colour; theme.tsx updates it on a switch.
-      { name: 'theme-color', content: loaderData?.themeColor ?? '#11111b' },
+      { name: 'theme-color', content: loaderData?.themeColor ?? '#100f1c' },
     ],
     links: [
       { rel: 'stylesheet', href: styles },

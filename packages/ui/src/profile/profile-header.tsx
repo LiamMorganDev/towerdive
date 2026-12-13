@@ -62,7 +62,7 @@ export function ProfileHeader({
             disabled={!onUpdate || updating}
           >
             <RefreshCw className={cn(updating && 'animate-spin')} aria-hidden="true" />
-            {updating ? 'Updating' : 'Update'}
+            {updating ? 'Refreshing' : 'Refresh'}
           </Button>
           {live?.node}
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}

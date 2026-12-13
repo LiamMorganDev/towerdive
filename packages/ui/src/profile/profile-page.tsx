@@ -128,7 +128,7 @@ export function ProfilePage({
             {state.status === 'loading' && (
               <Body
                 rank={<PanelSkeleton title="Ranked Solo/Duo" rows={1} />}
-                main={<PanelSkeleton title="Match history" rows={8} />}
+                main={<PanelSkeleton title="Last dives" rows={8} />}
                 pool={<PanelSkeleton title="Champions" rows={5} />}
               />
             )}

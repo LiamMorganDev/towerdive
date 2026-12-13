@@ -49,7 +49,7 @@ export function InGameButton({
   riotId: RiotId
   load?: LoadLiveStatus | undefined
   onNavigate?: Navigate | undefined
-  /** Tells the header to step its Update button down to outline. */
+  /** Tells the header to step its Refresh button down to outline. */
   onInGame?: ((on: boolean) => void) | undefined
 }) {
   const res = useLiveStatus(platform, riotId, load)
