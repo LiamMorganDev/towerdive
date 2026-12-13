@@ -56,6 +56,14 @@ pub fn normalize_windows_path(path: &Path) -> String {
     stripped.trim_end_matches('\\').to_ascii_lowercase()
 }
 
+/// Same file? Canonicalizes first so 8.3 short names (`RUNNER~1`) match long ones; falls back to the raw path when it doesn't exist.
+pub fn same_windows_path(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| {
+        normalize_windows_path(&std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()))
+    };
+    norm(a) == norm(b)
+}
+
 /// Returns true if `candidate` is located inside `dir` (or equals `dir`).
 pub fn is_path_inside_dir(candidate: &Path, dir: &Path) -> bool {
     let cand = normalize_windows_path(candidate);
@@ -677,7 +685,7 @@ mod imp {
         let Some(target) = read_shortcut_target(lnk_path) else {
             return Ok(());
         };
-        if normalize_windows_path(&target) == normalize_windows_path(expected_exe) {
+        if same_windows_path(&target, expected_exe) {
             match fs::remove_file(lnk_path) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -1032,9 +1040,9 @@ mod tests {
         assert!(lnk.is_file());
 
         let target = super::read_shortcut_target(&lnk).expect("read target");
-        assert_eq!(
-            normalize_windows_path(&target),
-            normalize_windows_path(&exe_a)
+        assert!(
+            super::same_windows_path(&target, &exe_a),
+            "{target:?} vs {exe_a:?}"
         );
 
         // Must NOT delete if expected_exe does not match.
