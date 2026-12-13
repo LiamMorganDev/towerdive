@@ -1,7 +1,27 @@
-import { type OAuthProfile, seasonOf, type YouRow, youChampions, youMatchups, youVs } from '@towerdive/db'
+import {
+  type AuditInput,
+  type OAuthProfile,
+  seasonOf,
+  type YouRow,
+  youChampions,
+  youMatchups,
+  youVs,
+} from '@towerdive/db'
 import {
   type Account,
+  type AdminDataCounts,
+  type AdminOverview,
+  type AdminReleases,
+  type AdminSettings,
+  type AdminUserDetail,
+  type AdminUsers,
+  type AdminUsersQuery,
+  type AdminVisitors,
+  type AuditPage,
   type AuthProvider,
+  adminQueueNameSchema,
+  adminUsersQuerySchema,
+  auditQuerySchema,
   authProviderSchema,
   type ChampionStatsResponse,
   championKeySchema,
@@ -37,7 +57,11 @@ import {
   riotIdSchema,
   runeChampionsQuerySchema,
   type SessionClient,
+  type SiteConfig,
+  type SiteSettings,
+  type SiteSettingsPatch,
   sessionClientSchema,
+  siteSettingsPatchSchema,
   type TierBracket,
   type TierRegion,
   type TierRow,
@@ -48,10 +72,12 @@ import {
   type VsResponse,
   vsQuerySchema,
 } from '@towerdive/shared'
-import { Hono, type MiddlewareHandler } from 'hono'
+import { type Context, Hono, type MiddlewareHandler } from 'hono'
 import { bearerAuth } from 'hono/bearer-auth'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
+import { cumulativeSeries } from './admin/github-releases.ts'
+import { AlreadyQueued, type SystemProbe } from './admin/system.ts'
 import {
   type AuthConfig,
   desktopCodes,
@@ -98,20 +124,57 @@ export type AppDeps = {
   live: LiveChecker
   tiers: TierDeps
   accounts: AccountStore
+  admin: AdminDeps
   auth: AuthConfig
   now?: () => Date
   /** Vantage uptime ping: Bearer key (unset = 503) and the deployed commit. */
   vantage?: { key?: string | undefined; commit?: string | undefined }
 }
 
+/** packages/db/src/admin.ts bound to a db (+ the user actions of AccountStore). Tests pass an in-memory fake. */
+export type AdminStore = {
+  listUsers(q: AdminUsersQuery): Promise<AdminUsers>
+  getUser(id: string): Promise<AdminUserDetail | null>
+  countUsers(): Promise<number>
+  countNewUsers(): Promise<number>
+  signups(): Promise<{ date: string; count: number }[]>
+  signOutUser(id: string): Promise<number>
+  insertAudit(a: AuditInput): Promise<void>
+  listAudit(q: { before?: number | undefined; limit: number; target?: string | undefined }): Promise<AuditPage>
+  getSettings(): Promise<SiteSettings>
+  /** Also writes the settings audit rows (same transaction in the real store). */
+  patchSettings(
+    patch: SiteSettingsPatch,
+    adminId: string,
+    undo: boolean,
+  ): Promise<{ old: SiteSettings; new: SiteSettings }>
+  dataCounts(): Promise<AdminDataCounts>
+}
+
+export type AdminDeps = {
+  /** `ADMIN_USER_IDS`, parsed once at start. */
+  ids: readonly string[]
+  store: AdminStore
+  system: SystemProbe
+  /** GitHub Releases (cached 10 min); rejects when GitHub is unreachable. */
+  releases: () => Promise<AdminReleases>
+  /** `UMAMI_SHARE_URL` (admin Visitors iframe src). */
+  umamiShareUrl: string | undefined
+  /** Root package.json version + api start. */
+  version: { site: string; deployedAt: string }
+}
+
 /** packages/db/src/accounts.ts bound to a db (tests pass an in-memory fake). */
 export type AccountStore = {
-  upsertOAuthUser(p: OAuthProfile): Promise<string>
+  /** The user owning this provider identity, if any (no writes). */
+  findOAuthUser(provider: AuthProvider, providerUserId: string): Promise<string | null>
+  /** `allowCreate` false (sign-ins paused for new users): null instead of creating a user. */
+  upsertOAuthUser(p: OAuthProfile, allowCreate: boolean): Promise<string | null>
   createSession(userId: string, client: SessionClient): Promise<{ id: string; expiresAt: Date }>
   /** The live session's user (slides its expiry); null when unknown or expired. */
   useSession(id: string): Promise<{ userId: string } | null>
   deleteSession(id: string): Promise<void>
-  getAccount(userId: string): Promise<Account | null>
+  getAccount(userId: string, isAdmin: boolean): Promise<Account | null>
   deleteUser(userId: string): Promise<void>
   getSettings(userId: string): Promise<UserSettings>
   patchSettings(userId: string, patch: UserSettings): Promise<UserSettings>
@@ -201,7 +264,29 @@ export function createApp(deps: AppDeps) {
     return p.success && deps.auth.providers[p.data] ? p.data : null
   }
   const body = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => undefined)
-  const account = async (userId: string) => deps.accounts.getAccount(userId)
+  const adminIds = new Set(deps.admin.ids)
+  const account = async (userId: string) => deps.accounts.getAccount(userId, adminIds.has(userId))
+  /** After `authed`: 404 (not 403) so /admin doesn't reveal itself. */
+  const admin: MiddlewareHandler<Env> = async (c, next) =>
+    adminIds.has(c.get('userId')) ? next() : c.json({ error: 'not found' }, 404)
+  const { store, system } = deps.admin
+  // Public site config, cached 30 s (dropped on every settings change).
+  let siteConfig: { at: number; v: SiteConfig } | undefined
+  const getSiteConfig = async (): Promise<SiteConfig> => {
+    if (siteConfig && now().getTime() - siteConfig.at < 30_000) return siteConfig.v
+    const { banner, maintenance, signIns } = await store.getSettings()
+    siteConfig = { at: now().getTime(), v: { banner, maintenance, signIns } }
+    return siteConfig.v
+  }
+  /** Ids of admins can't be signed out, unlinked or deleted from the panel; unknown ids are 404. */
+  const target = async (c: Context, id: string) => {
+    if (adminIds.has(id)) return { res: c.json({ error: 'admin accounts are protected' }, 403) } as const
+    const user = await store.getUser(id)
+    return user ? ({ user } as const) : ({ res: c.json({ error: 'not found' }, 404) } as const)
+  }
+  const audit = (c: Context<Env>, a: Omit<AuditInput, 'adminId'>) =>
+    store.insertAudit({ adminId: c.get('userId'), ...a })
+
   const vantageKey = deps.vantage?.key
   const vantageAuth: MiddlewareHandler = vantageKey
     ? bearerAuth({ token: vantageKey })
@@ -243,12 +328,28 @@ export function createApp(deps: AppDeps) {
       const client = p && deps.auth.providers[p]
       if (!p || !client || !code || !pending.verifier || !pending.state || c.req.query('state') !== pending.state)
         return fail()
-      let userId: string
+      let userId: string | null
       try {
-        userId = await deps.accounts.upsertOAuthUser({ provider: p, ...(await client.profile(code, pending.verifier)) })
+        const mode = (await store.getSettings()).signIns
+        const profile = { provider: p, ...(await client.profile(code, pending.verifier)) }
+        // existing = no new users (upsert returns null for those). closed = admins only: anyone else is turned away
+        // before the upsert, so nothing of theirs is written (no name/email refresh, no identity linking).
+        const known = mode === 'closed' ? await deps.accounts.findOAuthUser(p, profile.providerUserId) : undefined
+        userId =
+          known !== undefined && (known === null || !adminIds.has(known))
+            ? null
+            : await deps.accounts.upsertOAuthUser(profile, mode === 'open')
       } catch (e) {
         console.error('oauth callback failed', p, e)
         return fail()
+      }
+      if (!userId) {
+        return c.redirect(
+          desktop
+            ? `${DESKTOP_REDIRECT}?error=signins_paused`
+            : withFlag(deps.auth.webUrl, back, 'authError', 'signins_paused'),
+          302,
+        )
       }
       const session = await deps.accounts.createSession(userId, desktop ? 'desktop' : 'web')
       const token = await signSession(session.id, deps.auth.secret)
@@ -311,6 +412,164 @@ export function createApp(deps: AppDeps) {
       return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
     })
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
+    .get('/site-config', async (c) => c.json(await getSiteConfig()))
+    .use('/admin/*', authed, admin)
+    .get('/admin/overview', async (c) => {
+      const [total, newThisWeek, signups, services, queues, series, releases] = await Promise.all([
+        store.countUsers(),
+        store.countNewUsers(),
+        store.signups(),
+        system.services(),
+        system.queues(),
+        system.healthSeries(),
+        deps.admin.releases().catch((e) => {
+          console.error('overview: releases unavailable', e)
+          return null
+        }),
+      ])
+      const counted = services.filter((s) => s.status !== 'off')
+      const empty = cumulativeSeries([], now())
+      const newest = releases?.desktop[0] ?? null
+      return c.json({
+        users: { total, newThisWeek },
+        signups,
+        versions: {
+          site: deps.admin.version.site,
+          deployedAt: deps.admin.version.deployedAt,
+          desktop: newest?.version ?? null,
+          releasedAt: newest?.date ?? null,
+        },
+        releaseSeries: {
+          site: releases ? cumulativeSeries(releases.site, now()) : empty,
+          desktop: releases ? cumulativeSeries(releases.desktop, now()) : empty,
+        },
+        health: {
+          ok: counted.filter((s) => s.status === 'ok').length,
+          total: counted.length,
+          problems: counted.filter((s) => s.status !== 'ok').map((s) => `${s.name}: ${s.detail}`),
+          series,
+        },
+        queues: queues.map(({ name, waiting, active, failed }) => ({ name, waiting, active, failed })),
+        services,
+        newestReleases: releases
+          ? [
+              ...releases.site.map((r) => ({ ...r, surface: 'site' as const })),
+              ...releases.desktop.map((r) => ({ ...r, surface: 'desktop' as const })),
+            ]
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 3)
+          : [],
+      } satisfies AdminOverview)
+    })
+    .get('/admin/system', async (c) => {
+      const settings = await store.getSettings()
+      const [services, queues, throughput, data, lastRuns, sources] = await Promise.all([
+        system.services(),
+        system.queues(),
+        system.throughput(),
+        store.dataCounts(),
+        system.lastRuns(),
+        system.sources(settings),
+      ])
+      return c.json({ services, queues, throughput, data, lastRuns, sources })
+    })
+    .post('/admin/queues/:name/:action', async (c) => {
+      const name = adminQueueNameSchema.safeParse(c.req.param('name'))
+      const action = c.req.param('action')
+      if (!name.success || !['run', 'retry-failed', 'clear-failed'].includes(action))
+        return c.json({ error: 'unknown queue or action' }, 404)
+      if (action === 'run' && !['builds', 'tiers'].includes(name.data))
+        return c.json({ error: `${name.data} can't be run by hand` }, 400)
+      const act = action as 'run' | 'retry-failed' | 'clear-failed'
+      let count: number
+      try {
+        count = await system.queueAction(name.data, act)
+      } catch (e) {
+        if (e instanceof AlreadyQueued) return c.json({ error: e.message }, 409)
+        throw e
+      }
+      await audit(c, {
+        action: act === 'run' ? 'queue.run' : act === 'retry-failed' ? 'queue.retry_failed' : 'queue.clear_failed',
+        targetType: 'queue',
+        targetId: name.data,
+        targetLabel: name.data,
+        details: { count },
+      })
+      return c.json({ count })
+    })
+    .get('/admin/users', async (c) => {
+      const q = adminUsersQuerySchema.safeParse(c.req.query())
+      if (!q.success) return c.json({ error: 'bad users query' }, 400)
+      return c.json(await store.listUsers(q.data))
+    })
+    .get('/admin/users/:id', async (c) => {
+      const u = await store.getUser(c.req.param('id'))
+      return u ? c.json(u) : c.json({ error: 'not found' }, 404)
+    })
+    .post('/admin/users/:id/sign-out', async (c) => {
+      const id = c.req.param('id')
+      const t = await target(c, id)
+      if (t.res) return t.res
+      const count = await store.signOutUser(id)
+      await audit(c, {
+        action: 'user.sign_out',
+        targetType: 'user',
+        targetId: id,
+        targetLabel: t.user.user.displayName,
+        details: { count },
+      })
+      return c.json({ count })
+    })
+    .delete('/admin/users/:id/links/:puuid', async (c) => {
+      const id = c.req.param('id')
+      const puuid = c.req.param('puuid')
+      const t = await target(c, id)
+      if (t.res) return t.res
+      const link = t.user.links.find((l) => l.puuid === puuid)
+      if (!link || !(await deps.accounts.unlinkRiotAccount(id, puuid))) return c.json({ error: 'not linked' }, 404)
+      await audit(c, {
+        action: 'user.unlink',
+        targetType: 'user',
+        targetId: id,
+        targetLabel: t.user.user.displayName,
+        details: { old: `${link.riotId.gameName}#${link.riotId.tagLine}` },
+      })
+      return c.body(null, 204)
+    })
+    .delete('/admin/users/:id', async (c) => {
+      const id = c.req.param('id')
+      const t = await target(c, id)
+      if (t.res) return t.res
+      await deps.accounts.deleteUser(id)
+      await audit(c, { action: 'user.delete', targetType: 'user', targetId: id, targetLabel: t.user.user.displayName })
+      return c.body(null, 204)
+    })
+    .get('/admin/settings', async (c) => {
+      const settings = await store.getSettings()
+      return c.json({ settings, sources: await system.sources(settings) } satisfies AdminSettings)
+    })
+    .patch('/admin/settings', async (c) => {
+      const patch = siteSettingsPatchSchema.safeParse(await body(c))
+      if (!patch.success) return c.json({ error: 'bad settings' }, 400)
+      const r = await store.patchSettings(patch.data, c.get('userId'), c.req.query('undo') === '1')
+      siteConfig = undefined
+      return c.json(r.new)
+    })
+    .get('/admin/visitors', (c) => c.json({ shareUrl: deps.admin.umamiShareUrl ?? null } satisfies AdminVisitors))
+    .get('/admin/releases', async (c) => {
+      try {
+        return c.json(await deps.admin.releases())
+      } catch (e) {
+        console.error('admin releases failed', e)
+        return c.json({ error: 'GitHub is unreachable' }, 502)
+      }
+    })
+    .get('/admin/audit', async (c) => {
+      const q = auditQuerySchema.safeParse(c.req.query())
+      if (!q.success) return c.json({ error: 'bad audit query' }, 400)
+      return c.json(await store.listAudit(q.data))
+    })
+
     .get('/vantage/ping', vantageAuth, (c) => {
       const commit = deps.vantage?.commit || null
       return c.json({

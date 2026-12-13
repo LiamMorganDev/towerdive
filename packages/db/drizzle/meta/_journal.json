@@ -57,6 +57,13 @@
       "when": 1797030725415,
       "tag": "0007_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797112092243,
+      "tag": "0008_admin",
+      "breakpoints": true
     }
   ]
 }

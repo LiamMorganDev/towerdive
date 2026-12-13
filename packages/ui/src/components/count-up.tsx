@@ -7,10 +7,11 @@ export const markHydrated = () => {
 }
 
 /**
- * A hero figure ("53.0%", "86.7k") that counts up from zero over 800ms when a page opens. The server HTML and the
- * first hydrated page show the final value (no flash of zero); reduced motion shows it straight away.
+ * A hero figure ("53.0%", "86.7k") that counts up from zero when a page opens: `ms` long (default 800, ease-out expo),
+ * or a cubic ease-out when `cubic` is set. The server HTML and the first hydrated page show the final value (no
+ * flash of zero); reduced motion shows it straight away.
  */
-export function CountUp({ value }: { value: string }) {
+export function CountUp({ value, ms = 800, cubic }: { value: string; ms?: number; cubic?: boolean }) {
   const [shown, setShown] = useState(value)
   useEffect(() => {
     setShown(value)
@@ -28,12 +29,12 @@ export function CountUp({ value }: { value: string }) {
     const t0 = performance.now()
     let raf = 0
     const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / 800)
-      setShown(p >= 1 ? value : pre + fmt(n * (1 - 2 ** (-10 * p))) + suf)
+      const p = Math.min(1, (t - t0) / ms)
+      setShown(p >= 1 ? value : pre + fmt(n * (cubic ? 1 - (1 - p) ** 3 : 1 - 2 ** (-10 * p))) + suf)
       if (p < 1) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [value])
+  }, [value, ms, cubic])
   return <>{shown}</>
 }

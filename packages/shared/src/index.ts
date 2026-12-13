@@ -7,6 +7,7 @@ export const healthSchema = z.object({
 export type Health = z.infer<typeof healthSchema>
 
 export * from './account.ts'
+export * from './admin.ts'
 export * from './builds.ts'
 export * from './lcu.ts'
 export * from './live.ts'

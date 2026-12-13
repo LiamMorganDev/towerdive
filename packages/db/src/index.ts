@@ -12,6 +12,7 @@ export {
   currentStreaks,
   deleteSession,
   deleteUser,
+  findOAuthUser,
   getAccount,
   getSettings,
   linkRiotAccount,
@@ -27,6 +28,24 @@ export {
   upsertOAuthUser,
   useSession,
 } from './accounts.ts'
+export {
+  AUDIT_KEEP_MS,
+  type AuditInput,
+  countNewUsers,
+  countUsers,
+  dataCounts,
+  deleteUserSessions,
+  getAdminUser,
+  getSiteSettings,
+  insertAudit,
+  listAdminUsers,
+  listAudit,
+  patchSiteSettings,
+  pingDb,
+  pruneAudit,
+  settingsAuditInputs,
+  signupsPerDay,
+} from './admin.ts'
 export {
   championPatchStats,
   itemChampions,
@@ -49,6 +68,7 @@ export {
   toProfile,
 } from './profiles.ts'
 export {
+  adminAudit,
   favourites,
   matches,
   matchParticipants,
@@ -58,6 +78,7 @@ export {
   rankHistory,
   riotAccounts,
   sessions,
+  siteSettings,
   tierStats,
   userRiotLinkHistory,
   userRiotLinks,

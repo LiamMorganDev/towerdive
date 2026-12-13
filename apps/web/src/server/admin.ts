@@ -1,0 +1,96 @@
+import { createServerFn } from '@tanstack/react-start'
+import { deleteCookie, getCookie } from '@tanstack/react-start/server'
+import { createAdminClient, SignedOutError } from '@towerdive/client'
+import {
+  type AdminQueueName,
+  adminQueueNameSchema,
+  adminUsersQuerySchema,
+  auditQuerySchema,
+  type SiteSettingsPatch,
+  siteSettingsPatchSchema,
+} from '@towerdive/shared'
+
+// Admin server fns: the browser calls these, they call the api with the session cookie as Bearer (pattern of
+// account.ts). The api answers 404 to non-admins, so a non-admin sees errors here, never data.
+
+const SESSION_COOKIE = 'td_session'
+const admin = () => createAdminClient({ apiUrl: process.env.API_URL ?? 'http://localhost:3000' })
+
+async function withToken<T>(f: (token: string) => Promise<T>): Promise<T> {
+  const token = getCookie(SESSION_COOKIE)
+  if (!token) throw new Error('signed out')
+  try {
+    return await f(token)
+  } catch (e) {
+    if (e instanceof SignedOutError) {
+      deleteCookie(SESSION_COOKIE, {
+        path: '/',
+        ...(process.env.COOKIE_DOMAIN && { domain: process.env.COOKIE_DOMAIN }),
+      })
+      throw new Error('signed out')
+    }
+    throw e
+  }
+}
+
+type Json = string | number | boolean | null | Json[] | { [k: string]: Json }
+/** `unknown` (the audit rows' old/new values) becomes Json so the server fn's serializable-return check passes. */
+type Wire<T> = unknown extends T ? Json : T extends object ? { [K in keyof T]: Wire<T[K]> } : T
+const wire = <T>(v: T) => v as unknown as Wire<T>
+
+const str =
+  (max = 200) =>
+  (d: unknown) => {
+    if (typeof d !== 'string' || d.length < 1 || d.length > max) throw new Error('bad input')
+    return d
+  }
+const idOf = (d: unknown) => ({ id: str()((d as { id?: unknown } | null)?.id) })
+
+export const getAdminOverview = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().overview(t)))
+export const getAdminSystem = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().system(t)))
+export const getAdminReleases = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().releases(t)))
+export const getAdminSettings = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().settings(t)))
+
+export const getAdminUsers = createServerFn({ method: 'GET' })
+  .validator((d: unknown) => adminUsersQuerySchema.parse(d))
+  .handler(({ data }) => withToken((t) => admin().users(t, data)))
+
+export const getAdminUser = createServerFn({ method: 'GET' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().user(t, data.id)).then(wire))
+
+export const getAdminAudit = createServerFn({ method: 'GET' })
+  .validator((d: unknown) => auditQuerySchema.parse(d))
+  .handler(({ data }) => withToken((t) => admin().audit(t, data)).then(wire))
+
+export const adminSignOutUser = createServerFn({ method: 'POST' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().signOutUser(t, data.id)))
+
+export const adminUnlinkUser = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => ({ id: idOf(d).id, puuid: str(100)((d as { puuid?: unknown }).puuid) }))
+  .handler(({ data }) => withToken((t) => admin().unlinkUser(t, data.id, data.puuid)))
+
+export const adminDeleteUser = createServerFn({ method: 'POST' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().deleteUser(t, data.id)))
+
+export const adminPatchSettings = createServerFn({ method: 'POST' })
+  .validator((d: unknown): { patch: SiteSettingsPatch; undo: boolean } => ({
+    patch: siteSettingsPatchSchema.parse((d as { patch?: unknown } | null)?.patch),
+    undo: (d as { undo?: unknown } | null)?.undo === true,
+  }))
+  .handler(({ data }) => withToken((t) => admin().patchSettings(t, data.patch, { undo: data.undo })))
+
+export const adminQueueAction = createServerFn({ method: 'POST' })
+  .validator((d: unknown): { name: AdminQueueName; action: 'run' | 'retry-failed' | 'clear-failed' } => {
+    const { name, action } = (d ?? {}) as { name?: unknown; action?: unknown }
+    if (action !== 'run' && action !== 'retry-failed' && action !== 'clear-failed') throw new Error('bad action')
+    return { name: adminQueueNameSchema.parse(name), action }
+  })
+  .handler(({ data }) => withToken((t) => admin().queueAction(t, data.name, data.action)))
+
+/** The Umami share-page URL for the Visitors iframe (null = not configured); the api only tells admins. */
+export const getAdminVisitors = createServerFn({ method: 'GET' }).handler(() =>
+  withToken((t) => admin().visitors(t)).then((v) => v.shareUrl),
+)

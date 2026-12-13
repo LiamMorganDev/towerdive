@@ -11,6 +11,9 @@ const buttonVariants = cva(
         default: 'bg-accent text-accent-ink hover:bg-accent/85 active:bg-accent/75',
         outline: 'seam bg-ground text-fg hover:border-accent hover:text-accent active:bg-raised',
         ghost: 'text-fg-sub hover:bg-raised hover:text-fg active:bg-seam',
+        /** Outline in the loss colour: delete, unlink, sign out everywhere. */
+        danger:
+          'border border-[color-mix(in_oklab,var(--color-loss)_50%,var(--color-seam))] bg-ground text-loss hover:border-loss active:bg-raised',
       },
       size: {
         default: 'h-9 px-4',

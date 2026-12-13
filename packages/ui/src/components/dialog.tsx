@@ -15,6 +15,8 @@ export function AppDialog({
   children,
   wide,
   className,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -24,6 +26,9 @@ export function AppDialog({
   /** 460px instead of 420px (lists, two columns). */
   wide?: boolean | undefined
   className?: string | undefined
+  /** Radix focus hooks: `preventDefault()` and focus something else (the first field, the opener). */
+  onOpenAutoFocus?: ((e: Event) => void) | undefined
+  onCloseAutoFocus?: ((e: Event) => void) | undefined
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -31,6 +36,8 @@ export function AppDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ground/72 motion-safe:animate-[fc-fade-in_150ms_ease-out]" />
         <Dialog.Content
           {...(!description && { 'aria-describedby': undefined })}
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed top-[90px] left-1/2 z-50 max-h-[calc(100dvh-110px)] w-[calc(100%-32px)] -translate-x-1/2 overflow-y-auto rounded-fc bg-raised p-5 seam outline-none motion-safe:animate-[fc-fade-in_150ms_ease-out]',
             wide ? 'max-w-[460px]' : 'max-w-[420px]',

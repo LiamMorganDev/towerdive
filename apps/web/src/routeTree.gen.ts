@@ -10,14 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ItemsRouteImport } from './routes/items'
 import { Route as RunesRouteImport } from './routes/runes'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TierListRouteImport } from './routes/tier-list'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminReleasesRouteImport } from './routes/admin.releases'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminSystemRouteImport } from './routes/admin.system'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVisitorsRouteImport } from './routes/admin.visitors'
 import { Route as ChampionsChampionRouteImport } from './routes/champions.$champion'
 import { Route as ItemsIdRouteImport } from './routes/items_.$id'
 import { Route as RunesIdRouteImport } from './routes/runes_.$id'
+import { Route as AdminUsersIdRouteImport } from './routes/admin.users_.$id'
 import { Route as LivePlatformRiotIdRouteImport } from './routes/live.$platform.$riotId'
 import { Route as ProfilePlatformRiotIdRouteImport } from './routes/profile.$platform.$riotId'
 import { Route as RunesShardsIdRouteImport } from './routes/runes_.shards.$id'
@@ -26,6 +35,11 @@ import { Route as ChampionsChampionVsOpponentRouteImport } from './routes/champi
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DownloadRoute = DownloadRouteImport.update({
@@ -53,6 +67,41 @@ const TierListRoute = TierListRouteImport.update({
   path: '/tier-list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReleasesRoute = AdminReleasesRouteImport.update({
+  id: '/releases',
+  path: '/releases',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSystemRoute = AdminSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVisitorsRoute = AdminVisitorsRouteImport.update({
+  id: '/visitors',
+  path: '/visitors',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ChampionsChampionRoute = ChampionsChampionRouteImport.update({
   id: '/champions/$champion',
   path: '/champions/$champion',
@@ -67,6 +116,11 @@ const RunesIdRoute = RunesIdRouteImport.update({
   id: '/runes_/$id',
   path: '/runes/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminUsersIdRoute = AdminUsersIdRouteImport.update({
+  id: '/users_/$id',
+  path: '/users/$id',
+  getParentRoute: () => AdminRoute,
 } as any)
 const LivePlatformRiotIdRoute = LivePlatformRiotIdRouteImport.update({
   id: '/live/$platform/$riotId',
@@ -92,14 +146,23 @@ const ChampionsChampionVsOpponentRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/tier-list': typeof TierListRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/releases': typeof AdminReleasesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/visitors': typeof AdminVisitorsRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/users/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes/shards/$id': typeof RunesShardsIdRoute
@@ -112,9 +175,17 @@ export interface FileRoutesByTo {
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/tier-list': typeof TierListRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/releases': typeof AdminReleasesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/visitors': typeof AdminVisitorsRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items/$id': typeof ItemsIdRoute
   '/runes/$id': typeof RunesIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/users/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes/shards/$id': typeof RunesShardsIdRoute
@@ -123,14 +194,23 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/tier-list': typeof TierListRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/releases': typeof AdminReleasesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/visitors': typeof AdminVisitorsRoute
   '/champions/$champion': typeof ChampionsChampionRoute
   '/items_/$id': typeof ItemsIdRoute
   '/runes_/$id': typeof RunesIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/users_/$id': typeof AdminUsersIdRoute
   '/live/$platform/$riotId': typeof LivePlatformRiotIdRoute
   '/profile/$platform/$riotId': typeof ProfilePlatformRiotIdRoute
   '/runes_/shards/$id': typeof RunesShardsIdRoute
@@ -140,14 +220,23 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/download'
     | '/items'
     | '/runes'
     | '/settings'
     | '/tier-list'
+    | '/admin/audit'
+    | '/admin/releases'
+    | '/admin/settings'
+    | '/admin/system'
+    | '/admin/users'
+    | '/admin/visitors'
     | '/champions/$champion'
     | '/items/$id'
     | '/runes/$id'
+    | '/admin/'
+    | '/admin/users/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes/shards/$id'
@@ -160,9 +249,17 @@ export interface FileRouteTypes {
     | '/runes'
     | '/settings'
     | '/tier-list'
+    | '/admin/audit'
+    | '/admin/releases'
+    | '/admin/settings'
+    | '/admin/system'
+    | '/admin/users'
+    | '/admin/visitors'
     | '/champions/$champion'
     | '/items/$id'
     | '/runes/$id'
+    | '/admin'
+    | '/admin/users/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes/shards/$id'
@@ -170,14 +267,23 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/download'
     | '/items'
     | '/runes'
     | '/settings'
     | '/tier-list'
+    | '/admin/audit'
+    | '/admin/releases'
+    | '/admin/settings'
+    | '/admin/system'
+    | '/admin/users'
+    | '/admin/visitors'
     | '/champions/$champion'
     | '/items_/$id'
     | '/runes_/$id'
+    | '/admin/'
+    | '/admin/users_/$id'
     | '/live/$platform/$riotId'
     | '/profile/$platform/$riotId'
     | '/runes_/shards/$id'
@@ -186,6 +292,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   DownloadRoute: typeof DownloadRoute
   ItemsRoute: typeof ItemsRoute
   RunesRoute: typeof RunesRoute
@@ -207,6 +314,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/download': {
@@ -244,6 +358,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TierListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/releases': {
+      id: '/admin/releases'
+      path: '/releases'
+      fullPath: '/admin/releases'
+      preLoaderRoute: typeof AdminReleasesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/system': {
+      id: '/admin/system'
+      path: '/system'
+      fullPath: '/admin/system'
+      preLoaderRoute: typeof AdminSystemRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/visitors': {
+      id: '/admin/visitors'
+      path: '/visitors'
+      fullPath: '/admin/visitors'
+      preLoaderRoute: typeof AdminVisitorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/champions/$champion': {
       id: '/champions/$champion'
       path: '/champions/$champion'
@@ -264,6 +427,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/runes/$id'
       preLoaderRoute: typeof RunesIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/users_/$id': {
+      id: '/admin/users_/$id'
+      path: '/users/$id'
+      fullPath: '/admin/users/$id'
+      preLoaderRoute: typeof AdminUsersIdRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/live/$platform/$riotId': {
       id: '/live/$platform/$riotId'
@@ -296,8 +466,33 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminReleasesRoute: typeof AdminReleasesRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSystemRoute: typeof AdminSystemRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminVisitorsRoute: typeof AdminVisitorsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminUsersIdRoute: typeof AdminUsersIdRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAuditRoute: AdminAuditRoute,
+  AdminReleasesRoute: AdminReleasesRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminSystemRoute: AdminSystemRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminVisitorsRoute: AdminVisitorsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminUsersIdRoute: AdminUsersIdRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   DownloadRoute: DownloadRoute,
   ItemsRoute: ItemsRoute,
   RunesRoute: RunesRoute,

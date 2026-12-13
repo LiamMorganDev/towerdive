@@ -48,9 +48,17 @@ export type OAuthProfile = {
 
 /**
  * The user for a provider identity: the known one, else the user owning another identity with the same **verified**
- * email (decided 2026-12-11), else a new user. Name and avatar follow the latest sign-in.
+ * email (decided 2026-12-11), else a new user (null instead when `allowCreate` is false). Name and avatar follow the latest
+ * sign-in.
  */
-export async function upsertOAuthUser(db: Db, p: OAuthProfile, now = new Date()): Promise<string> {
+export async function upsertOAuthUser(db: Db, p: OAuthProfile, now?: Date): Promise<string>
+export async function upsertOAuthUser(db: Db, p: OAuthProfile, now: Date, allowCreate: boolean): Promise<string | null>
+export async function upsertOAuthUser(
+  db: Db,
+  p: OAuthProfile,
+  now = new Date(),
+  allowCreate = true,
+): Promise<string | null> {
   const email = p.email?.trim().toLowerCase() || null
   return db.transaction(async (tx) => {
     const [known] = await tx
@@ -72,6 +80,8 @@ export async function upsertOAuthUser(db: Db, p: OAuthProfile, now = new Date())
           .limit(1)
         userId = same?.userId
       }
+      // Sign-ins paused for new users: a new identity on a known verified email still joins its user.
+      if (!userId && !allowCreate) return null
       if (!userId) {
         userId = randomUUID()
         await tx
@@ -90,6 +100,15 @@ export async function upsertOAuthUser(db: Db, p: OAuthProfile, now = new Date())
     await tx.update(users).set({ displayName: p.displayName, avatarUrl: p.avatarUrl }).where(eq(users.id, userId))
     return userId
   })
+}
+
+/** The user owning this provider identity; null when none (no writes). */
+export async function findOAuthUser(db: Db, provider: AuthProvider, providerUserId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ userId: oauthAccounts.userId })
+    .from(oauthAccounts)
+    .where(and(eq(oauthAccounts.provider, provider), eq(oauthAccounts.providerUserId, providerUserId)))
+  return row?.userId ?? null
 }
 
 // ─── Sessions ───
@@ -372,8 +391,8 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
   }))
 }
 
-/** `GET /me`; null when the user is gone. */
-export async function getAccount(db: Db, userId: string): Promise<Account | null> {
+/** `GET /me`; null when the user is gone. `isAdmin` comes from `ADMIN_USER_IDS` (the api knows it, the db doesn't). */
+export async function getAccount(db: Db, userId: string, isAdmin = false): Promise<Account | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
   const [providers, linked, favs] = await Promise.all([
@@ -392,6 +411,8 @@ export async function getAccount(db: Db, userId: string): Promise<Account | null
     linked,
     primary: linked.find((l) => l.primary) ?? null,
     favourites: favs,
+    isAdmin,
+    id: user.id,
   }
 }
 

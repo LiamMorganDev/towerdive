@@ -62,6 +62,8 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN}
       VANTAGE_API_KEY: ${VANTAGE_API_KEY:-}
       COMMIT_HASH: ${IMAGE_TAG:-}
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      UMAMI_SHARE_URL: ${UMAMI_SHARE_URL:-}
     # LAN-published: nginx-proxy-manager runs on another host and forwards /api here.
     ports: ["3020:3000"]
     healthcheck:
@@ -77,7 +79,11 @@ services:
     image: ghcr.io/liammorgandev/towerdive-worker:${IMAGE_TAG:-latest}
     build: { context: ., dockerfile: apps/worker/Dockerfile }
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Health snapshots (admin Overview) check the api and Umami like the System page does.
+      API_URL: http://towerdive-api:3000
+      UMAMI_SHARE_URL: ${UMAMI_SHARE_URL:-}
     depends_on:
       towerdive-migrate: { condition: service_completed_successfully }
       towerdive-redis: { condition: service_healthy }
@@ -91,6 +97,8 @@ services:
       API_URL: http://towerdive-api:3000
       PUBLIC_API_URL: ${PUBLIC_API_URL}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN}
+      UMAMI_SCRIPT_URL: ${UMAMI_SCRIPT_URL:-}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     ports: ["3021:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]

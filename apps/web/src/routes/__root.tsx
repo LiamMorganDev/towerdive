@@ -1,15 +1,27 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, useNavigate, useRouterState } from '@tanstack/react-router'
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
 import { signInUrl } from '@towerdive/client'
 import { type AuthProvider, authProviderSchema, type SearchIndexEntry } from '@towerdive/shared'
 import {
   type AccountBackend,
   AccountProvider,
+  bannerHash,
+  bannerHeadScript,
   cookieThemeBackend,
   DEFAULT_THEME,
+  MaintenanceScreen,
   markHydrated,
   RootErrorScreen,
   type SearchEnv,
   SearchEnvContext,
+  SiteConfigProvider,
   setDdragonVersion,
   showToast,
   signedInToast,
@@ -32,6 +44,7 @@ import {
   unlinkAccount,
   type WebAccountState,
 } from '../server/account.ts'
+import { getSiteConfig } from '../server/site-config.ts'
 import { getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
@@ -55,16 +68,27 @@ export const Route = createRootRoute({
       { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#cba6f7' },
       { rel: 'manifest', href: '/site.webmanifest' },
     ],
+    // Umami (analytics) only when the server has both values.
+    scripts: [
+      ...(loaderData?.site.umami
+        ? [{ src: loaderData.site.umami.src, defer: true, 'data-website-id': loaderData.site.umami.id }]
+        : []),
+      // A dismissed announcement stays hidden from the first paint.
+      ...(loaderData?.site.config?.banner.on
+        ? [{ children: bannerHeadScript(bannerHash(loaderData.site.config.banner.text)) }]
+        : []),
+    ],
   }),
   // Art URLs must use the live Data Dragon patch or new champions/items 404; a failed lookup keeps the pin.
   loader: async () => {
-    const [dd, theme, account, publicApiUrl] = await Promise.all([
+    const [dd, theme, account, publicApiUrl, site] = await Promise.all([
       getDdVersion().catch(() => undefined),
       getThemeCookie(),
       getAccountState().catch((): WebAccountState => ({ status: 'out', down: true })),
       getPublicApiUrl(),
+      getSiteConfig(),
     ])
-    return { dd, theme, themeColor: themeGround(theme), account, publicApiUrl }
+    return { dd, theme, themeColor: themeGround(theme), account, publicApiUrl, site }
   },
   staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
@@ -128,9 +152,12 @@ function AuthToasts({ expired }: { expired: boolean }) {
     const u = new URL(window.location.href)
     const signedIn = u.searchParams.get('signedIn')
     const failed = u.searchParams.has('authError')
+    const paused = u.searchParams.get('authError') === 'signins_paused'
     if (signedIn && account) {
       const p = authProviderSchema.safeParse(signedIn)
       signedInToast(account, p.success ? (p.data as AuthProvider) : undefined)
+    } else if (paused) {
+      showToast({ id: 'auth', tone: 'error', title: 'Sign-ins are paused', meta: 'Try again later' })
     } else if (failed) {
       showToast({
         id: 'auth',
@@ -153,8 +180,13 @@ function AuthToasts({ expired }: { expired: boolean }) {
 
 function RootDocument() {
   const env = useSearchEnv()
-  const { dd, theme, account, publicApiUrl } = Route.useLoaderData()
+  const { dd, theme, account, publicApiUrl, site } = Route.useLoaderData()
   const backend = useAccountBackend(account, publicApiUrl)
+  const router = useRouter()
+  const navigate = useNavigate()
+  const config = site.config
+  // Maintenance hides the site from everyone but admins (the api and worker keep running).
+  const down = !!config?.maintenance.on && !(account.status === 'in' && account.account.isAdmin)
   setDdragonVersion(dd)
   // Children's effects run first, so the first page keeps its server-rendered figures; later pages count up.
   useEffect(markHydrated, [])
@@ -167,9 +199,19 @@ function RootDocument() {
         <RouteProgress />
         <ThemeProvider initial={theme} backend={cookieThemeBackend}>
           <AccountProvider backend={backend}>
-            <SearchEnvContext value={env}>
-              <Outlet />
-            </SearchEnvContext>
+            <SiteConfigProvider config={config}>
+              <SearchEnvContext value={env}>
+                {down && config ? (
+                  <MaintenanceScreen
+                    message={config.maintenance.message}
+                    onRetry={() => router.invalidate()}
+                    onNavigate={(href) => navigate({ href })}
+                  />
+                ) : (
+                  <Outlet />
+                )}
+              </SearchEnvContext>
+            </SiteConfigProvider>
             <AuthToasts expired={account.status === 'out' && !!account.expired} />
             <ToastStack />
           </AccountProvider>

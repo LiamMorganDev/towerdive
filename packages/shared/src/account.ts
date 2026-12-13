@@ -47,6 +47,8 @@ export type Favourite = z.infer<typeof favouriteSchema>
 
 /** `GET /me`: the signed-in towerdive account (Discord/Google OAuth; never a Riot sign-in). */
 export const accountSchema = z.object({
+  /** towerdive user id (matches `adminId` on audit rows). */
+  id: z.string(),
   displayName: z.string(),
   /** Primary link's icon is preferred by the UI; this is the provider avatar (null = none). */
   avatarUrl: z.url().nullable(),
@@ -57,6 +59,8 @@ export const accountSchema = z.object({
   primary: linkedAccountSchema.nullable(),
   /** Newest first, at most FAVOURITES_CAP. */
   favourites: z.array(favouriteSchema).max(FAVOURITES_CAP),
+  /** In `ADMIN_USER_IDS`: the web shows the Admin menu item and skips the maintenance screen. */
+  isAdmin: z.boolean(),
 })
 export type Account = z.infer<typeof accountSchema>
 

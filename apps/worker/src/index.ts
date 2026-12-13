@@ -1,8 +1,9 @@
 import { createDb } from '@towerdive/db'
 import { createRiotClient } from '@towerdive/riot'
 import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
-import { Queue, Worker } from 'bullmq'
+import { MetricsTime, Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
+import { sourceControl, startAuditPrune, startHealthSnapshots, startHeartbeat } from './admin.ts'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
 import { processJob, QUEUE } from './jobs.ts'
 import { liveProcessor } from './live/jobs.ts'
@@ -16,28 +17,33 @@ if (!dbUrl) throw new Error('DATABASE_URL is not set')
 // BullMQ 6 takes a constructed client in ESM; workers need maxRetriesPerRequest: null.
 const connection = new Redis(url, { maxRetriesPerRequest: null })
 const db = createDb(dbUrl)
+const control = sourceControl(db, connection)
+// Per-minute completed/failed counts for a week: the admin System page's throughput chart reads them.
+const metrics = { maxDataPoints: MetricsTime.ONE_WEEK }
 
-const worker = new Worker(QUEUE, processJob, { connection })
+const worker = new Worker(QUEUE, processJob, { connection, metrics })
 const buildsQueue = new Queue(BUILDS_QUEUE, { connection })
 // Scrapers: at most one champion every 2 s (u.gg 1 request + op.gg 1–5) to stay polite.
-const buildsWorker = new Worker(BUILDS_QUEUE, buildsProcessor(db, buildsQueue), {
+const buildsWorker = new Worker(BUILDS_QUEUE, buildsProcessor(db, buildsQueue, control), {
   connection,
+  metrics,
   limiter: { max: 1, duration: 2000 },
 })
 const tiersQueue = new Queue(TIERS_QUEUE, { connection })
 // One long job per day; it paces its own requests (~1/s) across u.gg and op.gg.
-const tiersWorker = new Worker(TIERS_QUEUE, tiersProcessor(db), { connection, concurrency: 1 })
+const tiersWorker = new Worker(TIERS_QUEUE, tiersProcessor(db, control), { connection, concurrency: 1, metrics })
 // Riot only fills scraper gaps (SPEC §2 PoC); without a key profiles are scrapers-only.
 const riotKey = process.env.RIOT_API_KEY
 const riot = riotKey ? createRiotClient({ apiKey: riotKey }) : null
 if (!riot) console.warn('RIOT_API_KEY not set: profiles use scrapers only')
 // One profile at a time, at most one every 2 s: each refresh is ~3 op.gg + 2 u.gg requests (+ Riot gap-fill).
-const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot), {
+const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot, control), {
   connection,
+  metrics,
   limiter: { max: 1, duration: 2000 },
 })
 // Live game checks: spectator (+ ranks/mastery for the page). The shared Riot client paces the calls.
-const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot), { connection, concurrency: 2 })
+const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot), { connection, concurrency: 2, metrics })
 for (const w of [worker, buildsWorker, profilesWorker, tiersWorker, liveWorker]) {
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
@@ -56,7 +62,20 @@ console.log(
   `worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}", "${TIERS_QUEUE}", "${LIVE_QUEUE}"`,
 )
 
+const stopHeartbeat = startHeartbeat(connection)
+const stopSnapshots = startHealthSnapshots({
+  db,
+  redis: connection,
+  apiUrl: process.env.API_URL || undefined,
+  riotKeySet: !!riotKey,
+  umamiShareUrl: process.env.UMAMI_SHARE_URL || undefined,
+})
+const stopPrune = startAuditPrune(db)
+
 const shutdown = async () => {
+  stopSnapshots()
+  stopPrune()
+  await stopHeartbeat()
   await Promise.all([
     worker.close(),
     buildsWorker.close(),

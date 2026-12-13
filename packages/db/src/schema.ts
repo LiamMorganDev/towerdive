@@ -1,5 +1,8 @@
 // Drizzle schema. Keep in lockstep with the Zod schemas in @towerdive/shared (docs/ARCHITECTURE.md).
 import type {
+  AuditAction,
+  AuditDetails,
+  AuditTargetType,
   AuthProvider,
   ChampionPoolEntry,
   MergedBuild,
@@ -11,6 +14,7 @@ import type {
   RankSnapshot,
   Role,
   SessionClient,
+  SiteSettings,
   Team,
   TierBracket,
   TierLetter,
@@ -19,6 +23,7 @@ import type {
   UserSettings,
 } from '@towerdive/shared'
 import {
+  bigserial,
   boolean,
   doublePrecision,
   index,
@@ -319,4 +324,32 @@ export const favourites = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.platform, t.riotIdKey] })],
+)
+
+// ─── Admin panel ───
+
+/** Site-wide settings (`siteSettingsSchema`): one row, id 1. No row = `SITE_SETTINGS_DEFAULTS`. */
+export const siteSettings = pgTable('site_settings', {
+  id: integer('id').primaryKey(),
+  data: jsonb('data').$type<SiteSettings>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  /** Admin user id. No FK: the setting outlives the admin. */
+  updatedBy: text('updated_by'),
+})
+
+/** Every admin action (`auditRowSchema`). No FKs: rows outlive their admin and target. Pruned after 1 year. */
+export const adminAudit = pgTable(
+  'admin_audit',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    adminId: text('admin_id').notNull(),
+    action: text('action').$type<AuditAction>().notNull(),
+    targetType: text('target_type').$type<AuditTargetType>().notNull(),
+    targetId: text('target_id').notNull(),
+    /** Name at the time, so a deleted user still reads. */
+    targetLabel: text('target_label').notNull(),
+    details: jsonb('details').$type<AuditDetails>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('admin_audit_created_at').on(t.createdAt), index('admin_audit_target_id').on(t.targetId)],
 )

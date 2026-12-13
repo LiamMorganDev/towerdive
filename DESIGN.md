@@ -271,6 +271,7 @@ Compact, caps-labelled, no lift.
 - **Primary:** mauve fill, crust ink text; hover 85% mauve, active 75%. One per area (Update on the profile header).
 - **Outline:** ground fill with a seam border; hover turns border and text mauve. Used for Favourite, Sign in, Try again.
 - **Ghost:** fg-sub text, no fill; hover raised fill and fg text. Used for full-width "Show more" rows.
+- **Danger:** outline in the loss colour (ground fill, loss text, border at 50% loss over seam; hover turns the border loss). Delete, unlink, sign out everywhere; never the only way to see a state.
 - **States:** 150ms colour transitions; disabled at 50% opacity; focus is the global 2px mauve outline at 2px offset.
 
 ### Chips and Tags
@@ -373,7 +374,7 @@ Shared shell: the entity header (icon, name condensed 700 30px phone / 40px md+,
 - **States:** waiting = the card without its stat cells (space kept) and skeleton panels, `aria-busy`, and a polite "Match data loaded" when it lands; failed = one Win levers panel "Couldn't get the full match" + Try again; non-Rift modes = one panel saying the mode has no debrief; no game yet = an empty-state panel.
 
 ### Error screen
-`ErrorScreen` / `RootErrorScreen` (`packages/ui/src/components/error-screen.tsx`), built to the approved mock (2026-12-12). The router default for errors, unknown URLs and offline on web and desktop; per-page error panels (`StatsMessage`) stay for in-shell failures. Both build on `CenteredMessage` (`components/centered-message.tsx`): mark, condensed headline, 46ch fg-sub body, then actions as direct children; `size="md"` (20px heading) for the in-shell `StatsMessage` panel, `size="lg"` (24px headline) for the error screen.
+`ErrorScreen` / `RootErrorScreen` (`packages/ui/src/components/error-screen.tsx`), built to the approved mock (2026-12-12). The router default for errors, unknown URLs and offline on web and desktop; per-page error panels (`StatsMessage`) stay for in-shell failures. Both build on `CenteredMessage` (`packages/ui/src/components/centered-message.tsx`): mark, condensed headline, 46ch fg-sub body, then actions as direct children; `size="md"` (20px heading) for the in-shell `StatsMessage` panel, `size="lg"` (24px headline) for the error screen.
 - **Layout:** navbar, then a centred 480px column (72px from the navbar from md, 40px on phone), the disclaimer footer 40px below. Text centred.
 - **Mark:** the tower mark at 44px, mauve, drops in from 40px above with a 20° tilt, overshoots 4px and settles (700ms, once; static under reduced motion). The overshoot is the one approved bounce in the app.
 - **Type:** headline condensed 700 24px, mixed case, cheeky ("You facechecked a bug", "Nothing in this brush", "Lost connection", "Stuck on the loading screen"); body Barlow 14px fg-sub, 46ch, plain and exact.
@@ -384,6 +385,21 @@ Shared shell: the entity header (icon, name condensed 700 30px phone / 40px md+,
 - **Root crash:** no navbar or providers, centred on the ground: 36px mark + "tower**dive**" wordmark (30px), headline, body, Reload (full page load), details.
 - **Motion:** mark, headline, body, retry line / search, actions and details fade up 6px in turn (`fc-stagger`: 240ms, 40ms apart). None under reduced motion.
 - **A11y:** headline is the page `h1`; the column is `role="alert"` (error, offline, root) or `role="status"` (404), non-atomic so the countdown (aria-hidden) and "Copied" never re-read it.
+
+### Admin panel (web only)
+Private `/admin` (`packages/ui/src/admin/`), built to the approved mock (2026-12-12). Same tokens and Panel as the rest of the site; nothing here is for players.
+- **Shell:** the site navbar, then a sticky grouped sidebar (Monitor: Overview, System, Visitors / People: Users, Audit log / Configure: Settings, Releases) with a footer line "Site vX · Desktop vY". Current item = accent tint + accent icon, no side bar. On phone the sidebar becomes one native section `<select>` (16px text) at the top of the content.
+- **Live status line:** "Live · refreshed N s ago · every 5 s" with Pause on Overview and System. Polling stops while paused or the tab is hidden.
+- **Figure + sparkline panels:** big condensed figure, one detail line, a 30-day Recharts sparkline under it with a hover popover. Figures count up (600ms) when they load or change on Overview (`CountUp`); off under reduced motion.
+- **Charts:** Recharts 3 through `ChartContainer` (`components/chart.tsx`), themed only from the theme tokens (`--color-*`, i.e. `--fc-*`): accent bars/areas, win blue ok and loss pink-red failed, seam grid and axes. Daily bars: last 7 days solid, older faded, peak bar labelled. Every chart has a popover with the exact figures, an `accessibilityLayer` for keyboard step-through and a text summary under it. Charts are lazy chunks, so the champion page and admin load Recharts only when a chart is on screen. The champion trend chart keeps its look on Recharts (dashed 50% line, patch lines, end dot and label).
+- **Status = icon + word:** OK (check), Needs you (warning), Failing (x), Off (ban); never colour alone.
+- **Danger zone:** a Panel with a full loss-tinted ring (no side bar), header "Danger zone", `danger` Buttons. Hidden for admin users (one-line note instead). Delete opens a dialog with real counts and a type-the-name field; Delete stays disabled until it matches. Unlink uses the same dialog without typing; Sign out everywhere is a plain confirm.
+- **Tables:** dense, sortable headers with `aria-sort`; on phone rows become two-line rows. Row actions in a ⋯ menu that escapes the table overflow (popover).
+- **Audit log:** day-grouped sentences ("14:06 · **You** turned off source **xdx.gg**") with a faint old → new line.
+- **Settings save:** each panel shows "Unsaved changes", Discard and Save once edited. Save fires a toast "<Panel> saved" with Undo and a draining bar over 10s; Undo re-saves the previous values and logs it.
+- **Site banner strip** (`components/site-banner.tsx`): full width under the navbar on web and desktop, a 14% tint of accent (info) or warn over the ground, icon, text, optional link, dismiss ✕ (stays dismissed until the text changes).
+- **Maintenance screen** (`components/maintenance-screen.tsx`): the error screen's layout (navbar, centred wrench mark, "Down for maintenance", message, Try again, disclaimer footer), shown to everyone but admins.
+- **Copy:** cheeky empty and error states ("No one's signed up yet. Quiet lane."), but errors still say what failed and offer Try again.
 
 ### Icon links
 Item and rune icons that open their page (champion page build and rune panels, match rows, scoreboard): a pointer cursor, a 2px mauve outline with a 2px offset on hover and focus, and a small name tip above (raised fill, seam, 12px) on hover or focus. The name is the accessible label. On phone the hit area is 44px tall and the icon's width plus 2px a side, so packed icons (match-row items) don't overlap; approved 2026-12-11. Dense match rows keep these out of the tab order.

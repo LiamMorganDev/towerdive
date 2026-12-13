@@ -16,8 +16,12 @@ export async function refreshChampionBuilds(
   championKey: number,
   save: (b: MergedBuild) => Promise<void>,
   sources = BUILD_SOURCES,
+  onResult?: (id: string, ok: boolean) => void,
 ): Promise<{ roles: number; failed: string[] }> {
   const results = await Promise.allSettled(sources.map((s) => s.fetchChampion(championKey)))
+  sources.forEach((s, i) => {
+    onResult?.(s.id, results[i]?.status === 'fulfilled')
+  })
   const failed = sources.flatMap((s, i) => {
     const r = results[i]
     return r?.status === 'rejected' ? [`${s.id}: ${String(r.reason)}`] : []
