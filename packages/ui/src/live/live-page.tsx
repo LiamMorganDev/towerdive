@@ -70,7 +70,7 @@ export function LivePage(props: LivePageProps) {
         )}
         {state.status === 'game' && <Game {...props} game={state.game} />}
       </main>
-      <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
         <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
       </footer>
     </div>
@@ -251,7 +251,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
               )
             })}
             {game.mapId === 11 && (
-              <p className="px-4 py-2 text-12 text-fg-faint seam-t">
+              <p className="px-4 py-2 text-[11px] leading-snug text-fg-faint seam-t">
                 Roles guessed from Smite and each champion's main role.
               </p>
             )}

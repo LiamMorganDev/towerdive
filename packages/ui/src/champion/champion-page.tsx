@@ -672,7 +672,7 @@ export function ChampionPage({
           </div>
         )}
         {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
-        <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+        <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
           <p className="max-w-[90ch]">{DISCLAIMER}</p>
         </footer>
       </main>

@@ -121,7 +121,7 @@ export function HomePage({
           </nav>
         </div>
       </main>
-      <footer className="px-4 py-4 text-center text-12 text-fg-faint seam-t md:px-10 md:pb-5">
+      <footer className="px-4 py-4 text-center text-[11px] leading-snug text-fg-faint seam-t md:px-10 md:pb-5">
         <p className="mx-auto max-w-[90ch]">{DISCLAIMER}</p>
       </footer>
       {overlay && (

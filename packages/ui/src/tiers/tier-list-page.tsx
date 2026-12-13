@@ -11,6 +11,7 @@ import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { StatsMessage } from '../stats/page-shell.tsx'
+import { DISCLAIMER } from '../stats/parts.tsx'
 import type { Me } from './me.ts'
 import {
   AppLink,
@@ -55,8 +56,6 @@ export type TierListPageProps = {
   onNavigate?: Navigate | undefined
 }
 
-const DISCLAIMER =
-  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 const SOURCE: Record<string, string> = { ugg: 'u.gg', opgg: 'op.gg' }
 const TIER_ORDER = ['S+', 'S', 'A', 'B', 'C', 'D']
 const SORTS: { value: TierListSort; label: string }[] = [
@@ -154,7 +153,7 @@ export function TierListPage(props: TierListPageProps) {
           <Body {...props} />
         </div>
       </main>
-      <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
         <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
       </footer>
     </div>

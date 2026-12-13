@@ -7,6 +7,7 @@ import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
+import { DISCLAIMER } from '../stats/parts.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
 import { Encounters } from './encounters.tsx'
@@ -35,9 +36,6 @@ export type ProfilePageProps = {
   /** Is this player in a game? Checked once per view through the api (cached); omit to hide the Live game button. */
   loadLiveStatus?: LoadLiveStatus | undefined
 }
-
-const DISCLAIMER =
-  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 
 /** The profile tab bar: the mauve underline slides to the active tab. */
 function TabBar({ children }: { children: ReactNode }) {
@@ -183,7 +181,7 @@ export function ProfilePage({
           </Tabs.Content>
         </Tabs.Root>
 
-        <footer className="mt-4 px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+        <footer className="mt-4 px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
           <p className="max-w-[90ch]">{DISCLAIMER}</p>
         </footer>
       </main>

@@ -8,6 +8,7 @@ import { ago, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
+import { DISCLAIMER } from '../stats/parts.tsx'
 import type { Me } from './me.ts'
 import {
   AppLink,
@@ -32,8 +33,6 @@ export type VsPageProps = {
   onNavigate?: Navigate | undefined
 }
 
-const DISCLAIMER =
-  "towerdive isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 /** Bar length at full width per lane stat, per game. */
 const LANE = [
   { key: 'goldAt15', label: 'Gold @15', full: 400, unit: 'g', digits: 0 },
@@ -115,7 +114,7 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
           <span className="sr-only">Coming later.</span>
         </Panel>
       </main>
-      <footer className="px-4 py-6 text-12 text-fg-faint seam-t md:px-10">
+      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
         <p className="mx-auto max-w-[896px]">{DISCLAIMER}</p>
       </footer>
     </div>
