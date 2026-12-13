@@ -135,8 +135,6 @@ function Appearance() {
   )
 }
 
-const HINT = 'Also in the League client menu, top right.'
-
 /** Desktop-app-only rows, grouped by game moment (empty on the web). */
 export function useDesktopSettingsGroups(): SettingsGroupDef[] {
   const desktop = useDesktopNav()
@@ -151,7 +149,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           label: 'Auto-accept ready checks',
           description:
             'Accepts the match 2 seconds after it pops; a toast here counts down with Decline. Missed the toast? Decline in the League client. Off by default.',
-          hint: HINT,
           checked: nav.autoAccept,
           onChange: nav.setAutoAccept,
         },
@@ -165,7 +162,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           label: 'Auto-hover picks and bans',
           description:
             "Hovers the first champion on your list for your assigned position that isn't banned, taken or unowned; in the ban phase, your first ban nobody has banned or an ally is hovering. No assigned position (blind pick): hovers nothing. Never locks in. Off by default.",
-          hint: HINT,
           checked: nav.autoHover,
           onChange: nav.setAutoHover,
           extra: nav.autoHover && (
@@ -181,7 +177,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           id: 'auto-import',
           label: 'Auto-import on lock-in',
           description: 'Imports runes, items and spells for your assigned role when you lock in. Off by default.',
-          hint: HINT,
           checked: nav.autoImport,
           onChange: nav.setAutoImport,
         },
@@ -195,7 +190,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           label: 'Auto-open live game',
           description:
             'Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it. On by default.',
-          hint: HINT,
           checked: nav.autoOpenLive,
           onChange: nav.setAutoOpenLive,
         },
@@ -217,7 +211,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           label: 'Open game summary when a game ends',
           description:
             'Opens the summary and share card for the game you just played, from Home, your profile or your live game. Elsewhere a toast offers it. On by default.',
-          hint: HINT,
           checked: nav.autoOpenSummary,
           onChange: nav.setAutoOpenSummary,
         },
@@ -226,7 +219,6 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           label: 'Queue again after a game',
           description:
             'Back in the lobby as party leader, towerdive presses Play again and finds a match in the same queue. Skips customs, practice tool, dodges and remakes. Off by default.',
-          hint: HINT,
           checked: nav.autoRequeue,
           onChange: nav.setAutoRequeue,
         },

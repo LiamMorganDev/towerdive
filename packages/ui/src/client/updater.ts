@@ -88,6 +88,43 @@ export function effectiveUpdateStatus(state: AppUpdateState, inGame: boolean): E
   return state.status === 'available' && inGame ? 'held' : state.status
 }
 
+/** The trigger's version chip: `v0.7.0` (available), `64%` (downloading), `Held`; null when nothing needs you. */
+export function updateChip(
+  state: AppUpdateState,
+  inGame: boolean,
+): { kind: 'available' | 'downloading' | 'held'; text: string } | null {
+  const kind = effectiveUpdateStatus(state, inGame)
+  if (kind === 'available') return { kind, text: state.nextVersion ? `v${state.nextVersion}` : 'Update' }
+  if (kind === 'held') return { kind, text: 'Held' }
+  if (kind === 'downloading') {
+    const pct = downloadPercent(state.downloadedBytes, state.totalBytes)
+    return { kind, text: pct !== null ? `${pct}%` : `${formatMb(state.downloadedBytes)} MB` }
+  }
+  return null
+}
+
+/** The update state read out on the trigger (screen readers and the tooltip). */
+export function updateLabel(state: AppUpdateState, inGame: boolean): string {
+  const kind = effectiveUpdateStatus(state, inGame)
+  const ver = `v${state.currentVersion}`
+  const next = state.nextVersion ? `v${state.nextVersion}` : 'new version'
+  const pct = downloadPercent(state.downloadedBytes, state.totalBytes)
+  switch (kind) {
+    case 'available':
+      return `Update available: ${next}`
+    case 'downloading':
+      return pct !== null ? `Downloading update: ${pct}%` : 'Downloading update'
+    case 'held':
+      return `Update ${next} held while in game`
+    case 'checking':
+      return 'Checking for updates'
+    case 'error':
+      return `Version ${ver}, update check failed`
+    default:
+      return `towerdive ${ver}`
+  }
+}
+
 export function readStoredUpdate(storage: Pick<Storage, 'getItem'> | null): StoredUpdateSnapshot | null {
   if (!storage) return null
   try {

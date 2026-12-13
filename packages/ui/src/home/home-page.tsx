@@ -4,7 +4,6 @@ import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DownloadAppButton } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
-import { VersionPill } from '../client/updater-ui.tsx'
 import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
 import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { rankName } from '../lib/format.ts'
@@ -34,7 +33,6 @@ export function HomePage({
   index: SearchIndexEntry[]
 }) {
   const env = useSearchEnv()
-  const desktop = useDesktopNav()
   const desktopWin = useDesktopWindow()
   const groups = useSectionGroups()
   const search = useRef<SearchHandle>(null)
@@ -74,13 +72,6 @@ export function HomePage({
         className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_70%,transparent),var(--color-ground)_78%)]"
       />
       <DownloadAppButton className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] md:top-5 md:right-10" />
-      {/* Desktop-only: sits below the 38px title overlay. */}
-      {desktop?.nav.updater && (
-        <VersionPill
-          updater={desktop.nav.updater}
-          className="absolute top-[46px] right-4 z-10 md:top-[50px] md:right-10"
-        />
-      )}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 md:px-10">
         <h1 className="font-label text-52 leading-[0.95] font-bold tracking-[-0.01em] text-accent md:text-72">
           towerdive

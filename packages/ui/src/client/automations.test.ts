@@ -2,6 +2,7 @@ import type { LcuChampSelectDetail, LcuStatus } from '@towerdive/shared'
 import { describe, expect, test } from 'vitest'
 import { EOG_FIXTURES } from '../game-summary/fixtures.ts'
 import {
+  automationSummary,
   canRequeue,
   chooseHover,
   countdownAlive,
@@ -228,4 +229,24 @@ test('toastsHeld: only with quiet on while the game runs', () => {
   expect(toastsHeld(false, at('InProgress'))).toBe(false)
   expect(toastsHeld(true, at('EndOfGame'))).toBe(false)
   expect(toastsHeld(true, { state: 'notRunning' })).toBe(false)
+})
+
+describe('automationSummary', () => {
+  const off = {
+    autoAccept: false,
+    autoHover: false,
+    autoImport: false,
+    autoOpenLive: false,
+    quiet: false,
+    autoOpenSummary: false,
+    autoRequeue: false,
+  }
+  test('counts and lists the on ones in Settings order', () => {
+    expect(automationSummary({ ...off, quiet: true, autoAccept: true })).toBe(
+      '2 of 7 on · Auto-accept ready checks, Quiet in game',
+    )
+  })
+  test('none on', () => {
+    expect(automationSummary(off)).toBe('All 7 off')
+  })
 })

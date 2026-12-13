@@ -10,6 +10,8 @@ import {
   readStoredUpdate,
   releaseUrlFor,
   UPDATER_STORAGE_KEY,
+  updateChip,
+  updateLabel,
   writeStoredUpdate,
 } from './updater.ts'
 
@@ -99,5 +101,34 @@ describe('updater helpers', () => {
     })
     map.set(UPDATER_STORAGE_KEY, '{"status":"bogus"}')
     expect(readStoredUpdate(store)).toBeNull()
+  })
+})
+
+describe('update chip + label', () => {
+  const mb = 1024 * 1024
+  it('shows a chip only when an update needs you', () => {
+    expect(updateChip(baseState({ status: 'available', nextVersion: '0.7.0' }), false)).toEqual({
+      kind: 'available',
+      text: 'v0.7.0',
+    })
+    expect(updateChip(baseState({ status: 'available', nextVersion: '0.7.0' }), true)).toEqual({
+      kind: 'held',
+      text: 'Held',
+    })
+    expect(
+      updateChip(baseState({ status: 'downloading', downloadedBytes: 64 * mb, totalBytes: 100 * mb }), false),
+    ).toEqual({ kind: 'downloading', text: '64%' })
+    expect(updateChip(baseState({ status: 'downloading', downloadedBytes: 3 * mb }), false)?.text).toBe('3.0 MB')
+    for (const status of ['idle', 'checking', 'latest', 'error'] as const)
+      expect(updateChip(baseState({ status }), false)).toBeNull()
+  })
+  it('reads the state out for the trigger', () => {
+    expect(updateLabel(baseState({ status: 'available', nextVersion: '0.7.0' }), false)).toBe(
+      'Update available: v0.7.0',
+    )
+    expect(updateLabel(baseState({ status: 'available', nextVersion: '0.7.0' }), true)).toBe(
+      'Update v0.7.0 held while in game',
+    )
+    expect(updateLabel(baseState({ status: 'latest' }), false)).toBe('towerdive v0.3.0')
   })
 })

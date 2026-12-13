@@ -594,6 +594,7 @@
   --text-12: calc(12px * var(--fs));
   --text-13: calc(13px * var(--fs));
   --text-14: calc(14px * var(--fs));
+  --text-15: calc(15px * var(--fs));
   --text-16: calc(16px * var(--fs));
   --text-17: calc(17px * var(--fs));
   --text-20: calc(20px * var(--fs));

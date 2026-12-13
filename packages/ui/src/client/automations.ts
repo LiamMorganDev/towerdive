@@ -170,3 +170,21 @@ export function countdownAlive(kind: 'accept' | 'requeue', lcu: LcuStatus, on: b
 /** Quiet in game: every toast waits while the game runs. */
 export const toastsHeld = (quiet: boolean, lcu: LcuStatus) =>
   quiet && lcu.state === 'connected' && lcu.phase === 'InProgress'
+
+/** The 7 desktop automations in Settings order, with their Settings titles (SPEC §3.2). */
+export const AUTOMATIONS = [
+  ['autoAccept', 'Auto-accept ready checks'],
+  ['autoHover', 'Auto-hover picks and bans'],
+  ['autoImport', 'Auto-import on lock-in'],
+  ['autoOpenLive', 'Auto-open live game'],
+  ['quiet', 'Quiet in game'],
+  ['autoOpenSummary', 'Open game summary when a game ends'],
+  ['autoRequeue', 'Queue again after a game'],
+] as const
+export type AutomationKey = (typeof AUTOMATIONS)[number][0]
+
+/** The popover's Automations row sub-line: "6 of 7 on · Auto-accept ready checks, …" (CSS truncates the rest). */
+export function automationSummary(flags: Record<AutomationKey, boolean>): string {
+  const on = AUTOMATIONS.filter(([k]) => flags[k]).map(([, label]) => label)
+  return on.length ? `${on.length} of ${AUTOMATIONS.length} on · ${on.join(', ')}` : `All ${AUTOMATIONS.length} off`
+}

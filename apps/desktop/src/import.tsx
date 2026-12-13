@@ -216,7 +216,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     },
     dismiss: () => setRun(null),
     openBuild: (id: string, role?: Role | null) => navigate({ href: `/champions/${id}${role ? `?role=${role}` : ''}` }),
-    openMenu: () => nav?.setMenuOpen(true),
+    openSettings: () => navigate({ href: '/settings#settings-desktop' }),
     bannerShown,
     setBannerShown,
   }
