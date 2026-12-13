@@ -79,18 +79,76 @@ export const seasonCardSchema = z.object({
 })
 export type SeasonCard = z.infer<typeof seasonCardSchema>
 
-/** Summoner's Rift queues kept in match history; any other queue (ARAM, Arena, URF…) is skipped at ingest. */
+/** 5v5 PvP queues kept in match history (Summoner's Rift + ARAM + rotating 5v5 PvP modes); Arena, Co-op vs AI, Custom, Tutorial and TFT are skipped at ingest. */
 export const queueById = {
   400: 'NORMAL_DRAFT',
   420: 'RANKED_SOLO',
   430: 'NORMAL_BLIND',
   440: 'RANKED_FLEX',
+  450: 'ARAM',
   480: 'SWIFTPLAY',
   490: 'QUICKPLAY',
   700: 'CLASH',
+  720: 'ARAM_CLASH',
+  900: 'ARURF',
+  1020: 'ONE_FOR_ALL',
+  1400: 'ULT_SPELLBOOK',
+  1900: 'URF',
+  2300: 'BRAWL',
+  2400: 'ARAM_MAYHEM',
 } as const
 export const queueSchema = z.enum(Object.values(queueById) as [Queue, ...Queue[]])
 export type Queue = (typeof queueById)[keyof typeof queueById]
+
+/** Summoner's Rift queues: single source of truth for SR-only analytics (Insights, Levers, summary) and role assignment. */
+export const SUMMONERS_RIFT_QUEUES = [
+  'NORMAL_DRAFT',
+  'RANKED_SOLO',
+  'NORMAL_BLIND',
+  'RANKED_FLEX',
+  'SWIFTPLAY',
+  'QUICKPLAY',
+  'CLASH',
+] as const satisfies readonly Queue[]
+const SR_QUEUE_SET: ReadonlySet<Queue> = new Set(SUMMONERS_RIFT_QUEUES)
+export const isSummonersRiftQueue = (queue: Queue): boolean => SR_QUEUE_SET.has(queue)
+
+/** Match history queue filter values: collapses the 4 unranked SR queues into NORMAL; every other game type gets its own entry. */
+export const queueFilterSchema = z.enum([
+  'ALL',
+  'RANKED_SOLO',
+  'RANKED_FLEX',
+  'NORMAL',
+  'ARAM',
+  'CLASH',
+  'ARAM_CLASH',
+  'ARURF',
+  'URF',
+  'ONE_FOR_ALL',
+  'ULT_SPELLBOOK',
+  'BRAWL',
+  'ARAM_MAYHEM',
+])
+export type QueueFilter = z.infer<typeof queueFilterSchema>
+
+const QUEUE_FILTER_BY_QUEUE: Record<Queue, Exclude<QueueFilter, 'ALL'>> = {
+  NORMAL_DRAFT: 'NORMAL',
+  NORMAL_BLIND: 'NORMAL',
+  QUICKPLAY: 'NORMAL',
+  SWIFTPLAY: 'NORMAL',
+  RANKED_SOLO: 'RANKED_SOLO',
+  RANKED_FLEX: 'RANKED_FLEX',
+  CLASH: 'CLASH',
+  ARAM: 'ARAM',
+  ARAM_CLASH: 'ARAM_CLASH',
+  ARURF: 'ARURF',
+  URF: 'URF',
+  ONE_FOR_ALL: 'ONE_FOR_ALL',
+  ULT_SPELLBOOK: 'ULT_SPELLBOOK',
+  BRAWL: 'BRAWL',
+  ARAM_MAYHEM: 'ARAM_MAYHEM',
+}
+export const queueFilterOf = (queue: Queue): Exclude<QueueFilter, 'ALL'> => QUEUE_FILTER_BY_QUEUE[queue]
 
 /** Data Dragon champion id, e.g. "Ahri", "MonkeyKing". */
 const championIdSchema = z.string().min(1)
@@ -100,7 +158,8 @@ export const matchSummarySchema = z.object({
   queue: queueSchema,
   championId: championIdSchema,
   championName: z.string(),
-  role: roleSchema,
+  /** null on role-less queues (ARAM, URF, rotating modes). */
+  role: roleSchema.nullable(),
   result: z.enum(['WIN', 'LOSS', 'REMAKE']),
   kills: z.number().int().min(0),
   deaths: z.number().int().min(0),
@@ -111,9 +170,10 @@ export const matchSummarySchema = z.object({
   visionScore: z.number().int().min(0),
   durationSec: z.number().int().positive(),
   playedAt: z.iso.datetime(),
-  laneOpponentId: championIdSchema,
+  /** null on role-less queues or when no same-role enemy exists. */
+  laneOpponentId: championIdSchema.nullable(),
   laneOpponentName: z.string(),
-  /** null when no source could tell (u.gg only has dragon counts). */
+  /** null when no source could tell (u.gg only has dragon counts) or on non-SR modes. */
   teamFirstDragon: z.boolean().nullable(),
   /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
   items: z.array(z.number().int().min(0)).length(7),
@@ -133,7 +193,8 @@ export const matchParticipantSchema = z.object({
   championId: championIdSchema,
   championName: z.string(),
   team: teamSchema,
-  role: roleSchema,
+  /** null on role-less queues (ARAM, URF, rotating modes). */
+  role: roleSchema.nullable(),
   kills: z.number().int().min(0),
   deaths: z.number().int().min(0),
   assists: z.number().int().min(0),

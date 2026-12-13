@@ -32,14 +32,14 @@ export function Panel({
     >
       <div
         className={cn(
-          'flex min-h-11 items-center justify-between gap-4 bg-raised-2 panel-head px-4 seam-b',
+          'flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 bg-raised-2 panel-head px-4 py-1.5 seam-b',
           headClassName,
         )}
       >
         <h2 id={id} className="label-caps text-13 text-fg">
           {title}
         </h2>
-        {aside && <div className="text-right text-12 text-fg-faint">{aside}</div>}
+        {aside && <div className="max-w-full min-w-0 text-right text-12 text-fg-faint">{aside}</div>}
       </div>
       {children}
     </section>

@@ -214,6 +214,7 @@ export function ProfilePage({
                     <SeasonCard rank={state.profile.rank} season={state.profile.season} />
                     <WinLevers
                       levers={state.profile.levers}
+                      insights={state.profile.insights}
                       matches={state.profile.matches}
                       asOf={state.profile.asOf}
                     />

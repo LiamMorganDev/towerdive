@@ -124,7 +124,7 @@ export interface RiotClient {
   matchIdsByPuuid(
     platform: Platform,
     puuid: string,
-    query: { type?: 'ranked' | 'normal'; count?: number },
+    query?: { type?: 'ranked' | 'normal'; count?: number },
   ): Promise<string[]>
   match(platform: Platform, matchId: string): Promise<RiotMatch>
   /** null = not in a game. */
@@ -186,7 +186,7 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
       get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
     summonerByPuuid: (platform, puuid) => must(get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`)),
     leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
-    matchIdsByPuuid: (platform, puuid, { type, count = 20 }) =>
+    matchIdsByPuuid: (platform, puuid, { type, count = 20 } = {}) =>
       must(
         get(
           regionalRoute[platform],

@@ -2,12 +2,14 @@
 // GraphQL fields and shapes: docs/PROFILE_SOURCES.md#ugg.
 import {
   type ChampionStatCandidate,
+  isSummonersRiftQueue,
   type MatchCandidate,
   type PastRank,
   type Platform,
   type ProfileCandidate,
   type ProfileSource,
   profileCandidateSchema,
+  queueById,
   type Rank,
   type RiotId,
   type Role,
@@ -18,13 +20,27 @@ import { expectOk, type Http, http } from './http.ts'
 const URL = 'https://u.gg/api'
 const ROLE: Record<number, Role> = { 1: 'JUNGLE', 2: 'UTILITY', 3: 'BOTTOM', 4: 'TOP', 5: 'MIDDLE' }
 const ROLE_ALIAS = { jungle: 1, support: 2, adc: 3, top: 4, mid: 5 } as const
-/** u.gg's queue names → Riot queue id (Summoner's Rift only). It ignores the queueType filter, so we filter here. */
-const QUEUE: Record<string, number> = {
+/** u.gg's queue names → Riot queue id (5v5 PvP queues). It ignores the queueType filter, so we filter here. */
+const QUEUE: Record<string, keyof typeof queueById> = {
   ranked_solo_5x5: 420,
   ranked_flex_sr: 440,
   normal_draft_5x5: 400,
   normal_blind_5x5: 430, // unverified name
   swiftplay: 480,
+  quickplay: 490,
+  normal_quickplay: 490,
+  clash: 700,
+  howling_abyss_aram: 450,
+  aram: 450,
+  aram_clash: 720,
+  arurf: 900,
+  one_for_all: 1020,
+  ultbook: 1400,
+  ult_spellbook: 1400,
+  ultimate_spellbook: 1400,
+  urf: 1900,
+  brawl: 2300,
+  aram_mayhem: 2400,
 }
 const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
 const TEAM: Record<number, Team> = { 100: 'BLUE', 200: 'RED' }
@@ -46,7 +62,13 @@ const PROFILE_QUERY = `query Profile(${VARS}, $seasonId: Int!) {
 const DETAIL =
   'winningTeam historicalData { teamOneOverview { dragonKills } teamTwoOverview { dragonKills } postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs damage gold visionScore items } }'
 
-type Summary = { matchId: number; matchCreationTime: number; matchDuration: number; version: string; queueType: string }
+type Summary = {
+  matchId: number
+  matchCreationTime: number
+  matchDuration: number
+  version: string
+  queueType?: string | null
+}
 export type UggProfile = {
   data: {
     info: { playerInfo: { iconId: number; summonerLevel: number; riotUserName: string; riotTagLine: string } } | null
@@ -90,26 +112,29 @@ export type UggMatches = { data: Record<string, UggMatch | null> }
 /** u.gg season ids follow the year: 26 = 2026 (patch 16.x). shortcut: flips on 1 Jan, a few days before Riot's season start. */
 export const uggSeason = (now = new Date()) => now.getUTCFullYear() % 100
 
+const queueIdOf = (s: Summary): keyof typeof queueById | null => QUEUE[(s.queueType ?? '').toLowerCase()] ?? null
+
 /** First dragon from counts: knowable only when exactly one team took any. */
 function firstDragon(m: UggMatch): Team | null | undefined {
-  const blue = m.historicalData.teamOneOverview.dragonKills
-  const red = m.historicalData.teamTwoOverview.dragonKills
+  const blue = m.historicalData.teamOneOverview?.dragonKills ?? 0
+  const red = m.historicalData.teamTwoOverview?.dragonKills ?? 0
   if (!blue && !red) return null
   if (!blue || !red) return blue ? 'BLUE' : 'RED'
   return undefined
 }
 
-function match(platform: Platform, s: Summary, m: UggMatch): MatchCandidate {
+function match(platform: Platform, s: Summary, queueId: keyof typeof queueById, m: UggMatch): MatchCandidate {
+  const sr = isSummonersRiftQueue(queueById[queueId])
   return {
     riotMatchId: `${platform}_${s.matchId}`,
     sourceMatchId: String(s.matchId),
-    queueId: QUEUE[s.queueType] as number,
+    queueId,
     patch: s.version.replace('_', '.'),
     startedAt: new Date(s.matchCreationTime).toISOString(),
     durationSec: s.matchDuration,
     // u.gg doesn't flag remakes; Riot's cutoff is a sub-4-minute game.
     remake: s.matchDuration < 240,
-    firstDragon: firstDragon(m),
+    firstDragon: sr ? firstDragon(m) : null,
     participants: m.historicalData.postGameData.map((p) => ({
       puuid: null,
       gameName: p.riotUserName,
@@ -117,7 +142,7 @@ function match(platform: Platform, s: Summary, m: UggMatch): MatchCandidate {
       profileIconId: null,
       championKey: p.championId,
       team: TEAM[p.teamId] as Team,
-      role: ROLE[p.role] ?? null,
+      role: sr ? (ROLE[p.role] ?? null) : null,
       win: p.teamId === m.winningTeam,
       kills: p.kills,
       deaths: p.deaths,
@@ -131,10 +156,10 @@ function match(platform: Platform, s: Summary, m: UggMatch): MatchCandidate {
   }
 }
 
-/** Matches the profile query listed that we have no detail for yet (Summoner's Rift only). */
+/** Matches the profile query listed that we have no detail for yet (5v5 PvP queues). */
 export function matchesToFetch(profile: UggProfile, platform: Platform, known: ReadonlySet<string>): Summary[] {
   return (profile.data.matches?.matchSummaries ?? []).filter(
-    (s) => s.queueType in QUEUE && !known.has(`${platform}_${s.matchId}`),
+    (s) => queueIdOf(s) !== null && !known.has(`${platform}_${s.matchId}`),
   )
 }
 
@@ -178,8 +203,9 @@ export function parseUggProfile(
       .map((c) => ({ championKey: c.championId, role: ROLE[role] as Role, games: c.totalMatches, wins: c.wins })),
   )
   const matches = summaries.flatMap((s, i) => {
+    const qid = queueIdOf(s)
     const d = details.data[`m${i}`]
-    return d?.historicalData.postGameData.length === 10 ? [match(platform, s, d)] : []
+    return qid !== null && d?.historicalData.postGameData.length === 10 ? [match(platform, s, qid, d)] : []
   })
   return profileCandidateSchema.parse({
     source: 'ugg',

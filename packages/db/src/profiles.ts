@@ -1,4 +1,13 @@
-import type { MatchDetail, MatchSummary, Platform, Profile, ProfileSuggestion, RiotId } from '@towerdive/shared'
+import {
+  isSummonersRiftQueue,
+  type MatchDetail,
+  type MatchSummary,
+  type Platform,
+  type Profile,
+  type ProfileSuggestion,
+  type RiotId,
+  SUMMONERS_RIFT_QUEUES,
+} from '@towerdive/shared'
 import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { type EncounterRow, encounters } from './encounters.ts'
@@ -161,16 +170,21 @@ export async function getProfile(
     .where(eq(matchParticipants.puuid, account.puuid))
     .orderBy(desc(matches.startedAt))
     .limit(HISTORY)
-  const everyone = mine.length
-    ? await db
-        .select()
-        .from(matchParticipants)
-        .where(
-          inArray(
-            matchParticipants.matchId,
-            mine.map((r) => r.m.id),
-          ),
-        )
+  // Analytics (Insights, Win Levers, header summary) read up to HISTORY Summoner's Rift games only,
+  // so non-SR queues neither pollute nor starve SR analytics when a player plays mostly ARAM/rotating modes.
+  const srMine =
+    mine.length === HISTORY && mine.some((r) => !isSummonersRiftQueue(r.m.queue))
+      ? await db
+          .select({ m: matches, p: matchParticipants })
+          .from(matchParticipants)
+          .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+          .where(and(eq(matchParticipants.puuid, account.puuid), inArray(matches.queue, [...SUMMONERS_RIFT_QUEUES])))
+          .orderBy(desc(matches.startedAt))
+          .limit(HISTORY)
+      : mine.filter((r) => isSummonersRiftQueue(r.m.queue))
+  const matchIds = [...new Set([...mine.map((r) => r.m.id), ...srMine.map((r) => r.m.id)])]
+  const everyone = matchIds.length
+    ? await db.select().from(matchParticipants).where(inArray(matchParticipants.matchId, matchIds))
     : []
   const history = await db.select().from(rankHistory).where(eq(rankHistory.puuid, account.puuid))
   // Encounters read every stored game (not the HISTORY window): the owner's rows joined to the other 9 players.
@@ -199,7 +213,7 @@ export async function getProfile(
     .innerJoin(other, and(eq(other.matchId, matchParticipants.matchId), ne(other.slot, matchParticipants.slot)))
     .leftJoin(riotAccounts, eq(riotAccounts.puuid, other.puuid))
     .where(eq(matchParticipants.puuid, account.puuid))
-  return toProfile(account, mine, everyone, now, history, met)
+  return toProfile(account, mine, everyone, now, history, met, srMine)
 }
 
 /** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
@@ -210,11 +224,15 @@ export function toProfile(
   now: Date,
   history: SnapshotRow[] = [],
   met: EncounterRow[] = [],
+  srMine?: { m: MatchRow; p: ParticipantRow }[],
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
-  const sessionGame = sessionGames(mine.map((r) => r.m))
-  const games: LeverGame[] = mine.map(({ m, p }) => {
-    const opp = byMatch.get(m.id)?.find((x) => x.team !== p.team && x.role === p.role)
+  const srRows = (srMine ?? mine).filter((r) => isSummonersRiftQueue(r.m.queue))
+  const allSession = sessionGames(mine.map((r) => r.m))
+  const srSession = sessionGames(srRows.map((r) => r.m))
+  const toGame = ({ m, p }: { m: MatchRow; p: ParticipantRow }, session: Map<string, number>): LeverGame => {
+    // Role-less modes (ARAM, URF, rotating) have no lane opponent: never pair two null-role enemies.
+    const opp = p.role !== null ? byMatch.get(m.id)?.find((x) => x.team !== p.team && x.role === p.role) : undefined
     return {
       id: m.id,
       queue: m.queue,
@@ -231,20 +249,21 @@ export function toProfile(
       durationSec: m.durationSec,
       playedAt: m.startedAt.toISOString(),
       laneOpponentId: opp?.championId ?? null,
-      laneOpponentName: opp?.championName ?? '?',
+      laneOpponentName: opp?.championName ?? '',
       teamFirstDragon: m.firstDragon === null ? null : m.firstDragon === p.team,
       items: p.items,
       placement: p.placement,
-      sessionGame: sessionGame.get(m.id) ?? 1,
+      sessionGame: session.get(m.id) ?? 1,
       side: p.team,
       patch: m.patch,
     }
+  }
+  const srGames = srRows.map((r) => toGame(r, srSession))
+  const summaries: MatchSummary[] = mine.map((r) => {
+    const { side: _, patch: __, ...g } = toGame(r, isSummonersRiftQueue(r.m.queue) ? srSession : allSession)
+    return g
   })
-  const summaries: MatchSummary[] = games.map(({ side: _, patch: __, laneOpponentId, ...g }) => ({
-    ...g,
-    laneOpponentId: laneOpponentId ?? g.championId,
-  }))
-  const stats = insights(games)
+  const stats = insights(srGames)
   return {
     puuid: account.puuid,
     riotId: { gameName: account.gameName, tagLine: account.tagLine },
@@ -253,7 +272,7 @@ export function toProfile(
     profileIconId: account.profileIconId,
     rank: account.rank ?? null,
     championPool: account.championPool,
-    levers: winLevers(games),
+    levers: winLevers(srGames),
     insights: stats,
     summary: summaryLine(stats, account.championPool),
     season: seasonCard(account.rank ?? null, history, account.lastSeasonRank ?? null),

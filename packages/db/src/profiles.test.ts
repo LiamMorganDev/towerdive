@@ -1,6 +1,7 @@
-import type { Role } from '@towerdive/shared'
+import { profileSchema, type Queue, type Role } from '@towerdive/shared'
 import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
+import type { EncounterRow } from './encounters.ts'
 import { createDb } from './index.ts'
 import {
   getMatchDetail,
@@ -10,27 +11,35 @@ import {
   saveProfile,
   searchProfiles,
   storedMatches,
+  toProfile,
 } from './profiles.ts'
-import { matches, rankHistory, riotAccounts } from './schema.ts'
+import { matches, type matchParticipants, rankHistory, riotAccounts } from './schema.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
 const url = process.env.DATABASE_URL
 const ID = { gameName: 'Test Player', tagLine: 'TST' }
 const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
-function match(id: string, startedAt: string, season = 16, replaces: string[] = []): ProfileWrite['matches'][number] {
+function match(
+  id: string,
+  startedAt: string,
+  season = 16,
+  replaces: string[] = [],
+  queue: Queue = 'RANKED_SOLO',
+  roleless = false,
+): ProfileWrite['matches'][number] {
   return {
     row: {
       id,
       platform: 'OC1',
-      queue: 'RANKED_SOLO',
+      queue,
       patch: `${season}.1`,
       season,
       startedAt: new Date(startedAt),
-      durationSec: 1800,
+      durationSec: roleless ? 1100 : 1800,
       remake: false,
       winningTeam: 'BLUE',
-      firstDragon: 'RED',
+      firstDragon: roleless ? null : 'RED',
     },
     replaces,
     participants: Array.from({ length: 10 }, (_, slot) => ({
@@ -38,10 +47,11 @@ function match(id: string, startedAt: string, season = 16, replaces: string[] = 
       puuid: slot === 2 ? 'test-puuid-me' : null,
       gameName: slot === 2 ? ID.gameName : `P${slot}`,
       tagLine: 'TST',
+      profileIconId: null,
       championId: `Champ${slot}`,
       championName: `Champ ${slot}`,
       team: slot < 5 ? ('BLUE' as const) : ('RED' as const),
-      role: ROLES[slot % 5] as Role,
+      role: roleless ? null : (ROLES[slot % 5] as Role),
       win: slot < 5,
       kills: slot,
       deaths: 1,
@@ -49,8 +59,8 @@ function match(id: string, startedAt: string, season = 16, replaces: string[] = 
       cs: 100,
       damage: 1000,
       gold: 1000,
-      visionScore: 10,
-      items: [1, 2, 3, 4, 5, 6, 7],
+      visionScore: roleless ? 0 : 10,
+      items: [1, 2, 3, 4, 5, 6, roleless ? 0 : 7],
       placement: slot + 1,
     })),
   }
@@ -75,6 +85,113 @@ const write = (ms: ProfileWrite['matches']): ProfileWrite => ({
 test('likePrefix lower-cases and escapes LIKE wildcards', () => {
   expect(likePrefix('Test Pl')).toBe('test pl%')
   expect(likePrefix('100%_a\\b')).toBe('100\\%\\_a\\\\b%')
+})
+
+function toRows(ms: ProfileWrite['matches']) {
+  const mine: { m: typeof matches.$inferSelect; p: typeof matchParticipants.$inferSelect }[] = []
+  const everyone: (typeof matchParticipants.$inferSelect)[] = []
+  const met: EncounterRow[] = []
+  for (const item of ms) {
+    const m = item.row as typeof matches.$inferSelect
+    const ps = item.participants.map((p) => ({
+      ...p,
+      matchId: m.id,
+      puuid: p.puuid ?? null,
+      profileIconId: p.profileIconId ?? null,
+      role: p.role ?? null,
+    })) as (typeof matchParticipants.$inferSelect)[]
+    everyone.push(...ps)
+    const me = ps.find((p) => p.puuid === 'test-puuid-me')
+    if (!me) throw new Error('expected owner participant')
+    mine.push({ m, p: me })
+    for (const o of ps) {
+      if (o.slot === me.slot) continue
+      met.push({
+        matchId: m.id,
+        startedAt: m.startedAt,
+        remake: m.remake,
+        ownerTeam: me.team,
+        ownerWin: me.win,
+        p: {
+          puuid: o.puuid,
+          gameName: o.gameName,
+          tagLine: o.tagLine,
+          profileIconId: o.profileIconId,
+          championId: o.championId,
+          championName: o.championName,
+          team: o.team,
+        },
+      })
+    }
+  }
+  return { mine, everyone, met }
+}
+
+test('toProfile: ARAM/URF have null role & laneOpponentId, count in matches + encounters, never pollute SR analytics', () => {
+  const account = {
+    ...write([]).account,
+    lastSeasonRank: null,
+  } as typeof riotAccounts.$inferSelect
+  const sr1 = match('SR_1', '2026-12-09T10:00:00Z', 16, [], 'RANKED_SOLO', false)
+  const sr2 = match('SR_2', '2026-12-09T09:00:00Z', 16, [], 'NORMAL_DRAFT', false)
+  const aram = match('ARAM_1', '2026-12-09T11:00:00Z', 16, [], 'ARAM', true)
+  const urf = match('URF_1', '2026-12-09T10:30:00Z', 16, [], 'URF', true)
+  // Make ARAM & URF losses with high deaths so pollution would immediately show up in insights/levers/summary.
+  for (const nonSr of [aram, urf]) {
+    nonSr.row.winningTeam = 'RED'
+    for (const p of nonSr.participants) {
+      p.win = p.team === 'RED'
+      p.deaths = 12
+    }
+  }
+  const { mine, everyone, met } = toRows([aram, urf, sr1, sr2])
+  const p = profileSchema.parse(toProfile(account, mine, everyone, new Date('2026-12-09T12:00:00Z'), [], met))
+
+  expect(p.matches.map((m) => [m.id, m.queue, m.role, m.laneOpponentId])).toEqual([
+    ['ARAM_1', 'ARAM', null, null],
+    ['URF_1', 'URF', null, null],
+    ['SR_1', 'RANKED_SOLO', 'MIDDLE', 'Champ7'],
+    ['SR_2', 'NORMAL_DRAFT', 'MIDDLE', 'Champ7'],
+  ])
+  // Insights & summary count strictly the 2 SR wins (never the 2 ARAM/URF losses).
+  expect(p.insights.games).toBe(2)
+  expect(p.insights.sides.blue).toEqual({ games: 2, wins: 2 })
+  expect(p.insights.form.recent).toEqual(['WIN', 'WIN'])
+  expect(p.summary?.parts[0]).toMatchObject({ kind: 'role', roles: ['MIDDLE'], games: 2, of: 2 })
+  // Encounters read all 4 games (SR + ARAM + URF).
+  expect(p.encounters.games).toBe(4)
+  expect(p.encounters.players.find((x) => x.riotId.gameName === 'P7')).toMatchObject({
+    games: 4,
+    against: { wins: 2, losses: 2 },
+  })
+})
+
+test('toProfile: separate srMine prevents ARAM-heavy history from starving SR analytics', () => {
+  const account = { ...write([]).account, lastSeasonRank: null } as typeof riotAccounts.$inferSelect
+  const arams = Array.from({ length: 5 }, (_, i) =>
+    match(`ARAM_${i}`, new Date(Date.parse('2026-12-09T11:00:00Z') - i * 3600_000).toISOString(), 16, [], 'ARAM', true),
+  )
+  const olderSr = [
+    match('SR_OLD_1', '2026-12-01T10:00:00Z', 16, [], 'RANKED_SOLO', false),
+    match('SR_OLD_2', '2026-12-01T09:00:00Z', 16, [], 'RANKED_FLEX', false),
+  ]
+  const historyRows = toRows(arams)
+  const srRows = toRows(olderSr)
+  const p = profileSchema.parse(
+    toProfile(
+      account,
+      historyRows.mine,
+      [...historyRows.everyone, ...srRows.everyone],
+      new Date('2026-12-09T12:00:00Z'),
+      [],
+      [...historyRows.met, ...srRows.met],
+      srRows.mine,
+    ),
+  )
+  expect(p.matches).toHaveLength(5)
+  expect(p.matches.every((m) => m.queue === 'ARAM' && m.role === null && m.laneOpponentId === null)).toBe(true)
+  expect(p.insights.games).toBe(2)
+  expect(p.summary?.parts[0]).toMatchObject({ kind: 'role', roles: ['MIDDLE'], games: 2, of: 2 })
 })
 
 describe.skipIf(!url)('profiles store', () => {
@@ -177,5 +294,27 @@ describe.skipIf(!url)('profiles store', () => {
       lpChange: 21,
       lastSeason: { tier: 'SILVER', division: 'I', lp: 12 },
     })
+  })
+
+  test('ARAM/URF stored with role null: returned in history + encounters, excluded from SR analytics', async () => {
+    await db.delete(matches).where(like(matches.id, 'TEST%'))
+    await saveProfile(
+      db,
+      write([
+        match('TEST_SR', '2026-12-09T10:00:00Z', 16, [], 'RANKED_SOLO', false),
+        match('TEST_ARAM', '2026-12-09T11:00:00Z', 16, [], 'ARAM', true),
+        match('TEST_URF', '2026-12-09T10:30:00Z', 16, [], 'URF', true),
+      ]),
+    )
+    const p = await getProfile(db, 'OC1', ID, new Date('2026-12-09T12:00:00Z'))
+    expect(p?.matches.map((m) => [m.id, m.queue, m.role, m.laneOpponentId])).toEqual([
+      ['TEST_ARAM', 'ARAM', null, null],
+      ['TEST_URF', 'URF', null, null],
+      ['TEST_SR', 'RANKED_SOLO', 'MIDDLE', 'Champ7'],
+    ])
+    expect(p?.insights.games).toBe(1)
+    expect(p?.encounters.games).toBe(3)
+    const d = await getMatchDetail(db, 'OC1', ID, 'TEST_ARAM')
+    expect(d?.participants.every((x) => x.role === null)).toBe(true)
   })
 })

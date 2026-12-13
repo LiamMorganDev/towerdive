@@ -1,10 +1,16 @@
-import type { MatchDetail, MatchParticipant, MatchSummary, RiotId } from '@towerdive/shared'
+import {
+  isSummonersRiftQueue,
+  type MatchDetail,
+  type MatchParticipant,
+  type MatchSummary,
+  type RiotId,
+} from '@towerdive/shared'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, ItemIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
-import { ROLE_ORDER } from '../lib/format.ts'
+import { queueLabel, ROLE_ORDER } from '../lib/format.ts'
 import { useItemNames } from '../lib/item-names.ts'
 import { baseline, baselineLabel, type MatchInsight, matchInsights, type Tone } from '../lib/match-insights.ts'
 import { isLowSample } from '../lib/sample.ts'
@@ -15,6 +21,18 @@ import { champHref, type Navigate } from '../tiers/parts.tsx'
 export type OpenProfile = (id: RiotId) => void
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
+
+/** Sort one team's participants: Role Order on SR (null roles last), placement ascending on non-SR modes. */
+export function sortTeamParticipants(
+  players: MatchParticipant[],
+  team: MatchParticipant['team'],
+  sr: boolean,
+): MatchParticipant[] {
+  const teamPlayers = players.filter((p) => p.team === team)
+  if (!sr) return teamPlayers.sort((a, b) => a.placement - b.placement)
+  const roleIndex = (role: MatchParticipant['role']) => (role === null ? ROLE_ORDER.length : ROLE_ORDER.indexOf(role))
+  return teamPlayers.sort((a, b) => roleIndex(a.role) - roleIndex(b.role) || a.placement - b.placement)
+}
 
 export function MatchDetailView({
   match,
@@ -32,17 +50,22 @@ export function MatchDetailView({
   if (!detail) return <DetailSkeleton />
   const me = detail.participants.find((p) => p.isPlayer)
   const teamKills = detail.participants.filter((p) => p.team === me?.team).reduce((s, p) => s + p.kills, 0)
-  const insights = matchInsights(match, window)
-  const base = baseline(match, window)
+  const sr = isSummonersRiftQueue(match.queue)
+  const omitVision =
+    match.queue === 'ARAM' || match.queue === 'ARAM_CLASH' || match.queue === 'ARAM_MAYHEM' || match.queue === 'BRAWL'
+  const insights = sr ? matchInsights(match, window) : []
+  const base = sr ? baseline(match, window) : null
   return (
     <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {me && (
         <div className="flex flex-col gap-3">
           <h3 className="label-caps text-12 text-fg-faint">Your game</h3>
-          <dl className="grid grid-cols-5 overflow-hidden rounded-fc bg-raised seam">
+          <dl
+            className={cn('grid overflow-hidden rounded-fc bg-raised seam', omitVision ? 'grid-cols-4' : 'grid-cols-5')}
+          >
             <Stat label="Damage" value={k(me.damage)} />
             <Stat label="Gold" value={k(me.gold)} />
-            <Stat label="Vision" value={String(me.visionScore)} />
+            {!omitVision && <Stat label="Vision" value={String(me.visionScore)} />}
             <Stat
               label="Kill part."
               value={teamKills ? `${Math.round(((me.kills + me.assists) / teamKills) * 100)}%` : '–'}
@@ -58,7 +81,11 @@ export function MatchDetailView({
           {base && <span className="text-12 font-normal tracking-normal normal-case">{baselineLabel(base)}</span>}
           {base && isLowSample(base.games.length) && <LowSampleTag short />}
         </h3>
-        {insights.length === 0 ? (
+        {!sr ? (
+          <p className="rounded-fc bg-raised px-3 py-2.5 text-13 text-fg-sub seam">
+            {queueLabel[match.queue]} games don't feed SR Insights. Scoreboard and Encounters still track every match.
+          </p>
+        ) : insights.length === 0 ? (
           <p className="text-13 text-fg-faint">Play a few more games and this compares them to your usual.</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -72,6 +99,7 @@ export function MatchDetailView({
       <div className="@container lg:col-span-2">
         <Scoreboard
           detail={detail}
+          sr={sr}
           className="@[68rem]:grid-cols-2"
           onOpenProfile={onOpenProfile}
           onNavigate={onNavigate}
@@ -81,27 +109,31 @@ export function MatchDetailView({
   )
 }
 
-/** Both teams, the player's own first, with team totals and the lane opponent marked. */
+/** Both teams, the player's own first, with team totals and (on SR) the lane opponent marked. */
 export function Scoreboard({
   detail,
+  sr = detail.participants.every((p) => p.role !== null),
   className,
   onOpenProfile,
   onNavigate,
 }: {
   detail: MatchDetail
+  sr?: boolean | undefined
   className?: string | undefined
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
   const me = detail.participants.find((p) => p.isPlayer)
   const mine = me?.team ?? 'BLUE'
-  const opponent = me && detail.participants.find((p) => p.team !== me.team && p.role === me.role)
+  const opponent =
+    sr && me && me.role !== null ? detail.participants.find((p) => p.team !== me.team && p.role === me.role) : undefined
   return (
     <div className={cn('grid gap-4', className)}>
       {[mine, mine === 'BLUE' ? 'RED' : 'BLUE'].map((team) => (
         <Team
           key={team}
           team={team as MatchParticipant['team']}
+          sr={sr}
           own={!!me && team === mine}
           won={detail.winningTeam === team}
           players={detail.participants}
@@ -179,6 +211,7 @@ export function Items({
 
 function Team({
   team,
+  sr,
   own,
   won,
   players,
@@ -187,6 +220,7 @@ function Team({
   onNavigate,
 }: {
   team: 'BLUE' | 'RED'
+  sr: boolean
   own: boolean
   won: boolean
   players: MatchParticipant[]
@@ -194,9 +228,7 @@ function Team({
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
-  const rows = players
-    .filter((p) => p.team === team)
-    .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+  const rows = sortTeamParticipants(players, team, sr)
   const total = (f: (p: MatchParticipant) => number) => rows.reduce((s, p) => s + f(p), 0)
   const side = team === 'BLUE' ? 'Blue' : 'Red'
   return (
@@ -241,7 +273,10 @@ function Team({
         {rows.map((p) => {
           const lane = p === opponent
           return (
-            <tr key={`${p.team}-${p.role}`} className={cn('seam-t', p.isPlayer && 'bg-accent/8')}>
+            <tr
+              key={`${p.team}-${p.gameName}#${p.tagLine}-${p.championId}-${p.placement}`}
+              className={cn('seam-t', p.isPlayer && 'bg-accent/8')}
+            >
               <td className="py-1.5 pl-3">
                 <Placement n={p.placement} />
               </td>

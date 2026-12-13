@@ -1,4 +1,4 @@
-import type { MatchDetail, Profile } from '@towerdive/shared'
+import { isSummonersRiftQueue, type MatchDetail, type Profile } from '@towerdive/shared'
 import { Check, RefreshCw, X } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
@@ -197,7 +197,13 @@ export function Debrief({
   ) : ready ? (
     <div style={land(4)}>
       <Panel title="Scoreboard">
-        <Scoreboard detail={ready.detail} className="p-3" onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
+        <Scoreboard
+          detail={ready.detail}
+          sr={m ? isSummonersRiftQueue(m.queue) : true}
+          className="p-3"
+          onOpenProfile={onOpenProfile}
+          onNavigate={onNavigate}
+        />
       </Panel>
     </div>
   ) : null

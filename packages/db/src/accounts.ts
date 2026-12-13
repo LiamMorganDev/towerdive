@@ -21,6 +21,7 @@ import {
   type Rank,
   type SessionClient,
   type Streak,
+  SUMMONERS_RIFT_QUEUES,
   type UserSettings,
 } from '@towerdive/shared'
 import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
@@ -288,7 +289,7 @@ export async function removeFavourite(db: Db, userId: string, input: FavouriteIn
     )
 }
 
-/** Current run of results per puuid from stored games, newest first, remakes skipped. */
+/** Current run of Summoner's Rift results per puuid from stored games, newest first, remakes and non-SR queues skipped. */
 export async function currentStreaks(db: Db, puuids: string[]): Promise<Map<string, Streak>> {
   const out = new Map<string, Streak>()
   if (puuids.length === 0) return out
@@ -296,7 +297,13 @@ export async function currentStreaks(db: Db, puuids: string[]): Promise<Map<stri
     .select({ puuid: matchParticipants.puuid, win: matchParticipants.win })
     .from(matchParticipants)
     .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
-    .where(and(inArray(matchParticipants.puuid, puuids), eq(matches.remake, false)))
+    .where(
+      and(
+        inArray(matchParticipants.puuid, puuids),
+        eq(matches.remake, false),
+        inArray(matches.queue, [...SUMMONERS_RIFT_QUEUES]),
+      ),
+    )
     .orderBy(desc(matches.startedAt))
   const done = new Set<string>()
   for (const r of rows) {

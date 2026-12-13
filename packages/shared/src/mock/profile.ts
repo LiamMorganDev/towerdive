@@ -11,6 +11,7 @@ import type {
   MatchSummary,
   PastRank,
   Profile,
+  Queue,
   Rank,
   RankSnapshot,
   Role,
@@ -21,7 +22,7 @@ import type {
   Team,
   WinLever,
 } from '../profile.ts'
-import { tierSchema } from '../profile.ts'
+import { isSummonersRiftQueue, tierSchema } from '../profile.ts'
 
 export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
 
@@ -96,7 +97,19 @@ function pickWeighted<T>(rand: () => number, items: T[], weight: (t: T) => numbe
   return items[items.length - 1] as T
 }
 
-function buildMatches(count: number, seed: number): MatchSummary[] {
+const WARDLESS_QUEUES: ReadonlySet<Queue> = new Set(['ARAM', 'ARAM_CLASH', 'ARAM_MAYHEM', 'BRAWL'])
+
+function queueFor(i: number, multiQueue: boolean): Queue {
+  if (!multiQueue) return i % 6 === 5 ? 'NORMAL_DRAFT' : 'RANKED_SOLO'
+  if (i % 13 === 4) return 'URF'
+  if (i % 6 === 2) return 'ARAM'
+  if (i % 10 === 5) return 'RANKED_FLEX'
+  if (i % 12 === 7) return 'NORMAL_DRAFT'
+  if (i % 15 === 9) return 'SWIFTPLAY'
+  return 'RANKED_SOLO'
+}
+
+function buildMatches(count: number, seed: number, multiQueue = false): MatchSummary[] {
   const rand = rng(seed)
   const matches: MatchSummary[] = []
   let t = Date.parse(AS_OF) - 2 * 3600_000
@@ -116,26 +129,32 @@ function buildMatches(count: number, seed: number): MatchSummary[] {
       if (i > 0) t -= (18 + rand() * 30) * 3600_000
     }
     sessionLeft--
+    const queue = queueFor(i, multiQueue)
+    const sr = isSummonersRiftQueue(queue)
+    const wardless = WARDLESS_QUEUES.has(queue)
     const champ = pickWeighted(rand, POOL, (c) => c.games)
-    const [opponentId, opponentName] =
-      champ.role === 'MIDDLE' ? pickWeighted(rand, MID_OPPONENTS, (o) => o[2]) : OFFROLE_OPPONENTS[champ.role]
-    const durationSec = Math.round((21 + rand() * 16) * 60)
-    const deaths = Math.floor(rand() * rand() * 11)
-    const teamFirstDragon = rand() < 0.5
+    const [opponentId, opponentName] = sr
+      ? champ.role === 'MIDDLE'
+        ? pickWeighted(rand, MID_OPPONENTS, (o) => o[2])
+        : OFFROLE_OPPONENTS[champ.role]
+      : [null, '']
+    const durationSec = sr ? Math.round((21 + rand() * 16) * 60) : Math.round((14 + rand() * 8) * 60)
+    const deaths = sr ? Math.floor(rand() * rand() * 11) : Math.floor(2 + rand() * 9)
+    const teamFirstDragon = sr ? rand() < 0.5 : null
+    const items = buildFor(champ.role, 'BLUE', durationSec / 60)
     const m: MatchSummary = {
       id: `EUW1_${7_412_000_000 - i * 7919}`,
-      // Mostly ranked with the odd normal, so the queue label shows in the demo.
-      queue: i % 6 === 5 ? 'NORMAL_DRAFT' : 'RANKED_SOLO',
+      queue,
       championId: champ.championId,
       championName: champ.championName,
-      role: champ.role,
+      role: sr ? champ.role : null,
       result: 'LOSS',
       kills: 0,
       deaths,
       assists: 0,
-      cs: Math.round((durationSec / 60) * (6 + rand() * 2.6)),
-      damage: Math.round((durationSec / 60) * (550 + rand() * 650)),
-      visionScore: Math.round((durationSec / 60) * (0.7 + rand() * 0.9)),
+      cs: Math.round((durationSec / 60) * (sr ? 6 + rand() * 2.6 : wardless ? 1.8 + rand() * 1.8 : 3.5 + rand() * 2.5)),
+      damage: Math.round((durationSec / 60) * (sr ? 550 + rand() * 650 : 950 + rand() * 850)),
+      visionScore: wardless ? 0 : Math.round((durationSec / 60) * (sr ? 0.7 + rand() * 0.9 : 0.2 + rand() * 0.4)),
       durationSec,
       playedAt: new Date(t).toISOString(),
       laneOpponentId: opponentId,
@@ -143,7 +162,7 @@ function buildMatches(count: number, seed: number): MatchSummary[] {
       teamFirstDragon,
       sessionGame: 1,
       placement: 10,
-      items: buildFor(champ.role, 'BLUE', durationSec / 60),
+      items: wardless ? [...items.slice(0, 6), 0] : items,
     }
     sessionGames.push(m)
     matches.push(m)
@@ -152,13 +171,14 @@ function buildMatches(count: number, seed: number): MatchSummary[] {
   flush()
   // Outcomes lean on the levers so the synthetic data shows real-looking patterns.
   for (const m of matches) {
+    const sr = isSummonersRiftQueue(m.queue)
     let p = 0.52 + (m.deaths <= 4 ? 0.16 : -0.14) + (m.teamFirstDragon ? 0.08 : -0.06)
     if (m.sessionGame >= 4) p -= 0.18
     if (m.laneOpponentId === 'Yasuo') p -= 0.3
-    m.result = rand() < Math.min(0.92, Math.max(0.08, p)) ? 'WIN' : 'LOSS'
+    m.result = rand() < (sr ? Math.min(0.92, Math.max(0.08, p)) : 0.5) ? 'WIN' : 'LOSS'
     const win = m.result === 'WIN'
-    m.kills = Math.floor(rand() * (win ? 13 : 8)) + (win ? 2 : 0)
-    m.assists = Math.floor(rand() * (win ? 14 : 9)) + 1
+    m.kills = Math.floor(rand() * (win ? (sr ? 13 : 18) : sr ? 8 : 13)) + (win ? 2 : 0)
+    m.assists = Math.floor(rand() * (win ? (sr ? 14 : 24) : sr ? 9 : 18)) + 1
     // Synthetic stand-in for the server's performance score: KDA plus a win bonus.
     m.placement = placementFor(perfScore(m.kills, m.deaths, m.assists, win))
   }
@@ -276,7 +296,7 @@ function statLine(ms: MatchSummary[]): StatLine {
 function buildInsights(matches: MatchSummary[]): Insights {
   const rate = (r: GameRecord) => r.wins / r.games
   const ranked = [...Map.groupBy(matches, (m) => m.laneOpponentId)]
-    .filter(([, ms]) => ms.length >= 3)
+    .filter((e): e is [string, MatchSummary[]] => e[0] !== null && e[1].length >= 3)
     .map(([championId, ms]) => ({
       championId,
       championName: ms[0]?.laneOpponentName ?? championId,
@@ -610,6 +630,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     const matches = buildMatches(7, 99)
     const pool = new Map<string, ChampionPoolEntry>()
     for (const m of matches) {
+      if (!m.role) continue
       const e = pool.get(m.championId) ?? {
         championId: m.championId,
         championName: m.championName,
@@ -622,7 +643,8 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       pool.set(m.championId, e)
     }
     const championPool = [...pool.values()].sort((a, b) => b.games - a.games)
-    const insights = buildInsights(matches)
+    const srMatches = matches.filter((m) => isSummonersRiftQueue(m.queue))
+    const insights = buildInsights(srMatches)
     // Placements just done: one snapshot, so the season card has no peak or movement yet.
     const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'SILVER', division: 'I', lp: 12, wins: 4, losses: 3 }
     return {
@@ -632,7 +654,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       profileIconId: 588,
       rank,
       championPool,
-      levers: buildLevers(matches),
+      levers: buildLevers(srMatches),
       insights,
       summary: buildSummary(insights, championPool),
       season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
@@ -641,8 +663,9 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       matches,
     }
   }
-  const matches = buildMatches(80, 412)
-  const insights = buildInsights(matches)
+  const matches = buildMatches(80, 412, true)
+  const srMatches = matches.filter((m) => isSummonersRiftQueue(m.queue))
+  const insights = buildInsights(srMatches)
   const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 }
   return {
     ...base,
@@ -654,7 +677,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     profileIconId: 4568,
     rank,
     championPool: POOL,
-    levers: buildLevers(matches),
+    levers: buildLevers(srMatches),
     insights,
     summary: buildSummary(insights, POOL),
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
@@ -783,38 +806,55 @@ export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string;
   const names = NAMES.map((n) => ({ n, r: rand() }))
     .sort((a, b) => a.r - b.r)
     .map((x) => x.n)
+  const sr = m.role !== null
+  const wardless = WARDLESS_QUEUES.has(m.queue)
+  const playerSlot = Math.floor(rand() * 5)
   let nameIdx = 0
   for (const team of ['BLUE', 'RED'] as const) {
-    for (const role of ORDER) {
-      const isPlayer = team === side && role === m.role
+    for (let idx = 0; idx < ORDER.length; idx++) {
+      const slotRole = ORDER[idx] as Role
+      const isPlayer = team === side && (sr ? slotRole === m.role : idx === playerSlot)
       const won = (team === side) === playerWon
       const [championId, championName] = isPlayer
         ? [m.championId, m.championName]
-        : team !== side && role === m.role
+        : sr && team !== side && slotRole === m.role && m.laneOpponentId !== null
           ? [m.laneOpponentId, m.laneOpponentName]
-          : (ROSTER[role][Math.floor(rand() * 4)] as [string, string])
+          : (ROSTER[slotRole][Math.floor(rand() * 4)] as [string, string])
       const [gameName, tagLine] = isPlayer
         ? [playerName.gameName, playerName.tagLine]
         : (names[nameIdx++] as readonly [string, string])
-      const support = role === 'UTILITY'
+      const support = sr && slotRole === 'UTILITY'
       const kills = isPlayer ? m.kills : Math.floor(rand() * (won ? 11 : 7) * (support ? 0.3 : 1))
       const deaths = isPlayer ? m.deaths : Math.floor(rand() * (won ? 6 : 9))
       const assists = isPlayer ? m.assists : Math.floor(rand() * (support ? 18 : 11)) + 1
+      const items = isPlayer
+        ? m.items
+        : wardless
+          ? [...buildFor(slotRole, team, min).slice(0, 6), 0]
+          : buildFor(slotRole, team, min)
       players.push({
         gameName,
         tagLine,
         championId,
         championName,
         team,
-        role,
+        role: sr ? slotRole : null,
         kills,
         deaths,
         assists,
-        cs: isPlayer ? m.cs : Math.round(min * (support ? 1.2 : role === 'JUNGLE' ? 5.8 : 6.5 + rand() * 2)),
+        cs: isPlayer
+          ? m.cs
+          : Math.round(
+              min * (wardless ? 2 + rand() * 1.5 : support ? 1.2 : slotRole === 'JUNGLE' ? 5.8 : 6.5 + rand() * 2),
+            ),
         damage: Math.round((support ? 7000 : 14000 + kills * 1500 + rand() * 9000) * (min / 28)),
         gold: Math.round(min * (support ? 270 : 390 + kills * 12)),
-        visionScore: Math.round(min * (support ? 2.4 : role === 'JUNGLE' ? 1.3 : 0.8) + rand() * 6),
-        items: isPlayer ? m.items : buildFor(role, team, min),
+        visionScore: wardless
+          ? 0
+          : isPlayer
+            ? m.visionScore
+            : Math.round(min * (support ? 2.4 : slotRole === 'JUNGLE' ? 1.3 : 0.8) + rand() * 6),
+        items,
         placement: m.placement,
         isPlayer,
       })

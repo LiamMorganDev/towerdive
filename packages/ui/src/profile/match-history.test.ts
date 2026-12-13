@@ -1,0 +1,220 @@
+import { type MatchSummary, mockMatchDetail, mockProfile, type Queue } from '@towerdive/shared'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, test } from 'vitest'
+import { MatchDetailView, sortTeamParticipants } from './match-detail.tsx'
+import { filterMatchesByQueue, MatchHistory, queueFilterOptions, recordSummary, rowMetaText } from './match-history.tsx'
+import { WinLevers } from './win-levers.tsx'
+
+const profile = mockProfile('ready')
+const baseMatch = profile.matches[0] as MatchSummary
+
+const match = (id: string, o: Partial<MatchSummary> = {}): MatchSummary => ({
+  ...baseMatch,
+  id,
+  queue: 'RANKED_SOLO',
+  role: 'MIDDLE',
+  result: 'WIN',
+  ...o,
+})
+
+describe('queueFilterOptions', () => {
+  test('returns empty for 0 or 1 distinct queue group', () => {
+    expect(queueFilterOptions([])).toEqual([])
+    expect(queueFilterOptions([match('1'), match('2')])).toEqual([])
+    // Multiple Normal sub-queues collapse to a single NORMAL group → still hidden.
+    expect(
+      queueFilterOptions([
+        match('1', { queue: 'NORMAL_DRAFT' }),
+        match('2', { queue: 'SWIFTPLAY' }),
+        match('3', { queue: 'QUICKPLAY' }),
+        match('4', { queue: 'NORMAL_BLIND' }),
+      ]),
+    ).toEqual([])
+  })
+
+  test('returns ALL plus present groups in canonical order with labels only', () => {
+    const matches = [
+      match('1', { queue: 'ARAM_MAYHEM', role: null }),
+      match('2', { queue: 'URF', role: null }),
+      match('3', { queue: 'SWIFTPLAY' }),
+      match('4', { queue: 'ARAM', role: null }),
+      match('5', { queue: 'RANKED_FLEX' }),
+      match('6', { queue: 'RANKED_SOLO' }),
+      match('7', { queue: 'NORMAL_DRAFT' }),
+    ]
+    expect(queueFilterOptions(matches)).toEqual([
+      { value: 'ALL', label: 'All' },
+      { value: 'RANKED_SOLO', label: 'Solo/Duo' },
+      { value: 'RANKED_FLEX', label: 'Flex' },
+      { value: 'NORMAL', label: 'Normal' },
+      { value: 'ARAM', label: 'ARAM' },
+      { value: 'URF', label: 'URF' },
+      { value: 'ARAM_MAYHEM', label: 'ARAM Mayhem' },
+    ])
+  })
+})
+
+describe('filterMatchesByQueue', () => {
+  const mixed = [
+    match('solo', { queue: 'RANKED_SOLO' }),
+    match('flex', { queue: 'RANKED_FLEX' }),
+    match('draft', { queue: 'NORMAL_DRAFT' }),
+    match('blind', { queue: 'NORMAL_BLIND' }),
+    match('quick', { queue: 'QUICKPLAY' }),
+    match('swift', { queue: 'SWIFTPLAY' }),
+    match('aram', { queue: 'ARAM', role: null }),
+    match('urf', { queue: 'URF', role: null }),
+  ]
+
+  test('ALL returns every match', () => {
+    expect(filterMatchesByQueue(mixed, 'ALL').map((m) => m.id)).toEqual(mixed.map((m) => m.id))
+  })
+
+  test('NORMAL groups all 4 Normal queues together', () => {
+    expect(filterMatchesByQueue(mixed, 'NORMAL').map((m) => m.id)).toEqual(['draft', 'blind', 'quick', 'swift'])
+  })
+
+  test('non-Normal filters match only their own queue', () => {
+    expect(filterMatchesByQueue(mixed, 'ARAM').map((m) => m.id)).toEqual(['aram'])
+    expect(filterMatchesByQueue(mixed, 'URF').map((m) => m.id)).toEqual(['urf'])
+    expect(filterMatchesByQueue(mixed, 'RANKED_SOLO').map((m) => m.id)).toEqual(['solo'])
+  })
+})
+
+describe('recordSummary', () => {
+  test('counts wins and losses while excluding remakes from W/L but keeping them in total', () => {
+    const list = [
+      match('1', { result: 'WIN' }),
+      match('2', { result: 'WIN' }),
+      match('3', { result: 'LOSS' }),
+      match('4', { result: 'REMAKE' }),
+    ]
+    expect(recordSummary(list)).toEqual({ total: 4, wins: 2, losses: 1 })
+  })
+})
+
+describe('rowMetaText', () => {
+  test('uses exact sub-queue on phone and role on desktop, em-dash on role-less modes', () => {
+    expect(rowMetaText({ queue: 'RANKED_SOLO', role: 'MIDDLE' })).toEqual({
+      desktop: 'Mid',
+      mobile: 'Solo/Duo · Mid',
+    })
+    expect(rowMetaText({ queue: 'SWIFTPLAY', role: 'BOTTOM' })).toEqual({
+      desktop: 'Bottom',
+      mobile: 'Swiftplay · Bottom',
+    })
+    expect(rowMetaText({ queue: 'NORMAL_DRAFT', role: 'TOP' })).toEqual({
+      desktop: 'Top',
+      mobile: 'Draft · Top',
+    })
+    expect(rowMetaText({ queue: 'ARAM', role: null })).toEqual({
+      desktop: '—',
+      mobile: 'ARAM',
+    })
+    expect(rowMetaText({ queue: 'URF', role: null })).toEqual({
+      desktop: '—',
+      mobile: 'URF',
+    })
+  })
+})
+
+describe('sortTeamParticipants', () => {
+  test('sorts SR teams by Role Order and non-SR teams by placement ascending', () => {
+    const srMatch = match('sr1', { queue: 'RANKED_SOLO', role: 'MIDDLE' })
+    const srDetail = mockMatchDetail(srMatch, profile.riotId)
+    const srBlue = sortTeamParticipants(srDetail.participants, 'BLUE', true)
+    expect(srBlue.map((p) => p.role)).toEqual(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'])
+
+    const aramMatch = match('aram1', { queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '' })
+    const aramDetail = mockMatchDetail(aramMatch, profile.riotId)
+    const aramBlue = sortTeamParticipants(aramDetail.participants, 'BLUE', false)
+    const placements = aramBlue.map((p) => p.placement)
+    expect(placements).toEqual([...placements].sort((a, b) => a - b))
+  })
+})
+
+describe('MatchHistory & MatchDetailView rendering', () => {
+  test('hides Segmented when single queue and renders W-L summary at all widths', () => {
+    const soloOnly = [match('1', { result: 'WIN' }), match('2', { result: 'LOSS' }), match('3', { result: 'REMAKE' })]
+    const html = renderToStaticMarkup(createElement(MatchHistory, { matches: soloOnly, asOf: profile.asOf }))
+    expect(html).not.toContain('aria-label="Filter by queue"')
+    expect(html).toContain('3 games')
+    expect(html).toContain('1W')
+    expect(html).toContain('1L')
+    expect(html).not.toContain('max-sm:hidden"><span>3 games')
+  })
+
+  test('renders Segmented pills (labels only), W-L summary, and exact sub-queue on rows for multi-queue', () => {
+    const mixed = [
+      match('1', { queue: 'RANKED_SOLO', role: 'MIDDLE', result: 'WIN' }),
+      match('2', { queue: 'SWIFTPLAY', role: 'TOP', result: 'LOSS' }),
+      match('3', { queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '', result: 'WIN' }),
+    ]
+    const html = renderToStaticMarkup(createElement(MatchHistory, { matches: mixed, asOf: profile.asOf }))
+    expect(html).toContain('aria-label="Filter by queue"')
+    expect(html).toContain('Solo/Duo')
+    expect(html).toContain('Normal')
+    expect(html).toContain('Swiftplay')
+    expect(html).toContain('ARAM')
+    expect(html).toContain('3 games')
+    expect(html).toContain('2W')
+    expect(html).toContain('1L')
+    expect(html).toContain('role="status"')
+  })
+
+  test.each<[Queue, boolean]>([
+    ['ARAM', true],
+    ['ARAM_CLASH', true],
+    ['ARAM_MAYHEM', true],
+    ['BRAWL', true],
+    ['URF', false],
+  ])('non-SR detail (%s) shows SR-only note, hides Lane tag, and omits Vision=%s', (queue, omitVision) => {
+    const m = match(`non-sr-${queue}`, { queue, role: null, laneOpponentId: null, laneOpponentName: '' })
+    const detail = mockMatchDetail(m, profile.riotId)
+    const html = renderToStaticMarkup(createElement(MatchDetailView, { match: m, detail, window: profile.matches }))
+    expect(html).toContain('SR Insights. Scoreboard and Encounters still track every match.')
+    expect(html).not.toContain('Your lane opponent')
+    if (omitVision) {
+      expect(html).not.toContain('>Vision<')
+      expect(html).toContain('grid-cols-4')
+    } else {
+      expect(html).toContain('>Vision<')
+      expect(html).toContain('grid-cols-5')
+    }
+  })
+
+  test('SR detail shows Vision, 5-stat grid, and Lane opponent tag', () => {
+    const m = match('sr-detail', { queue: 'RANKED_SOLO', role: 'MIDDLE' })
+    const detail = mockMatchDetail(m, profile.riotId)
+    const html = renderToStaticMarkup(createElement(MatchDetailView, { match: m, detail, window: profile.matches }))
+    expect(html).toContain('>Vision<')
+    expect(html).toContain('grid-cols-5')
+    expect(html).toContain('Your lane opponent')
+    expect(html).not.toContain('SR Insights')
+  })
+
+  test('WinLevers reads SR totals from insights even when matches is mostly ARAM', () => {
+    const aramHeavyMatches = [
+      ...Array.from({ length: 5 }, (_, i) => match(`sr${i}`, { queue: 'RANKED_SOLO', result: 'WIN' })),
+      ...Array.from({ length: 20 }, (_, i) =>
+        match(`aram${i}`, { queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '', result: 'LOSS' }),
+      ),
+    ]
+    const insights = {
+      ...profile.insights,
+      games: 30,
+      sides: { blue: { games: 15, wins: 10 }, red: { games: 15, wins: 8 } },
+    }
+    const html = renderToStaticMarkup(
+      createElement(WinLevers, {
+        levers: profile.levers.slice(0, 1),
+        insights,
+        matches: aramHeavyMatches,
+        asOf: profile.asOf,
+      }),
+    )
+    expect(html).toContain('Last 30 games · 60% overall')
+    expect(html).not.toContain('every lever here is a guess')
+  })
+})

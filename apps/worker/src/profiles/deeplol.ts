@@ -1,6 +1,7 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot API before public launch.
 // Endpoints and shapes: docs/PROFILE_SOURCES.md#deeplol. deeplol's puuid is its own: never used (see merge).
 import {
+  isSummonersRiftQueue,
   type MatchCandidate,
   type ProfileCandidate,
   type ProfileSource,
@@ -28,7 +29,7 @@ type DeeplolPlayer = {
   riot_id_tag_line: string
   champion_id: number
   side: string
-  position: string
+  position?: string | null
   is_win: boolean
   profile_icon?: number
   /** To champions (the sibling `total_damage_dealt_to_champion` is not). */
@@ -68,6 +69,8 @@ export type DeeplolMatches = { match_json_list: DeeplolMatch[] }
 
 function match(m: DeeplolMatch): MatchCandidate {
   const b = m.match_basic_dict
+  const queue = queueById[b.queue_id as keyof typeof queueById]
+  const sr = isSummonersRiftQueue(queue)
   return {
     riotMatchId: b.match_id,
     sourceMatchId: b.match_id,
@@ -83,7 +86,7 @@ function match(m: DeeplolMatch): MatchCandidate {
       tagLine: p.riot_id_tag_line,
       championKey: p.champion_id,
       team: p.side as Team,
-      role: ROLE[p.position] ?? null,
+      role: sr ? (ROLE[p.position ?? ''] ?? null) : null,
       win: p.is_win,
       kills: p.final_stat_dict.kills,
       deaths: p.final_stat_dict.deaths,

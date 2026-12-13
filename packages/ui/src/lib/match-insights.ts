@@ -1,4 +1,4 @@
-import type { MatchSummary, Role } from '@towerdive/shared'
+import { isSummonersRiftQueue, type MatchSummary, type Role } from '@towerdive/shared'
 import { pct, record, roleLabel } from './format.ts'
 import { LOW_SAMPLE } from './sample.ts'
 
@@ -6,13 +6,14 @@ export type Tone = 'up' | 'down' | 'flat'
 export type MatchInsight = { tone: Tone; text: string }
 
 /**
- * What "your usual" means for one game: your other games in the same role, or every other game when that role has
- * under LOW_SAMPLE (fallback, and the label says so). Null under 5 other games.
+ * What "your usual" means for one game: your other SR games in the same role, or every other SR game when that role
+ * has under LOW_SAMPLE (fallback, and the label says so). Null for non-SR / role-less games or under 5 other SR games.
  */
 export type Baseline = { games: MatchSummary[]; role: Role; fallback: boolean; roleGames: number }
 
 export function baseline(m: MatchSummary, window: MatchSummary[]): Baseline | null {
-  const others = window.filter((x) => x.id !== m.id && x.result !== 'REMAKE')
+  if (!isSummonersRiftQueue(m.queue) || m.role === null) return null
+  const others = window.filter((x) => x.id !== m.id && x.result !== 'REMAKE' && isSummonersRiftQueue(x.queue))
   const same = others.filter((x) => x.role === m.role)
   if (same.length >= LOW_SAMPLE) return { games: same, role: m.role, fallback: false, roleGames: same.length }
   if (others.length < 5) return null
@@ -80,7 +81,8 @@ export function vsFigures(m: MatchSummary, b: Baseline): VsFigure[] {
  * shortcut: computed client-side from the loaded window; move server-side with the rest of Insights (SPEC §3.1).
  */
 export function matchInsights(m: MatchSummary, window: MatchSummary[]): MatchInsight[] {
-  const others = window.filter((x) => x.id !== m.id)
+  if (!isSummonersRiftQueue(m.queue) || m.role === null) return []
+  const others = window.filter((x) => x.id !== m.id && isSummonersRiftQueue(x.queue))
   const b = baseline(m, window)
   if (!b) return []
   const out: MatchInsight[] = []
@@ -100,13 +102,15 @@ export function matchInsights(m: MatchSummary, window: MatchSummary[]): MatchIns
     tone: kdaTone(dKda),
     text: `${kda(m).toFixed(1)} KDA vs your usual ${usual.toFixed(1)}`,
   })
-  const vs = others.filter((x) => x.laneOpponentId === m.laneOpponentId)
-  if (vs.length >= 2) {
-    const w = vs.filter((x) => x.result === 'WIN').length
-    out.push({
-      tone: w / vs.length >= 0.5 ? 'up' : 'down',
-      text: `You're ${record(w, vs.length - w)} in your other games vs ${m.laneOpponentName}`,
-    })
+  if (m.laneOpponentId !== null) {
+    const vs = others.filter((x) => x.laneOpponentId === m.laneOpponentId)
+    if (vs.length >= 2) {
+      const w = vs.filter((x) => x.result === 'WIN').length
+      out.push({
+        tone: w / vs.length >= 0.5 ? 'up' : 'down',
+        text: `You're ${record(w, vs.length - w)} in your other games vs ${m.laneOpponentName}`,
+      })
+    }
   }
   // Only when this player's own late-session games actually win less, and toned by this game's result.
   const decided = others.filter((x) => x.result !== 'REMAKE')

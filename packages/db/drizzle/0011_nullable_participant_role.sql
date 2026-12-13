@@ -1,0 +1,1 @@
+ALTER TABLE "match_participants" ALTER COLUMN "role" DROP NOT NULL;

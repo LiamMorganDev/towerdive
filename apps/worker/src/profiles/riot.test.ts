@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { deeplolCandidate, opggCandidate, riotMatchFixture, SUBJECT, uggCandidate } from './fixtures.ts'
 import { parseRiotMatch, riotGapFill } from './riot.ts'
 
-function fakeRiot(ids: string[]) {
+function fakeRiot(rankedIds: string[], allIds: string[] = []) {
   const calls: string[] = []
   const log = <T>(call: string, value: T) => {
     calls.push(call)
@@ -13,7 +13,7 @@ function fakeRiot(ids: string[]) {
     accountByRiotId: async () => log('account', { puuid: 'puuid-subject', ...SUBJECT }),
     summonerByPuuid: async () => log('summoner', { puuid: 'p', summonerLevel: 946, profileIconId: 6 }),
     leagueEntriesByPuuid: async () => log('league', []),
-    matchIdsByPuuid: async (_p, _u, q) => log(`ids:${q.type}`, q.type === 'ranked' ? ids : []),
+    matchIdsByPuuid: async (_p, _u, q) => log(`ids:${q?.type ?? 'all'}`, q?.type === 'ranked' ? rankedIds : allIds),
     match: async (_p, id) => log(`match:${id}`, riotMatchFixture),
     activeGame: async () => null,
     mastery: async () => null,
@@ -21,17 +21,29 @@ function fakeRiot(ids: string[]) {
   return { riot, calls }
 }
 
-test('match-v5 → candidate', () => {
+test('match-v5 → candidate (SR keeps roles, ARAM/rotating set role null, Arena/Co-op/Custom skipped)', () => {
   const m = parseRiotMatch(riotMatchFixture)
   expect(m).toMatchObject({ riotMatchId: 'KR_8421752997', patch: '16.20', firstDragon: 'BLUE', remake: false })
   expect(m?.startedAt).toBe('2026-10-16T16:36:23.474Z')
-  expect(parseRiotMatch({ ...riotMatchFixture, info: { ...riotMatchFixture.info, queueId: 450 } })).toBeNull()
+  expect(m?.participants.every((p) => p.role !== null)).toBe(true)
+
+  const aram = parseRiotMatch({ ...riotMatchFixture, info: { ...riotMatchFixture.info, queueId: 450 } })
+  expect(aram).toMatchObject({ queueId: 450, firstDragon: null })
+  expect(aram?.participants.every((p) => p.role === null)).toBe(true)
+
+  const urf = parseRiotMatch({ ...riotMatchFixture, info: { ...riotMatchFixture.info, queueId: 1900 } })
+  expect(urf).toMatchObject({ queueId: 1900, firstDragon: null })
+  expect(urf?.participants.every((p) => p.role === null)).toBe(true)
+
+  for (const skipped of [0, 850, 1700, 1710]) {
+    expect(parseRiotMatch({ ...riotMatchFixture, info: { ...riotMatchFixture.info, queueId: skipped } })).toBeNull()
+  }
 })
 
-test('with full scraper data, Riot only lists ids and fetches the one nobody had', async () => {
-  const { riot, calls } = fakeRiot(['KR_8421752997', 'KR_9000000000'])
+test('with full scraper data, Riot lists ranked + all queues (deduped) and fetches the ones nobody had', async () => {
+  const { riot, calls } = fakeRiot(['KR_8421752997', 'KR_9000000000'], ['KR_9000000000', 'KR_9000000001'])
   const c = await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate(), uggCandidate()], new Set())
-  expect(calls).toEqual(['ids:ranked', 'ids:normal', 'match:KR_9000000000'])
+  expect(calls).toEqual(['ids:ranked', 'ids:all', 'match:KR_9000000001', 'match:KR_9000000000'])
   expect(c?.rank).toBeUndefined()
   expect(c?.level).toBeNull()
 })
@@ -39,7 +51,7 @@ test('with full scraper data, Riot only lists ids and fetches the one nobody had
 test('scrapers all down: Riot fills account, summoner, rank and matches', async () => {
   const { riot, calls } = fakeRiot(['KR_8421752997'])
   const c = await riotGapFill(riot, 'KR', SUBJECT, [], new Set())
-  expect(calls).toEqual(['account', 'summoner', 'league', 'ids:ranked', 'ids:normal', 'match:KR_8421752997'])
+  expect(calls).toEqual(['account', 'summoner', 'league', 'ids:ranked', 'ids:all', 'match:KR_8421752997'])
   expect(c).toMatchObject({ source: 'riot', puuid: 'puuid-subject', level: 946, rank: null })
   expect(c?.matches).toHaveLength(1)
 })
@@ -51,4 +63,12 @@ test('games only deeplol detailed are still fetched from Riot (deeplol has no pu
   const { riot: r2, calls: c2 } = fakeRiot(['KR_8421752997'])
   await riotGapFill(r2, 'KR', SUBJECT, [deeplolCandidate()], new Set())
   expect(c2).toContain('match:KR_8421752997')
+})
+
+test('20 newer non-ranked games do not truncate older ranked IDs out of gap-fill', async () => {
+  const newerNonRanked = Array.from({ length: 20 }, (_, i) => `KR_${9_000_000_020 - i}`)
+  const olderRanked = ['KR_8500000002', 'KR_8500000001']
+  const { riot, calls } = fakeRiot(olderRanked, newerNonRanked)
+  await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate()], new Set(newerNonRanked))
+  expect(calls).toEqual(['ids:ranked', 'ids:all', 'match:KR_8500000002', 'match:KR_8500000001'])
 })

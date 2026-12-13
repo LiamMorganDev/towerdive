@@ -1,4 +1,4 @@
-import type { Queue, Rank, Role } from '@towerdive/shared'
+import type { Queue, QueueFilter, Rank, Role } from '@towerdive/shared'
 
 export const roleLabel: Record<Role, string> = {
   TOP: 'Top',
@@ -8,7 +8,7 @@ export const roleLabel: Record<Role, string> = {
   UTILITY: 'Support',
 }
 
-/** Shown beside the role for anything that isn't Ranked Solo/Duo (the default queue). */
+/** Exact sub-queue label shown on every match history row. */
 export const queueLabel: Record<Queue, string> = {
   RANKED_SOLO: 'Solo/Duo',
   RANKED_FLEX: 'Flex',
@@ -17,7 +17,49 @@ export const queueLabel: Record<Queue, string> = {
   SWIFTPLAY: 'Swiftplay',
   QUICKPLAY: 'Quickplay',
   CLASH: 'Clash',
+  ARAM: 'ARAM',
+  ARAM_CLASH: 'ARAM Clash',
+  ARURF: 'ARURF',
+  ONE_FOR_ALL: 'One for All',
+  ULT_SPELLBOOK: 'Spellbook',
+  URF: 'URF',
+  BRAWL: 'Brawl',
+  ARAM_MAYHEM: 'ARAM Mayhem',
 }
+
+/** Match history filter pill labels (collapses the 4 Normal queues into "Normal"). */
+export const queueFilterLabel: Record<QueueFilter, string> = {
+  ALL: 'All',
+  RANKED_SOLO: 'Solo/Duo',
+  RANKED_FLEX: 'Flex',
+  NORMAL: 'Normal',
+  ARAM: 'ARAM',
+  CLASH: 'Clash',
+  ARAM_CLASH: 'ARAM Clash',
+  ARURF: 'ARURF',
+  URF: 'URF',
+  ONE_FOR_ALL: 'One for All',
+  ULT_SPELLBOOK: 'Spellbook',
+  BRAWL: 'Brawl',
+  ARAM_MAYHEM: 'ARAM Mayhem',
+}
+
+/** Canonical display order for match history queue filter pills. */
+export const QUEUE_FILTER_ORDER: readonly QueueFilter[] = [
+  'ALL',
+  'RANKED_SOLO',
+  'RANKED_FLEX',
+  'NORMAL',
+  'ARAM',
+  'CLASH',
+  'ARAM_CLASH',
+  'ARURF',
+  'URF',
+  'ONE_FOR_ALL',
+  'ULT_SPELLBOOK',
+  'BRAWL',
+  'ARAM_MAYHEM',
+]
 
 export function pct(wins: number, games: number): string {
   return games === 0 ? '–' : `${Math.round((wins / games) * 100)}%`

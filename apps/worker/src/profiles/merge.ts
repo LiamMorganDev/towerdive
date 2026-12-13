@@ -2,6 +2,7 @@ import type { ProfileWrite } from '@towerdive/db'
 import { riotIdKey } from '@towerdive/db'
 import {
   type ChampionPoolEntry,
+  isSummonersRiftQueue,
   type MatchCandidate,
   type ParticipantCandidate,
   type Platform,
@@ -123,29 +124,36 @@ export function mergeProfile(args: {
       .filter((s) => Math.abs(Date.parse(s.startedAt) - start) <= SAME_GAME_MS)
       .map((s) => s.id)
     const id = riotMatchId ?? storedIds[0] ?? `opgg:${base.sourceMatchId}`
-    const ps = withRoles(base.participants)
+    const queue = queueById[base.queueId as keyof typeof queueById]
+    if (!queue) continue
+    const sr = isSummonersRiftQueue(queue)
+    const ps: (ParticipantCandidate & { role: Role | null })[] = sr
+      ? withRoles(base.participants)
+      : base.participants.map((p) => ({ ...p, role: null }))
     const me = ps.find((p) => p.puuid === puuid) ?? ps.find((p) => sameId(p, riotId))
     if (!me) {
       console.warn(`merge: ${id} has no row for ${riotId.gameName}#${riotId.tagLine}; skipped`)
       continue
     }
     me.puuid = puuid
-    const ordered = [...ps].sort((a, b) =>
-      a.team === b.team ? ROLES.indexOf(a.role) - ROLES.indexOf(b.role) : a.team === 'BLUE' ? -1 : 1,
-    )
+    const ordered = [...ps].sort((a, b) => {
+      if (a.team !== b.team) return a.team === 'BLUE' ? -1 : 1
+      if (a.role && b.role) return ROLES.indexOf(a.role) - ROLES.indexOf(b.role)
+      return 0
+    })
     const place = placements(ordered)
     out.push({
       row: {
         id,
         platform: args.platform,
-        queue: queueById[base.queueId as keyof typeof queueById],
+        queue,
         patch: base.patch,
         season: Number(base.patch.split('.')[0]),
         startedAt: new Date(start),
         durationSec: base.durationSec,
         remake: base.remake,
         winningTeam: ordered.find((p) => p.win)?.team ?? 'BLUE',
-        firstDragon: firstDragon === undefined ? null : (firstDragon ?? 'NONE'),
+        firstDragon: sr ? (firstDragon === undefined ? null : (firstDragon ?? 'NONE')) : null,
       },
       replaces: storedIds.filter((s) => s !== id),
       participants: ordered.map((p, slot) => {
@@ -175,9 +183,11 @@ export function mergeProfile(args: {
     })
   }
 
-  // Champion pool: u.gg splits by role; op.gg doesn't, so its champions take their most-played role in our matches.
+  // Champion pool: u.gg splits by role; op.gg doesn't, so its champions take their most-played SR role in our matches.
   const pool = cs.find((c) => c.championPool?.some((x) => x.role)) ?? cs.find((c) => c.championPool?.length)
-  const myRoles = out.flatMap((m) => m.participants.filter((p) => p.puuid === puuid))
+  const myRoles = out.flatMap((m) =>
+    m.participants.filter((p): p is typeof p & { role: Role } => p.puuid === puuid && p.role !== null),
+  )
   const roleFor = (key: number): Role | undefined => {
     const id = args.champion(key).id
     const rs = myRoles.filter((p) => p.championId === id).map((p) => p.role)

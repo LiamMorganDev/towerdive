@@ -17,12 +17,24 @@ export function useIndicator<T extends HTMLElement>(activeSelector: string) {
       const next = on?.offsetWidth ? { x: on.offsetLeft, w: on.offsetWidth } : null
       setBox((b) => (b && next && b.x === next.x && b.w === next.w ? b : next))
     }
-    measure()
-    const mo = new MutationObserver(measure)
-    mo.observe(root, { subtree: true, attributes: true, attributeFilter: ['data-state', 'aria-pressed'] })
     const ro = new ResizeObserver(measure)
-    ro.observe(root)
-    for (const c of root.children) ro.observe(c)
+    const observeChildren = () => {
+      ro.disconnect()
+      ro.observe(root)
+      for (const c of root.children) ro.observe(c)
+    }
+    observeChildren()
+    measure()
+    const mo = new MutationObserver((records) => {
+      if (records.some((r) => r.type === 'childList')) observeChildren()
+      measure()
+    })
+    mo.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-state', 'aria-pressed'],
+    })
     return () => {
       mo.disconnect()
       ro.disconnect()

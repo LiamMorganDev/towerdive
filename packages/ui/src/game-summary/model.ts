@@ -1,5 +1,6 @@
 import {
   type Encounter,
+  isSummonersRiftQueue,
   type LcuEndOfGame,
   type MatchDetail,
   type MatchParticipant,
@@ -24,12 +25,14 @@ const NO_SUMMARY_TYPES = new Set(['CUSTOM_GAME', 'PRACTICE_GAME', 'TUTORIAL_GAME
 
 /**
  * skip = no summary at all (remakes, custom / practice / tutorial games); rift = card + debrief (a Summoner's Rift queue
- * the server stores); card = card only (ARAM, Arena, other modes).
+ * the server stores); card = card only (ARAM, Arena, URF / rotating modes).
  */
 export function summaryKind(eog: LcuEndOfGame): 'skip' | 'rift' | 'card' {
   if (eog.earlySurrender || eog.durationSec < REMAKE_SEC || NO_SUMMARY_TYPES.has(eog.gameType)) return 'skip'
-  const stored = eog.queueId === null || eog.queueId in queueById
-  return eog.gameMode === 'CLASSIC' && stored ? 'rift' : 'card'
+  if (eog.gameMode !== 'CLASSIC') return 'card'
+  if (eog.queueId === null) return 'rift'
+  const queue = queueById[eog.queueId as keyof typeof queueById]
+  return queue !== undefined && isSummonersRiftQueue(queue) ? 'rift' : 'card'
 }
 
 /** Riot match id of the game (`EUW1_8071948858`), or null while the client's region is unknown. */
@@ -44,8 +47,15 @@ const QUEUE_NAMES: Record<number, string> = {
   480: 'Swiftplay',
   490: 'Quickplay',
   700: 'Clash',
+  720: 'ARAM Clash',
+  900: 'ARURF',
+  1020: 'One for All',
+  1400: 'Ultimate Spellbook',
   1700: 'Arena',
   1710: 'Arena',
+  1900: 'URF',
+  2300: 'Brawl',
+  2400: 'ARAM Mayhem',
 }
 const MODE_NAMES: Record<string, string> = { CLASSIC: 'Summoner’s Rift', ARAM: 'ARAM', CHERRY: 'Arena' }
 
@@ -134,20 +144,22 @@ function words(l: WinLever, inside: boolean, c: Ctx): Words {
     return inside
       ? { happened: 'Blue side', label: 'Blue side', phrase: 'blue side', clause: 'play on blue side' }
       : { happened: 'Red side', label: 'On red side', phrase: 'red side', clause: 'play on red side' }
-  if (l.id === 'off-role')
+  if (l.id === 'off-role') {
+    const roleName = m.role ? ` (${roleLabel[m.role]})` : ''
     return inside
       ? {
-          happened: `Off your main role (${roleLabel[m.role]})`,
+          happened: `Off your main role${roleName}`,
           label: 'Off-role',
           phrase: 'off-role',
           clause: 'play off-role',
         }
       : {
-          happened: `Played your main role (${roleLabel[m.role]})`,
+          happened: `Played your main role${roleName}`,
           label: 'On your main role',
           phrase: 'your main role',
           clause: 'play your main role',
         }
+  }
   if (l.id === 'session-4-plus')
     return inside
       ? {
@@ -189,7 +201,7 @@ function words(l: WinLever, inside: boolean, c: Ctx): Words {
     return inside
       ? { happened: `Faced ${name}`, label: `vs ${name}`, phrase: name, clause: `face ${name}` }
       : {
-          happened: `Faced ${m.laneOpponentName}`,
+          happened: m.laneOpponentName ? `Faced ${m.laneOpponentName}` : `Didn't face ${name}`,
           label: `Not vs ${name}`,
           phrase: 'no nemesis',
           clause: `dodge ${name}`,
@@ -199,21 +211,22 @@ function words(l: WinLever, inside: boolean, c: Ctx): Words {
 
 /**
  * Your top `limit` levers checked against this game: each row is the side of the lever the game fell on (its own win
- * rate, or the complement over your other decided games) and whether that side wins more for you.
+ * rate, or the complement over your other decided SR games) and whether that side wins more for you.
  */
 export function leverRows(profile: Profile, m: MatchSummary, side: Ctx['side'], limit = 5): LeverRow[] {
-  const decided = profile.matches.filter((x) => x.result !== 'REMAKE')
-  const wins = (ms: MatchSummary[]) => ms.filter((x) => x.result === 'WIN').length
+  const totalGames = profile.insights.games
+  const totalWins = profile.insights.sides.blue.wins + profile.insights.sides.red.wins
   const ctx: Ctx = { m, side }
   return profile.levers
     .slice(0, limit)
     .map((l) => {
       const ids = new Set(l.matchIds)
       const inside = l.id === 'blue-side' && side ? side === 'BLUE' : ids.has(m.id)
-      const rest = decided.filter((x) => !ids.has(x.id))
-      const g = inside ? l.games : rest.length
-      const w = inside ? l.wins : wins(rest)
-      const other = inside ? { g: rest.length, w: wins(rest) } : { g: l.games, w: l.wins }
+      const restGames = Math.max(0, totalGames - l.games)
+      const restWins = Math.max(0, Math.min(restGames, totalWins - l.wins))
+      const g = inside ? l.games : restGames
+      const w = inside ? l.wins : restWins
+      const other = inside ? { g: restGames, w: restWins } : { g: l.games, w: l.wins }
       const rate = g ? w / g : 0
       const otherRate = other.g ? other.w / other.g : 0
       const w_ = words(l, inside, ctx)

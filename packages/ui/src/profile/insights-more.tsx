@@ -158,7 +158,7 @@ export function ChampionsRoles({
   const mostGames = Math.max(...insights.roles.map((r) => r.games))
   const main = insights.roles.find((r) => r.games === mostGames)?.role
   return (
-    <Panel id="roles-h" title="Champions & roles" aside={`Last ${games(insights.games)} \u00b7 all queues`}>
+    <Panel id="roles-h" title="Champions & roles" aside={`Last ${games(insights.games)} \u00b7 all SR queues`}>
       <p className="px-4 py-2 text-13 text-fg-faint seam-b">
         Counts every Summoner's Rift queue. Your season list on Overview is ranked only.
       </p>

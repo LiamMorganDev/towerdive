@@ -198,4 +198,19 @@ describe('insights', () => {
       { patch: '15.24', games: 1, wins: 1, kda: 2, matchIds: ['p4'] },
     ])
   })
+
+  test('non-SR queues (ARAM, URF, rotating) are excluded from every insights section', () => {
+    const sr = [
+      game({ id: 'sr1', queue: 'RANKED_SOLO', result: 'WIN', role: 'MIDDLE' }),
+      game({ id: 'sr2', queue: 'SWIFTPLAY', result: 'LOSS', role: 'TOP', side: 'RED' }),
+    ]
+    const mixed = [
+      ...sr,
+      game({ id: 'a1', queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '', result: 'WIN' }),
+      game({ id: 'u1', queue: 'URF', role: null, laneOpponentId: null, laneOpponentName: '', result: 'LOSS' }),
+      game({ id: 'm1', queue: 'ARAM_MAYHEM', role: null, laneOpponentId: null, laneOpponentName: '', result: 'WIN' }),
+    ]
+    expect(insights(mixed)).toEqual(insights(sr))
+    expect(insights([game({ queue: 'ARAM', role: null, laneOpponentId: null, laneOpponentName: '' })]).games).toBe(0)
+  })
 })
