@@ -14,7 +14,14 @@ export type TrayAccount = {
   profileIconId: number | null
   rank: Pick<Rank, 'tier' | 'division' | 'lp'> | null
 }
-export type TrayUpdate = 'idle' | 'checking' | 'latest' | 'error' | 'installing' | { version: string }
+export type TrayUpdate =
+  | 'idle'
+  | 'checking'
+  | 'latest'
+  | 'error'
+  | 'installing'
+  | { installing: number | null }
+  | { version: string }
 
 /** Desktop system-tray right-click menu (approved mock 2026-12-12: Panel, Account header, descriptions, red Quit row). */
 export function TrayMenu({
@@ -50,7 +57,9 @@ export function TrayMenu({
     const i = items.indexOf(document.activeElement as HTMLButtonElement)
     items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
   }
-  const available = typeof update === 'object'
+  const available = typeof update === 'object' && 'version' in update
+  const installing = update === 'installing' || (typeof update === 'object' && 'installing' in update)
+  const installPct = typeof update === 'object' && 'installing' in update ? update.installing : null
   return (
     <div
       ref={ref}
@@ -104,15 +113,15 @@ export function TrayMenu({
         label="Check for updates"
         sub={`You have v${version}`}
         onClick={available ? onInstall : onCheck}
-        disabled={update === 'checking' || update === 'installing'}
+        disabled={update === 'checking' || installing}
         meta={
-          update === 'checking' || update === 'installing' ? (
+          update === 'checking' || installing ? (
             <>
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              {update === 'installing' && 'Installing'}
+              {installing && (installPct !== null ? `${installPct}%` : 'Installing')}
             </>
           ) : update === 'latest' ? (
-            <span className="flex items-center gap-1 text-[#a6e3a1]">
+            <span className="flex items-center gap-1 text-win">
               <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
               Up to date
             </span>

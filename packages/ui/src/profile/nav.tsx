@@ -15,6 +15,7 @@ import {
   useDesktopNav,
 } from '../client/lcu-status.tsx'
 import { LiveGameBanner } from '../client/live-banner.tsx'
+import { VersionPill } from '../client/updater-ui.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { RankEmblem } from '../components/riot-art.tsx'
@@ -165,6 +166,7 @@ export function TopNav({
               Admin
             </span>
           )}
+          {desktop?.nav.updater && <VersionPill updater={desktop.nav.updater} />}
           <AccountMenu onNavigate={onNavigate} />
           <SectionsMenu current={current} onNavigate={onNavigate} />
         </div>

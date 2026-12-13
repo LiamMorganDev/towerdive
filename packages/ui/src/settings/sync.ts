@@ -18,6 +18,8 @@ export const LOCAL_KEYS = {
   quietInGame: 'towerdive.quietInGame',
   /** `HoverLists` JSON: per position up to 3 pick and 3 ban champion keys. */
   hoverLists: 'towerdive.hoverLists',
+  /** Periodic 4h background update checks on this device (on by default). */
+  autoCheckUpdates: 'towerdive.autoCheckUpdates',
 } as const
 /** Fired on window after the account's values were written to local storage, so live state can re-read. */
 export const SETTINGS_EVENT = 'towerdive:settings'
