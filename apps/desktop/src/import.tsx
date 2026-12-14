@@ -111,7 +111,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
   const picked = page?.key === key ? page.data : null
   const pickedBuild = picked && pickBuild(picked.builds, cs?.assignedPosition ?? null)
   const pickedVariants =
-    picked && pickedBuild ? resolveBuildVariants(pickedBuild.build, picked.data.items).standard.slice(0, 3) : []
+    picked && pickedBuild ? resolveBuildVariants(pickedBuild.build, picked.data).standard.slice(0, 3) : []
 
   const [importedVariantId, setImportedVariantId] = useState<string | null>(null)
   useEffect(() => {
@@ -187,7 +187,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     variantId?: string,
   ) {
     const lcu = toLcuBuild(build, data, undefined, variantId)
-    const resolvedId = variantId ?? resolveBuildVariants(build, data.items).standard[0]?.id ?? null
+    const resolvedId = variantId ?? resolveBuildVariants(build, data).standard[0]?.id ?? null
     setImportedVariantId(resolvedId)
     target.current = {
       lcu,

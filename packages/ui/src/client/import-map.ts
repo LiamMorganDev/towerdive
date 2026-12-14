@@ -99,13 +99,13 @@ function variantToItemSet(
 
 export function toLcuBuild(
   b: MergedBuild,
-  d: Pick<ChampionStatic, 'champion' | 'trees' | 'items'>,
+  d: Pick<ChampionStatic, 'champion' | 'trees' | 'items'> & Partial<Pick<ChampionStatic, 'itemTags' | 'runes'>>,
   newUid: () => string = () => crypto.randomUUID(),
   variantId?: string,
 ): LcuBuild {
   const name = importName(d.champion.name, b.role)
   const hasNamedVariants = b.variants.length > 0
-  const resolved = resolveBuildVariants(b, d.items)
+  const resolved = resolveBuildVariants(b, d)
   const active = (variantId ? resolved.all.find((v) => v.id === variantId) : undefined) ?? resolved.standard[0]
   const r = active?.runes ?? b.runes[0]?.value
   let runePage: LcuBuild['runePage'] = null

@@ -29,6 +29,8 @@ export type ChampionStatic = {
   version: string
   champion: { id: string; key: number; name: string; title: string }
   items: Record<number, string>
+  /** Data Dragon tags per item ("CriticalStrike", "OnHit"…), for playstyle build names. */
+  itemTags: Record<number, string[]>
   runes: Record<number, { name: string; icon: string }>
   /** Rune ids per style, one array per slot row (keystones first). */
   trees: Record<number, number[][]>
@@ -727,7 +729,7 @@ export function ChampionPage({
 }: ChampionPageProps) {
   const art = useArt(data, onNavigate)
   const b = builds.find((x) => x.role === role)
-  const resolved = b ? resolveBuildVariants(b, data.items) : { standard: [], otp: [], all: [] }
+  const resolved = b ? resolveBuildVariants(b, data) : { standard: [], otp: [], all: [] }
   const defaultVariantId =
     (initialBuild && resolved.all.some((v) => v.id === initialBuild) ? initialBuild : resolved.standard[0]?.id) ?? ''
   const scopeKey = `${data.champion.id}:${role}:${initialBuild ?? ''}`
