@@ -120,6 +120,8 @@ export {
 } from './squads.ts'
 export {
   comparePatch,
+  type EnemyRow,
+  enemyRows,
   findPuuid,
   getMatchups,
   getTiers,
@@ -136,4 +138,5 @@ export {
   youMatchups,
   youRows,
   youVs,
+  youVsChampions,
 } from './tiers.ts'

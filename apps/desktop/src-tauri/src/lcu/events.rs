@@ -66,6 +66,8 @@ pub struct SlotAlly {
     pub champion_id: Option<i64>,
     pub pick_intent_champion_id: Option<i64>,
     pub assigned_position: Option<String>,
+    /// Their pick action is completed (else `champion_id` is only a hover on their turn).
+    pub locked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -438,6 +440,13 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
                     champion_id: id(&p["championId"]),
                     pick_intent_champion_id: id(&p["championPickIntent"]),
                     assigned_position: position(&p["assignedPosition"]),
+                    locked: p["cellId"].as_i64().is_some_and(|cell| {
+                        actions.iter().any(|a| {
+                            a["actorCellId"].as_i64() == Some(cell)
+                                && a["type"] == "pick"
+                                && a["completed"] == true
+                        })
+                    }),
                 })
             })
             .collect(),
@@ -604,6 +613,18 @@ mod tests {
         }
         assert_eq!(cs.allies.len(), 2);
         assert_eq!(cs.allies[0].pick_intent_champion_id, Some(51));
+        assert!(!cs.allies[0].locked, "no completed pick for cell 1");
+    }
+
+    #[test]
+    fn ally_locked_from_completed_pick() {
+        let done =
+            json!({ "actorCellId": 2, "type": "pick", "championId": 103, "completed": true });
+        let cs = champ_select(&session(done)).unwrap();
+        assert_eq!(
+            cs.allies.iter().map(|a| a.locked).collect::<Vec<_>>(),
+            vec![false, true]
+        );
         assert_eq!(
             cs.enemies,
             vec![

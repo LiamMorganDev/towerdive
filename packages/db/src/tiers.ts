@@ -7,6 +7,7 @@ import type {
   TierRegion,
   TierRoleFilter,
   TierRow,
+  VsChampionRow,
   YouChampion,
   YouGame,
   YouMatchup,
@@ -262,6 +263,59 @@ export function youVs(rows: YouRow[], championId: string, opponentId: string, ro
     playedAt: r.startedAt.toISOString(),
   }))
   return { ...record(rs), matches: games }
+}
+
+/** One enemy champion in one of the player's ranked games (one row per enemy participant). */
+export type EnemyRow = {
+  matchId: string
+  /** The player's role that game. */
+  role: Role
+  win: boolean
+  opponentId: string
+  /** That enemy's role; null when unknown. */
+  opponentRole: Role | null
+}
+
+/** Every enemy champion in the player's ranked Solo/Duo + Flex games in `season` (remakes excluded). */
+export async function enemyRows(db: Db, puuid: string, season: number): Promise<EnemyRow[]> {
+  const opp = alias(matchParticipants, 'opp')
+  const rows = await db
+    .select({
+      matchId: matches.id,
+      role: matchParticipants.role,
+      win: matchParticipants.win,
+      opponentId: opp.championId,
+      opponentRole: opp.role,
+    })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .innerJoin(opp, and(eq(opp.matchId, matchParticipants.matchId), ne(opp.team, matchParticipants.team)))
+    .where(
+      and(
+        eq(matchParticipants.puuid, puuid),
+        eq(matches.season, season),
+        eq(matches.remake, false),
+        inArray(matches.queue, [...RANKED]),
+        isNotNull(matchParticipants.role),
+      ),
+    )
+  return rows.filter((r): r is EnemyRow => r.role !== null)
+}
+
+/** Own record against each enemy champion: anywhere on their team, and as your lane opponent in `role`. Pure. */
+export function youVsChampions(rows: EnemyRow[], role: Role): VsChampionRow[] {
+  return [...Map.groupBy(rows, (r) => r.opponentId).entries()].map(([opponentId, rs]) => {
+    // One row per match (a bad row can repeat a champion on one team).
+    const games = [...new Map(rs.map((r) => [r.matchId, r])).values()]
+    const lane = games.filter((r) => r.role === role && r.opponentRole === role)
+    return {
+      opponentId,
+      games: games.length,
+      wins: games.filter((r) => r.win).length,
+      laneGames: lane.length,
+      laneWins: lane.filter((r) => r.win).length,
+    }
+  })
 }
 
 /** Season (patch major) a tier patch belongs to: "16.24" → 16. */

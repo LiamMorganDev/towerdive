@@ -174,6 +174,8 @@ export const userSettingsSchema = z.object({
   autoOpenLiveGame: z.boolean(),
   /** Desktop: open the end-game summary when a game ends (on by default). */
   autoOpenGameSummary: z.boolean(),
+  /** Desktop: open the champ select companion when champ select starts (on by default). */
+  autoOpenChampSelect: z.boolean(),
   /** Desktop: paint the region theme of the champion you pick (off by default). */
   autoMatchTheme: z.boolean(),
   /** Desktop spell import: Flash on D, on F, or on whichever key it's on now (default). */

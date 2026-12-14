@@ -85,7 +85,7 @@ const keyed = (xs: ReactNode[]) =>
   // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids repeat
   xs.map((x, i) => <Fragment key={i}>{x}</Fragment>)
 
-function useArt(d: ChampionStatic, onNavigate?: Navigate) {
+export function useArt(d: ChampionStatic, onNavigate?: Navigate) {
   const v = `${CDN}/${d.version}/img`
   return {
     // Items, runes and shards open their stats page (ring + name tip); tree icons and spells don't.
@@ -161,7 +161,7 @@ function useArt(d: ChampionStatic, onNavigate?: Navigate) {
     ),
   }
 }
-type ArtFns = ReturnType<typeof useArt>
+export type ArtFns = ReturnType<typeof useArt>
 
 function Sample({ wins, games }: { wins: number; games: number }) {
   return (
@@ -733,7 +733,7 @@ function Fold({
 }
 
 /** Project a selected BuildVariant onto a MergedBuild view so Runes/Items/Skills/Spells/Glance render that variant. */
-function projectVariant(b: MergedBuild, v: BuildVariant | undefined): MergedBuild {
+export function projectVariant(b: MergedBuild, v: BuildVariant | undefined): MergedBuild {
   if (!v) return b
   const opt = <T,>(value: T) => ({ games: v.games, wins: v.wins, score: v.pickRate || 1, value })
   return {

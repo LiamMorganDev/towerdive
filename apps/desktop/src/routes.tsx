@@ -103,6 +103,7 @@ import {
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import pkg from '../package.json' with { type: 'json' }
 import { getDesktopToken } from './auth.tsx'
+import { ChampSelectRoute, useAutoOpenChampSelect } from './champ-select.tsx'
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
 import { useRefreshSiteConfig } from './site-config.tsx'
@@ -204,6 +205,7 @@ function Root() {
   useTrayBridge(api, ddVersion)
   useTrayOpen((href) => navigate({ href }))
   useAutoOpenLive()
+  useAutoOpenChampSelect()
   useGameSummaryData(api)
   useAutoOpenGameSummary()
   // Same as the web root: the first page shows its figures as-is, later pages count up.
@@ -904,7 +906,13 @@ const liveRoute = createRoute({
   },
 })
 
-// ─── Router ───
+// ─── Champ select companion ───
+
+const champSelectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/champ-select',
+  component: () => <ChampSelectRoute api={api} />,
+})
 
 // ─── Squads ───
 
@@ -1157,6 +1165,7 @@ const routeTree = rootRoute.addChildren([
   squadRoute,
   settingsRoute,
   liveRoute,
+  champSelectRoute,
   gameSummaryRoute,
 ])
 

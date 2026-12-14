@@ -1,4 +1,4 @@
-import type { FlashKey, LcuAccount, LcuStatus } from '@towerdive/shared'
+import type { FlashKey, LcuAccount, LcuChampSelectDetail, LcuStatus } from '@towerdive/shared'
 import { ChevronDown, ChevronRight, History, RefreshCw, Settings } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { createContext, type ReactNode, use } from 'react'
@@ -12,6 +12,18 @@ import { miniButton, UpdateBanner, UpdateChip, UpdateFooterLine } from './update
 
 /** A champion the hover editor can list (Data Dragon). */
 export type HoverChampion = { key: number; id: string; name: string }
+
+/** Your champ select as the desktop reads it from the client (one shared subscription). */
+export type ChampSelectLive = {
+  detail: LcuChampSelectDetail
+  /** Pickable / bannable champion keys this turn; null = unknown. */
+  pickable: Set<number> | null
+  bannable: Set<number> | null
+  /** Pickable / bannable have been read for this turn. */
+  ready: boolean
+  /** A Hover click: your own pick / ban action, may replace your own hover, never locks. Rejects on a client refusal. */
+  hover: (actionId: number, championId: number) => Promise<void>
+}
 
 /** What the desktop shell gives the navbar: League client status and the local auto-import setting. */
 export type DesktopNav = {
@@ -29,6 +41,9 @@ export type DesktopNav = {
   /** Open the end-game summary when a game ends. Synced setting `autoOpenGameSummary`, on by default. */
   autoOpenSummary: boolean
   setAutoOpenSummary: (on: boolean) => void
+  /** Open the champ select companion when champ select starts. Synced setting `autoOpenChampSelect`, on by default. */
+  autoOpenChampSelect: boolean
+  setAutoOpenChampSelect: (on: boolean) => void
   /** The last game's summary (kept in local storage); null before the first summarised game. */
   lastGame: { label: string; open: () => void } | null
   /** Paint the region theme of the champion you pick, until the game ends. Local setting `towerdive.autoMatchTheme`, off by default. */
@@ -58,6 +73,8 @@ export type DesktopNav = {
   /** The League client popover / account menu (controlled). */
   menuOpen: boolean
   setMenuOpen: (open: boolean) => void
+  /** Your champ select session; null / absent outside champ select. */
+  champSelect?: ChampSelectLive | null | undefined
   /** In-app updater state and actions (SPEC §3.2 Auto-update). */
   updater?: DesktopUpdater | undefined
 }

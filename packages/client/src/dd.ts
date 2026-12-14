@@ -9,7 +9,16 @@ export async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>
 }
 
-export type DdChampion = { id: string; key: string; name: string; title: string }
+export type DdChampion = {
+  id: string
+  key: string
+  name: string
+  title: string
+  /** Class tags, e.g. `Tank`, `Fighter`, `Mage` (champ select comp read). */
+  tags: string[]
+  /** Data Dragon's 0–10 ratings. */
+  info: { attack: number; defense: number; magic: number; difficulty: number }
+}
 export type DdRuneStyle = {
   id: number
   name: string

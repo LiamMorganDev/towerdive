@@ -203,3 +203,21 @@ export const vsResponseSchema = z.object({
   asOf: z.iso.datetime(),
 })
 export type VsResponse = z.infer<typeof vsResponseSchema>
+
+/** `GET /profiles/:platform/:riotId/vs-champions` query: the role you're playing (lane record). */
+export const vsChampionsQuerySchema = z.object({ role: roleSchema })
+/**
+ * Your ranked record (Solo/Duo + Flex, this season, remakes out, stored games only) against each enemy champion:
+ * `games/wins` with it anywhere on the enemy team, `lane*` with it as your lane opponent in the queried role.
+ */
+export const vsChampionRowSchema = z.object({
+  opponentId: championIdSchema,
+  games: count,
+  wins: count,
+  laneGames: count,
+  laneWins: count,
+})
+export type VsChampionRow = z.infer<typeof vsChampionRowSchema>
+/** Empty rows when the profile isn't stored (the route never queues a refresh). */
+export const vsChampionsResponseSchema = z.object({ rows: z.array(vsChampionRowSchema) })
+export type VsChampionsResponse = z.infer<typeof vsChampionsResponseSchema>

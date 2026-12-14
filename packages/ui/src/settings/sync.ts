@@ -10,6 +10,7 @@ export const LOCAL_KEYS = {
   autoImport: 'towerdive.autoImport',
   autoOpenLiveGame: 'towerdive.autoOpenLiveGame',
   autoOpenGameSummary: 'towerdive.autoOpenGameSummary',
+  autoOpenChampSelect: 'towerdive.autoOpenChampSelect',
   autoMatchTheme: 'towerdive.autoMatchTheme',
   flashKey: 'towerdive.flashKey',
   // LCU automations (SPEC §3.2): this device only, never pushed to or pulled from the account.
@@ -65,6 +66,8 @@ export function readLocalSettings(): UserSettings {
   if (ao !== null) out.autoOpenLiveGame = ao !== '0'
   const gs = get(LOCAL_KEYS.autoOpenGameSummary)
   if (gs !== null) out.autoOpenGameSummary = gs !== '0'
+  const cs = get(LOCAL_KEYS.autoOpenChampSelect)
+  if (cs !== null) out.autoOpenChampSelect = cs !== '0'
   const am = get(LOCAL_KEYS.autoMatchTheme)
   if (am !== null) out.autoMatchTheme = am === '1'
   const fk = get(LOCAL_KEYS.flashKey)
@@ -78,6 +81,7 @@ export function writeLocalSettings(s: UserSettings) {
   if (s.autoImport !== undefined) set(LOCAL_KEYS.autoImport, s.autoImport ? '1' : '0')
   if (s.autoOpenLiveGame !== undefined) set(LOCAL_KEYS.autoOpenLiveGame, s.autoOpenLiveGame ? '1' : '0')
   if (s.autoOpenGameSummary !== undefined) set(LOCAL_KEYS.autoOpenGameSummary, s.autoOpenGameSummary ? '1' : '0')
+  if (s.autoOpenChampSelect !== undefined) set(LOCAL_KEYS.autoOpenChampSelect, s.autoOpenChampSelect ? '1' : '0')
   if (s.autoMatchTheme !== undefined) set(LOCAL_KEYS.autoMatchTheme, s.autoMatchTheme ? '1' : '0')
   if (s.flashKey) set(LOCAL_KEYS.flashKey, s.flashKey)
   try {

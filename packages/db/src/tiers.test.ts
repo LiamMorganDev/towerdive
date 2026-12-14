@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest'
-import { comparePatch, seasonOf, type YouRow, youChampions, youMatchups, youVs } from './tiers.ts'
+import {
+  comparePatch,
+  type EnemyRow,
+  seasonOf,
+  type YouRow,
+  youChampions,
+  youMatchups,
+  youVs,
+  youVsChampions,
+} from './tiers.ts'
 
 let n = 0
 const row = (o: Partial<YouRow> = {}): YouRow => ({
@@ -50,4 +59,29 @@ test('youVs: the games themselves, in stored order', () => {
 test('patches compare numerically; season = patch major', () => {
   expect(['16.9', '16.24', '15.24'].sort((a, b) => comparePatch(b, a))).toEqual(['16.24', '16.9', '15.24'])
   expect(seasonOf('16.24')).toBe(16)
+})
+
+test('youVsChampions: record vs each enemy champion, lane record in the given role', () => {
+  const e = (matchId: string, opponentId: string, o: Partial<EnemyRow> = {}): EnemyRow => ({
+    matchId,
+    role: 'MIDDLE',
+    win: true,
+    opponentId,
+    opponentRole: 'MIDDLE',
+    ...o,
+  })
+  const rows = [
+    e('A', 'Syndra'),
+    e('B', 'Syndra', { win: false }),
+    e('B', 'Syndra', { win: false }), // repeated row for one match counts once
+    e('C', 'Syndra', { opponentRole: 'BOTTOM' }),
+    e('D', 'Syndra', { role: 'TOP', opponentRole: 'TOP' }),
+    e('A', 'Darius', { opponentRole: 'TOP' }),
+  ]
+  expect(youVsChampions(rows, 'MIDDLE')).toEqual([
+    { opponentId: 'Syndra', games: 4, wins: 3, laneGames: 2, laneWins: 1 },
+    { opponentId: 'Darius', games: 1, wins: 1, laneGames: 0, laneWins: 0 },
+  ])
+  expect(youVsChampions(rows, 'TOP')[0]).toMatchObject({ laneGames: 1, laneWins: 1 })
+  expect(youVsChampions([], 'TOP')).toEqual([])
 })

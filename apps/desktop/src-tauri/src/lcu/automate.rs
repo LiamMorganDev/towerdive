@@ -61,7 +61,13 @@ fn hover_body(champion_id: i64) -> Value {
 }
 
 /// `action_id` must be the local player's own, not yet completed action in `session`.
-fn check_hover(session: &Value, action_id: i64, champion_id: i64) -> Result<(), LcuError> {
+/// `replace`: the player clicked Hover in towerdive, so their own current hover may change (auto-hover never sets it).
+fn check_hover(
+    session: &Value,
+    action_id: i64,
+    champion_id: i64,
+    replace: bool,
+) -> Result<(), LcuError> {
     if champion_id <= 0 {
         return Err(rejected("bad champion"));
     }
@@ -83,8 +89,8 @@ fn check_hover(session: &Value, action_id: i64, champion_id: i64) -> Result<(), 
     if action["completed"] != false {
         return Err(rejected("action completed"));
     }
-    // Never overwrite a hover the player made since the UI saw the session.
-    if action["championId"] != 0 {
+    // Auto-hover never overwrites a hover the player made since the UI saw the session.
+    if !replace && action["championId"] != 0 {
         return Err(rejected("already hovered"));
     }
     Ok(())
@@ -96,10 +102,11 @@ pub async fn hover(
     phase: Option<&str>,
     action_id: i64,
     champion_id: i64,
+    replace: bool,
 ) -> Result<(), LcuError> {
     require_phase(phase, "ChampSelect")?;
     let session = http.send("GET", URI_CHAMP_SELECT, None).await?;
-    check_hover(&session, action_id, champion_id)?;
+    check_hover(&session, action_id, champion_id, replace)?;
     http.command(
         "PATCH",
         &format!("/lol-champ-select/v1/session/actions/{action_id}"),
@@ -243,9 +250,12 @@ mod tests {
     #[test]
     fn hover_only_own_open_actions() {
         let s = session();
-        assert!(check_hover(&s, 2, 238).is_ok(), "own ban in progress");
         assert!(
-            check_hover(&s, 7, 103).is_ok(),
+            check_hover(&s, 2, 238, false).is_ok(),
+            "own ban in progress"
+        );
+        assert!(
+            check_hover(&s, 7, 103, false).is_ok(),
             "own pick, not yet its turn"
         );
         for (action, champ, why) in [
@@ -259,14 +269,14 @@ mod tests {
         ] {
             assert!(
                 matches!(
-                    check_hover(&s, action, champ),
+                    check_hover(&s, action, champ, false),
                     Err(LcuError::Rejected { .. })
                 ),
                 "{why}"
             );
         }
         assert!(
-            check_hover(&json!({ "actions": s["actions"] }), 2, 238).is_err(),
+            check_hover(&json!({ "actions": s["actions"] }), 2, 238, false).is_err(),
             "no local cell"
         );
         let mut no_flag = s.clone();
@@ -274,10 +284,33 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("completed");
-        assert!(check_hover(&no_flag, 2, 238).is_err(), "completed unknown");
+        assert!(
+            check_hover(&no_flag, 2, 238, false).is_err(),
+            "completed unknown"
+        );
         let mut reveal = s.clone();
         reveal["actions"][0][1]["type"] = json!("ten_bans_reveal");
-        assert!(check_hover(&reveal, 2, 238).is_err(), "not a pick or ban");
+        assert!(
+            check_hover(&reveal, 2, 238, false).is_err(),
+            "not a pick or ban"
+        );
+    }
+
+    #[test]
+    fn hover_click_replaces_own_hover_only() {
+        let s = session();
+        assert!(
+            check_hover(&s, 8, 103, true).is_ok(),
+            "own hovered pick, user click"
+        );
+        assert!(
+            check_hover(&s, 6, 103, true).is_err(),
+            "completed stays completed"
+        );
+        assert!(
+            check_hover(&s, 3, 238, true).is_err(),
+            "still never an enemy's action"
+        );
     }
 
     #[test]

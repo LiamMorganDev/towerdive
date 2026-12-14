@@ -25,7 +25,9 @@ import {
   type TierRegion,
   type TiersResponse,
   tiersResponseSchema,
+  type VsChampionsResponse,
   type VsResponse,
+  vsChampionsResponseSchema,
   vsResponseSchema,
 } from '@towerdive/shared'
 import type {
@@ -452,6 +454,14 @@ export function createClient({ apiUrl }: ClientConfig) {
     },
 
     /** The Update button. Resolves false while the 2-minute cooldown runs. */
+    /** Your ranked record vs each enemy champion this season, lane record in `role` (champ select). Never refreshes. */
+    getVsChampions(d: Player & { role: Role }): Promise<VsChampionsResponse> {
+      return get(
+        `/profiles/${encodeURIComponent(d.platform)}/${encodeURIComponent(d.riotId)}/vs-champions?role=${d.role}`,
+        (x) => vsChampionsResponseSchema.parse(x),
+      )
+    },
+
     async refreshProfile(d: Player): Promise<boolean> {
       const res = await fetch(`${playerPath(d)}/refresh`, { method: 'POST' })
       if (res.status === 429) return false

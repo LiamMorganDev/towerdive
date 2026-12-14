@@ -26,6 +26,12 @@ export {
   toastsHeld,
 } from './client/automations.ts'
 export {
+  type ChampSelectApi,
+  ChampSelectPage,
+  type ChampSelectPageProps,
+  type CsChampion,
+} from './client/champ-select/champ-select-page.tsx'
+export {
   type LcuBuild,
   type LcuItemSet,
   orderSpells,
@@ -42,7 +48,13 @@ export {
   ImportToast,
   type PartState,
 } from './client/import-ui.tsx'
-export { type DesktopNav, DesktopNavContext, type HoverChampion } from './client/lcu-status.tsx'
+export {
+  type ChampSelectLive,
+  type DesktopNav,
+  DesktopNavContext,
+  type HoverChampion,
+  useDesktopNav,
+} from './client/lcu-status.tsx'
 export {
   type Abilities,
   nextSkill,
