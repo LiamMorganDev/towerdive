@@ -41,6 +41,7 @@ import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
+import { useAmIInGame } from '../live/in-game-button.tsx'
 import { usePwa } from '../pwa/pwa-context.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
 import { useSearchShortcut } from '../search/shortcut.ts'
@@ -112,6 +113,7 @@ export function TopNav({
   const desktop = useDesktopNav()
   const desktopWin = useDesktopWindow()
   const me = useMyAccount()
+  const inGame = useAmIInGame()
   const myProfile = desktop && me ? profileHref(me.platform, me.riotId) : null
   const here = myProfile ? decodeURIComponent(window.location.pathname).toLowerCase() : ''
   const mine = myProfile && decodeURIComponent(myProfile).toLowerCase()
@@ -175,7 +177,9 @@ export function TopNav({
                           current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
                         )}
                       >
-                        {s.id === 'live' && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
+                        {s.id === 'live' && inGame && (
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                        )}
                         {s.label}
                       </AppLink>
                     ) : null,
@@ -221,7 +225,7 @@ export function TopNav({
               </span>
             )}
             <AccountMenu onNavigate={onNavigate} />
-            <SectionsMenu current={current} onNavigate={onNavigate} />
+            <SectionsMenu current={current} inGame={inGame} onNavigate={onNavigate} />
           </div>
           {desktopWin && (
             <>
@@ -725,7 +729,15 @@ function LinkCard({ surface, openLeague }: { surface: 'web' | 'desktop'; openLea
 }
 
 /** Below lg the section links fold into a menu. */
-function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; onNavigate?: Navigate | undefined }) {
+function SectionsMenu({
+  current,
+  inGame,
+  onNavigate,
+}: {
+  current?: Section | undefined
+  inGame: boolean
+  onNavigate?: Navigate | undefined
+}) {
   const groups = useSectionGroups()
   const pwa = usePwa()
   return (
@@ -745,6 +757,9 @@ function SectionsMenu({ current, onNavigate }: { current?: Section | undefined; 
                 s.href ? (
                   <DropdownMenu.Item key={s.id} asChild className={cn(menuItem, current === s.id && 'text-accent')}>
                     <AppLink href={s.href} onNavigate={onNavigate} aria-current={current === s.id ? 'page' : undefined}>
+                      {s.id === 'live' && inGame && (
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                      )}
                       {s.label}
                     </AppLink>
                   </DropdownMenu.Item>

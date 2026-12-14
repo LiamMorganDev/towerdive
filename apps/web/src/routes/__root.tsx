@@ -8,7 +8,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { connectUrl, signInUrl } from '@towerdive/client'
-import { type AuthProvider, authProviderSchema, type SearchIndexEntry } from '@towerdive/shared'
+import { type AuthProvider, authProviderSchema, platformBySlug, type SearchIndexEntry } from '@towerdive/shared'
 import {
   type AccountBackend,
   AccountProvider,
@@ -16,6 +16,7 @@ import {
   bannerHeadScript,
   cookieThemeBackend,
   DEFAULT_THEME,
+  type LoadLiveStatus,
   MaintenanceScreen,
   markHydrated,
   PwaProvider,
@@ -52,6 +53,7 @@ import {
   unlinkAccount,
   type WebAccountState,
 } from '../server/account.ts'
+import { getLiveStatus } from '../server/profile.ts'
 import { getSiteConfig } from '../server/site-config.ts'
 import { getChampionSkins, getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
@@ -138,6 +140,12 @@ function returnPath() {
   return u.pathname + u.search
 }
 
+/** Module-level so the navbar's web live check keeps a stable reference across renders. */
+const loadLiveStatus: LoadLiveStatus = ({ platform, riotId }) => {
+  const slug = Object.entries(platformBySlug).find(([, p]) => p === platform)?.[0] ?? 'euw'
+  return getLiveStatus({ data: { platform: slug, riotId: `${riotId.gameName}-${riotId.tagLine}` } }).catch(() => null)
+}
+
 function useAccountBackend(state: WebAccountState, publicApiUrl: string): AccountBackend {
   return useMemo(
     () => ({
@@ -159,6 +167,7 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
       mergePreview: (token) => getMergePreview({ data: { token } }),
       merge: (token) => mergeAccounts({ data: { token } }),
       championSkins: (id) => getChampionSkins({ data: { id } }),
+      liveStatus: loadLiveStatus,
     }),
     [state, publicApiUrl],
   )

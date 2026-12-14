@@ -14,6 +14,7 @@ import type {
 import { FAVOURITES_CAP } from '@towerdive/shared'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '../components/toast.tsx'
+import type { LoadLiveStatus } from '../live/in-game-button.tsx'
 import { mergeSettings, readLocalSettings, setSettingsSink, writeLocalSettings } from '../settings/sync.ts'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
@@ -64,6 +65,8 @@ export type AccountBackend = {
   merge: (token: string) => Promise<Account>
   /** A champion's skins with their own splash, default first (the Background picker). */
   championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
+  /** Web: cached spectator-v5 status check for the navbar's Live game dot (desktop uses LCU). */
+  liveStatus?: LoadLiveStatus | undefined
 }
 
 /** The desktop app's GitHub releases (the not-linked card and the You column prompt on the web). */
@@ -95,6 +98,7 @@ type Ctx = {
   mergePreview: (token: string) => Promise<MergePreview>
   merge: (token: string) => Promise<void>
   championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
+  liveStatus?: LoadLiveStatus | undefined
 }
 
 /** Signed out with no way in: api down, or no OAuth provider configured on the server. */
@@ -299,8 +303,18 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
         setState({ status: 'in', account: await b.current.merge(token) })
       },
       championSkins: (id) => b.current.championSkins(id),
+      liveStatus: backend.liveStatus,
     }),
-    [state, account, backend.surface, backend.openLeague, isFavourite, toggleFavourite, removeFavourite],
+    [
+      state,
+      account,
+      backend.surface,
+      backend.openLeague,
+      backend.liveStatus,
+      isFavourite,
+      toggleFavourite,
+      removeFavourite,
+    ],
   )
 
   return (

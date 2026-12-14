@@ -31,6 +31,10 @@ const PHASE_TEXT: Record<string, string> = {
 /** Phases where your game is running (the same ones that read "In game"): the dot turns green. */
 const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect'])
 
+/** True while the League client is in a live game (GameStart / InProgress / Reconnect). */
+export const isLcuInGame = (status: LcuStatus): boolean =>
+  status.state === 'connected' && IN_GAME.has(status.phase ?? '')
+
 export function lcuView(status: LcuStatus, lastAccount: LcuAccount | null): LcuView {
   switch (status.state) {
     case 'notRunning':
