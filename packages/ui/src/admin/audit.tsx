@@ -87,7 +87,7 @@ export function AuditView() {
   return (
     <>
       {head}
-      <div data-enter="" className="rounded-fc bg-raised p-4 seam panel-rim">
+      <div data-enter="" className="rounded-fc bg-raised p-4 seam">
         {days.map((g, gi) => (
           <section key={g.heading + g.rows[0]?.id} className="mt-[18px] first:mt-0">
             <h2 className="mb-1.5 label-caps text-11 text-fg-faint">{g.heading}</h2>

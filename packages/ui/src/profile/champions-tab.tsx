@@ -154,7 +154,7 @@ function EmptyPanel({ children }: { children: ReactNode }) {
   return (
     <section
       aria-label="Champions"
-      className="rounded-fc bg-raised px-4 py-7 text-center text-fg-sub seam panel-rim"
+      className="rounded-fc bg-raised px-4 py-7 text-center text-fg-sub seam"
       role="status"
     >
       {children}
@@ -203,10 +203,7 @@ function EmptyFilter({
 
 function HeroTile({ r }: { r: ChampionView }) {
   return (
-    <li
-      data-flip={`hero-${r.championId}`}
-      className="flex items-center gap-3 rounded-fc bg-raised p-3.5 seam panel-rim"
-    >
+    <li data-flip={`hero-${r.championId}`} className="flex items-center gap-3 rounded-fc bg-raised p-3.5 seam">
       <ChampionIcon championId={r.championId} name={r.championName} size={48} />
       <span className="min-w-0 leading-tight">
         <span className="block truncate font-label text-17 font-bold">{r.championName}</span>
@@ -299,7 +296,7 @@ function ChampionTable({
   const t = totals(rows)
   const sortable = (k: string): k is SortKey => !k.startsWith('m')
   return (
-    <section aria-label="Champion stats" className="overflow-hidden rounded-fc bg-raised seam panel-rim max-sm:hidden">
+    <section aria-label="Champion stats" className="overflow-hidden rounded-fc bg-raised seam max-sm:hidden">
       {/* Wide stats scroll sideways inside the panel; the page never does. */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-13">
@@ -407,7 +404,7 @@ function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean
           <li
             key={r.championId}
             data-flip={`card-${r.championId}`}
-            className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-fc bg-raised px-3 py-2.5 seam panel-rim"
+            className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-fc bg-raised px-3 py-2.5 seam"
           >
             <ChampionIcon
               championId={r.championId}
@@ -452,7 +449,7 @@ function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean
 /** Loading (skeleton rows), matching the table's panel. */
 export function ChampionsTabSkeleton() {
   return (
-    <section aria-label="Champions" aria-busy className="overflow-hidden rounded-fc bg-raised seam panel-rim">
+    <section aria-label="Champions" aria-busy className="overflow-hidden rounded-fc bg-raised seam">
       <ul>
         {Array.from({ length: 8 }, (_, i) => `row-${i}`).map((k) => (
           <li

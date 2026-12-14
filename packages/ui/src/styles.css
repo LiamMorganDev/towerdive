@@ -621,17 +621,6 @@
 @utility seam-l {
   border-left: var(--seam) solid var(--color-seam);
 }
-/* Panel finish: a light rim on the top edge and a faint lift in the header row (approved 2026-12-11). */
-@utility panel-rim {
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-fg) 6%, transparent);
-}
-@utility panel-head {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-raised-2), var(--color-fg) 3%),
-    var(--color-raised-2)
-  );
-}
 /* Bars that show a share (win rate, picks) grow in from their start. */
 @utility grow-in {
   animation: fc-grow 600ms var(--ease-out-expo) backwards;

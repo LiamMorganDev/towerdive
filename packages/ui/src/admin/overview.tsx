@@ -41,7 +41,7 @@ function Figure({
   spark: React.ReactNode
 }) {
   return (
-    <div className="min-w-0 rounded-fc bg-raised p-4 seam panel-rim">
+    <div className="min-w-0 rounded-fc bg-raised p-4 seam">
       <div className="label-caps text-11 text-fg-faint">{label}</div>
       <div className="mt-2 mb-1 font-label text-30 leading-none font-bold">{value}</div>
       <div className="truncate text-12 text-fg-faint" title={hint}>

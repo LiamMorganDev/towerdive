@@ -130,11 +130,7 @@ export function ItemsPage(props: ItemsPageProps) {
       ) : state.items.length === 0 ? (
         <StatsMessage title="No item stats yet" body="They arrive with the next build refresh, every 4 hours." />
       ) : (
-        <section
-          aria-label="Item win rates"
-          data-enter=""
-          className="overflow-hidden rounded-fc bg-raised seam panel-rim"
-        >
+        <section aria-label="Item win rates" data-enter="" className="overflow-hidden rounded-fc bg-raised seam">
           <StatTable
             rows={rows}
             noun="Item"
