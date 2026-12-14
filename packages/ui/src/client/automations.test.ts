@@ -94,9 +94,32 @@ describe('chooseHover picks', () => {
     expect(chooseHover(cs(), lists(), ctx({ owned, pickable: new Set([103]) }))?.championId).toBe(103)
   })
 
-  test('custom game → none', () => {
-    expect(chooseHover(cs({ isCustomGame: true }), lists(), ctx())).toBeNull()
-    expect(chooseHover(cs({ isCustomGame: true }), lists(), { ...ctx(), allowCustom: true })).not.toBeNull()
+  test('custom game without assignedPosition falls back to first configured role (picks and bans)', () => {
+    const pick = chooseHover(
+      cs({
+        isCustomGame: true,
+        assignedPosition: null,
+        timerPhase: 'BAN_PICK',
+        pickAction: { id: 10, championId: 0, isInProgress: true, completed: false },
+      }),
+      lists(),
+      ctx(),
+    )
+    expect(pick).toMatchObject({ kind: 'pick', role: 'middle', championId: 103 })
+
+    const ban = chooseHover(
+      cs({
+        isCustomGame: true,
+        assignedPosition: null,
+        timerPhase: 'BAN_PICK',
+        banAction: { id: 0, championId: 0, isInProgress: true, completed: false },
+      }),
+      lists(),
+      ctx(),
+    )
+    expect(ban).toMatchObject({ kind: 'ban', role: 'middle', actionId: 0, championId: 238 })
+
+    expect(chooseHover(cs({ isCustomGame: true, assignedPosition: null }), emptyHoverLists(), ctx())).toBeNull()
   })
 
   test('every choice unavailable → none', () => {
