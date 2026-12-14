@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Panel } from '../components/panel.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 import type { OpenProfile } from '../profile/match-detail.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
@@ -7,7 +8,7 @@ import type { Navigate } from '../tiers/parts.tsx'
 import { Debrief, type DebriefState } from './debrief.tsx'
 import { type GameSummaryRecord, matchIdOf } from './model.ts'
 import { type SavePng, ShareActions } from './share-actions.tsx'
-import { type CardArt, ShareCard } from './share-card.tsx'
+import { CARD_H, CARD_W, type CardArt, ShareCard } from './share-card.tsx'
 
 const ANNOUNCE: Record<DebriefState['status'], string> = {
   none: '',
@@ -18,7 +19,8 @@ const ANNOUNCE: Record<DebriefState['status'], string> = {
 
 /**
  * End-game summary (SPEC §3.2, approved mock 2026-12-12): the share card on top (it is the page header), the debrief
- * below. The card shows at once from the League client's numbers; the debrief fills in from Riot's match data.
+ * below. While Riot's match data is pending, the card holds a card-sized skeleton and hides the share actions until
+ * all stats are ready.
  */
 export function GameSummaryPage({
   record,
@@ -37,6 +39,7 @@ export function GameSummaryPage({
 }) {
   const card = useRef<HTMLDivElement>(null)
   const matchId = record && matchIdOf(record)
+  const pending = debrief.status === 'pending'
   const placement =
     debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer)?.placement ?? null) : null
   const date = record ? new Date(record.eog.endedAt).toISOString().slice(0, 10) : ''
@@ -48,21 +51,20 @@ export function GameSummaryPage({
         {record ? (
           <>
             <div className="flex flex-col gap-2.5 md:items-center">
-              <div className="w-full md:max-w-[760px]">
-                <ShareCard
-                  key={record.eog.gameId}
-                  record={record}
-                  art={art}
-                  placement={placement}
-                  pending={debrief.status === 'pending'}
-                  cardRef={card}
-                />
+              <div className="w-full md:max-w-[760px]" aria-busy={pending || undefined}>
+                {pending ? (
+                  <Skeleton className="w-full rounded-fc seam" style={{ aspectRatio: `${CARD_W} / ${CARD_H}` }} />
+                ) : (
+                  <ShareCard key={record.eog.gameId} record={record} art={art} placement={placement} cardRef={card} />
+                )}
               </div>
-              <ShareActions
-                card={card}
-                fileName={`towerdive-${(art?.id ?? 'game').toLowerCase()}-${date}.png`}
-                onSave={onSave}
-              />
+              {!pending && (
+                <ShareActions
+                  card={card}
+                  fileName={`towerdive-${(art?.id ?? 'game').toLowerCase()}-${date}.png`}
+                  onSave={onSave}
+                />
+              )}
             </div>
             <span role="status" className="sr-only">
               {ANNOUNCE[debrief.status]}

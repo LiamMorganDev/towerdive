@@ -18,8 +18,7 @@ export type CardArt = { id: string; name: string; skin: number; skinName: string
 /**
  * The 1080×900 share card (DESIGN.md "End-game summary"): splash on top in the skin you played, the result stamped over
  * it, then your Riot ID and rank, a hero KDA with five stats, and items. Coloured by the champion's region theme.
- * `placement` is towerdive's 1–10 ranking from the match (MVP chip); null until the server's match data lands.
- * `pending`: match data hasn't landed yet, so the stat cells wait (as in the mock).
+ * `placement` is towerdive's 1–10 ranking from the match (MVP chip); null when match data isn't available.
  * Rendered at full size and scaled to its container; `cardRef` is the unscaled node the PNG export paints.
  */
 export function ShareCard({
@@ -27,14 +26,12 @@ export function ShareCard({
   art,
   placement,
   reveal = true,
-  pending = false,
   cardRef,
 }: {
   record: GameSummaryRecord
   art: CardArt | null
   placement: number | null
   reveal?: boolean
-  pending?: boolean
   cardRef?: Ref<HTMLDivElement>
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -69,7 +66,7 @@ export function ShareCard({
           visibility: scale ? undefined : 'hidden',
         }}
       >
-        <CardBody record={record} art={art} placement={placement} pending={pending} />
+        <CardBody record={record} art={art} placement={placement} />
       </div>
       <span className="sr-only">
         Share card: {eog.win ? 'Victory' : 'Defeat'} on {art?.name ?? 'your champion'}, {eog.kills}/{eog.deaths}/
@@ -83,12 +80,10 @@ function CardBody({
   record,
   art,
   placement,
-  pending,
 }: {
   record: GameSummaryRecord
   art: CardArt | null
   placement: number | null
-  pending: boolean
 }) {
   const { eog, account } = record
   const arena = isArena(eog)
@@ -192,10 +187,7 @@ function CardBody({
               {kdaRatio(eog).toFixed(1)} KDA ratio
             </small>
           </div>
-          <dl
-            aria-hidden={pending || undefined}
-            className={cn('grid grid-cols-[repeat(3,auto)] gap-x-10 gap-y-2.5', pending && 'invisible')}
-          >
+          <dl className="grid grid-cols-[repeat(3,auto)] gap-x-10 gap-y-2.5">
             {cells.map(([label, value, sub]) => (
               <div key={label}>
                 <dt className="font-label text-[20px] font-semibold tracking-[0.1em] text-fg-faint uppercase">
