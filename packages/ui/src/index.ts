@@ -176,13 +176,20 @@ export {
   type SquadEditorMember,
   type SquadSaveResult,
 } from './squads/squad-editor.tsx'
-export { SquadIcon } from './squads/squad-icon.tsx'
+export { SquadIcon, SquadTag } from './squads/squad-icon.tsx'
 export {
   type LoadSquadMatchDetail,
   SquadPage,
   type SquadPageProps,
   type SquadPageState,
 } from './squads/squad-page.tsx'
+export {
+  parseSquadSearch,
+  type SquadSearch,
+  squadDefaults,
+  toSquadFilters,
+  toSquadSearch,
+} from './squads/squad-search.ts'
 export { SquadsHub, type SquadsHubProps, type SquadsHubState } from './squads/squads-hub.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
 export { ItemPage, type ItemPageData, type ItemPageProps } from './stats/item-page.tsx'

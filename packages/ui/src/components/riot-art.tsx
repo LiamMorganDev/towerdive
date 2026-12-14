@@ -18,7 +18,12 @@ const CDRAGON_EMBLEM =
 
 /** Art URLs for places that draw their own <img> (the end-game share card needs crossOrigin for its PNG export). */
 export const artSrc = {
-  item: (id: number) => `${ddragon()}/item/${id}.png`,
+  item: (id: number | string) => `${ddragon()}/item/${id}.png`,
+  profileIcon: (id: number | string) => `${ddragon()}/profileicon/${id}.png`,
+  champion: (id: string) => `${ddragon()}/champion/${id}.png`,
+  spell: (id: string) => `${ddragon()}/spell/${id}.png`,
+  /** Rune art by its Data Dragon perk path ("perk-images/Styles/…/Electrocute.png"). */
+  perk: (path: string) => `https://ddragon.leagueoflegends.com/cdn/img/${path}`,
   emblem: (tier: string) => `${CDRAGON_EMBLEM}/emblem-${tier.toLowerCase()}.png`,
   splash: (championId: string, skin = 0) =>
     `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_${skin}.jpg`,
@@ -161,11 +166,14 @@ export function SplashBand({
   championId,
   skinNum = 0,
   position = '50% 22%',
+  duotone = false,
 }: {
   championId: string
   /** A skin with its own splash (chromas use their parent's); 0 = the default skin. */
   skinNum?: number | undefined
   position?: string
+  /** Squad hero: an accent-tinted wash and the theme texture over the splash instead of the plain ground fade. */
+  duotone?: boolean | undefined
 }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   if (state === 'failed') return null
@@ -186,10 +194,18 @@ export function SplashBand({
         style={{ objectPosition: position }}
         className={cn(
           'size-full object-cover transition-opacity duration-700 ease-out-expo',
-          state === 'ready' ? 'opacity-55' : 'opacity-0',
+          duotone && 'saturate-75 contrast-[1.06]',
+          state !== 'ready' ? 'opacity-0' : duotone ? 'opacity-[0.58]' : 'opacity-55',
         )}
       />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)_80%,var(--color-ground)_98%),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
+      {duotone ? (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(125deg,color-mix(in_oklab,var(--color-accent)_26%,var(--color-ground))_0%,color-mix(in_oklab,var(--color-ground)_58%,transparent)_52%,color-mix(in_oklab,var(--color-accent)_18%,var(--color-ground))_100%),linear-gradient(0deg,var(--color-ground)_4%,transparent_65%)]" />
+          <div className="absolute inset-0 bg-(image:--fc-texture) bg-size-(--fc-texture-size) opacity-55 mix-blend-screen" />
+        </>
+      ) : (
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)_80%,var(--color-ground)_98%),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
+      )}
     </div>
   )
 }

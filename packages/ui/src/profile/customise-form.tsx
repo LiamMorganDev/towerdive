@@ -1,4 +1,5 @@
-// The profile customisation fields for the profile's Customise drawer (decisions 11-13).
+// The profile customisation fields for the profile's Customise drawer (decisions 11-13). The theme row, background
+// picker, champion search and footer are shared with the squad's Edit look drawer (squads/squad-look-drawer.tsx).
 import { BIO_MAX, FAV_CHAMPIONS_MAX, type LinkedAccount, type ProfileCustomisation } from '@towerdive/shared'
 import { Search, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
@@ -11,8 +12,9 @@ import { cn } from '../lib/utils.ts'
 import { THEMES } from '../themes/registry.ts'
 import { type ChampionOption, championName, useChampions } from './look.tsx'
 
-const label = 'label-caps text-11 text-fg-faint'
-const chip =
+export const fieldLabel = 'label-caps text-11 text-fg-faint'
+const label = fieldLabel
+export const chip =
   'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-fc border border-seam bg-ground/70 pr-2 pl-[3px] text-13 whitespace-nowrap text-fg transition-colors duration-150 hover:border-seam-strong aria-pressed:border-accent aria-pressed:text-accent max-md:h-9'
 
 /** The bio errors the api returns, as the field shows them. */
@@ -21,7 +23,7 @@ export const BIO_ERROR_TEXT: Record<string, string> = {
   bio_link: 'No links in bios.',
 }
 
-function Field({ title, children }: { title: ReactNode; children: ReactNode }) {
+export function Field({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-2 not-first:mt-4">
       <legend className={cn(label, 'mb-2')}>{title}</legend>
@@ -31,7 +33,7 @@ function Field({ title, children }: { title: ReactNode; children: ReactNode }) {
 }
 
 /** Type-ahead over every champion: up to 8 matches in a listbox under the field. */
-function ChampionSearch({
+export function ChampionSearch({
   placeholder,
   onPick,
   exclude = [],
@@ -120,15 +122,25 @@ function revealPressed(strip: HTMLElement | null) {
   if (strip && on) strip.scrollLeft += on.getBoundingClientRect().left - strip.getBoundingClientRect().left - 8
 }
 
-/** Decision 11 C: Most played (default), your 5 most-played as chips, search, then that champion's skins. */
-function BackgroundField({
+/**
+ * Decision 11 C: a default chip, up to 5 quick champion chips, search, then that champion's skins (112px strip).
+ * Profile: "Most played (default)" + "From your games"; squad: "None (default)" + the squad's most played.
+ */
+export function BackgroundField({
   value,
   onChange,
   mostPlayed,
+  title = 'Background',
+  defaultLabel = 'Most played (default)',
+  quickLabel = 'From your games',
 }: {
   value: ProfileCustomisation['splash']
   onChange: (v: ProfileCustomisation['splash']) => void
   mostPlayed: string[]
+  title?: string
+  defaultLabel?: string
+  /** Line above the quick chips; null = none. */
+  quickLabel?: string | null
 }) {
   const { championSkins } = useAccount()
   const champions = useChampions()
@@ -154,15 +166,15 @@ function BackgroundField({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once the skins load
   useEffect(() => revealPressed(strip.current), [skins])
   return (
-    <Field title={value ? `Background · ${name}${skin ? `, ${short(skin)}` : ''}` : 'Background'}>
+    <Field title={value ? `${title} · ${name}${skin ? `, ${short(skin)}` : ''}` : title}>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" aria-pressed={!value} onClick={() => onChange(null)} className={cn(chip, 'pl-2')}>
-          Most played (default)
+          {defaultLabel}
         </button>
       </div>
       {mostPlayed.length > 0 && (
         <>
-          <span className="text-12 text-fg-faint">From your games</span>
+          {quickLabel && <span className="text-12 text-fg-faint">{quickLabel}</span>}
           <div className="flex flex-wrap gap-1.5">
             {mostPlayed.slice(0, 5).map((c) => (
               <button
@@ -214,11 +226,19 @@ function BackgroundField({
 }
 
 /** Decision 12 A: a sideways row of all 17 themes; separate from the app theme. Unset = visitors keep their own. */
-function ThemeField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+export function ThemeField({
+  value,
+  onChange,
+  title = 'Profile theme',
+}: {
+  value: string | null
+  onChange: (v: string | null) => void
+  title?: string
+}) {
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => revealPressed(row.current), [])
   return (
-    <Field title="Profile theme">
+    <Field title={title}>
       <div ref={row} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pt-1 pb-2">
         {THEMES.map((t) => {
           const on = t.id === value
@@ -251,10 +271,21 @@ function ThemeField({ value, onChange }: { value: string | null; onChange: (v: s
   )
 }
 
-function FavField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+/** Up to `max` champions as removable chips, then a search to add one (profile favourites, squad signature picks). */
+export function FavField({
+  value,
+  onChange,
+  title = 'Favourite champions',
+  max = FAV_CHAMPIONS_MAX,
+}: {
+  value: string[]
+  onChange: (v: string[]) => void
+  title?: string
+  max?: number
+}) {
   const champions = useChampions()
   return (
-    <Field title={`Favourite champions · up to ${FAV_CHAMPIONS_MAX}`}>
+    <Field title={`${title} · up to ${max}`}>
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {value.map((c) => {
@@ -281,7 +312,7 @@ function FavField({ value, onChange }: { value: string[]; onChange: (v: string[]
           })}
         </div>
       )}
-      {value.length < FAV_CHAMPIONS_MAX && (
+      {value.length < max && (
         <ChampionSearch placeholder="Add a champion" exclude={value} onPick={(c) => onChange([...value, c.id])} />
       )}
     </Field>
@@ -422,7 +453,9 @@ export function FormFooter({
   onKeep,
   onDiscard,
   className,
+  hint = 'Changes preview live. Saved for all accounts with Look on.',
 }: {
+  hint?: string
   dirty: boolean
   saving: boolean
   confirming: boolean
@@ -446,9 +479,7 @@ export function FormFooter({
     )
   return (
     <div className={cn('flex flex-wrap items-center justify-end gap-2.5', className)}>
-      <span className="mr-auto min-w-40 flex-1 text-12 text-fg-faint">
-        Changes preview live. Saved for all accounts with Look on.
-      </span>
+      <span className="mr-auto min-w-40 flex-1 text-12 text-fg-faint">{hint}</span>
       <Button type="button" variant="ghost" size="sm" className="max-md:h-11" onClick={onCancel} disabled={saving}>
         Cancel
       </Button>

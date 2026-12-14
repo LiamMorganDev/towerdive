@@ -23,16 +23,11 @@ import {
   patchSchema,
   platformBySlug,
   platformSlugSchema,
-  queueFilterSchema,
   type RiotId,
   type Role,
   roleSchema,
   type SearchIndexEntry,
-  SQUAD_MEMBERS_MAX,
-  SQUAD_MEMBERS_MIN,
-  type SquadFilters,
   type SquadPage as SquadPageData,
-  squadSeasonFilterSchema,
   tierBracketSchema,
   tierRegionSchema,
   tierRoleFilterSchema,
@@ -74,6 +69,7 @@ import {
   type ProfileState,
   type ProfileTab,
   parseChampionsFilters,
+  parseSquadSearch,
   queueName,
   RootErrorScreen,
   RunePage,
@@ -90,9 +86,12 @@ import {
   setDdragonVersion,
   setEntityNamesLoader,
   showToast,
+  squadDefaults,
   type TierListFilters,
   TierListPage,
   type TierListSort,
+  toSquadFilters,
+  toSquadSearch,
   useAccount,
   useDemoProfile,
   useMe,
@@ -907,53 +906,6 @@ const liveRoute = createRoute({
 
 // ─── Squads ───
 
-type DesktopSquadSearch = {
-  with?: string | undefined
-  exact?: 1 | undefined
-  min?: number | undefined
-  q?: Exclude<SquadFilters['q'], 'ALL'> | undefined
-  season?: Exclude<SquadFilters['season'], 'all'> | undefined
-}
-
-function parseSquadSearch(search: Record<string, unknown>): DesktopSquadSearch {
-  const out: DesktopSquadSearch = {}
-  if (typeof search.with === 'string' && search.with.trim()) {
-    out.with = search.with
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join(',')
-  }
-  if (search.exact === '1' || search.exact === 1 || search.exact === true) out.exact = 1
-  const minNum = Number(search.min)
-  if (Number.isInteger(minNum) && minNum > SQUAD_MEMBERS_MIN && minNum <= SQUAD_MEMBERS_MAX) out.min = minNum
-  const qParsed = queueFilterSchema.safeParse(search.q)
-  if (qParsed.success && qParsed.data !== 'ALL') out.q = qParsed.data
-  const seasonParsed = squadSeasonFilterSchema.safeParse(search.season)
-  if (seasonParsed.success && seasonParsed.data !== 'all') out.season = seasonParsed.data
-  return out
-}
-
-function toSquadFilters(s: DesktopSquadSearch): SquadFilters {
-  return {
-    with: s.with ? s.with.split(',').filter(Boolean) : [],
-    exact: s.exact === 1,
-    min: s.min,
-    q: s.q ?? 'ALL',
-    season: s.season ?? 'all',
-  }
-}
-
-function toSquadSearch(f: SquadFilters): DesktopSquadSearch {
-  return {
-    with: f.with.length > 0 ? f.with.join(',') : undefined,
-    exact: f.exact && f.with.length >= 2 ? 1 : undefined,
-    min: f.min && f.min > SQUAD_MEMBERS_MIN ? f.min : undefined,
-    q: f.q !== 'ALL' ? f.q : undefined,
-    season: f.season !== 'all' ? f.season : undefined,
-  }
-}
-
 const squadsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/squads',
@@ -1030,7 +982,6 @@ const squadRoute = createRoute({
     const routeNavigate = useNavigate({ from: squadRoute.fullPath })
     const navProps = useNav()
     const { refresh: refreshNavSquads } = useNavSquads()
-    const filters = toSquadFilters(search)
 
     const [notFoundErr, setNotFoundErr] = useState(false)
     const [data, setData] = useState<SquadPageData | null>(null)
@@ -1040,7 +991,12 @@ const squadRoute = createRoute({
 
     const load = useCallback(async () => {
       const tok = await getDesktopToken()
-      return squadsApi.getSquadPage(slug, toSquadFilters(search), tok || undefined)
+      const first = await squadsApi.getSquadPage(slug, toSquadFilters(search), tok || undefined)
+      // The owner's default queue/season apply when the URL leaves them out (explicit params win).
+      const d = squadDefaults(first?.squad)
+      if (first && ((!search.q && d.q !== 'ALL') || (!search.season && d.season !== 'all')))
+        return squadsApi.getSquadPage(slug, toSquadFilters(search, d), tok || undefined)
+      return first
     }, [slug, search])
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey intentionally retriggers fetch
@@ -1095,6 +1051,9 @@ const squadRoute = createRoute({
 
     if (notFoundErr) return <RouteError kind="notFound" />
 
+    const defaults = squadDefaults(data?.squad)
+    const filters = toSquadFilters(search, defaults)
+
     const state: SquadPageState = error
       ? { status: 'error', message: error }
       : data
@@ -1105,7 +1064,7 @@ const squadRoute = createRoute({
       <SquadPage
         state={state}
         filters={filters}
-        onFiltersChange={(next) => void routeNavigate({ search: toSquadSearch(next), resetScroll: false })}
+        onFiltersChange={(next) => void routeNavigate({ search: toSquadSearch(next, defaults), resetScroll: false })}
         onRefresh={() => {
           setRefreshing(true)
           squadsApi.refreshSquad(slug).then(

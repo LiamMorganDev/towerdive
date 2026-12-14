@@ -18,7 +18,7 @@ import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER } from '../stats/parts.tsx'
 import { AppLink, type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { SquadEditor, type SquadSaveResult } from './squad-editor.tsx'
-import { SquadIcon } from './squad-icon.tsx'
+import { SquadIcon, SquadSplash, SquadTag } from './squad-icon.tsx'
 
 export type SquadsHubState =
   | { status: 'loading' }
@@ -43,8 +43,17 @@ const SAMPLE_SQUAD: SquadSummary = {
   slug: 'thursday-flex-stack',
   name: 'Thursday Flex Stack',
   tagline: 'Flex every Thursday. Tilt every Friday.',
+  tag: '',
   iconId: null,
   effectiveIconId: null,
+  icon: null,
+  effectiveIcon: null,
+  theme: null,
+  splashChampion: null,
+  splashSkin: null,
+  signatureChampions: [],
+  defaultQueue: null,
+  defaultSeason: null,
   platform: 'EUW1',
   ownerId: 'sample',
   ownerName: 'Nightlane',
@@ -220,12 +229,32 @@ function SquadCard({
     .slice(0, 6)
     .map((iconId, n) => ({ id: `${squad.id}-${n}-${iconId ?? 'x'}`, iconId, offset: n > 0 }))
   const extra = Math.max(0, squad.memberCount - shownIcons.length)
+  // D7 B: the card wears the squad's theme, its splash under a dark scrim, an accent-tinted border and the [TAG].
   const inner = (
-    <div className="flex h-full flex-col justify-between gap-3 rounded-fc bg-raised p-3.5 seam panel-rim transition-colors duration-150 group-hover:border-seam-strong">
+    <div
+      data-theme={squad.theme ?? undefined}
+      className="relative isolate flex h-full min-h-[118px] flex-col justify-between gap-3 overflow-hidden rounded-fc border border-[color-mix(in_oklab,var(--color-accent)_48%,var(--color-seam))] bg-raised p-3.5 text-fg panel-rim transition-colors duration-150 group-hover:border-accent"
+    >
+      {squad.splashChampion != null && squad.splashSkin != null && (
+        <>
+          <SquadSplash
+            championId={squad.splashChampion}
+            skinNum={squad.splashSkin}
+            className="inset-0 size-full opacity-62"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(110deg,color-mix(in_oklab,var(--color-ground)_90%,transparent)_12%,color-mix(in_oklab,var(--color-ground)_52%,transparent)_100%)]"
+          />
+        </>
+      )}
       <div className="flex items-center gap-2.5">
-        <SquadIcon iconId={squad.effectiveIconId} name={squad.name} size={40} />
+        <SquadIcon icon={squad.effectiveIcon} name={squad.name} size={40} />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-label text-18 leading-tight font-bold text-fg">{squad.name}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <SquadTag tag={squad.tag} />
+            <span className="truncate font-label text-18 leading-tight font-bold text-fg">{squad.name}</span>
+          </div>
           <div className="truncate text-12 text-fg-faint">
             {squad.memberCount} members · {regionOf(squad.platform)}
             {showOwner ? ` · by ${squad.ownerName}` : ''}

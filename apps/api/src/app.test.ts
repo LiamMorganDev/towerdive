@@ -13,9 +13,11 @@ import {
   mySquadsSchema,
   type Profile,
   profileResponseSchema,
+  profileSquadSchema,
   profileSuggestionSchema,
   type RefreshState,
   squadPageSchema,
+  squadSchema,
   type TierRow,
   tiersResponseSchema,
   vsResponseSchema,
@@ -937,4 +939,239 @@ test('admin squads: rename, transfer, add/remove member, delete all write audit 
   // Delete squad
   expect((await app.request(`/admin/squads/${id}`, { method: 'DELETE', headers: h })).status).toBe(204)
   expect(admin.audit[0]).toMatchObject({ action: 'squad.delete', targetType: 'squad', targetId: id })
+})
+
+test('squads look: create/patch all look fields, 5 icon types, bio-filter on tag, validation, owner-only 403, summary & profile hydration', async () => {
+  const acc = fakeAccounts()
+  const sq = fakeSquads(acc)
+  const app = createApp({
+    accounts: acc.store,
+    squads: sq.store,
+    admin: fakeAdmin(acc).deps,
+    auth: testAuth(),
+    profiles: { status: async () => 'idle', enqueue: async () => {} },
+    now: () => NOW,
+  } as unknown as AppDeps)
+
+  const ownerId = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  const otherId =
+    (await acc.store.upsertOAuthUser(
+      { provider: 'discord', ...fakeProfile, providerUserId: 'd-2', displayName: 'other' },
+      true,
+    )) ?? ''
+  await acc.store.linkRiotAccount(ownerId, {
+    puuid: 'puuid-owner',
+    platform: 'EUW1',
+    riotId: { gameName: 'Alice', tagLine: 'EUW' },
+    profileIconId: 42,
+  })
+  const ownerSess = await acc.store.createSession(ownerId, 'web')
+  const otherSess = await acc.store.createSession(otherId, 'web')
+  const hOwner = {
+    Authorization: `Bearer ${await signSession(ownerSess.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+  const hOther = {
+    Authorization: `Bearer ${await signSession(otherSess.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+  const twoMembers = [
+    { gameName: 'Alice', tagLine: 'EUW', role: 'TOP' },
+    { gameName: 'Bob', tagLine: 'EUW', role: 'JUNGLE' },
+  ]
+
+  // Bio filter on tag (create)
+  const badTagRes = await app.request('/me/squads', {
+    method: 'POST',
+    headers: hOwner,
+    body: JSON.stringify({ name: 'Clean Squad', tag: 'nazi', platform: 'EUW1', members: twoMembers }),
+  })
+  expect(badTagRes.status).toBe(400)
+  expect(await badTagRes.json()).toEqual({ error: 'bio_blocked', field: 'tag' })
+
+  // Invalid theme / splash pairing / >3 signature champs on create → 400
+  expect(
+    (
+      await app.request('/me/squads', {
+        method: 'POST',
+        headers: hOwner,
+        body: JSON.stringify({ name: 'Bad Theme', theme: 'bogus', platform: 'EUW1', members: twoMembers }),
+      })
+    ).status,
+  ).toBe(400)
+  expect(
+    (
+      await app.request('/me/squads', {
+        method: 'POST',
+        headers: hOwner,
+        body: JSON.stringify({ name: 'Bad Splash', splashChampion: 'Ahri', platform: 'EUW1', members: twoMembers }),
+      })
+    ).status,
+  ).toBe(400)
+  expect(
+    (
+      await app.request('/me/squads', {
+        method: 'POST',
+        headers: hOwner,
+        body: JSON.stringify({
+          name: 'Too Many',
+          signatureChampions: ['Ahri', 'Lux', 'Jinx', 'Thresh'],
+          platform: 'EUW1',
+          members: twoMembers,
+        }),
+      })
+    ).status,
+  ).toBe(400)
+
+  // Create squad with no explicit icon → effectiveIcon falls back to owner's primary linked icon (42)
+  const createdRes = await app.request('/me/squads', {
+    method: 'POST',
+    headers: hOwner,
+    body: JSON.stringify({
+      name: 'Ionia Five',
+      tag: 'ion',
+      theme: 'ionia',
+      splashChampion: 'Ahri',
+      splashSkin: 7,
+      signatureChampions: ['Ahri', 'Yasuo', 'LeeSin'],
+      defaultQueue: 'RANKED_FLEX',
+      defaultSeason: 'this',
+      platform: 'EUW1',
+      members: twoMembers,
+    }),
+  })
+  expect(createdRes.status).toBe(201)
+  const created = squadSchema.parse(await createdRes.json())
+  expect(created).toMatchObject({
+    tag: 'ION',
+    icon: null,
+    iconId: null,
+    effectiveIcon: { type: 'profile', value: '42' },
+    effectiveIconId: 42,
+    theme: 'ionia',
+    splashChampion: 'Ahri',
+    splashSkin: 7,
+    signatureChampions: ['Ahri', 'Yasuo', 'LeeSin'],
+    defaultQueue: 'RANKED_FLEX',
+    defaultSeason: 'this',
+  })
+
+  // Non-owner cannot patch look fields → 403
+  expect(
+    (
+      await app.request(`/me/squads/${created.id}`, {
+        method: 'PATCH',
+        headers: hOther,
+        body: JSON.stringify({ theme: 'noxus' }),
+      })
+    ).status,
+  ).toBe(403)
+
+  // Bio filter on tag (patch)
+  const badPatchTag = await app.request(`/me/squads/${created.id}`, {
+    method: 'PATCH',
+    headers: hOwner,
+    body: JSON.stringify({ tag: 'kys' }),
+  })
+  expect(badPatchTag.status).toBe(400)
+  expect(await badPatchTag.json()).toEqual({ error: 'bio_blocked', field: 'tag' })
+
+  // Invalid patch payloads → 400
+  for (const bad of [
+    { theme: 'nope' },
+    { splashChampion: 'Ahri' },
+    { splashChampion: 'Ahri', splashSkin: null },
+    { signatureChampions: ['Ahri', 'Lux', 'Jinx', 'Thresh'] },
+  ]) {
+    expect(
+      (
+        await app.request(`/me/squads/${created.id}`, {
+          method: 'PATCH',
+          headers: hOwner,
+          body: JSON.stringify(bad),
+        })
+      ).status,
+    ).toBe(400)
+  }
+
+  // Patch across all 5 icon types and verify iconId / effectiveIconId sync
+  const iconCases = [
+    { icon: { type: 'profile', value: '588' }, expectedId: 588 },
+    { icon: { type: 'champion', value: 'Ahri' }, expectedId: null },
+    { icon: { type: 'item', value: '3089' }, expectedId: null },
+    { icon: { type: 'rune', value: 'perk-images/Styles/Domination/Electrocute/Electrocute.png' }, expectedId: null },
+    { icon: { type: 'spell', value: 'SummonerFlash' }, expectedId: null },
+  ] as const
+
+  for (const { icon, expectedId } of iconCases) {
+    const res = await app.request(`/me/squads/${created.id}`, {
+      method: 'PATCH',
+      headers: hOwner,
+      body: JSON.stringify({ icon }),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      icon,
+      effectiveIcon: icon,
+      iconId: expectedId,
+      effectiveIconId: expectedId,
+    })
+  }
+
+  // Hydrated look fields appear on GET /me/squads (SquadSummary) & GET /profiles/.../squads (ProfileSquad)
+  const my = mySquadsSchema.parse(await (await app.request('/me/squads', { headers: hOwner })).json())
+  expect(my.owned[0]).toMatchObject({
+    tag: 'ION',
+    icon: { type: 'spell', value: 'SummonerFlash' },
+    effectiveIcon: { type: 'spell', value: 'SummonerFlash' },
+    iconId: null,
+    effectiveIconId: null,
+    theme: 'ionia',
+    splashChampion: 'Ahri',
+    splashSkin: 7,
+    signatureChampions: ['Ahri', 'Yasuo', 'LeeSin'],
+    defaultQueue: 'RANKED_FLEX',
+    defaultSeason: 'this',
+  })
+
+  const profSquads = profileSquadSchema.array().parse(await (await app.request('/profiles/euw/Bob-EUW/squads')).json())
+  expect(profSquads[0]).toMatchObject({
+    slug: 'ionia-five',
+    tag: 'ION',
+    icon: { type: 'spell', value: 'SummonerFlash' },
+    effectiveIcon: { type: 'spell', value: 'SummonerFlash' },
+    effectiveIconId: null,
+    theme: 'ionia',
+    splashChampion: 'Ahri',
+    splashSkin: 7,
+    signatureChampions: ['Ahri', 'Yasuo', 'LeeSin'],
+    defaultQueue: 'RANKED_FLEX',
+    defaultSeason: 'this',
+  })
+
+  // Clearing icon resets to owner's primary icon fallback
+  const clearedRes = await app.request(`/me/squads/${created.id}`, {
+    method: 'PATCH',
+    headers: hOwner,
+    body: JSON.stringify({
+      icon: null,
+      splashChampion: null,
+      splashSkin: null,
+      theme: null,
+      defaultQueue: null,
+      defaultSeason: null,
+    }),
+  })
+  expect(clearedRes.status).toBe(200)
+  expect(await clearedRes.json()).toMatchObject({
+    icon: null,
+    iconId: null,
+    effectiveIcon: { type: 'profile', value: '42' },
+    effectiveIconId: 42,
+    theme: null,
+    splashChampion: null,
+    splashSkin: null,
+    defaultQueue: null,
+    defaultSeason: null,
+  })
 })
