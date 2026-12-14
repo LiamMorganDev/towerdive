@@ -57,15 +57,20 @@ export function MemberBadge() {
   )
 }
 
-/** Decision 3 D: three 32px icons overlapping, outer two tilted, then the names in faint text. Each opens its page. */
+/**
+ * Decision 3 D: three 32px icons overlapping, outer two tilted, then the names in faint text. Each opens its page.
+ * The squad hero's Signature picks reuse it without the names (`labels={false}`).
+ */
 export function FavStack({
   ids,
   names,
   onNavigate,
+  labels = true,
 }: {
   ids: string[]
   names: string[]
   onNavigate?: Navigate | undefined
+  labels?: boolean | undefined
 }) {
   if (ids.length === 0) return null
   return (
@@ -84,7 +89,7 @@ export function FavStack({
           </span>
         ))}
       </span>
-      <span className="text-12 text-fg-faint">{names.join(', ')}</span>
+      {labels && <span className="text-12 text-fg-faint">{names.join(', ')}</span>}
     </div>
   )
 }

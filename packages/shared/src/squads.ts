@@ -11,8 +11,89 @@ export const SQUAD_MEMBERS_MAX = 10
 export const SQUAD_NAME_MIN = 3
 export const SQUAD_NAME_MAX = 32
 export const SQUAD_TAGLINE_MAX = 100
+export const SQUAD_TAG_MIN = 2
+export const SQUAD_TAG_MAX = 5
+export const SQUAD_SIGNATURE_MAX = 3
 export const SQUAD_BEST_MIN_GAMES = 3
 export const SQUAD_ENEMY_MIN_GAMES = 3
+
+/** Valid theme ids (lockstep with `packages/ui/src/themes/registry.ts`). */
+export const SQUAD_THEME_IDS = [
+  'towerdive',
+  'bandle',
+  'bilgewater',
+  'demacia',
+  'freljord',
+  'ionia',
+  'ixtal',
+  'noxus',
+  'piltover',
+  'runeterra',
+  'shadow-isles',
+  'shurima',
+  'targon',
+  'void',
+  'zaun',
+  'blessed-isles',
+  'camavor',
+] as const
+export const squadThemeSchema = z.enum(SQUAD_THEME_IDS)
+export type SquadThemeId = z.infer<typeof squadThemeSchema>
+
+export const squadIconTypeSchema = z.enum(['profile', 'champion', 'item', 'rune', 'spell'])
+export type SquadIconType = z.infer<typeof squadIconTypeSchema>
+
+export const squadIconSchema = z
+  .object({
+    type: squadIconTypeSchema,
+    value: z.string().min(1).max(160),
+  })
+  .superRefine((icon, ctx) => {
+    const v = icon.value
+    if (icon.type === 'profile' || icon.type === 'item') {
+      if (!/^\d{1,10}$/.test(v)) {
+        ctx.addIssue({ code: 'custom', message: `${icon.type} icon value must be a non-negative integer string` })
+      }
+    } else if (icon.type === 'champion' || icon.type === 'spell') {
+      if (!/^[A-Za-z0-9_]{1,60}$/.test(v)) {
+        ctx.addIssue({ code: 'custom', message: `${icon.type} icon value must be a safe alphanumeric id` })
+      }
+    } else if (icon.type === 'rune') {
+      if (v.includes('..') || v.startsWith('/') || !/^[A-Za-z0-9/_.-]+$/.test(v)) {
+        ctx.addIssue({ code: 'custom', message: 'rune icon value must be a safe DDragon perk path or id' })
+      }
+    }
+  })
+export type SquadIcon = z.infer<typeof squadIconSchema>
+
+export const squadTagSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase())
+  .refine(
+    (s) => s === '' || (s.length >= SQUAD_TAG_MIN && s.length <= SQUAD_TAG_MAX && /^[A-Z0-9]+$/.test(s)),
+    'tag must be empty or 2–5 uppercase letters/numbers',
+  )
+
+export const squadSeasonDefaultSchema = z.enum(['all', 'this', 'last'])
+export type SquadSeasonDefault = z.infer<typeof squadSeasonDefaultSchema>
+
+/** Data Dragon champion id ("MonkeyKing"), matching `account.ts`. */
+const squadChampionIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9]+$/)
+  .max(40)
+
+const signatureChampionsSchema = z
+  .array(squadChampionIdSchema)
+  .max(SQUAD_SIGNATURE_MAX)
+  .refine((a) => new Set(a).size === a.length, 'duplicate champion')
+
+const validSplashPair = (champ: string | null | undefined, skin: number | null | undefined) => {
+  if (champ === undefined && skin === undefined) return true
+  if (champ === undefined || skin === undefined) return false
+  return (champ === null) === (skin === null)
+}
 
 /** Fixed role display and tie-break order. */
 export const ROLE_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
@@ -39,24 +120,42 @@ export type SquadMemberInput = z.infer<typeof squadMemberInputSchema>
 const uniqueMembers = (ms: SquadMemberInput[]) =>
   new Set(ms.map((m) => squadRiotIdKey(m.gameName, m.tagLine))).size === ms.length
 
-export const squadInputSchema = z.object({
-  name: z.string().trim().min(SQUAD_NAME_MIN).max(SQUAD_NAME_MAX),
-  tagline: z.string().trim().max(SQUAD_TAGLINE_MAX).optional().default(''),
-  iconId: z.number().int().min(0).nullable().optional().default(null),
-  platform: platformSchema,
-  members: z
-    .array(squadMemberInputSchema)
-    .min(SQUAD_MEMBERS_MIN)
-    .max(SQUAD_MEMBERS_MAX)
-    .refine(uniqueMembers, 'duplicate member'),
-})
-export type SquadInput = z.infer<typeof squadInputSchema>
+export const squadInputSchema = z
+  .object({
+    name: z.string().trim().min(SQUAD_NAME_MIN).max(SQUAD_NAME_MAX),
+    tagline: z.string().trim().max(SQUAD_TAGLINE_MAX).optional().default(''),
+    tag: squadTagSchema.optional().default(''),
+    iconId: z.number().int().min(0).nullable().optional().default(null),
+    icon: squadIconSchema.nullable().optional().default(null),
+    theme: squadThemeSchema.nullable().optional().default(null),
+    splashChampion: squadChampionIdSchema.nullable().optional().default(null),
+    splashSkin: z.number().int().min(0).max(999).nullable().optional().default(null),
+    signatureChampions: signatureChampionsSchema.optional().default([]),
+    defaultQueue: queueFilterSchema.nullable().optional().default(null),
+    defaultSeason: squadSeasonDefaultSchema.nullable().optional().default(null),
+    platform: platformSchema,
+    members: z
+      .array(squadMemberInputSchema)
+      .min(SQUAD_MEMBERS_MIN)
+      .max(SQUAD_MEMBERS_MAX)
+      .refine(uniqueMembers, 'duplicate member'),
+  })
+  .refine((v) => validSplashPair(v.splashChampion, v.splashSkin), 'splashChampion and splashSkin must be paired')
+export type SquadInput = z.input<typeof squadInputSchema>
 
 export const squadPatchSchema = z
   .object({
     name: z.string().trim().min(SQUAD_NAME_MIN).max(SQUAD_NAME_MAX).optional(),
     tagline: z.string().trim().max(SQUAD_TAGLINE_MAX).optional(),
+    tag: squadTagSchema.optional(),
     iconId: z.number().int().min(0).nullable().optional(),
+    icon: squadIconSchema.nullable().optional(),
+    theme: squadThemeSchema.nullable().optional(),
+    splashChampion: squadChampionIdSchema.nullable().optional(),
+    splashSkin: z.number().int().min(0).max(999).nullable().optional(),
+    signatureChampions: signatureChampionsSchema.optional(),
+    defaultQueue: queueFilterSchema.nullable().optional(),
+    defaultSeason: squadSeasonDefaultSchema.nullable().optional(),
     members: z
       .array(squadMemberInputSchema)
       .min(SQUAD_MEMBERS_MIN)
@@ -65,9 +164,22 @@ export const squadPatchSchema = z
       .optional(),
   })
   .refine(
-    (p) => p.name !== undefined || p.tagline !== undefined || p.iconId !== undefined || p.members !== undefined,
+    (p) =>
+      p.name !== undefined ||
+      p.tagline !== undefined ||
+      p.tag !== undefined ||
+      p.iconId !== undefined ||
+      p.icon !== undefined ||
+      p.theme !== undefined ||
+      p.splashChampion !== undefined ||
+      p.splashSkin !== undefined ||
+      p.signatureChampions !== undefined ||
+      p.defaultQueue !== undefined ||
+      p.defaultSeason !== undefined ||
+      p.members !== undefined,
     'nothing to change',
   )
+  .refine((p) => validSplashPair(p.splashChampion, p.splashSkin), 'splashChampion and splashSkin must be paired')
 export type SquadPatch = z.infer<typeof squadPatchSchema>
 
 // ─── Core entities ───
@@ -90,10 +202,21 @@ export const squadSchema = z.object({
   slug: z.string(),
   name: z.string(),
   tagline: z.string(),
-  /** Explicitly chosen icon id; null = auto. */
+  tag: z.string(),
+  /** Explicitly chosen profile icon id; null = auto or non-profile icon. */
   iconId: z.number().int().min(0).nullable(),
-  /** Resolved icon id (explicit iconId, else owner's primary linked icon, else first member's icon). */
+  /** Resolved profile icon id when effectiveIcon is profile-based; null otherwise. */
   effectiveIconId: z.number().int().min(0).nullable(),
+  /** Explicitly chosen icon; null = auto. */
+  icon: squadIconSchema.nullable(),
+  /** Resolved icon (explicit icon, else legacy iconId, else owner's primary linked icon, else first member's icon). */
+  effectiveIcon: squadIconSchema.nullable(),
+  theme: squadThemeSchema.nullable(),
+  splashChampion: squadChampionIdSchema.nullable(),
+  splashSkin: z.number().int().min(0).max(999).nullable(),
+  signatureChampions: signatureChampionsSchema,
+  defaultQueue: queueFilterSchema.nullable(),
+  defaultSeason: squadSeasonDefaultSchema.nullable(),
   platform: platformSchema,
   ownerId: z.string(),
   ownerName: z.string(),
@@ -109,8 +232,17 @@ export const squadSummarySchema = z.object({
   slug: z.string(),
   name: z.string(),
   tagline: z.string(),
+  tag: z.string(),
   iconId: z.number().int().min(0).nullable(),
   effectiveIconId: z.number().int().min(0).nullable(),
+  icon: squadIconSchema.nullable(),
+  effectiveIcon: squadIconSchema.nullable(),
+  theme: squadThemeSchema.nullable(),
+  splashChampion: squadChampionIdSchema.nullable(),
+  splashSkin: z.number().int().min(0).max(999).nullable(),
+  signatureChampions: signatureChampionsSchema,
+  defaultQueue: queueFilterSchema.nullable(),
+  defaultSeason: squadSeasonDefaultSchema.nullable(),
   platform: platformSchema,
   ownerId: z.string(),
   ownerName: z.string(),
@@ -130,8 +262,17 @@ export const profileSquadSchema = z.object({
   id: z.string(),
   slug: z.string(),
   name: z.string(),
+  tag: z.string(),
   platform: platformSchema,
   effectiveIconId: z.number().int().min(0).nullable(),
+  icon: squadIconSchema.nullable(),
+  effectiveIcon: squadIconSchema.nullable(),
+  theme: squadThemeSchema.nullable(),
+  splashChampion: squadChampionIdSchema.nullable(),
+  splashSkin: z.number().int().min(0).max(999).nullable(),
+  signatureChampions: signatureChampionsSchema,
+  defaultQueue: queueFilterSchema.nullable(),
+  defaultSeason: squadSeasonDefaultSchema.nullable(),
   memberCount: count,
   games: count,
   wins: count,

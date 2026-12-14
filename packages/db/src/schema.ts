@@ -10,12 +10,16 @@ import type {
   Platform,
   ProfileSourceId,
   Queue,
+  QueueFilter,
   Rank,
   RankQueue,
   RankSnapshot,
   Role,
   SessionClient,
   SiteSettings,
+  SquadIconType,
+  SquadSeasonDefault,
+  SquadThemeId,
   Team,
   TierBracket,
   TierLetter,
@@ -367,8 +371,26 @@ export const squads = pgTable(
     slug: text('slug').notNull().unique(),
     name: text('name').notNull(),
     tagline: text('tagline').notNull().default(''),
-    /** Explicit Data Dragon profile icon id; null = auto (owner's primary linked icon, else first member's). */
+    /** Uppercase clan tag (empty or 2–5 ASCII alphanumeric). */
+    tag: text('tag').notNull().default(''),
+    /** Explicit Data Dragon profile icon id; null = auto or non-profile icon. Synced with iconType='profile'. */
     iconId: integer('icon_id'),
+    /** Explicit League icon kind ('profile' | 'champion' | 'item' | 'rune' | 'spell'); paired with iconValue. */
+    iconType: text('icon_type').$type<SquadIconType>(),
+    /** Explicit League icon value (id or perk path); paired with iconType. */
+    iconValue: text('icon_value'),
+    /** Theme id from THEMES; null = no visit-layer repaint. */
+    theme: text('theme').$type<SquadThemeId>(),
+    /** Data Dragon champion id for hero splash; paired with splashSkin. */
+    splashChampion: text('splash_champion'),
+    /** Skin number for hero splash; paired with splashChampion. */
+    splashSkin: integer('splash_skin'),
+    /** Up to 3 unique Data Dragon champion ids shown in the hero. */
+    signatureChampions: text('signature_champions').array().notNull().default([]),
+    /** Default queue filter applied when visiting without an explicit `q` param. */
+    defaultQueue: text('default_queue').$type<QueueFilter>(),
+    /** Default season filter applied when visiting without an explicit `season` param. */
+    defaultSeason: text('default_season').$type<SquadSeasonDefault>(),
     platform: text('platform').$type<Platform>().notNull(),
     ownerId: text('owner_id')
       .notNull()

@@ -606,8 +606,10 @@ export function createApp(deps: AppDeps) {
       if (!b.success) return c.json({ error: 'bad squad' }, 400)
       const nameErr = checkBio(b.data.name)
       if (nameErr) return c.json({ error: nameErr, field: 'name' }, 400)
-      const tagErr = b.data.tagline ? checkBio(b.data.tagline) : null
-      if (tagErr) return c.json({ error: tagErr, field: 'tagline' }, 400)
+      const taglineErr = b.data.tagline ? checkBio(b.data.tagline) : null
+      if (taglineErr) return c.json({ error: taglineErr, field: 'tagline' }, 400)
+      const tagErr = b.data.tag ? checkBio(b.data.tag) : null
+      if (tagErr) return c.json({ error: tagErr, field: 'tag' }, 400)
       const r = await deps.squads.create(c.get('userId'), b.data)
       if (r === 'full') return c.json({ error: 'full' }, 409)
       if (r === 'taken') return c.json({ error: 'taken' }, 409)
@@ -619,8 +621,10 @@ export function createApp(deps: AppDeps) {
       if (!b.success) return c.json({ error: 'bad squad' }, 400)
       const nameErr = b.data.name ? checkBio(b.data.name) : null
       if (nameErr) return c.json({ error: nameErr, field: 'name' }, 400)
-      const tagErr = b.data.tagline ? checkBio(b.data.tagline) : null
-      if (tagErr) return c.json({ error: tagErr, field: 'tagline' }, 400)
+      const taglineErr = b.data.tagline ? checkBio(b.data.tagline) : null
+      if (taglineErr) return c.json({ error: taglineErr, field: 'tagline' }, 400)
+      const tagErr = b.data.tag ? checkBio(b.data.tag) : null
+      if (tagErr) return c.json({ error: tagErr, field: 'tag' }, 400)
       const r = await deps.squads.update(c.get('userId'), c.req.param('id'), b.data)
       if (r === 'not_found') return c.json({ error: 'not found' }, 404)
       if (r === 'forbidden') return c.json({ error: 'forbidden' }, 403)

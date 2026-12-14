@@ -3,9 +3,12 @@ import { Panel } from '../components/panel.tsx'
 import { pct, record } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
-import { SquadIcon } from './squad-icon.tsx'
+import { SquadIcon, SquadSplash, SquadTag } from './squad-icon.tsx'
 
-/** Sidebar/mobile "Squads" panel on a player's profile (Decision 23). Hidden when the player is in no squads. */
+/**
+ * Sidebar/mobile "Squads" panel on a player's profile (Decision 23). Hidden when the player is in no squads. Each row
+ * wears its squad's theme, [TAG] and a faint right-side splash fade (D7 B).
+ */
 export function ProfileSquadsPanel({
   squads,
   onNavigate,
@@ -24,11 +27,22 @@ export function ProfileSquadsPanel({
               <AppLink
                 href={`/squad/${encodeURIComponent(s.slug)}`}
                 onNavigate={onNavigate}
-                className="flex items-center gap-2.5 px-4 py-2.5 transition-colors duration-150 hover:bg-raised-2"
+                data-theme={s.theme ?? undefined}
+                className="relative isolate flex items-center gap-2.5 overflow-hidden bg-raised px-4 py-2.5 text-fg transition-colors duration-150 hover:bg-raised-2"
               >
-                <SquadIcon iconId={s.effectiveIconId} name={s.name} size={28} />
+                {s.splashChampion != null && s.splashSkin != null && (
+                  <SquadSplash
+                    championId={s.splashChampion}
+                    skinNum={s.splashSkin}
+                    className="inset-y-0 right-0 h-full w-[56%] opacity-28 [mask-image:linear-gradient(90deg,transparent,black_75%)]"
+                  />
+                )}
+                <SquadIcon icon={s.effectiveIcon} name={s.name} size={28} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-13 font-semibold text-fg">{s.name}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <SquadTag tag={s.tag} className="h-[17px] px-1 text-10" />
+                    <span className="truncate text-13 font-semibold text-fg">{s.name}</span>
+                  </span>
                   <span className="block text-12 text-fg-faint">
                     {s.memberCount} {s.memberCount === 1 ? 'member' : 'members'}
                   </span>

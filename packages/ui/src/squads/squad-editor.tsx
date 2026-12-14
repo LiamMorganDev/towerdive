@@ -26,12 +26,10 @@ import { useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, regionOf } from '../account/avatar.tsx'
 import { Button } from '../components/button.tsx'
 import { AppDialog } from '../components/dialog.tsx'
-import { ProfileIcon } from '../components/riot-art.tsx'
 import { roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { BIO_ERROR_TEXT } from '../profile/customise-form.tsx'
 import { useSearchEnv } from '../search/env.tsx'
-import { SquadIcon } from './squad-icon.tsx'
 
 export type SquadEditorMember = {
   gameName: string
@@ -46,7 +44,6 @@ export type SquadEditorDraft = {
   name: string
   tagline: string
   platform: Platform
-  iconId: number | null
   members: SquadEditorMember[]
 }
 
@@ -77,7 +74,7 @@ function errorMessage(code: string, region: string): string {
 }
 
 /**
- * Create / edit squad right drawer (400px under navbar on desktop, 78dvh bottom sheet on phone; Decisions 18–21).
+ * Create / edit squad right drawer (400px under navbar on desktop, 78dvh bottom sheet on phone; Decisions 18–20; the icon lives in Edit look).
  * The page behind stays visible for live preview while editing.
  */
 export function SquadEditor({
@@ -121,7 +118,6 @@ export function SquadEditor({
         name: initial.name,
         tagline: initial.tagline,
         platform: initial.platform,
-        iconId: initial.iconId,
         members: initial.members.map((m) => ({
           gameName: m.gameName,
           tagLine: m.tagLine,
@@ -149,14 +145,12 @@ export function SquadEditor({
       name: '',
       tagline: '',
       platform: defaultPlatform,
-      iconId: null,
       members: initialMembers,
     }
   }
 
   const [draft, setDraft] = useState<SquadEditorDraft>(buildInitialDraft)
   const [top, setTop] = useState(56)
-  const [pickingIcon, setPickingIcon] = useState(false)
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<ProfileSuggestion[]>([])
   const [searching, setSearching] = useState(false)
@@ -182,7 +176,6 @@ export function SquadEditor({
     setTop(document.querySelector('header')?.getBoundingClientRect().bottom ?? 56)
     const next = buildInitialDraft()
     setDraft(next)
-    setPickingIcon(false)
     setQuery('')
     setMatches([])
     setAddError(null)
@@ -251,29 +244,6 @@ export function SquadEditor({
     }
     return s
   }, [account?.linked, draft.platform])
-
-  const effectiveIconId =
-    draft.iconId ??
-    account?.primary?.profileIconId ??
-    draft.members[0]?.profileIconId ??
-    initial?.effectiveIconId ??
-    null
-
-  const iconChoices = useMemo(() => {
-    const seen = new Set<number>()
-    const out: { iconId: number; label: string }[] = []
-    if (account?.primary?.profileIconId != null) {
-      seen.add(account.primary.profileIconId)
-      out.push({ iconId: account.primary.profileIconId, label: account.primary.riotId.gameName })
-    }
-    for (const m of draft.members) {
-      if (m.profileIconId != null && !seen.has(m.profileIconId)) {
-        seen.add(m.profileIconId)
-        out.push({ iconId: m.profileIconId, label: m.gameName })
-      }
-    }
-    return out
-  }, [account?.primary, draft.members])
 
   const availableSuggestions = useMemo(
     () => suggestions.filter((s) => !memberKeys.has(s.riotIdKey)).slice(0, 6),
@@ -378,7 +348,6 @@ export function SquadEditor({
               input: {
                 name: trimmedName,
                 tagline: draft.tagline.trim(),
-                iconId: draft.iconId,
                 platform: draft.platform,
                 members: membersPayload,
               },
@@ -389,7 +358,6 @@ export function SquadEditor({
               patch: {
                 name: trimmedName,
                 tagline: draft.tagline.trim(),
-                iconId: draft.iconId,
                 members: membersPayload,
               },
             })
@@ -558,54 +526,6 @@ export function SquadEditor({
                   </select>
                 </div>
               )}
-
-              {/* Icon (Decision 21) */}
-              <div className="mt-3.5 grid gap-1.5">
-                <span className="label-caps text-11 text-fg-faint">Icon</span>
-                <div className="flex items-center gap-2.5">
-                  <SquadIcon iconId={effectiveIconId} name={trimmedName || 'S'} size={40} />
-                  <span className="min-w-0 flex-1 truncate text-13 text-fg-sub">
-                    {draft.iconId == null ? "Auto (owner's icon)" : 'Custom icon'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPickingIcon((p) => !p)}
-                    className="cursor-pointer text-13 font-medium text-accent underline underline-offset-2 hover:text-fg"
-                  >
-                    {pickingIcon ? 'Done' : 'Change'}
-                  </button>
-                </div>
-                {pickingIcon && (
-                  <div className="mt-1.5 flex flex-wrap gap-2 rounded-fc bg-raised p-2.5 seam">
-                    <button
-                      type="button"
-                      onClick={() => setDraft((d) => ({ ...d, iconId: null }))}
-                      className={cn(
-                        'h-10 cursor-pointer rounded-fc px-2.5 label-caps text-11 text-fg-sub seam hover:text-fg',
-                        draft.iconId == null && 'ring-2 ring-accent text-fg',
-                      )}
-                    >
-                      Auto
-                    </button>
-                    {iconChoices.map((c) => (
-                      <button
-                        key={c.iconId}
-                        type="button"
-                        title={c.label}
-                        aria-label={`Use ${c.label}'s icon`}
-                        aria-pressed={draft.iconId === c.iconId}
-                        onClick={() => setDraft((d) => ({ ...d, iconId: c.iconId }))}
-                        className={cn(
-                          'cursor-pointer rounded-fc p-0.5',
-                          draft.iconId === c.iconId && 'ring-2 ring-accent',
-                        )}
-                      >
-                        <ProfileIcon iconId={c.iconId} size={36} className="rounded-fc" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               {/* Members (Decisions 19 & 20) */}
               <div className="mt-4 grid gap-2">

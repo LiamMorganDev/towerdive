@@ -27,25 +27,28 @@ import {
   Trash2,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PlayerIcon, profileHref, regionOf } from '../account/avatar.tsx'
 import { Button } from '../components/button.tsx'
 import { CountUp } from '../components/count-up.tsx'
 import { AppDialog } from '../components/dialog.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
-import { ChampionIcon } from '../components/riot-art.tsx'
-import { ShareButton } from '../components/share-button.tsx'
+import { ChampionIcon, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, duration, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, record, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
+import { championName, EditLookChip, FavStack, ThemeChip, useChampions } from '../profile/look.tsx'
 import { MatchDetailView } from '../profile/match-detail.tsx'
 import { TopNav } from '../profile/nav.tsx'
+import { isThemeId } from '../themes/registry.ts'
+import { useTheme } from '../themes/theme.tsx'
 import { AppLink, FilterSelect, type Navigate, NavigateContext, Segmented } from '../tiers/parts.tsx'
 import { squadHeroLine } from './hero-line.ts'
 import { LineupFilter } from './lineup-filter.tsx'
 import { SquadEditor, type SquadEditorDraft, type SquadSaveResult } from './squad-editor.tsx'
-import { SquadIcon } from './squad-icon.tsx'
+import { SquadIcon, SquadTag } from './squad-icon.tsx'
+import { hasLook, lookOf, type SquadLook, SquadLookDrawer } from './squad-look-drawer.tsx'
 
 export type SquadPageState =
   | { status: 'loading' }
@@ -78,6 +81,9 @@ const SEASON_OPTIONS: { value: SquadSeasonFilter; label: string }[] = [
 ]
 
 const PAGE_SIZE = 20
+
+// Region themes paint the hero band: their gradient plus a faint accent motif (styles.css --fc-texture).
+const heroStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
 
 /** Win rate + optional 44×6 bar + W–L. Dims under 10 games, never shows a "Low sample" tag. */
 function SquadWinRate({
@@ -130,7 +136,9 @@ export function SquadPage({
   onNavigate,
 }: SquadPageProps) {
   const [editing, setEditing] = useState(false)
+  const [editingLook, setEditingLook] = useState(false)
   const [draftPreview, setDraftPreview] = useState<SquadEditorDraft | null>(null)
+  const [lookDraft, setLookDraft] = useState<SquadLook | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [busyAction, setBusyAction] = useState(false)
@@ -161,9 +169,39 @@ export function SquadPage({
   const squad = data?.squad ?? null
   const displayName = draftPreview ? draftPreview.name.trim() || squad?.name || '' : squad?.name || ''
   const displayTagline = draftPreview ? draftPreview.tagline.trim() : squad?.tagline || ''
-  const displayIconId = draftPreview
-    ? (draftPreview.iconId ?? squad?.effectiveIconId ?? draftPreview.members[0]?.profileIconId ?? null)
-    : (squad?.effectiveIconId ?? null)
+  // The look on show: the Edit look draft while open (live preview), else the saved one.
+  const look = lookDraft ?? (squad ? lookOf(squad) : null)
+  const firstMemberIcon = squad?.members.find((m) => m.profileIconId != null)?.profileIconId
+  const displayIcon =
+    look?.icon ??
+    (squad?.icon == null
+      ? (squad?.effectiveIcon ?? null)
+      : firstMemberIcon != null
+        ? { type: 'profile' as const, value: String(firstMemberIcon) }
+        : null)
+  const champions = useChampions()
+  const signature = look?.signatureChampions ?? []
+  const isOwner = data?.viewerRole === 'owner'
+  const themeChip = !isOwner && isThemeId(look?.theme ?? null)
+
+  // The squad's theme repaints the app while here (the draft's while editing); leaving restores it.
+  const { setVisit } = useTheme()
+  const visit = look?.theme ?? null
+  useEffect(() => {
+    setVisit(isThemeId(visit) ? visit : null)
+  }, [visit, setVisit])
+  useEffect(() => () => setVisit(null), [setVisit])
+
+  // Quick splash chips in Edit look: the squad's most-played champions across members.
+  const mostPlayed = useMemo(() => {
+    const games = new Map<string, number>()
+    for (const m of data?.members ?? [])
+      for (const c of m.topChamps) games.set(c.championId, (games.get(c.championId) ?? 0) + c.games)
+    return [...games.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([id]) => id)
+  }, [data])
   const displayMemberCount = draftPreview ? draftPreview.members.length : (squad?.members.length ?? 0)
 
   const isRefreshing = Boolean(refreshingProp || data?.refreshing)
@@ -210,11 +248,15 @@ export function SquadPage({
     <NavigateContext value={onNavigate}>
       <div className="flex min-h-dvh flex-col">
         <TopNav current="squads" onNavigate={onNavigate} />
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-4 md:px-10 md:py-6">
-          {state.status === 'loading' && <SquadPageSkeleton />}
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1">
+          {state.status === 'loading' && (
+            <div className="px-4 py-4 md:px-10 md:py-6">
+              <SquadPageSkeleton />
+            </div>
+          )}
 
           {state.status === 'error' && (
-            <div role="alert" className="flex flex-col items-start gap-3 py-10">
+            <div role="alert" className="flex flex-col items-start gap-3 px-4 py-10 md:px-10">
               <CloudOff aria-hidden="true" className="size-6 text-fg-faint" />
               <h1 className="font-label text-24 leading-tight font-bold">Couldn't load this squad</h1>
               <p className="max-w-[60ch] text-fg-sub">{state.message}</p>
@@ -226,16 +268,38 @@ export function SquadPage({
             </div>
           )}
 
-          {data && squad && (
-            <div className="grid gap-5">
-              {/* Hero (Decisions 2, 3, 4, 5, 13, 14) */}
-              <section aria-label={displayName} className="min-w-0">
-                <div className="flex flex-wrap items-center gap-3.5">
-                  <SquadIcon iconId={displayIconId} name={displayName} size={56} />
+          {data && squad && look && (
+            <>
+              {/* Hero band (Decisions 2–5, 13, 14; look D1 D, D2 B, D3 C, D4 A) */}
+              <section
+                aria-label={displayName}
+                data-enter=""
+                className={cn(
+                  'relative isolate min-w-0 px-4 py-5 seam-b md:px-10 md:py-8',
+                  isOwner && onUpdate && 'max-md:pb-14',
+                  themeChip && 'max-md:pt-11',
+                )}
+                style={heroStyle}
+              >
+                {look.splash && (
+                  <SplashBand
+                    championId={look.splash.championId}
+                    skinNum={look.splash.skinNum}
+                    position="50% 24%"
+                    duotone
+                  />
+                )}
+                {themeChip && <ThemeChip theme={look.theme} />}
+                {isOwner && onUpdate && <EditLookChip onClick={() => setEditingLook(true)} dot={!hasLook(squad)} />}
+                <div className="flex flex-wrap items-start gap-3.5">
+                  <SquadIcon icon={displayIcon} name={displayName} size={64} framed />
                   <div className="min-w-[200px] flex-1">
-                    <h1 className="font-label text-30 leading-[0.95] font-bold break-words md:text-40">
-                      {displayName}
-                    </h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SquadTag tag={look.tag} solid />
+                      <h1 className="min-w-0 font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">
+                        {displayName}
+                      </h1>
+                    </div>
                     <div className="mt-1 text-13 text-fg-sub">
                       {regionOf(squad.platform)} · {displayMemberCount} members · by {squad.ownerName}
                       {data.lastRefreshedAt ? ` · updated ${ago(data.lastRefreshedAt, data.asOf)}` : ''}
@@ -243,15 +307,14 @@ export function SquadPage({
                     {displayTagline && <p className="mt-1 max-w-[60ch] text-13 text-fg-faint">{displayTagline}</p>}
                   </div>
 
-                  {/* Header actions (Decision 14) */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  {/* Header actions (Decision 14); room under the visitor theme chip on desktop */}
+                  <div className={cn('flex flex-wrap items-center gap-2', themeChip && 'md:pt-7')}>
                     {onRefresh && (
                       <Button size="sm" onClick={onRefresh} disabled={isRefreshing}>
                         <RefreshCw aria-hidden="true" className={cn(isRefreshing && 'animate-spin')} />
                         {isRefreshing ? 'Updating…' : 'Update all'}
                       </Button>
                     )}
-                    <ShareButton title={`${squad.name} — towerdive`} />
                     {(data.viewerRole === 'owner' || data.viewerRole === 'member') && (
                       <DropdownMenu.Root modal={false}>
                         <DropdownMenu.Trigger asChild>
@@ -302,8 +365,13 @@ export function SquadPage({
                 {/* Cheeky lead line */}
                 <p className="mt-2.5 text-16 text-fg">{heroLine}</p>
 
-                {/* 4 Hero Figures (Decision 2C + 3B + 13C) */}
-                <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-4">
+                {/* 4 Hero Figures (Decision 2C + 3B + 13C), + Signature picks as a 5th (D3 C) */}
+                <div
+                  className={cn(
+                    'mt-3 grid grid-cols-2 gap-4',
+                    signature.length > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4',
+                  )}
+                >
                   <div>
                     <div className="label-caps text-11 text-fg-faint">Games</div>
                     <div className="font-label text-30 leading-[1.05] font-bold">
@@ -364,10 +432,28 @@ export function SquadPage({
                       </div>
                     )}
                   </div>
+                  {signature.length > 0 && (
+                    <div>
+                      <div className="label-caps text-11 text-fg-faint">Signature picks</div>
+                      <div className="mt-1.5">
+                        <FavStack
+                          ids={signature}
+                          names={signature.map((id) => championName(champions, id))}
+                          labels={false}
+                          onNavigate={onNavigate}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Filters in hero after seam (Decisions 4 & 5) */}
-                <div className="mt-3.5 flex flex-wrap items-center gap-2.5 pt-3 seam-t">
+                <div
+                  className={cn(
+                    'mt-3.5 flex flex-wrap items-center gap-2.5 pt-3 seam-t',
+                    isOwner && onUpdate && 'md:pr-32',
+                  )}
+                >
                   <LineupFilter members={squad.members} filters={filters} onChange={patchFilters} />
                   {queueOptions.length > 1 && (
                     <Segmented
@@ -383,230 +469,244 @@ export function SquadPage({
                     options={SEASON_OPTIONS}
                     onChange={(season) => patchFilters({ season })}
                   />
+                  {(look.defaultQueue || look.defaultSeason) && (
+                    <span className="text-11 text-fg-faint">
+                      · Default preset: {queueFilterLabel[look.defaultQueue ?? 'ALL']} ·{' '}
+                      {look.defaultSeason === 'this'
+                        ? 'This season'
+                        : look.defaultSeason === 'last'
+                          ? 'Last season'
+                          : 'This + last'}
+                    </span>
+                  )}
                 </div>
               </section>
 
-              {/* Empty state (Decision 15) vs full content */}
-              {data.totals.games === 0 ? (
-                <Panel title="Squad stats">
-                  <div className="px-4 py-7 text-center">
-                    <h3 className="font-label text-20 font-bold text-fg">
-                      {hasActiveFilters ? 'No games match these filters' : 'No games together yet'}
-                    </h3>
-                    <p className="mx-auto mt-1.5 mb-4 max-w-[46ch] text-14 text-fg-sub">
-                      {hasActiveFilters
-                        ? 'Try widening the lineup, queue or season filter to see the rest of your games together.'
-                        : 'We found nothing with 2+ of you on the same team in this or last season. Go queue, then hit Update all.'}
-                    </p>
-                    {hasActiveFilters ? (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          onFiltersChange({ with: [], exact: false, min: undefined, q: 'ALL', season: 'all' })
-                        }
-                      >
-                        Reset filters
-                      </Button>
-                    ) : (
-                      onRefresh && (
-                        <Button onClick={onRefresh} disabled={isRefreshing}>
-                          <RefreshCw aria-hidden="true" className={cn(isRefreshing && 'animate-spin')} />
-                          {isRefreshing ? 'Updating…' : 'Update all'}
+              <div className="grid gap-5 px-4 py-4 md:px-10 md:py-6">
+                {/* Empty state (Decision 15) vs full content */}
+                {data.totals.games === 0 ? (
+                  <Panel title="Squad stats">
+                    <div className="px-4 py-7 text-center">
+                      <h3 className="font-label text-20 font-bold text-fg">
+                        {hasActiveFilters ? 'No games match these filters' : 'No games together yet'}
+                      </h3>
+                      <p className="mx-auto mt-1.5 mb-4 max-w-[46ch] text-14 text-fg-sub">
+                        {hasActiveFilters
+                          ? 'Try widening the lineup, queue or season filter to see the rest of your games together.'
+                          : 'We found nothing with 2+ of you on the same team in this or last season. Go queue, then hit Update all.'}
+                      </p>
+                      {hasActiveFilters ? (
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            onFiltersChange({ with: [], exact: false, min: undefined, q: 'ALL', season: 'all' })
+                          }
+                        >
+                          Reset filters
                         </Button>
-                      )
-                    )}
-                  </div>
-                </Panel>
-              ) : (
-                /* Decision 1: Sticky roster sidebar at lg+, one scroll below lg */
-                <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-5">
-                  <aside className="max-lg:hidden lg:sticky lg:top-[4.5rem]">
-                    <RosterPanel platform={squad.platform} members={data.members} onNavigate={onNavigate} />
-                  </aside>
+                      ) : (
+                        onRefresh && (
+                          <Button onClick={onRefresh} disabled={isRefreshing}>
+                            <RefreshCw aria-hidden="true" className={cn(isRefreshing && 'animate-spin')} />
+                            {isRefreshing ? 'Updating…' : 'Update all'}
+                          </Button>
+                        )
+                      )}
+                    </div>
+                  </Panel>
+                ) : (
+                  /* Decision 1: Sticky roster sidebar at lg+, one scroll below lg */
+                  <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-5">
+                    <aside className="max-lg:hidden lg:sticky lg:top-[4.5rem]">
+                      <RosterPanel platform={squad.platform} members={data.members} onNavigate={onNavigate} />
+                    </aside>
 
-                  <div className="grid min-w-0 gap-4 lg:gap-5">
-                    {/* Decision 6 & 7: Pairs ranked list with bars */}
-                    <PairsPanel
-                      pairs={data.pairs}
-                      showAll={showAllPairs}
-                      onShowAll={() => setShowAllPairs(true)}
-                      onSelectPair={(aSlug, bSlug) =>
-                        patchFilters({ with: [aSlug, bSlug], exact: false, min: undefined })
-                      }
-                    />
+                    <div className="grid min-w-0 gap-4 lg:gap-5">
+                      {/* Decision 6 & 7: Pairs ranked list with bars */}
+                      <PairsPanel
+                        pairs={data.pairs}
+                        showAll={showAllPairs}
+                        onShowAll={() => setShowAllPairs(true)}
+                        onSelectPair={(aSlug, bSlug) =>
+                          patchFilters({ with: [aSlug, bSlug], exact: false, min: undefined })
+                        }
+                      />
 
-                    {/* Decision 8 & 9: Members table */}
-                    <MembersTable platform={squad.platform} members={data.members} onNavigate={onNavigate} />
+                      {/* Decision 8 & 9: Members table */}
+                      <MembersTable platform={squad.platform} members={data.members} onNavigate={onNavigate} />
 
-                    {/* Decision 10: Lineups + Modes side by side */}
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <Panel title="Lineups" aside={`${data.lineups.length} combos`}>
-                        {data.lineups.length === 0 ? (
-                          <p className="p-4 text-13 text-fg-faint">No lineups recorded.</p>
-                        ) : (
-                          <>
-                            <ul>
-                              {(showAllLineups ? data.lineups : data.lineups.slice(0, 6)).map((lu, i) => {
-                                const label = lu.isEveryone ? 'Everyone' : lu.members.map((m) => m.gameName).join(' + ')
-                                return (
-                                  <li
-                                    key={lu.members.map((m) => m.riotIdKey).join(',')}
-                                    className={cn(i > 0 && 'seam-t')}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        patchFilters({
-                                          with: lu.members.map((m) => m.slug),
-                                          exact: true,
-                                          min: undefined,
-                                        })
-                                      }
-                                      className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-raised-2"
+                      {/* Decision 10: Lineups + Modes side by side */}
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Panel title="Lineups" aside={`${data.lineups.length} combos`}>
+                          {data.lineups.length === 0 ? (
+                            <p className="p-4 text-13 text-fg-faint">No lineups recorded.</p>
+                          ) : (
+                            <>
+                              <ul>
+                                {(showAllLineups ? data.lineups : data.lineups.slice(0, 6)).map((lu, i) => {
+                                  const label = lu.isEveryone
+                                    ? 'Everyone'
+                                    : lu.members.map((m) => m.gameName).join(' + ')
+                                  return (
+                                    <li
+                                      key={lu.members.map((m) => m.riotIdKey).join(',')}
+                                      className={cn(i > 0 && 'seam-t')}
                                     >
-                                      <span className="flex shrink-0 items-center" aria-hidden="true">
-                                        {lu.members.slice(0, 5).map((m, idx) => (
-                                          <span
-                                            key={m.riotIdKey}
-                                            className={cn(
-                                              'inline-flex rounded-full ring-2 ring-raised',
-                                              idx > 0 && '-ml-1.5',
-                                            )}
-                                          >
-                                            <PlayerIcon iconId={m.profileIconId} name={m.gameName} size={24} />
-                                          </span>
-                                        ))}
-                                      </span>
-                                      <span className="min-w-0 flex-1 truncate text-13 font-medium text-fg">
-                                        {label}
-                                      </span>
-                                      <span className="shrink-0 text-12 text-fg-faint max-sm:hidden">
-                                        {lu.games} {lu.games === 1 ? 'game' : 'games'}
-                                      </span>
-                                      <SquadWinRate wins={lu.wins} losses={lu.losses} games={lu.games} />
-                                    </button>
-                                  </li>
-                                )
-                              })}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          patchFilters({
+                                            with: lu.members.map((m) => m.slug),
+                                            exact: true,
+                                            min: undefined,
+                                          })
+                                        }
+                                        className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-raised-2"
+                                      >
+                                        <span className="flex shrink-0 items-center" aria-hidden="true">
+                                          {lu.members.slice(0, 5).map((m, idx) => (
+                                            <span
+                                              key={m.riotIdKey}
+                                              className={cn(
+                                                'inline-flex rounded-full ring-2 ring-raised',
+                                                idx > 0 && '-ml-1.5',
+                                              )}
+                                            >
+                                              <PlayerIcon iconId={m.profileIconId} name={m.gameName} size={24} />
+                                            </span>
+                                          ))}
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate text-13 font-medium text-fg">
+                                          {label}
+                                        </span>
+                                        <span className="shrink-0 text-12 text-fg-faint max-sm:hidden">
+                                          {lu.games} {lu.games === 1 ? 'game' : 'games'}
+                                        </span>
+                                        <SquadWinRate wins={lu.wins} losses={lu.losses} games={lu.games} />
+                                      </button>
+                                    </li>
+                                  )
+                                })}
+                              </ul>
+                              {!showAllLineups && data.lineups.length > 6 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAllLineups(true)}
+                                  className="w-full cursor-pointer bg-raised-2 px-4 py-2.5 text-center text-12 text-fg-sub seam-t transition-colors duration-150 hover:bg-seam/50 hover:text-fg"
+                                >
+                                  Show all {data.lineups.length} lineups
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </Panel>
+
+                        <Panel title="Modes" aside="games together">
+                          {data.modes.length === 0 ? (
+                            <p className="p-4 text-13 text-fg-faint">No mode breakdown yet.</p>
+                          ) : (
+                            <ul>
+                              {data.modes.map((m, i) => (
+                                <li
+                                  key={m.queue}
+                                  className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
+                                >
+                                  <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
+                                    {queueFilterLabel[m.queue]}
+                                  </span>
+                                  <span className="shrink-0 text-12 text-fg-faint">
+                                    {m.games} {m.games === 1 ? 'game' : 'games'}
+                                  </span>
+                                  <SquadWinRate wins={m.wins} losses={m.losses} games={m.games} />
+                                </li>
+                              ))}
                             </ul>
-                            {!showAllLineups && data.lineups.length > 6 && (
-                              <button
-                                type="button"
-                                onClick={() => setShowAllLineups(true)}
-                                className="w-full cursor-pointer bg-raised-2 px-4 py-2.5 text-center text-12 text-fg-sub seam-t transition-colors duration-150 hover:bg-seam/50 hover:text-fg"
-                              >
-                                Show all {data.lineups.length} lineups
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </Panel>
+                          )}
+                        </Panel>
+                      </div>
 
-                      <Panel title="Modes" aside="games together">
-                        {data.modes.length === 0 ? (
-                          <p className="p-4 text-13 text-fg-faint">No mode breakdown yet.</p>
-                        ) : (
-                          <ul>
-                            {data.modes.map((m, i) => (
-                              <li
-                                key={m.queue}
-                                className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
-                              >
-                                <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
-                                  {queueFilterLabel[m.queue]}
-                                </span>
-                                <span className="shrink-0 text-12 text-fg-faint">
-                                  {m.games} {m.games === 1 ? 'game' : 'games'}
-                                </span>
-                                <SquadWinRate wins={m.wins} losses={m.losses} games={m.games} />
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </Panel>
+                      {/* Decision 11: Best combos + Toughest enemies side by side */}
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Panel title="Best combos">
+                          {data.combos.length === 0 ? (
+                            <p className="p-4 text-13 text-fg-faint">Not enough games for champion combos yet.</p>
+                          ) : (
+                            <ul>
+                              {data.combos.slice(0, 6).map((c, i) => (
+                                <li
+                                  key={`${c.champions[0].championId}+${c.champions[1].championId}`}
+                                  className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
+                                >
+                                  <span className="flex shrink-0 items-center gap-0.5">
+                                    <ChampionIcon
+                                      championId={c.champions[0].championId}
+                                      name={c.champions[0].championName}
+                                      size={26}
+                                    />
+                                    <ChampionIcon
+                                      championId={c.champions[1].championId}
+                                      name={c.champions[1].championName}
+                                      size={26}
+                                    />
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
+                                    {c.champions[0].championName} + {c.champions[1].championName}
+                                  </span>
+                                  <SquadWinRate wins={c.wins} losses={c.losses} games={c.games} bar={false} />
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </Panel>
+
+                        <Panel title="Toughest enemies" aside="faced 3+ times">
+                          {data.enemies.length === 0 ? (
+                            <p className="p-4 text-13 text-fg-faint">No enemy champion faced 3+ times yet.</p>
+                          ) : (
+                            <ul>
+                              {data.enemies.slice(0, 6).map((e, i) => (
+                                <li
+                                  key={e.championId}
+                                  className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
+                                >
+                                  <ChampionIcon championId={e.championId} name={e.championName} size={28} />
+                                  <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
+                                    vs {e.championName}
+                                  </span>
+                                  <span className="shrink-0 text-12 text-fg-faint">{e.games}</span>
+                                  <SquadWinRate wins={e.wins} losses={e.losses} games={e.games} bar={false} />
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </Panel>
+                      </div>
+
+                      {/* Decision 12: Recent games match rows */}
+                      <RecentGamesPanel
+                        platform={squad.platform}
+                        games={data.recent}
+                        asOf={data.asOf}
+                        shown={recentShown}
+                        onShowMore={() => setRecentShown((n) => n + PAGE_SIZE)}
+                        loadMatchDetail={loadMatchDetail}
+                        onNavigate={onNavigate}
+                      />
                     </div>
-
-                    {/* Decision 11: Best combos + Toughest enemies side by side */}
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <Panel title="Best combos">
-                        {data.combos.length === 0 ? (
-                          <p className="p-4 text-13 text-fg-faint">Not enough games for champion combos yet.</p>
-                        ) : (
-                          <ul>
-                            {data.combos.slice(0, 6).map((c, i) => (
-                              <li
-                                key={`${c.champions[0].championId}+${c.champions[1].championId}`}
-                                className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
-                              >
-                                <span className="flex shrink-0 items-center gap-0.5">
-                                  <ChampionIcon
-                                    championId={c.champions[0].championId}
-                                    name={c.champions[0].championName}
-                                    size={26}
-                                  />
-                                  <ChampionIcon
-                                    championId={c.champions[1].championId}
-                                    name={c.champions[1].championName}
-                                    size={26}
-                                  />
-                                </span>
-                                <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
-                                  {c.champions[0].championName} + {c.champions[1].championName}
-                                </span>
-                                <SquadWinRate wins={c.wins} losses={c.losses} games={c.games} bar={false} />
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </Panel>
-
-                      <Panel title="Toughest enemies" aside="faced 3+ times">
-                        {data.enemies.length === 0 ? (
-                          <p className="p-4 text-13 text-fg-faint">No enemy champion faced 3+ times yet.</p>
-                        ) : (
-                          <ul>
-                            {data.enemies.slice(0, 6).map((e, i) => (
-                              <li
-                                key={e.championId}
-                                className={cn('flex items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}
-                              >
-                                <ChampionIcon championId={e.championId} name={e.championName} size={28} />
-                                <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
-                                  vs {e.championName}
-                                </span>
-                                <span className="shrink-0 text-12 text-fg-faint">{e.games}</span>
-                                <SquadWinRate wins={e.wins} losses={e.losses} games={e.games} bar={false} />
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </Panel>
-                    </div>
-
-                    {/* Decision 12: Recent games match rows */}
-                    <RecentGamesPanel
-                      platform={squad.platform}
-                      games={data.recent}
-                      asOf={data.asOf}
-                      shown={recentShown}
-                      onShowMore={() => setRecentShown((n) => n + PAGE_SIZE)}
-                      loadMatchDetail={loadMatchDetail}
-                      onNavigate={onNavigate}
-                    />
                   </div>
-                </div>
-              )}
+                )}
 
-              <p className="mt-2 text-center text-12 text-fg-faint">
-                Read from {data.totals.games} stored games together ·{' '}
-                {filters.season === 'this'
-                  ? 'this season'
-                  : filters.season === 'last'
-                    ? 'last season'
-                    : 'this + last season'}{' '}
-                · towerdive isn't endorsed by Riot Games.
-              </p>
-            </div>
+                <p className="mt-2 text-center text-12 text-fg-faint">
+                  Read from {data.totals.games} stored games together ·{' '}
+                  {filters.season === 'this'
+                    ? 'this season'
+                    : filters.season === 'last'
+                      ? 'last season'
+                      : 'this + last season'}{' '}
+                  · towerdive isn't endorsed by Riot Games.
+                </p>
+              </div>
+            </>
           )}
         </main>
 
@@ -625,6 +725,18 @@ export function SquadPage({
               if (payload.mode !== 'edit') return { ok: false, code: 'bad' }
               return onUpdate(payload.id, payload.patch)
             }}
+          />
+        )}
+
+        {/* Edit look drawer (owner only, D4 A) */}
+        {squad && onUpdate && isOwner && (
+          <SquadLookDrawer
+            open={editingLook}
+            onClose={() => setEditingLook(false)}
+            squad={squad}
+            mostPlayed={mostPlayed}
+            onDraftChange={setLookDraft}
+            onSave={(patch) => onUpdate(squad.id, patch)}
           />
         )}
 

@@ -14,6 +14,7 @@ import {
   SQUAD_MEMBERS_MIN,
   SQUADS_CAP,
   type Squad,
+  type SquadIcon,
   type SquadInput,
   type SquadMember,
   type SquadPatch,
@@ -48,6 +49,17 @@ export function fakeSquads(
     return { squad: s, memberRefreshedAt }
   }
 
+  const resolveIcons = (ownerId: string, icon: SquadIcon | null, members: SquadMember[]) => {
+    const ownerPrimaryIcon = acc.links.get(ownerId)?.find((l) => l.primary)?.profileIconId ?? null
+    const firstMemberIcon = members.find((m) => m.profileIconId !== null)?.profileIconId ?? null
+    const fallback = ownerPrimaryIcon ?? firstMemberIcon ?? null
+    const effectiveIcon: SquadIcon | null =
+      icon ?? (fallback !== null ? { type: 'profile', value: String(fallback) } : null)
+    const iconId = icon?.type === 'profile' ? Number(icon.value) : null
+    const effectiveIconId = effectiveIcon?.type === 'profile' ? Number(effectiveIcon.value) : null
+    return { icon, effectiveIcon, iconId, effectiveIconId }
+  }
+
   const toSummary = (s: Squad): SquadSummary => {
     const stats = squadStats(s.members, matches, DEFAULT_FILTERS)
     return {
@@ -55,8 +67,17 @@ export function fakeSquads(
       slug: s.slug,
       name: s.name,
       tagline: s.tagline,
+      tag: s.tag,
       iconId: s.iconId,
       effectiveIconId: s.effectiveIconId,
+      icon: s.icon,
+      effectiveIcon: s.effectiveIcon,
+      theme: s.theme,
+      splashChampion: s.splashChampion,
+      splashSkin: s.splashSkin,
+      signatureChampions: s.signatureChampions,
+      defaultQueue: s.defaultQueue,
+      defaultSeason: s.defaultSeason,
       platform: s.platform,
       ownerId: s.ownerId,
       ownerName: s.ownerName,
@@ -131,8 +152,17 @@ export function fakeSquads(
             id: sum.id,
             slug: sum.slug,
             name: sum.name,
+            tag: sum.tag,
             platform: sum.platform,
             effectiveIconId: sum.effectiveIconId,
+            icon: sum.icon,
+            effectiveIcon: sum.effectiveIcon,
+            theme: sum.theme,
+            splashChampion: sum.splashChampion,
+            splashSkin: sum.splashSkin,
+            signatureChampions: sum.signatureChampions,
+            defaultQueue: sum.defaultQueue,
+            defaultSeason: sum.defaultSeason,
             memberCount: sum.memberCount,
             games: sum.games,
             wins: sum.wins,
@@ -151,13 +181,22 @@ export function fakeSquads(
       const id = `squad-${++seq}`
       const ownerName = acc.users.get(ownerId)?.name ?? 'Owner'
       const members = toMembers(input.members, now)
+      const explicitIcon: SquadIcon | null =
+        input.icon != null ? input.icon : input.iconId != null ? { type: 'profile', value: String(input.iconId) } : null
+      const icons = resolveIcons(ownerId, explicitIcon, members)
       const squad: Squad = {
         id,
         slug,
         name: input.name,
-        tagline: input.tagline,
-        iconId: input.iconId,
-        effectiveIconId: input.iconId,
+        tagline: input.tagline ?? '',
+        tag: input.tag ?? '',
+        ...icons,
+        theme: input.theme ?? null,
+        splashChampion: input.splashChampion ?? null,
+        splashSkin: input.splashSkin ?? null,
+        signatureChampions: input.signatureChampions ?? [],
+        defaultQueue: input.defaultQueue ?? null,
+        defaultSeason: input.defaultSeason ?? null,
         platform: input.platform,
         ownerId,
         ownerName,
@@ -179,15 +218,31 @@ export function fakeSquads(
         if ([...map.values()].some((s) => s.slug === nextSlug && s.id !== squadId)) return 'taken'
       }
       const now = new Date().toISOString()
+      const nextMembers = patch.members ? toMembers(patch.members, now, cur.members) : cur.members
+      const nextExplicitIcon: SquadIcon | null =
+        patch.icon !== undefined
+          ? patch.icon
+          : patch.iconId !== undefined
+            ? patch.iconId !== null
+              ? { type: 'profile', value: String(patch.iconId) }
+              : null
+            : cur.icon
+      const icons = resolveIcons(cur.ownerId, nextExplicitIcon, nextMembers)
       const updated: Squad = {
         ...cur,
         name: patch.name ?? cur.name,
         slug: nextSlug,
         tagline: patch.tagline ?? cur.tagline,
-        iconId: patch.iconId !== undefined ? patch.iconId : cur.iconId,
-        effectiveIconId: patch.iconId !== undefined ? patch.iconId : cur.effectiveIconId,
+        tag: patch.tag ?? cur.tag,
+        ...icons,
+        theme: patch.theme !== undefined ? patch.theme : cur.theme,
+        splashChampion: patch.splashChampion !== undefined ? patch.splashChampion : cur.splashChampion,
+        splashSkin: patch.splashSkin !== undefined ? patch.splashSkin : cur.splashSkin,
+        signatureChampions: patch.signatureChampions !== undefined ? patch.signatureChampions : cur.signatureChampions,
+        defaultQueue: patch.defaultQueue !== undefined ? patch.defaultQueue : cur.defaultQueue,
+        defaultSeason: patch.defaultSeason !== undefined ? patch.defaultSeason : cur.defaultSeason,
         updatedAt: now,
-        members: patch.members ? toMembers(patch.members, now, cur.members) : cur.members,
+        members: nextMembers,
       }
       map.set(squadId, updated)
       return { squad: updated }

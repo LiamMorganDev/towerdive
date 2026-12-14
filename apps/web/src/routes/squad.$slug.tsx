@@ -1,14 +1,16 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { platformBySlug, type SquadPage as SquadPageData } from '@towerdive/shared'
 import {
-  platformBySlug,
-  queueFilterSchema,
-  SQUAD_MEMBERS_MAX,
-  SQUAD_MEMBERS_MIN,
-  type SquadFilters,
-  type SquadPage as SquadPageData,
-  squadSeasonFilterSchema,
-} from '@towerdive/shared'
-import { ErrorScreen, SquadPage, type SquadPageState, showToast, useNavSquads } from '@towerdive/ui'
+  ErrorScreen,
+  parseSquadSearch,
+  SquadPage,
+  type SquadPageState,
+  showToast,
+  squadDefaults,
+  toSquadFilters,
+  toSquadSearch,
+  useNavSquads,
+} from '@towerdive/ui'
 import { useEffect, useState } from 'react'
 import { getMatchDetail } from '../server/profile.ts'
 import {
@@ -20,63 +22,20 @@ import {
   updateSquad,
 } from '../server/squads.ts'
 
-type SquadSearch = {
-  with?: string | undefined
-  exact?: 1 | undefined
-  min?: number | undefined
-  q?: Exclude<SquadFilters['q'], 'ALL'> | undefined
-  season?: Exclude<SquadFilters['season'], 'all'> | undefined
-}
-
 const POLL_MS = 2500
-
-function parseSearch(search: Record<string, unknown>): SquadSearch {
-  const out: SquadSearch = {}
-  if (typeof search.with === 'string' && search.with.trim()) {
-    out.with = search.with
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join(',')
-  }
-  if (search.exact === '1' || search.exact === 1 || search.exact === true) out.exact = 1
-  const minNum = Number(search.min)
-  if (Number.isInteger(minNum) && minNum > SQUAD_MEMBERS_MIN && minNum <= SQUAD_MEMBERS_MAX) out.min = minNum
-  const qParsed = queueFilterSchema.safeParse(search.q)
-  if (qParsed.success && qParsed.data !== 'ALL') out.q = qParsed.data
-  const seasonParsed = squadSeasonFilterSchema.safeParse(search.season)
-  if (seasonParsed.success && seasonParsed.data !== 'all') out.season = seasonParsed.data
-  return out
-}
-
-function toFilters(s: SquadSearch): SquadFilters {
-  return {
-    with: s.with ? s.with.split(',').filter(Boolean) : [],
-    exact: s.exact === 1,
-    min: s.min,
-    q: s.q ?? 'ALL',
-    season: s.season ?? 'all',
-  }
-}
-
-function toSearch(f: SquadFilters): SquadSearch {
-  return {
-    with: f.with.length > 0 ? f.with.join(',') : undefined,
-    exact: f.exact && f.with.length >= 2 ? 1 : undefined,
-    min: f.min && f.min > SQUAD_MEMBERS_MIN ? f.min : undefined,
-    q: f.q !== 'ALL' ? f.q : undefined,
-    season: f.season !== 'all' ? f.season : undefined,
-  }
-}
 
 const slugByPlatform = Object.fromEntries(Object.entries(platformBySlug).map(([s, p]) => [p, s]))
 
 export const Route = createFileRoute('/squad/$slug')({
-  validateSearch: parseSearch,
+  validateSearch: parseSquadSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     try {
-      const data = await getSquadPage({ data: { slug: params.slug, filters: toFilters(deps) } })
+      let data = await getSquadPage({ data: { slug: params.slug, filters: toSquadFilters(deps) } })
+      // The owner's default queue/season apply when the URL leaves them out (explicit params win).
+      const d = squadDefaults(data?.squad)
+      if (data && ((!deps.q && d.q !== 'ALL') || (!deps.season && d.season !== 'all')))
+        data = await getSquadPage({ data: { slug: params.slug, filters: toSquadFilters(deps, d) } })
       return { ok: true as const, data }
     } catch {
       return { ok: false as const, data: null }
@@ -97,8 +56,9 @@ function SquadRoute() {
   const router = useRouter()
   const { refresh: refreshNavSquads } = useNavSquads()
 
-  const filters = toFilters(search)
   const [liveData, setLiveData] = useState<SquadPageData | null>(loaded.data)
+  const defaults = squadDefaults((liveData ?? loaded.data)?.squad)
+  const filters = toSquadFilters(search, defaults)
   const [refreshing, setRefreshing] = useState(Boolean(loaded.data?.refreshing))
 
   useEffect(() => {
@@ -170,7 +130,7 @@ function SquadRoute() {
     <SquadPage
       state={state}
       filters={filters}
-      onFiltersChange={(next) => void routeNavigate({ search: toSearch(next), resetScroll: false })}
+      onFiltersChange={(next) => void routeNavigate({ search: toSquadSearch(next, defaults), resetScroll: false })}
       onRefresh={handleRefresh}
       refreshing={refreshing}
       onRetry={() => void router.invalidate()}

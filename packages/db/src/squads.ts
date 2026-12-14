@@ -16,6 +16,7 @@ import {
   SQUADS_CAP,
   type Squad,
   type SquadFilters,
+  type SquadIcon,
   type SquadInput,
   type SquadMember,
   type SquadPatch,
@@ -146,16 +147,35 @@ async function hydrateSquads(db: Db, rows: SquadRow[]): Promise<HydratedSquad[]>
         addedAt: iso(m.addedAt),
       }
     })
-    const effectiveIconId =
-      r.iconId ?? ownerIconById.get(r.ownerId) ?? members.find((m) => m.profileIconId !== null)?.profileIconId ?? null
+    const icon: SquadIcon | null =
+      r.iconType && r.iconValue
+        ? { type: r.iconType, value: r.iconValue }
+        : r.iconId !== null
+          ? { type: 'profile', value: String(r.iconId) }
+          : null
+    const fallbackProfileIconId =
+      ownerIconById.get(r.ownerId) ?? members.find((m) => m.profileIconId !== null)?.profileIconId ?? null
+    const effectiveIcon: SquadIcon | null =
+      icon ?? (fallbackProfileIconId !== null ? { type: 'profile', value: String(fallbackProfileIconId) } : null)
+    const iconId = icon?.type === 'profile' ? Number(icon.value) : null
+    const effectiveIconId = effectiveIcon?.type === 'profile' ? Number(effectiveIcon.value) : null
     return {
       squad: {
         id: r.id,
         slug: r.slug,
         name: r.name,
         tagline: r.tagline,
-        iconId: r.iconId,
+        tag: r.tag,
+        iconId,
         effectiveIconId,
+        icon,
+        effectiveIcon,
+        theme: r.theme,
+        splashChampion: r.splashChampion,
+        splashSkin: r.splashSkin,
+        signatureChampions: r.signatureChampions,
+        defaultQueue: r.defaultQueue,
+        defaultSeason: r.defaultSeason,
         platform: r.platform,
         ownerId: r.ownerId,
         ownerName: ownerNameById.get(r.ownerId) ?? 'Unknown',
@@ -260,8 +280,17 @@ async function toSummary(db: Db, squad: Squad): Promise<SquadSummary> {
     slug: squad.slug,
     name: squad.name,
     tagline: squad.tagline,
+    tag: squad.tag,
     iconId: squad.iconId,
     effectiveIconId: squad.effectiveIconId,
+    icon: squad.icon,
+    effectiveIcon: squad.effectiveIcon,
+    theme: squad.theme,
+    splashChampion: squad.splashChampion,
+    splashSkin: squad.splashSkin,
+    signatureChampions: squad.signatureChampions,
+    defaultQueue: squad.defaultQueue,
+    defaultSeason: squad.defaultSeason,
     platform: squad.platform,
     ownerId: squad.ownerId,
     ownerName: squad.ownerName,
@@ -320,12 +349,30 @@ export async function createSquad(
       const [existing] = await tx.select({ id: squads.id }).from(squads).where(eq(squads.slug, slug))
       if (existing) return 'taken' as const
 
+      const iconCols =
+        input.icon != null
+          ? {
+              iconType: input.icon.type,
+              iconValue: input.icon.value,
+              iconId: input.icon.type === 'profile' ? Number(input.icon.value) : null,
+            }
+          : input.iconId != null
+            ? { iconType: 'profile' as const, iconValue: String(input.iconId), iconId: input.iconId }
+            : { iconType: null, iconValue: null, iconId: null }
+
       await tx.insert(squads).values({
         id,
         slug,
         name: input.name,
-        tagline: input.tagline,
-        iconId: input.iconId,
+        tagline: input.tagline ?? '',
+        tag: input.tag ?? '',
+        ...iconCols,
+        theme: input.theme ?? null,
+        splashChampion: input.splashChampion ?? null,
+        splashSkin: input.splashSkin ?? null,
+        signatureChampions: input.signatureChampions ?? [],
+        defaultQueue: input.defaultQueue ?? null,
+        defaultSeason: input.defaultSeason ?? null,
         platform: input.platform,
         ownerId,
         createdAt: now,
@@ -392,12 +439,34 @@ export async function updateSquad(
         const [taken] = await tx.select({ id: squads.id }).from(squads).where(eq(squads.slug, nextSlug))
         if (taken && taken.id !== squadId) return 'taken' as const
       }
+      const iconPatch =
+        patch.icon !== undefined
+          ? patch.icon === null
+            ? { iconType: null, iconValue: null, iconId: null }
+            : {
+                iconType: patch.icon.type,
+                iconValue: patch.icon.value,
+                iconId: patch.icon.type === 'profile' ? Number(patch.icon.value) : null,
+              }
+          : patch.iconId !== undefined
+            ? patch.iconId === null
+              ? { iconType: null, iconValue: null, iconId: null }
+              : { iconType: 'profile' as const, iconValue: String(patch.iconId), iconId: patch.iconId }
+            : {}
+
       await tx
         .update(squads)
         .set({
           ...(patch.name !== undefined && { name: patch.name, slug: nextSlug }),
           ...(patch.tagline !== undefined && { tagline: patch.tagline }),
-          ...(patch.iconId !== undefined && { iconId: patch.iconId }),
+          ...(patch.tag !== undefined && { tag: patch.tag }),
+          ...iconPatch,
+          ...(patch.theme !== undefined && { theme: patch.theme }),
+          ...(patch.splashChampion !== undefined && { splashChampion: patch.splashChampion }),
+          ...(patch.splashSkin !== undefined && { splashSkin: patch.splashSkin }),
+          ...(patch.signatureChampions !== undefined && { signatureChampions: patch.signatureChampions }),
+          ...(patch.defaultQueue !== undefined && { defaultQueue: patch.defaultQueue }),
+          ...(patch.defaultSeason !== undefined && { defaultSeason: patch.defaultSeason }),
           updatedAt: now,
         })
         .where(eq(squads.id, squadId))
@@ -561,8 +630,17 @@ export async function listProfileSquads(db: Db, platform: Platform, riotId: Riot
         id: squad.id,
         slug: squad.slug,
         name: squad.name,
+        tag: squad.tag,
         platform: squad.platform,
         effectiveIconId: squad.effectiveIconId,
+        icon: squad.icon,
+        effectiveIcon: squad.effectiveIcon,
+        theme: squad.theme,
+        splashChampion: squad.splashChampion,
+        splashSkin: squad.splashSkin,
+        signatureChampions: squad.signatureChampions,
+        defaultQueue: squad.defaultQueue,
+        defaultSeason: squad.defaultSeason,
         memberCount: squad.members.length,
         games: stats.totals.games,
         wins: stats.totals.wins,
