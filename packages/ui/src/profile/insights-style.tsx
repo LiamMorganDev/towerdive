@@ -24,6 +24,7 @@ import { Segmented } from '../tiers/parts.tsx'
 import { HabitsForm, LaneMatchups, SideSplit } from './insights.tsx'
 import { COLLAPSE, PatchDrift, WinConditions } from './insights-more.tsx'
 import { PlaystyleRadar } from './playstyle-radar.tsx'
+import { SeasonCard } from './season-card.tsx'
 import { ProvingGames, WinLevers } from './win-levers.tsx'
 
 const SR_FILTER_ORDER: SrQueueSliceKey[] = ['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']
@@ -95,13 +96,16 @@ export function InsightsTab({ profile }: { profile: Profile }) {
 
   if (profile.insights.games === 0) {
     return (
-      <Panel title="Play style">
-        <p className="p-4 text-fg-sub">
-          Insights read your own games for patterns: playstyle shape, recent form, roles and champions, side split,
-          activity patterns, lane matchups, win levers and patches. Play a few Summoner's Rift games and they fill in
-          here.
-        </p>
-      </Panel>
+      <>
+        <SeasonCard profile={profile} />
+        <Panel title="Play style">
+          <p className="p-4 text-fg-sub">
+            Insights read your own games for patterns: playstyle shape, recent form, roles and champions, side split,
+            activity patterns, lane matchups, win levers and patches. Play a few Summoner's Rift games and they fill in
+            here.
+          </p>
+        </Panel>
+      </>
     )
   }
 
@@ -113,6 +117,8 @@ export function InsightsTab({ profile }: { profile: Profile }) {
 
   return (
     <>
+      <SeasonCard profile={profile} />
+
       {queueOptions.length > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented

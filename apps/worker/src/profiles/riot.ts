@@ -8,9 +8,11 @@ import {
   profileCandidateSchema,
   queueById,
   type Rank,
+  type RankQueue,
   type RiotId,
   type Role,
 } from '@towerdive/shared'
+import { queueRank } from './rank.ts'
 
 const ROLE: Record<string, Role> = {
   TOP: 'TOP',
@@ -19,7 +21,6 @@ const ROLE: Record<string, Role> = {
   BOTTOM: 'BOTTOM',
   UTILITY: 'UTILITY',
 }
-const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
 const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
 
 /** match-v5 → candidate; null for queues outside 5v5 PvP history (Arena, Co-op vs AI, Custom…). */
@@ -80,21 +81,16 @@ export async function riotGapFill(
   const needSummoner = !scraped.some((c) => c.level) || !scraped.some((c) => c.profileIconId !== null)
   const summoner = needSummoner ? await riot.summonerByPuuid(p, puuid) : null
 
-  let rank: Rank | null | undefined
-  // xdx rank can be a split old: don't let it stop Riot's fresh fetch.
-  if (scraped.every((c) => c.source === 'xdx' || c.rank === undefined)) {
-    const solo = (await riot.leagueEntriesByPuuid(p, puuid)).find((e) => e.queueType === 'RANKED_SOLO_5x5')
-    rank = solo
-      ? {
-          queue: 'RANKED_SOLO_5x5',
-          tier: solo.tier as Rank['tier'],
-          division: APEX.has(solo.tier) ? null : (solo.rank as Rank['division']),
-          lp: solo.leaguePoints,
-          wins: solo.wins,
-          losses: solo.losses,
-        }
-      : null
+  // Per queue, only when no scraper has an opinion; xdx's can be a split old, so it doesn't stop Riot's fresh fetch.
+  const needRank = scraped.every((c) => c.source === 'xdx' || c.rank === undefined)
+  const needFlex = scraped.every((c) => c.source === 'xdx' || c.flexRank === undefined)
+  const entries = needRank || needFlex ? await riot.leagueEntriesByPuuid(p, puuid) : []
+  const rankIn = (queue: RankQueue): Rank | null => {
+    const e = entries.find((x) => x.queueType === queue)
+    return e ? queueRank(queue, e.tier, e.rank, e.leaguePoints, e.wins, e.losses) : null
   }
+  const rank = needRank ? rankIn('RANKED_SOLO_5x5') : undefined
+  const flexRank = needFlex ? rankIn('RANKED_FLEX_SR') : undefined
 
   // deeplol's detail has no puuids and no vision score: Riot still fetches (and so upgrades) those games.
   const have = new Set([
@@ -120,6 +116,7 @@ export async function riotGapFill(
     level: summoner?.summonerLevel ?? null,
     profileIconId: summoner?.profileIconId ?? null,
     rank,
+    flexRank,
     matches,
   })
 }

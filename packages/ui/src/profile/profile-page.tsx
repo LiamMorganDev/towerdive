@@ -203,7 +203,7 @@ export function ProfilePage({
             <Tabs.Content value="overview" className="focus-visible:outline-none">
               {state.status === 'loading' && (
                 <Body
-                  rank={<PanelSkeleton title="Ranked Solo/Duo" rows={1} />}
+                  rank={<PanelSkeleton title="Ranked" rows={1} />}
                   main={<PanelSkeleton title="Match history" rows={8} />}
                   pool={<PanelSkeleton title="Champions" rows={5} />}
                 />
@@ -211,7 +211,7 @@ export function ProfilePage({
               {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
               {state.status === 'ready' && (
                 <Body
-                  rank={<RankCard rank={state.profile.rank} />}
+                  rank={<RankCard rank={state.profile.rank} flexRank={state.profile.flexRank} />}
                   main={
                     <MatchHistory
                       matches={state.profile.matches}

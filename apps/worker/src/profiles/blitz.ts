@@ -7,11 +7,12 @@ import {
   type ProfileSource,
   profileCandidateSchema,
   type RankedQueue,
+  type RankQueue,
   type Role,
   roleSchema,
 } from '@towerdive/shared'
 import { expectOk, type Http, http } from './http.ts'
-import { soloRank } from './rank.ts'
+import { queueRank } from './rank.ts'
 import { sameRiotId } from './riot-id.ts'
 
 const BASE = 'https://lol.v2.iesdev.com'
@@ -70,7 +71,10 @@ function blitzStats(c: BlitzChampions[number]): ChampionSeasonStats | null {
 
 // shortcut: no match_list (Blitz ids carry no detail or time, so the merge could not use them).
 export function parseBlitz(acct: BlitzAccount, champs: BlitzChampions): ProfileCandidate {
-  const solo = acct.league_lol?.find((l) => l.queue_type === 'RANKED_SOLO_5x5')
+  const rankIn = (queue: RankQueue) => {
+    const l = acct.league_lol?.find((x) => x.queue_type === queue)
+    return l ? queueRank(queue, l.tier, l.rank, l.league_points, l.wins, l.losses) : null
+  }
   // The aggregate spans every season Blitz has; the newest is the current one.
   const season = Math.max(...champs.map((c) => c.riot_season_id))
   const championPool: ChampionStatCandidate[] = champs
@@ -95,7 +99,8 @@ export function parseBlitz(acct: BlitzAccount, champs: BlitzChampions): ProfileC
     riotId: { gameName: acct.account.game_name, tagLine: acct.account.tag_line },
     level: acct.summoner.summoner_level || null,
     profileIconId: acct.summoner.profile_icon_id,
-    rank: solo ? soloRank(solo.tier, solo.rank, solo.league_points, solo.wins, solo.losses) : null,
+    rank: rankIn('RANKED_SOLO_5x5'),
+    flexRank: rankIn('RANKED_FLEX_SR'),
     championPool,
     matches: [],
   })

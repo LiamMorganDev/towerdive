@@ -10,7 +10,7 @@ const snap = (
   season = 16,
   wins = 10,
   losses = 10,
-): SnapshotRow => ({ season, takenAt: new Date(at), tier, division, lp, wins, losses })
+): SnapshotRow => ({ queue: 'RANKED_SOLO_5x5', season, takenAt: new Date(at), tier, division, lp, wins, losses })
 const rank = (tier: Rank['tier'], division: Rank['division'], lp: number): Rank => ({
   queue: 'RANKED_SOLO_5x5',
   tier,

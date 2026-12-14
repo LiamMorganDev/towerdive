@@ -92,12 +92,21 @@ export function mergeProfile(args: {
 
   // Rank: the snapshot with the most games is the most recent one. Stable sort keeps PRIORITY on ties.
   // xdx's can be a whole split old (it only refreshes when its page is viewed), so it only counts when nobody else has an opinion.
-  const games = (c: ProfileCandidate) => (c.rank ? c.rank.wins + c.rank.losses : 0)
-  const ranked = cs.filter((c) => c.rank !== undefined)
-  const rank =
-    (ranked.some((c) => c.source !== 'xdx') ? ranked.filter((c) => c.source !== 'xdx') : ranked).sort(
-      (a, b) => games(b) - games(a),
-    )[0]?.rank ?? null
+  // Same rule per queue (Solo/Duo, Flex).
+  const pickRank = (key: 'rank' | 'flexRank') => {
+    const games = (c: ProfileCandidate) => {
+      const r = c[key]
+      return r ? r.wins + r.losses : 0
+    }
+    const ranked = cs.filter((c) => c[key] !== undefined)
+    return (
+      (ranked.some((c) => c.source !== 'xdx') ? ranked.filter((c) => c.source !== 'xdx') : ranked).sort(
+        (a, b) => games(b) - games(a),
+      )[0]?.[key] ?? null
+    )
+  }
+  const rank = pickRank('rank')
+  const flexRank = pickRank('flexRank')
 
   // Matches: cluster every source's copy of a game by start time, newest first. `cs` is priority-ordered, so `rank` is too.
   const all = cs
@@ -238,6 +247,8 @@ export function mergeProfile(args: {
       rank,
       // undefined (no source asked) leaves the stored value alone on update.
       lastSeasonRank: cs.find((c) => c.lastSeasonRank !== undefined)?.lastSeasonRank,
+      flexRank,
+      lastSeasonFlexRank: cs.find((c) => c.lastSeasonFlexRank !== undefined)?.lastSeasonFlexRank,
       championPool,
       sources: cs.map((c) => c.source),
       refreshedAt: args.now,

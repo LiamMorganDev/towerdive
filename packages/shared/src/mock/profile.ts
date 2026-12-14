@@ -511,6 +511,14 @@ const SNAPSHOTS: RankSnapshot[] = [
   { tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121, at: '2026-12-09T09:58:00.000Z' },
 ]
 
+/** Nightlane's Flex: Gold I when tracking started, peak Platinum I, now Platinum I 22 LP. */
+const FLEX_SNAPSHOTS: RankSnapshot[] = [
+  { tier: 'GOLD', division: 'I', lp: 70, wins: 9, losses: 7, at: '2026-11-15T20:00:00.000Z' },
+  { tier: 'PLATINUM', division: 'I', lp: 41, wins: 16, losses: 10, at: '2026-12-01T21:10:00.000Z' },
+  { tier: 'PLATINUM', division: 'I', lp: 22, wins: 18, losses: 12, at: '2026-12-08T19:30:00.000Z' },
+]
+const NO_SEASON = buildSeason(null, [], null)
+
 /** Synthetic profile fixtures for the profile UI's states. */
 /**
  * Players met in 2+ games: [name, tag, meetings newest first, days since last seen, their champions].
@@ -705,11 +713,13 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       level: 9,
       profileIconId: 29,
       rank: null,
+      flexRank: null,
       championPool: [],
       levers: [],
       insights: buildInsights([]),
       summary: null,
-      season: buildSeason(null, [], null),
+      season: NO_SEASON,
+      flexSeason: NO_SEASON,
       encounters: { games: 0, total: 0, players: [] },
       matches: [],
     }
@@ -754,12 +764,14 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       level: 31,
       profileIconId: 588,
       rank,
+      flexRank: null,
       championPool,
       levers: buildLevers(srMatches),
       insights,
       ...(insightsByQueue && { insightsByQueue }),
       summary: buildSummary(insights, championPool),
       season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
+      flexSeason: NO_SEASON,
       // Placement games only: nobody met twice yet.
       encounters: { games: matches.length, total: 0, players: [] },
       matches,
@@ -770,6 +782,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const insights = buildInsights(srMatches)
   const insightsByQueue = buildInsightsByQueue(srMatches)
   const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 }
+  const flexRank: Rank = { queue: 'RANKED_FLEX_SR', tier: 'PLATINUM', division: 'I', lp: 22, wins: 18, losses: 12 }
   return {
     ...base,
     riotId:
@@ -779,12 +792,14 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     level: 412,
     profileIconId: 4568,
     rank,
+    flexRank,
     championPool: POOL,
     levers: buildLevers(srMatches),
     insights,
     ...(insightsByQueue && { insightsByQueue }),
     summary: buildSummary(insights, POOL),
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
+    flexSeason: buildSeason(flexRank, FLEX_SNAPSHOTS, { tier: 'GOLD', division: 'I', lp: 12 }),
     encounters: buildEncounters(matches.length),
     matches,
   }

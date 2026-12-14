@@ -13,11 +13,13 @@ import {
   queueById,
   type Rank,
   type RankedQueue,
+  type RankQueue,
   type RiotId,
   type Role,
   type Team,
 } from '@towerdive/shared'
 import { expectOk, type Http, http } from './http.ts'
+import { queueRank } from './rank.ts'
 
 const URL = 'https://u.gg/api'
 const ROLE: Record<number, Role> = { 1: 'JUNGLE', 2: 'UTILITY', 3: 'BOTTOM', 4: 'TOP', 5: 'MIDDLE' }
@@ -212,31 +214,25 @@ export function parseUggProfile(
 ): ProfileCandidate | null {
   const info = profile.data.info?.playerInfo
   if (!info) return null
-  const solo = profile.data.ranks?.rankScores.find((r) => r.queueType === 'ranked_solo_5x5')
-  const tier = solo?.tier.toUpperCase()
-  const rank: Rank | null =
-    solo && tier
-      ? {
-          queue: 'RANKED_SOLO_5x5',
-          tier: tier as Rank['tier'],
-          division: APEX.has(tier) ? null : (solo.rank as Rank['division']),
-          lp: solo.lp,
-          wins: solo.wins,
-          losses: solo.losses,
-        }
-      : null
-  // Last season's final Solo/Duo rank; missing = unranked then. u.gg says "I" for apex tiers, which have none.
-  const last = profile.data.history?.find((h) => h.season === seasonId - 1 && h.queueId === 420)
-  const lastTier = last?.tier.toUpperCase()
-  const lastSeasonRank: PastRank | null | undefined = !profile.data.history
-    ? undefined
-    : last && lastTier
+  const rankIn = (queueType: string, queue: RankQueue): Rank | null => {
+    const r = profile.data.ranks?.rankScores.find((x) => x.queueType === queueType)
+    return r ? queueRank(queue, r.tier, r.rank, r.lp, r.wins, r.losses) : null
+  }
+  const rank = rankIn('ranked_solo_5x5', 'RANKED_SOLO_5x5')
+  const flexRank = rankIn('ranked_flex_sr', 'RANKED_FLEX_SR')
+  // Last season's final rank per queue; missing = unranked then. u.gg says "I" for apex tiers, which have none.
+  const lastIn = (queueId: number): PastRank | null | undefined => {
+    if (!profile.data.history) return undefined
+    const last = profile.data.history.find((h) => h.season === seasonId - 1 && h.queueId === queueId)
+    const lastTier = last?.tier.toUpperCase()
+    return last && lastTier
       ? {
           tier: lastTier as PastRank['tier'],
           division: APEX.has(lastTier) ? null : (last.rank as PastRank['division']),
           lp: last.lp ?? 0,
         }
       : null
+  }
   const championPool: ChampionStatCandidate[] = POOL_ALIASES.flatMap(({ alias, role, queueId }) =>
     (profile.data[alias]?.[0]?.basicChampionPerformances ?? [])
       .filter((c) => c.totalMatches > 0)
@@ -261,7 +257,9 @@ export function parseUggProfile(
     level: info.summonerLevel || null,
     profileIconId: info.iconId,
     rank,
-    lastSeasonRank,
+    flexRank,
+    lastSeasonRank: lastIn(420),
+    lastSeasonFlexRank: lastIn(440),
     championPool,
     matches,
   })

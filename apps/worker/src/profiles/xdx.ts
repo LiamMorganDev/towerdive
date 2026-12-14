@@ -10,7 +10,7 @@ import {
   type RiotId,
 } from '@towerdive/shared'
 import { expectOk, type Http, http } from './http.ts'
-import { soloRank } from './rank.ts'
+import { queueRank, soloRank } from './rank.ts'
 
 const BASE = 'https://p1.xdx.gg/rid/1'
 
@@ -21,6 +21,12 @@ export type XdxProfile = {
   'solo-lp': string
   'solo-wins': string
   'solo-losses': string
+  /** Same as solo-*; absent in trimmed fixtures (= no opinion). */
+  'flex-tier'?: string
+  'flex-division'?: string
+  'flex-lp'?: string
+  'flex-wins'?: string
+  'flex-losses'?: string
   region: string
   name: string
   level: string
@@ -50,6 +56,17 @@ export function parseXdx(platform: Platform, riotId: RiotId, x: XdxProfile): Pro
       Number(x['solo-wins']),
       Number(x['solo-losses']),
     ),
+    flexRank:
+      x['flex-tier'] === undefined
+        ? undefined
+        : queueRank(
+            'RANKED_FLEX_SR',
+            x['flex-tier'],
+            x['flex-division'],
+            Number(x['flex-lp']),
+            Number(x['flex-wins']),
+            Number(x['flex-losses']),
+          ),
     matches: [],
     matchRefs: (x.matches ?? []).map(([gameId, , , created]) => ({
       riotMatchId: `${platform}_${gameId}`,

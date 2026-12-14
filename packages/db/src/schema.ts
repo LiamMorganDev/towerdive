@@ -11,6 +11,7 @@ import type {
   ProfileSourceId,
   Queue,
   Rank,
+  RankQueue,
   RankSnapshot,
   Role,
   SessionClient,
@@ -62,10 +63,14 @@ export const riotAccounts = pgTable(
     riotIdKey: text('riot_id_key').notNull(),
     level: integer('level').notNull(),
     profileIconId: integer('profile_icon_id').notNull(),
-    /** `rankSchema`, null = unranked. */
+    /** `rankSchema` (Solo/Duo), null = unranked. */
     rank: jsonb('rank').$type<Rank | null>(),
+    /** `rankSchema` (Flex), null = unranked. */
+    flexRank: jsonb('flex_rank').$type<Rank | null>(),
     /** `pastRankSchema`: last season's final Solo/Duo rank, null = unranked or unknown. */
     lastSeasonRank: jsonb('last_season_rank').$type<PastRank | null>(),
+    /** `pastRankSchema`: last season's final Flex rank, null = unranked or unknown. */
+    lastSeasonFlexRank: jsonb('last_season_flex_rank').$type<PastRank | null>(),
     /** `championPoolEntrySchema[]`, current season ranked. */
     championPool: jsonb('champion_pool').$type<ChampionPoolEntry[]>().notNull(),
     /** Sources that answered on the last refresh. */
@@ -138,7 +143,7 @@ export const matchParticipants = pgTable(
 )
 
 /**
- * Solo/Duo rank snapshots for the season card. A row is written only when the rank or record changes, so peak and
+ * Rank snapshots per queue (Solo/Duo, Flex) for the season card. A row is written only when the rank or record changes, so peak and
  * movement start the first time towerdive sees the player. No FK: a Riot ID move deletes the account row, not this.
  * Retention: current + previous season, like matches.
  */
@@ -146,6 +151,8 @@ export const rankHistory = pgTable(
   'rank_history',
   {
     puuid: text('puuid').notNull(),
+    /** `rankQueueSchema`; rows from before 2026-12-14 are Solo/Duo. */
+    queue: text('queue').$type<RankQueue>().notNull().default('RANKED_SOLO_5x5'),
     /** Patch major of the newest stored match at the time (same scale as `matches.season`). */
     season: integer('season').notNull(),
     takenAt: timestamp('taken_at', { withTimezone: true }).notNull(),
@@ -156,7 +163,7 @@ export const rankHistory = pgTable(
     wins: integer('wins').notNull(),
     losses: integer('losses').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.puuid, t.takenAt] }), index('rank_history_season').on(t.season)],
+  (t) => [primaryKey({ columns: [t.puuid, t.queue, t.takenAt] }), index('rank_history_season').on(t.season)],
 )
 
 /** One merged tier-list row per champion × role × bracket × region × patch (`tierRowSchema`). Current + previous patch kept. */
