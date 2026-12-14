@@ -130,7 +130,7 @@ export const accountSchema = z.object({
   providers: z.array(authProviderSchema),
   /** Each connected identity, oldest first (Settings → Sign-in methods). */
   signIns: z.array(signInMethodSchema),
-  /** The profile customisation (Settings → Profile, the profile drawer). */
+  /** The profile customisation (the profile drawer). */
   customisation: myCustomisationSchema,
   /** Every linked League account, most recently seen first. */
   linked: z.array(linkedAccountSchema),
