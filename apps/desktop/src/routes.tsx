@@ -268,7 +268,8 @@ function Root() {
 
 /**
  * Your game loads in (LCU phase → InProgress) with auto-open on: jump to your live game from Home or your own profile.
- * Anywhere else the navbar's "You're in game" banner offers it instead (SPEC §3.1 Live game).
+ * Anywhere else the navbar's "You're in game" banner offers it instead (SPEC §3.1 Live game). Either way the game is
+ * checked now: a found game refreshes every player's profile (worker), so the live page has current records.
  */
 function useAutoOpenLive() {
   const nav = use(DesktopNavContext)
@@ -281,11 +282,12 @@ function useAutoOpenLive() {
   useEffect(() => {
     const started = phase === 'InProgress' && prev.current !== 'InProgress'
     prev.current = phase
-    if (!started || !nav?.autoOpenLive || !account?.platform) return
+    if (!started || !account?.platform) return
     const own = toSlug(account).toLowerCase()
     const here = decodeURIComponent(path).toLowerCase()
-    if (here === '/' || (here.startsWith('/profile/') && here.endsWith(`/${own}`)))
+    if (nav?.autoOpenLive && (here === '/' || (here.startsWith('/profile/') && here.endsWith(`/${own}`))))
       navigate({ href: liveHref(account.platform, account) })
+    else api.getLiveGame({ platform: platformSlugOf(account.platform), riotId: toSlug(account) }).catch(() => undefined)
   }, [phase, account, nav?.autoOpenLive, path, navigate])
 }
 
