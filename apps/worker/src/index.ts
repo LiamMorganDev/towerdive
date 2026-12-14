@@ -6,7 +6,7 @@ import { Redis } from 'ioredis'
 import { sourceControl, startAuditPrune, startHealthSnapshots, startHeartbeat } from './admin.ts'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
 import { processJob, QUEUE } from './jobs.ts'
-import { liveProcessor } from './live/jobs.ts'
+import { liveProcessor, refreshGamePlayers } from './live/jobs.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
 import { TIERS_EVERY_MS, TIERS_QUEUE, tiersProcessor } from './tiers/jobs.ts'
 
@@ -43,7 +43,13 @@ const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot, co
   limiter: { max: 1, duration: 2000 },
 })
 // Live game checks: spectator (+ ranks/mastery for the page). The shared Riot client paces the calls.
-const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot), { connection, concurrency: 2, metrics })
+// A found game also refreshes every player's profile once, so the live page's records are current.
+const profilesQueue = new Queue(PROFILES_QUEUE, { connection })
+const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot, refreshGamePlayers(profilesQueue, connection)), {
+  connection,
+  concurrency: 2,
+  metrics,
+})
 for (const w of [worker, buildsWorker, profilesWorker, tiersWorker, liveWorker]) {
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))

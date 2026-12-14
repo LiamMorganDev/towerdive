@@ -138,7 +138,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 
 - **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5 (+ timeline at ingest), spectator-v5, champion-mastery-v4. Data Dragon / CommunityDragon for static assets.
 - **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need (incl. timeline-derived values: CS/gold @10, first dragon/tower, lane opponent) and discards the raw payload. Adding a new metric later means re-fetching affected matches.
-- **Refresh:** on profile view (rate-limited per profile), and pushed by the desktop app after each game.
+- **Refresh:** on profile view (rate-limited per profile), pushed by the desktop app after each game, and for every visible player in a live game once that game is checked (desktop checks it when your game starts; the live page re-checks once so the fresh records show).
 - Rate limiting: per-region token buckets in the worker; all Riot calls go through BullMQ.
 
 ## 7. Success criteria (PoC done)

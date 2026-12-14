@@ -11,6 +11,8 @@ function parseSlug(slug: string): RiotId | undefined {
   return i > 0 ? { gameName: slug.slice(0, i), tagLine: slug.slice(i + 1) } : undefined
 }
 const POLL_MS = 2000
+/** A found game queues a refresh of every player's profile (worker): re-check once after they've had time to land. */
+export const RECHECK_MS = 2 * 60_000
 
 export type LiveViewProps = {
   /** URL params: region slug ("euw") and "Name-TAG". */
@@ -44,6 +46,7 @@ export function LiveView({ platform, slug, demo: preview, loadGame, loadArt, onN
         () => undefined,
       )
     } else {
+      let rechecked = false
       const run = () =>
         loadGame({ platform, riotId: slug }).then(
           ({ res, art }) => {
@@ -53,7 +56,14 @@ export function LiveView({ platform, slug, demo: preview, loadGame, loadArt, onN
             else if (res.state === 'not_found') setLive({ status: 'not_found' })
             else if (res.state === 'failed' || !res.live) setLive({ status: 'error' })
             else if (!res.live.inGame) setLive({ status: 'none', checkedAt: res.live.checkedAt })
-            else setLive(res.live.game ? { status: 'game', game: res.live.game } : { status: 'error' })
+            else if (!res.live.game) setLive({ status: 'error' })
+            else {
+              setLive({ status: 'game', game: res.live.game })
+              if (!rechecked) {
+                rechecked = true
+                t = setTimeout(run, RECHECK_MS)
+              }
+            }
           },
           () => stop || setLive({ status: 'error' }),
         )
