@@ -8,6 +8,15 @@ export const roleLabel: Record<Role, string> = {
   UTILITY: 'Support',
 }
 
+/** Three-letter role tags for tight centre columns (lane-pair rows). */
+export const shortRole: Record<Role, string> = {
+  TOP: 'Top',
+  JUNGLE: 'Jgl',
+  MIDDLE: 'Mid',
+  BOTTOM: 'Bot',
+  UTILITY: 'Sup',
+}
+
 /** Exact sub-queue label shown on every match history row. */
 export const queueLabel: Record<Queue, string> = {
   RANKED_SOLO: 'Solo/Duo',

@@ -10,7 +10,7 @@ import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, ItemIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
-import { queueLabel, ROLE_ORDER } from '../lib/format.ts'
+import { queueLabel, ROLE_ORDER, shortRole } from '../lib/format.ts'
 import { useItemNames } from '../lib/item-names.ts'
 import { baseline, baselineLabel, type MatchInsight, matchInsights, type Tone } from '../lib/match-insights.ts'
 import { isLowSample } from '../lib/sample.ts'
@@ -95,21 +95,21 @@ export function MatchDetailView({
           </ul>
         )}
       </div>
-      {/* Container query, not xl: the sidebar / desktop window decides the width, and two teams side by side need ~68rem before names get room. */}
-      <div className="@container lg:col-span-2">
-        <Scoreboard
-          detail={detail}
-          sr={sr}
-          className="@[68rem]:grid-cols-2"
-          onOpenProfile={onOpenProfile}
-          onNavigate={onNavigate}
-        />
-      </div>
+      <Scoreboard
+        detail={detail}
+        sr={sr}
+        className="lg:col-span-2"
+        onOpenProfile={onOpenProfile}
+        onNavigate={onNavigate}
+      />
     </div>
   )
 }
 
-/** Both teams, the player's own first, with team totals and (on SR) the lane opponent marked. */
+/**
+ * Both teams, the player's own first, with team totals. Wide: one panel of lane pairs (own team left, mirrored
+ * enemy right, role between). Narrow: stacked team tables with (on SR) the lane opponent tagged.
+ */
 export function Scoreboard({
   detail,
   sr = detail.participants.every((p) => p.role !== null),
@@ -127,22 +127,226 @@ export function Scoreboard({
   const mine = me?.team ?? 'BLUE'
   const opponent =
     sr && me && me.role !== null ? detail.participants.find((p) => p.team !== me.team && p.role === me.role) : undefined
+  const theirs: MatchParticipant['team'] = mine === 'BLUE' ? 'RED' : 'BLUE'
   return (
-    <div className={cn('grid gap-4', className)}>
-      {[mine, mine === 'BLUE' ? 'RED' : 'BLUE'].map((team) => (
-        <Team
-          key={team}
-          team={team as MatchParticipant['team']}
-          sr={sr}
-          own={!!me && team === mine}
-          won={detail.winningTeam === team}
-          players={detail.participants}
-          opponent={opponent}
-          onOpenProfile={onOpenProfile}
-          onNavigate={onNavigate}
-        />
-      ))}
+    // Container query, not lg: the sidebar / desktop window decides the width; pairs need ~60rem before names get room.
+    <div className={cn('@container', className)}>
+      <LanePairs
+        detail={detail}
+        sr={sr}
+        mine={mine}
+        theirs={theirs}
+        own={!!me}
+        onOpenProfile={onOpenProfile}
+        onNavigate={onNavigate}
+      />
+      <div className="grid gap-4 @[60rem]:hidden">
+        {[mine, theirs].map((team) => (
+          <Team
+            key={team}
+            team={team}
+            sr={sr}
+            own={!!me && team === mine}
+            won={detail.winningTeam === team}
+            players={detail.participants}
+            opponent={opponent}
+            onOpenProfile={onOpenProfile}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </div>
     </div>
+  )
+}
+
+const pairTh = 'py-1.5 label-caps text-11 font-semibold text-fg-faint'
+
+/** Lanes as rows: own team's player left, their lane opponent mirrored right (non-SR: paired by placement order). */
+function LanePairs({
+  detail,
+  sr,
+  mine,
+  theirs,
+  own,
+  onOpenProfile,
+  onNavigate,
+}: {
+  detail: MatchDetail
+  sr: boolean
+  mine: MatchParticipant['team']
+  theirs: MatchParticipant['team']
+  own: boolean
+  onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
+}) {
+  const left = sortTeamParticipants(detail.participants, mine, sr)
+  const right = sortTeamParticipants(detail.participants, theirs, sr)
+  const head = (team: MatchParticipant['team'], mirror: boolean) => {
+    const rows = team === mine ? left : right
+    const total = (f: (p: MatchParticipant) => number) => rows.reduce((s, p) => s + f(p), 0)
+    return (
+      <th scope="colgroup" colSpan={5} className={cn('py-2', mirror ? 'pr-3 text-right' : 'pl-3 text-left')}>
+        <ResultMark result={detail.winningTeam === team ? 'WIN' : 'LOSS'} withLabel />
+        <span className="ml-2 inline-block whitespace-nowrap label-caps text-11 text-fg-faint">
+          {team === 'BLUE' ? 'Blue' : 'Red'} side{own && team === mine ? ' · you' : ''}
+        </span>
+        <span className="ml-2 inline-block whitespace-nowrap text-12 font-normal text-fg-faint">
+          {total((p) => p.kills)} kills · {k(total((p) => p.gold))} gold
+        </span>
+      </th>
+    )
+  }
+  const stats = ['KDA', 'CS', 'Dmg']
+  return (
+    <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam @max-[60rem]:hidden">
+      <colgroup>
+        <col className="w-12" />
+        <col />
+        <col className="w-[4.5rem]" />
+        <col className="w-11" />
+        <col className="w-14" />
+        <col className="w-12" />
+        <col className="w-14" />
+        <col className="w-11" />
+        <col className="w-[4.5rem]" />
+        <col />
+        <col className="w-12" />
+      </colgroup>
+      <caption className="sr-only">Scoreboard, lane by lane: your team left, the other team right</caption>
+      <thead className="bg-raised-2">
+        <tr>
+          {head(mine, false)}
+          <td />
+          {head(theirs, true)}
+        </tr>
+        <tr>
+          <td colSpan={2} />
+          {stats.map((s) => (
+            <th key={s} scope="col" className={cn(pairTh, 'pr-3 text-right')}>
+              {s}
+            </th>
+          ))}
+          <th scope="col" className={cn(pairTh, 'text-center')}>
+            {sr ? 'Lane' : ''}
+          </th>
+          {stats.toReversed().map((s) => (
+            <th key={s} scope="col" className={cn(pairTh, 'pl-3 text-left')}>
+              {s}
+            </th>
+          ))}
+          <td colSpan={2} />
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: Math.max(left.length, right.length) }, (_, i) => {
+          const a = left[i]
+          const b = right[i]
+          const role = sr ? (a?.role ?? b?.role ?? null) : null
+          const tint = (p: MatchParticipant | undefined) => p?.isPlayer && 'bg-accent/8'
+          const cell = 'py-1.5'
+          return (
+            <tr key={a ? playerKey(a) : b ? playerKey(b) : i} className="seam-t">
+              {a ? (
+                <>
+                  <td className={cn(cell, 'pl-3', tint(a))}>
+                    <Placement n={a.placement} />
+                  </td>
+                  <td className={cn(cell, 'pr-2', tint(a))}>
+                    <Who p={a} lane={false} items onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
+                  </td>
+                  <td className={cn(cell, 'pr-3 text-right whitespace-nowrap', tint(a))}>{kda(a)}</td>
+                  <td className={cn(cell, 'pr-3 text-right text-fg-sub', tint(a))}>{a.cs}</td>
+                  <td className={cn(cell, 'pr-3 text-right text-fg-sub', tint(a))}>{k(a.damage)}</td>
+                </>
+              ) : (
+                <td colSpan={5} />
+              )}
+              <td className="text-center label-caps text-11 text-fg-faint">{role ? shortRole[role] : ''}</td>
+              {b ? (
+                <>
+                  <td className={cn(cell, 'pl-3 text-fg-sub', tint(b))}>{k(b.damage)}</td>
+                  <td className={cn(cell, 'pl-3 text-fg-sub', tint(b))}>{b.cs}</td>
+                  <td className={cn(cell, 'pl-3 whitespace-nowrap', tint(b))}>{kda(b)}</td>
+                  <td className={cn(cell, 'pl-2', tint(b))}>
+                    <Who p={b} lane={false} items mirror onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
+                  </td>
+                  <td className={cn(cell, 'pr-3 text-right', tint(b))}>
+                    <Placement n={b.placement} />
+                  </td>
+                </>
+              ) : (
+                <td colSpan={5} />
+              )}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+const kda = (p: MatchParticipant) => `${p.kills}/${p.deaths}/${p.assists}`
+const playerKey = (p: MatchParticipant) => `${p.team}-${p.gameName}#${p.tagLine}-${p.championId}-${p.placement}`
+
+/** Champion icon + name (a profile link for others), optionally items underneath; mirror puts the icon on the right. */
+function Who({
+  p,
+  lane,
+  items,
+  mirror,
+  onOpenProfile,
+  onNavigate,
+}: {
+  p: MatchParticipant
+  lane: boolean
+  items?: boolean
+  mirror?: boolean
+  onOpenProfile?: OpenProfile | undefined
+  onNavigate?: Navigate | undefined
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-center gap-2', mirror && 'flex-row-reverse')}>
+      <ChampionIcon
+        championId={p.championId}
+        name={p.championName}
+        size={items ? 28 : 24}
+        link={{ href: champHref(p.championId, p.role), onNavigate }}
+      />
+      <span className={cn('flex min-w-0 flex-col gap-1', mirror && 'items-end')}>
+        <span className={cn('flex max-w-full min-w-0 items-center gap-2', mirror && 'flex-row-reverse')}>
+          {onOpenProfile && !p.isPlayer ? (
+            <button
+              type="button"
+              title={`${p.gameName}#${p.tagLine}`}
+              aria-label={`View ${p.gameName}#${p.tagLine}'s profile`}
+              onClick={() => onOpenProfile({ gameName: p.gameName, tagLine: p.tagLine })}
+              className={cn(
+                'min-w-0 cursor-pointer truncate text-fg-sub hover:text-fg hover:underline',
+                mirror ? 'text-right' : 'text-left',
+                lane && 'underline decoration-fg-faint decoration-dotted underline-offset-3',
+              )}
+            >
+              {p.gameName}
+            </button>
+          ) : (
+            <span className={cn('min-w-0 truncate', p.isPlayer ? 'font-semibold text-fg' : 'text-fg-sub')}>
+              {p.gameName}
+              {p.isPlayer && <span className="sr-only"> (you)</span>}
+            </span>
+          )}
+          {lane && (
+            <span
+              title="Your lane opponent"
+              className="shrink-0 rounded-[3px] px-1 label-caps text-11 leading-[14px] text-fg-faint seam"
+            >
+              Lane
+            </span>
+          )}
+        </span>
+        {/* 50 item links would bury the table in tab stops; the item pages are a click away. */}
+        {items && <Items items={p.items} size={16} onNavigate={onNavigate} tabIndex={-1} />}
+      </span>
+    </span>
   )
 }
 
@@ -273,53 +477,14 @@ function Team({
         {rows.map((p) => {
           const lane = p === opponent
           return (
-            <tr
-              key={`${p.team}-${p.gameName}#${p.tagLine}-${p.championId}-${p.placement}`}
-              className={cn('seam-t', p.isPlayer && 'bg-accent/8')}
-            >
+            <tr key={playerKey(p)} className={cn('seam-t', p.isPlayer && 'bg-accent/8')}>
               <td className="py-1.5 pl-3">
                 <Placement n={p.placement} />
               </td>
               <td className="py-1.5 pr-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChampionIcon
-                    championId={p.championId}
-                    name={p.championName}
-                    size={24}
-                    link={{ href: champHref(p.championId, p.role), onNavigate }}
-                  />
-                  {onOpenProfile && !p.isPlayer ? (
-                    <button
-                      type="button"
-                      title={`${p.gameName}#${p.tagLine}`}
-                      aria-label={`View ${p.gameName}#${p.tagLine}'s profile`}
-                      onClick={() => onOpenProfile({ gameName: p.gameName, tagLine: p.tagLine })}
-                      className={cn(
-                        'min-w-0 cursor-pointer truncate text-left text-fg-sub hover:text-fg hover:underline',
-                        lane && 'underline decoration-fg-faint decoration-dotted underline-offset-3',
-                      )}
-                    >
-                      {p.gameName}
-                    </button>
-                  ) : (
-                    <span className={cn('min-w-0 truncate', p.isPlayer ? 'font-semibold text-fg' : 'text-fg-sub')}>
-                      {p.gameName}
-                      {p.isPlayer && <span className="sr-only"> (you)</span>}
-                    </span>
-                  )}
-                  {lane && (
-                    <span
-                      title="Your lane opponent"
-                      className="shrink-0 rounded-[3px] px-1 label-caps text-11 leading-[14px] text-fg-faint seam"
-                    >
-                      Lane
-                    </span>
-                  )}
-                </span>
+                <Who p={p} lane={lane} onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
               </td>
-              <td className="py-1.5 pr-3 text-right whitespace-nowrap">
-                {p.kills}/{p.deaths}/{p.assists}
-              </td>
+              <td className="py-1.5 pr-3 text-right whitespace-nowrap">{kda(p)}</td>
               <td className="py-1.5 pr-3 text-right text-fg-sub">{p.cs}</td>
               <td className="py-1.5 pr-3 text-right text-fg-sub">{k(p.damage)}</td>
               <td className="py-1.5 pr-3 max-sm:hidden">
