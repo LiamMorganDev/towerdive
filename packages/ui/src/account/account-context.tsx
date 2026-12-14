@@ -19,6 +19,7 @@ import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { AccountAvatar } from './avatar.tsx'
 import { FavouritesFullDialog } from './favourites-full-dialog.tsx'
+import { markHomeSignIn } from './home-sign-in.ts'
 import { PROVIDER_NAME } from './provider-marks.tsx'
 import { SignInDialog } from './sign-in-dialog.tsx'
 
@@ -305,6 +306,7 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
         onOpenChange={(open) => setSignIn((s) => ({ ...s, open }))}
         onPick={(provider) => {
           writePending(signIn.target ?? null)
+          markHomeSignIn(false)
           b.current.signIn(provider)
           if (backend.surface === 'desktop') setSignIn({ open: false })
         }}
