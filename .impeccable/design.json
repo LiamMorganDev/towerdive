@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T00:00:00Z",
+  "generatedAt": "2026-12-14T00:00:00Z",
   "title": "Design System: towerdive",
   "extensions": {
     "colorMeta": {
@@ -246,6 +246,30 @@
       "description": "Count beside a tab label, e.g. Encounters 15.",
       "html": "<span class=\"ds-tabcount\">15</span>",
       "css": ".ds-tabcount { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--fc-seam, #313244); color: var(--fc-fg-sub, #a6adc8); font-family: 'Barlow', sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Split W/L Bar",
+      "kind": "data",
+      "refersTo": "split-wl-bar",
+      "description": "Champions tab win rate: one 18px bar, wins on the win segment and losses on the loss segment (counts inside, accent-ink), win share clamped 18-82% so both counts stay readable, % under it (fg-sub under 50%). role=img with 'N wins M losses'.",
+      "html": "<span class=\"ds-swl\"><span class=\"ds-swl-bar\" role=\"img\" aria-label=\"47 wins 37 losses\"><span style=\"width:56%\">47W</span><span>37L</span></span><span class=\"ds-swl-pct\">56%</span></span>",
+      "css": ".ds-swl { display: inline-block; min-width: 110px; font-family: 'Barlow', sans-serif; font-variant-numeric: tabular-nums; } .ds-swl-bar { display: flex; height: 18px; overflow: hidden; border-radius: 3px; font: 600 11px/18px 'Barlow', sans-serif; color: var(--fc-accent-ink, #11111b); } .ds-swl-bar span:first-child { padding-left: 5px; background: color-mix(in srgb, var(--fc-win, #89b4fa) 70%, transparent); } .ds-swl-bar span:last-child { flex: 1; padding-right: 5px; text-align: right; background: color-mix(in srgb, var(--fc-loss, #f38ba8) 70%, transparent); } .ds-swl-pct { display: block; margin-top: 2px; font-size: 12px; color: var(--fc-fg, #cdd6f4); }"
+    },
+    {
+      "name": "Sortable Stats Header",
+      "kind": "data",
+      "refersTo": "sortable-header",
+      "description": "Champions tab table header: condensed caps 11px faint on raised-2; every sortable header is a button, the sorted one turns fg, gets an accent caret and tints its whole column accent 7%. aria-sort on every sortable th.",
+      "html": "<table class=\"ds-sth\"><thead><tr><th scope=\"col\" aria-sort=\"none\"><button type=\"button\">Games</button></th><th scope=\"col\" aria-sort=\"descending\" class=\"on\"><button type=\"button\">KDA<span aria-hidden=\"true\">▼</span></button></th></tr></thead></table>",
+      "css": ".ds-sth { border-collapse: collapse; } .ds-sth th { height: 36px; padding: 0 10px; text-align: right; background: var(--fc-raised-2, #181825); border-bottom: var(--seam, 1px) solid var(--fc-seam, #313244); } .ds-sth button { all: unset; cursor: pointer; font: 600 11px 'Barlow Condensed', sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fc-fg-faint, #9399b2); } .ds-sth th.on { background: color-mix(in srgb, var(--fc-accent, #cba6f7) 7%, var(--fc-raised-2, #181825)); } .ds-sth th.on button { color: var(--fc-fg, #cdd6f4); } .ds-sth th.on span { margin-left: 3px; color: var(--fc-accent, #cba6f7); }"
+    },
+    {
+      "name": "Ranked Card",
+      "kind": "card",
+      "refersTo": "ranked-card",
+      "description": "Overview sidebar: one Ranked panel, a centred column per queue (Solo/Duo, Flex) split by a 1px seam: 84px emblem well, caps queue, tier headline 20px, 'LP · win rate'. Unranked: '?', 'Unranked' in fg-sub, '—'.",
+      "html": "<div class=\"ds-rk\"><div><span class=\"ds-rk-well\"></span><span class=\"ds-rk-q\">Solo/Duo</span><b>Emerald II</b><span>64 LP · 54%</span></div><div><span class=\"ds-rk-well\">?</span><span class=\"ds-rk-q\">Flex</span><b class=\"un\">Unranked</b><span>—</span></div></div>",
+      "css": ".ds-rk { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; width: 340px; max-width: 100%; background: var(--fc-seam, #313244); font-family: 'Barlow', sans-serif; } .ds-rk > div { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; text-align: center; background: var(--fc-raised, #1e1e2e); color: var(--fc-fg-sub, #a6adc8); font-size: 13px; } .ds-rk-well { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--fc-raised-2, #181825); color: var(--fc-fg-faint, #9399b2); font: 700 30px 'Barlow Condensed', sans-serif; } .ds-rk-q { font: 600 12px 'Barlow Condensed', sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fc-fg-faint, #9399b2); } .ds-rk b { font: 700 20px/1.1 'Barlow Condensed', sans-serif; color: var(--fc-fg, #cdd6f4); } .ds-rk b.un { color: var(--fc-fg-sub, #a6adc8); }"
     }
   ],
   "narrative": {
