@@ -97,6 +97,7 @@ export function TrayApp() {
 
   useEffect(() => {
     for (const el of [document.documentElement, document.body]) el.style.background = 'transparent'
+    document.documentElement.dataset.booted = ''
     getVersion().then(setVersion, () => {})
     const onStorage = (e: StorageEvent) => {
       if (e.key === TRAY_KEY) setStored(readStored())

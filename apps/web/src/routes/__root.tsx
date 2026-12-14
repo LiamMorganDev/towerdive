@@ -35,6 +35,7 @@ import {
   useAccount,
   useMyAccount,
 } from '@towerdive/ui'
+import { BOOT_CSS, BOOT_HTML } from '@towerdive/ui/boot'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   addFavourite,
@@ -219,7 +220,7 @@ function AuthToasts({ expired }: { expired: boolean }) {
 
 function RootDocument() {
   const env = useSearchEnv()
-  const { dd, theme, account, publicApiUrl, site, navSquads: initialNavSquads } = Route.useLoaderData()
+  const { dd, theme, themeColor, account, publicApiUrl, site, navSquads: initialNavSquads } = Route.useLoaderData()
   const [navSquads, setNavSquads] = useState(initialNavSquads)
   useEffect(() => {
     setNavSquads(initialNavSquads)
@@ -243,9 +244,18 @@ function RootDocument() {
   return (
     <html lang="en" data-theme={theme}>
       <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static boot-screen CSS (components/boot.ts) */}
+        <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
         <HeadContent />
       </head>
       <body>
+        {/* Boot screen: covers the page only while the stylesheet is late (styles.css hides it). */}
+        <div
+          id="td-boot"
+          style={{ background: themeColor }}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static boot-screen markup (components/boot.ts)
+          dangerouslySetInnerHTML={{ __html: BOOT_HTML }}
+        />
         <RouteProgress />
         <ThemeProvider initial={theme} backend={cookieThemeBackend}>
           <PwaProvider>

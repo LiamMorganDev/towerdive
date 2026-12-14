@@ -4,6 +4,8 @@ let settled = false
 /** Call once the first page has hydrated: from then on, hero figures count up when a page opens. */
 export const markHydrated = () => {
   settled = true
+  // Fades out the boot screen (components/boot.ts).
+  document.documentElement.dataset.booted = ''
 }
 
 /**
