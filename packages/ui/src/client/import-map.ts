@@ -1,5 +1,6 @@
 import {
   type BuildVariant,
+  type FlashKey,
   type MergedBuild,
   mostPlayedBuild,
   type Role,
@@ -221,13 +222,21 @@ export function fullBuild(b: MergedBuild, core: number[], bootIds: Set<number>):
   return build
 }
 
-/** D7: Flash stays on whichever key (D/F) the player has it on now; otherwise the build's order. */
-export function orderSpells(spells: [number, number], current: [number, number]): [number, number] {
+/**
+ * D7: Flash goes on the player's chosen key (`D` = spell 1, `F` = spell 2); with `current`, on whichever key they
+ * have it on now, else the build's order.
+ */
+export function orderSpells(
+  spells: [number, number],
+  current: [number, number],
+  flashKey: FlashKey = 'current',
+): [number, number] {
   const [a, b] = spells
   const other = a === FLASH ? b : b === FLASH ? a : null
   if (other === null) return spells
-  if (current[0] === FLASH) return [FLASH, other]
-  if (current[1] === FLASH) return [other, FLASH]
+  const key = flashKey !== 'current' ? flashKey : current[0] === FLASH ? 'D' : current[1] === FLASH ? 'F' : null
+  if (key === 'D') return [FLASH, other]
+  if (key === 'F') return [other, FLASH]
   return spells
 }
 

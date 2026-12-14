@@ -13,7 +13,7 @@ import { type PwaContextValue, usePwa } from '../pwa/pwa-context.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
-import type { Navigate } from '../tiers/parts.tsx'
+import { type Navigate, Segmented } from '../tiers/parts.tsx'
 import { HoverEditor } from './hover-editor.tsx'
 import { ThemePicker } from './theme-picker.tsx'
 
@@ -179,6 +179,21 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           description: 'Imports runes, items and spells for your assigned role when you lock in. Off by default.',
           checked: nav.autoImport,
           onChange: nav.setAutoImport,
+          extra: nav.autoImport && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="text-12 text-fg-sub">Flash on</span>
+              <Segmented
+                label="Flash key"
+                value={nav.flashKey}
+                onChange={nav.setFlashKey}
+                options={[
+                  { value: 'current', label: 'Keep current' },
+                  { value: 'D', label: 'D (left)' },
+                  { value: 'F', label: 'F (right)' },
+                ]}
+              />
+            </div>
+          ),
         },
       ],
     },

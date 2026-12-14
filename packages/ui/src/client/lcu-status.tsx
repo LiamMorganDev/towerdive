@@ -1,4 +1,4 @@
-import type { LcuAccount, LcuStatus } from '@towerdive/shared'
+import type { FlashKey, LcuAccount, LcuStatus } from '@towerdive/shared'
 import { ChevronDown, ChevronRight, History, RefreshCw, Settings } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { createContext, type ReactNode, use } from 'react'
@@ -20,6 +20,9 @@ export type DesktopNav = {
   lastAccount: LcuAccount | null
   autoImport: boolean
   setAutoImport: (on: boolean) => void
+  /** Which key spell import puts Flash on. Synced setting `flashKey`, `current` by default. */
+  flashKey: FlashKey
+  setFlashKey: (k: FlashKey) => void
   /** Open your live game when it loads in (from Home or your profile). Local setting `towerdive.autoOpenLiveGame`, on by default. */
   autoOpenLive: boolean
   setAutoOpenLive: (on: boolean) => void

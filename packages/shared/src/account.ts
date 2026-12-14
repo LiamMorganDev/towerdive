@@ -170,9 +170,12 @@ export const userSettingsSchema = z.object({
   autoOpenGameSummary: z.boolean(),
   /** Desktop: paint the region theme of the champion you pick (off by default). */
   autoMatchTheme: z.boolean(),
+  /** Desktop spell import: Flash on D, on F, or on whichever key it's on now (default). */
+  flashKey: z.enum(['current', 'D', 'F']),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>
+export type FlashKey = z.infer<typeof userSettingsSchema>['flashKey']
 
 /** `POST/DELETE /me/favourites` body. */
 export const favouriteInputSchema = z.object({ platform: platformSchema, riotId: riotIdSchema })
