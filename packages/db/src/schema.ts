@@ -385,6 +385,8 @@ export const squads = pgTable(
     splashChampion: text('splash_champion'),
     /** Skin number for hero splash; paired with splashChampion. */
     splashSkin: integer('splash_skin'),
+    /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
+    splashFocusY: integer('splash_focus_y'),
     /** Up to 3 unique Data Dragon champion ids shown in the hero. */
     signatureChampions: text('signature_champions').array().notNull().default([]),
     /** Default queue filter applied when visiting without an explicit `q` param. */

@@ -124,12 +124,12 @@ function revealPressed(strip: HTMLElement | null) {
 
 const SPLASH_AR = 717 / 1215
 
-/** The share of a splash's height the profile header shows (object-cover); a wide-header guess when none is on screen. */
+/** The share of a splash's height the profile or squad header shows (object-cover); a wide-header guess when none is on screen. */
 function useHeaderShare() {
   const [share, setShare] = useState(0.32)
   useEffect(() => {
     const measure = () => {
-      const h = document.querySelector('section[aria-label="Player"]')
+      const h = document.querySelector('[data-splash-header]')
       if (h?.clientWidth) setShare(Math.min(1, h.clientHeight / (h.clientWidth * SPLASH_AR)))
     }
     measure()
@@ -203,7 +203,7 @@ function SplashCrop({
         />
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-12 text-fg-faint">The box is what your header shows. Arrow keys move it.</span>
+        <span className="text-12 text-fg-faint">The box is what the header shows. Arrow keys move it.</span>
         <Button
           type="button"
           variant="ghost"
@@ -230,7 +230,6 @@ export function BackgroundField({
   title = 'Background',
   defaultLabel = 'Most played (default)',
   quickLabel = 'From your games',
-  crop = true,
 }: {
   value: ProfileCustomisation['splash']
   onChange: (v: ProfileCustomisation['splash']) => void
@@ -239,8 +238,6 @@ export function BackgroundField({
   defaultLabel?: string
   /** Line above the quick chips; null = none. */
   quickLabel?: string | null
-  /** Show the profile header's splash-position crop. */
-  crop?: boolean
 }) {
   const { championSkins } = useAccount()
   const champions = useChampions()
@@ -321,7 +318,7 @@ export function BackgroundField({
           ))}
         </fieldset>
       )}
-      {crop && value && (
+      {value && (
         <SplashCrop
           championId={value.championId}
           skinNum={value.skinNum}

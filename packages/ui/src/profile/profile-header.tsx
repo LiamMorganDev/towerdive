@@ -57,6 +57,7 @@ export function ProfileHeader({
     <section
       aria-label="Player"
       data-enter=""
+      data-splash-header=""
       className={cn(shell, 'relative isolate', editLook && 'max-md:pb-14', chip && 'max-md:pt-11')}
       style={shellStyle}
     >
