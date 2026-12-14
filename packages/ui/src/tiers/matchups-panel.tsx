@@ -1,15 +1,12 @@
 import type { MatchupRow, Role, YouMatchup } from '@towerdive/shared'
-import { ChevronDown } from 'lucide-react'
-import { Collapsible } from 'radix-ui'
+import { ChevronRight } from 'lucide-react'
 import { type FormEvent, useId } from 'react'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { roleLabel } from '../lib/format.ts'
-import { cn } from '../lib/utils.ts'
-import { COLLAPSE } from '../profile/insights-more.tsx'
-import { AppLink, champHref, compact, MATCHUP_LOW_SAMPLE, type Navigate, vsHref } from './parts.tsx'
+import { AppLink, compact, MATCHUP_LOW_SAMPLE, type Navigate, vsHref } from './parts.tsx'
 
 export type MatchupsPanelProps = {
   champion: { id: string; name: string }
@@ -24,10 +21,8 @@ export type MatchupsPanelProps = {
 
 const SHOWN = 4
 const wr = (r: { wins: number; games: number }) => (r.games ? r.wins / r.games : 0)
-const signed = (v: number | null, digits = 0) =>
-  v === null ? '–' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}`
 
-/** Champion page: best and worst lane matchups in the selected role, each opening lane stats in place. */
+/** Champion page: best and worst lane matchups in the selected role, each linking to the full matchup page. */
 export function MatchupsPanel({ champion, role, rows, you, names, onNavigate }: MatchupsPanelProps) {
   // Thin matchups swing wildly; rank only the ones with a real sample unless that leaves nothing.
   const solid = rows?.filter((r) => r.games >= MATCHUP_LOW_SAMPLE) ?? []
@@ -88,70 +83,40 @@ function MatchupItem({ r, ctx }: { r: MatchupRow; ctx: Ctx }) {
   const mine = ctx.you?.find((y) => y.opponentId === r.opponentId)
   const up = wr(r) >= 0.5
   return (
-    <Collapsible.Root asChild>
-      <li className="group/mu seam-t">
-        <Collapsible.Trigger className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-x-2.5 px-4 py-2 text-left transition-colors duration-150 hover:bg-raised-2">
-          <ChampionIcon championId={r.opponentId} name={name} size={28} />
-          <span className="min-w-0">
-            <span className="block truncate font-semibold text-fg">{name}</span>
-            <span className="flex flex-wrap items-center gap-x-1.5 text-12 text-fg-faint">
-              {compact(r.games)} games
-              {r.games < MATCHUP_LOW_SAMPLE && <LowSampleTag short />}
-              {mine && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="rounded-[3px] bg-accent/18 px-1.5 text-11 text-accent">
-                    You {mine.wins}W {mine.games - mine.wins}L
-                  </span>
-                </>
-              )}
-            </span>
+    <li className="seam-t">
+      <AppLink
+        href={vsHref(ctx.champion.id, r.opponentId, ctx.role)}
+        onNavigate={ctx.onNavigate}
+        className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-x-2.5 px-4 py-2 transition-colors duration-150 hover:bg-raised-2"
+      >
+        <ChampionIcon championId={r.opponentId} name={name} size={28} />
+        <span className="min-w-0">
+          <span className="block truncate font-semibold text-fg">
+            {name}
+            <span className="sr-only"> matchup</span>
           </span>
-          <span className="font-label text-20 font-bold whitespace-nowrap text-fg">
-            <span aria-hidden="true" className={up ? 'text-win' : 'text-loss'}>
-              {up ? '▲' : '▼'}
-            </span>{' '}
-            {(100 * wr(r)).toFixed(1)}%
+          <span className="flex flex-wrap items-center gap-x-1.5 text-12 text-fg-faint">
+            {compact(r.games)} games
+            {r.games < MATCHUP_LOW_SAMPLE && <LowSampleTag short />}
+            {mine && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="rounded-[3px] bg-accent/18 px-1.5 text-11 text-accent">
+                  You {mine.wins}W {mine.games - mine.wins}L
+                </span>
+              </>
+            )}
           </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 text-fg-faint transition-transform duration-200 group-data-[state=open]/mu:rotate-180"
-          />
-        </Collapsible.Trigger>
-        <Collapsible.Content className={COLLAPSE}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-raised-2 py-2 pr-4 pl-[54px] text-12 text-fg-sub seam-t">
-            <Lane label="Gold @15" value={r.goldAt15} />
-            <Lane label="XP @15" value={r.xpAt15} />
-            <Lane label="CS @15" value={r.csAt15} digits={1} />
-            <AppLink
-              href={vsHref(ctx.champion.id, r.opponentId, ctx.role)}
-              onNavigate={ctx.onNavigate}
-              className="text-accent hover:underline"
-            >
-              Full matchup →
-            </AppLink>
-            <AppLink
-              href={champHref(r.opponentId, ctx.role)}
-              onNavigate={ctx.onNavigate}
-              className="text-accent hover:underline"
-            >
-              {name} →
-            </AppLink>
-          </div>
-        </Collapsible.Content>
-      </li>
-    </Collapsible.Root>
-  )
-}
-
-function Lane({ label, value, digits = 0 }: { label: string; value: number | null; digits?: number }) {
-  return (
-    <span>
-      {label}{' '}
-      <b className={cn('font-semibold', value === null ? 'text-fg-faint' : value >= 0 ? 'text-win' : 'text-loss')}>
-        {signed(value, digits)}
-      </b>
-    </span>
+        </span>
+        <span className="font-label text-20 font-bold whitespace-nowrap text-fg">
+          <span aria-hidden="true" className={up ? 'text-win' : 'text-loss'}>
+            {up ? '▲' : '▼'}
+          </span>{' '}
+          {(100 * wr(r)).toFixed(1)}%
+        </span>
+        <ChevronRight aria-hidden="true" className="size-4 text-fg-faint" />
+      </AppLink>
+    </li>
   )
 }
 

@@ -75,40 +75,68 @@ export function SlotsPanel({ b, item }: { b: MergedBuild; item: ItemArt }) {
   )
 }
 
-/** Item win rate in any slot: a pick-share bar list, win rate ▲▼ against the champion's own. */
+type SortKey = 'name' | 'pick' | 'wr' | 'games'
+const COLS: { key: SortKey; label: string; end?: boolean }[] = [
+  { key: 'name', label: 'Item' },
+  { key: 'pick', label: 'Bought in' },
+  { key: 'wr', label: 'Win', end: true },
+  { key: 'games', label: 'Games', end: true },
+]
+const GRID = 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_88px_52px] items-center gap-2.5 px-4'
+
+/** Item win rate in any slot: pick-share bars, win rate ▲▼ against the champion's own; every column sorts. */
 export function ItemsPanel({ b, item, name }: { b: MergedBuild; item: ItemArt; name: (id: number) => string }) {
   const [all, setAll] = useState(false)
-  const rows = [...b.items].sort((x, y) => y.games - x.games)
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'pick', dir: -1 })
   // Items come from fewer sources than the build total, so the 1st-slot sample is the fairer "every game".
   const slot1 = b.itemSlots.filter((r) => r.value.slot === 1).reduce((s, r) => s + r.games, 0)
   const denom = slot1 || b.games
-  const picks = rows.map((r) => (denom ? (100 * r.games) / denom : 0))
-  const max = Math.max(...picks, 1)
+  const pick = (r: { games: number }) => (denom ? (100 * r.games) / denom : 0)
+  const max = Math.max(...b.items.map(pick), 1)
+  // Bought in and Games both follow games; name sorts A–Z, the rest high first on the first click.
+  const by: Record<SortKey, (x: MergedBuild['items'][number], y: MergedBuild['items'][number]) => number> = {
+    name: (x, y) => name(x.value).localeCompare(name(y.value)),
+    pick: (x, y) => x.games - y.games,
+    games: (x, y) => x.games - y.games,
+    wr: (x, y) => wrOf(x) - wrOf(y) || x.games - y.games,
+  }
+  const rows = [...b.items].sort((x, y) => sort.dir * by[sort.key](x, y))
   const shown = all ? rows : rows.slice(0, TOP_ITEMS)
   const avg = wrOf(b)
+  const toggle = (key: SortKey) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' ? 1 : -1 }))
   return (
     <Panel title="Item win rates" aside={rows.length ? 'any slot' : undefined}>
       {!rows.length ? (
         <NoData />
       ) : (
         <div>
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_100px] items-center gap-2.5 px-4 py-2 label-caps text-11 text-fg-faint seam-b"
-          >
-            <span>Item</span>
-            <span>Bought in</span>
-            <span className="text-right">Win</span>
+          <div className={cn(GRID, 'py-2 seam-b')}>
+            {COLS.map((c) => {
+              const on = sort.key === c.key
+              return (
+                <span key={c.key} className={cn(c.end && 'text-right')}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(c.key)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 label-caps text-11 hover:text-fg',
+                      on ? 'text-fg' : 'text-fg-faint',
+                    )}
+                  >
+                    {c.label}
+                    <span aria-hidden="true">{on ? (sort.dir === 1 ? '▲' : '▼') : '↕'}</span>
+                    <span className="sr-only">
+                      {on ? `, sorted ${sort.dir === 1 ? 'ascending' : 'descending'}` : ', sort'}
+                    </span>
+                  </button>
+                </span>
+              )
+            })}
           </div>
           <ul>
-            {shown.map((r, i) => (
-              <li
-                key={r.value}
-                className={cn(
-                  'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_100px] items-center gap-2.5 px-4 py-1.5 not-last:seam-b',
-                  isStatsLow(r.games) && 'text-fg-faint',
-                )}
-              >
+            {shown.map((r) => (
+              <li key={r.value} className={cn(GRID, 'py-1.5 not-last:seam-b', isStatsLow(r.games) && 'text-fg-faint')}>
                 <span className="flex min-w-0 items-center gap-2">
                   {item(r.value, 24, true, -1)}
                   <AppLink
@@ -120,20 +148,15 @@ export function ItemsPanel({ b, item, name }: { b: MergedBuild; item: ItemArt; n
                 </span>
                 <span className="grid grid-cols-[1fr_44px] items-center gap-2">
                   <span aria-hidden="true" className="h-2 overflow-hidden rounded-[3px] bg-seam">
-                    <span
-                      className="block h-full bg-fg-sub grow-in"
-                      style={{ width: `${(100 * (picks[i] ?? 0)) / max}%` }}
-                    />
+                    <span className="block h-full bg-fg-sub grow-in" style={{ width: `${(100 * pick(r)) / max}%` }} />
                   </span>
-                  <span className="text-12 text-fg-sub">
-                    <span className="sr-only">Bought in </span>
-                    {pc(picks[i] ?? 0, 0)}
-                  </span>
+                  <span className="text-12 text-fg-sub">{pc(pick(r), 0)}</span>
                 </span>
                 <span className="text-13">
                   <WrVs wins={r.wins} games={r.games} avg={avg} className="w-full" />
                   {isStatsLow(r.games) && LOW}
                 </span>
+                <span className="text-right text-12 text-fg-faint tabular-nums">{compact(r.games)}</span>
               </li>
             ))}
           </ul>
