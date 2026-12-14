@@ -10,6 +10,7 @@ import {
   type RiotId,
   type SrQueueSliceKey,
   SUMMONERS_RIFT_QUEUES,
+  summaryLine,
 } from '@towerdive/shared'
 import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -19,7 +20,6 @@ import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
 import { matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
 import { type SnapshotRow, seasonCard } from './season.ts'
-import { summaryLine } from './summary.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
 type MatchRow = typeof matches.$inferSelect

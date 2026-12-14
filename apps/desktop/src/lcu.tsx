@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { ddStatic } from '@towerdive/client'
-import { type LcuAccount, type LcuStatus, lcuEndOfGameSchema, lcuStatusSchema } from '@towerdive/shared'
+import { type FlashKey, type LcuAccount, type LcuStatus, lcuEndOfGameSchema, lcuStatusSchema } from '@towerdive/shared'
 import {
   type DesktopNav,
   DesktopNavContext,
@@ -30,6 +30,11 @@ const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
 /** Off by default: only an explicit '1' turns it on. */
 const AUTO_THEME_KEY = LOCAL_KEYS.autoMatchTheme
+
+const readFlashKey = (): FlashKey => {
+  const v = localStorage.getItem(LOCAL_KEYS.flashKey)
+  return v === 'D' || v === 'F' ? v : 'current'
+}
 
 /** LCU automations: local-only settings (never synced). Quiet in game is on unless an explicit '0'. */
 const flag = (k: string) => localStorage.getItem(k) === '1'
@@ -103,6 +108,7 @@ export function useLcu(): DesktopNav {
     isTauri() ? { lcu: { state: 'notRunning' } as LcuStatus, last: null as LcuAccount | null } : fakeStatus(),
   )
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+  const [flashKey, setFlashKeyState] = useState(readFlashKey)
   const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
   const [autoOpenSummary, setAutoSummary] = useState(() => localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
   const game = useGameSummary()
@@ -149,6 +155,7 @@ export function useLcu(): DesktopNav {
   useEffect(() => {
     const on = () => {
       setAuto(localStorage.getItem(AUTO_IMPORT_KEY) === '1')
+      setFlashKeyState(readFlashKey())
       setAutoOpen(localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
       setAutoSummary(localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
       setAutoThemeState(localStorage.getItem(AUTO_THEME_KEY) === '1')
@@ -228,6 +235,12 @@ export function useLcu(): DesktopNav {
       localStorage.setItem(AUTO_IMPORT_KEY, on ? '1' : '0')
       setAuto(on)
       pushSetting({ autoImport: on })
+    },
+    flashKey,
+    setFlashKey: (k) => {
+      localStorage.setItem(LOCAL_KEYS.flashKey, k)
+      setFlashKeyState(k)
+      pushSetting({ flashKey: k })
     },
     autoOpenLive,
     setAutoOpenLive: (on) => {

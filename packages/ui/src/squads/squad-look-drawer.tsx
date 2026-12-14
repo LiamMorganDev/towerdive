@@ -214,6 +214,7 @@ export function SquadLookDrawer({
               title="Header background"
               defaultLabel="None (default)"
               quickLabel="Squad's most played"
+              crop={false}
               value={draft.splash}
               onChange={(splash) => change({ splash })}
               mostPlayed={mostPlayed}

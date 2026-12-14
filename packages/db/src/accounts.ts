@@ -667,6 +667,7 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
       const row = {
         splashChampion: keepSplash ? lInto.splashChampion : lFrom.splashChampion,
         splashSkin: keepSplash ? lInto.splashSkin : lFrom.splashSkin,
+        splashFocusY: keepSplash ? lInto.splashFocusY : lFrom.splashFocusY,
         theme: lInto?.theme ?? lFrom.theme,
         favChampions: lInto?.favChampions.length ? lInto.favChampions : lFrom.favChampions,
         bio: lInto?.bio || lFrom.bio,
@@ -698,7 +699,14 @@ type LookRow = typeof profileCustomisations.$inferSelect
 const toLook = (r: LookRow | undefined): ProfileCustomisation =>
   r
     ? {
-        splash: r.splashChampion != null ? { championId: r.splashChampion, skinNum: r.splashSkin ?? 0 } : null,
+        splash:
+          r.splashChampion != null
+            ? {
+                championId: r.splashChampion,
+                skinNum: r.splashSkin ?? 0,
+                ...(r.splashFocusY != null && { focusY: r.splashFocusY }),
+              }
+            : null,
         theme: r.theme,
         favChampions: r.favChampions,
         bio: r.bio,
@@ -722,6 +730,7 @@ export async function saveCustomisation(
   const row = {
     splashChampion: next.splash?.championId ?? null,
     splashSkin: next.splash?.skinNum ?? null,
+    splashFocusY: next.splash?.focusY ?? null,
     theme: next.theme,
     favChampions: next.favChampions,
     bio: next.bio,

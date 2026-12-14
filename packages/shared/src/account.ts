@@ -68,8 +68,14 @@ const championIdSchema = z
 
 /** One customisation per towerdive user, shown on every linked account with Look on. */
 export const profileCustomisationSchema = z.object({
-  /** Header splash; null = most-played champion's default splash. */
-  splash: z.object({ championId: championIdSchema, skinNum: z.number().int().min(0).max(999) }).nullable(),
+  /** Header splash; null = most-played champion's default splash. `focusY` = its vertical position (0 top, 100 bottom); absent = the default. */
+  splash: z
+    .object({
+      championId: championIdSchema,
+      skinNum: z.number().int().min(0).max(999),
+      focusY: z.number().int().min(0).max(100).optional(),
+    })
+    .nullable(),
   /** Profile theme id (packages/ui themes/registry.ts; the ui ignores unknown ids); null = no repaint for visitors. */
   theme: z.string().max(40).nullable(),
   favChampions: z
@@ -170,9 +176,12 @@ export const userSettingsSchema = z.object({
   autoOpenGameSummary: z.boolean(),
   /** Desktop: paint the region theme of the champion you pick (off by default). */
   autoMatchTheme: z.boolean(),
+  /** Desktop spell import: Flash on D, on F, or on whichever key it's on now (default). */
+  flashKey: z.enum(['current', 'D', 'F']),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>
+export type FlashKey = z.infer<typeof userSettingsSchema>['flashKey']
 
 /** `POST/DELETE /me/favourites` body. */
 export const favouriteInputSchema = z.object({ platform: platformSchema, riotId: riotIdSchema })

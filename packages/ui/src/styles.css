@@ -130,7 +130,8 @@
  * A theme is a [data-theme] block (on <html>, or on any element to scope it, e.g. picker previews) that sets
  * every --fc-* var below. Ids and names live in src/themes/registry.ts; themes.test.ts checks every block
  * (contrast, hue gaps, all vars set). Region themes restyle more than colour: --fc-band paints the navbar,
- * --fc-texture (+ -size) the profile header backdrop (region gradient + accent motif), --fc-radius the corners.
+ * --fc-texture (+ -size) the profile header backdrop (region gradient + --fc-motif, the accent motif, which is
+ * also laid over the header splash), --fc-radius the corners.
  * The default, "towerdive" (Tower Dusk), sets a dusk band and a diagonal-hatch texture like the regions.
  */
 :root,
@@ -152,11 +153,12 @@
   --fc-accent: #cba6f7; /* nav, selection, focus, primary action */
   --fc-accent-ink: #100f1c;
   --fc-band: linear-gradient(120deg, #2a1f45 0%, #100f1c 55%, #16213d 100%);
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M0 28L28 0' stroke='%23cba6f7' stroke-opacity='0.08'/%3E%3C/svg%3E");
+  --fc-motif-size: 28px 28px;
   --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M0 28L28 0' stroke='%23cba6f7' stroke-opacity='0.08'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 85% 0%, #cba6f733, transparent 60%),
+    var(--fc-motif), radial-gradient(ellipse at 85% 0%, #cba6f733, transparent 60%),
     linear-gradient(120deg, #2a1f45 0%, #100f1c 60%, #16213d 100%);
-  --fc-texture-size: 28px 28px, cover, cover;
+  --fc-texture-size: var(--fc-motif-size), cover, cover;
   --fc-radius: 8px;
 }
 
@@ -177,10 +179,10 @@
   --fc-accent: #bfe543;
   --fc-accent-ink: #110a15;
   --fc-band: linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23bfe543' fill-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 10px;
 }
 
@@ -200,10 +202,10 @@
   --fc-accent: #e8894a;
   --fc-accent-ink: #0a1014;
   --fc-band: linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%23e8894a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%23e8894a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 4px;
 }
 
@@ -223,10 +225,10 @@
   --fc-accent: #9fe8d4;
   --fc-accent-ink: #0b1416;
   --fc-band: linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%239fe8d4' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%239fe8d4' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 8px;
 }
 
@@ -246,10 +248,10 @@
   --fc-accent: #d4b25a;
   --fc-accent-ink: #0a0c0a;
   --fc-band: linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23d4b25a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23d4b25a' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 2px;
 }
 
@@ -269,10 +271,10 @@
   --fc-accent: #e3c477;
   --fc-accent-ink: #090d1b;
   --fc-band: linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23e3c477' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23e3c477' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 6px;
 }
 
@@ -292,10 +294,10 @@
   --fc-accent: #68d2f8;
   --fc-accent-ink: #09111a;
   --fc-band: linear-gradient(180deg, #143248 0%, #09111a 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2368d2f8' stroke-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #143248 0%, #09111a 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2368d2f8' stroke-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(180deg, #143248 0%, #09111a 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 4px;
 }
 
@@ -315,10 +317,10 @@
   --fc-accent: #f88cb3;
   --fc-accent-ink: #180b17;
   --fc-band: linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23f88cb3' fill-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 10px;
 }
 
@@ -338,10 +340,10 @@
   --fc-accent: #38dc84;
   --fc-accent-ink: #07120d;
   --fc-band: linear-gradient(125deg, #07120d 45%, #123624 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2338dc84' stroke-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #07120d 45%, #123624 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%2338dc84' stroke-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #07120d 45%, #123624 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 8px;
 }
 
@@ -361,10 +363,10 @@
   --fc-accent: #ee574f;
   --fc-accent-ink: #0f0b0a;
   --fc-band: linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%23ee574f' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%23ee574f' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 0px;
 }
 
@@ -384,10 +386,10 @@
   --fc-accent: #d5aa4d;
   --fc-accent-ink: #030c16;
   --fc-band: linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23d5aa4d' stroke-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23d5aa4d' stroke-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 3px;
 }
 
@@ -407,10 +409,10 @@
   --fc-accent: #8787f7;
   --fc-accent-ink: #0b0d14;
   --fc-band: linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%238787f7' stroke-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%238787f7' stroke-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 6px;
 }
 
@@ -430,10 +432,10 @@
   --fc-accent: #28e2c6;
   --fc-accent-ink: #080f12;
   --fc-band: linear-gradient(180deg, #080f12 45%, #123331 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%2328e2c6' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #080f12 45%, #123331 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 12q6-6 12 0t12 0' fill='none' stroke='%2328e2c6' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(180deg, #080f12 45%, #123331 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 4px;
 }
 
@@ -453,10 +455,10 @@
   --fc-accent: #f7d13b;
   --fc-accent-ink: #120c07;
   --fc-band: linear-gradient(125deg, #36280f 0%, #120c07 70%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23f7d13b' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #36280f 0%, #120c07 70%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 16l10-8 10 8' fill='none' stroke='%23f7d13b' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #36280f 0%, #120c07 70%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 5px;
 }
 
@@ -476,10 +478,10 @@
   --fc-accent: #fba441;
   --fc-accent-ink: #0b0916;
   --fc-band: linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='%23fba441' fill-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 8px;
 }
 
@@ -499,10 +501,10 @@
   --fc-accent: #e36af6;
   --fc-accent-ink: #000000;
   --fc-band: linear-gradient(125deg, #000000 68%, #281034 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%23e36af6' stroke-opacity='0.13'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #000000 68%, #281034 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='none' stroke='%23e36af6' stroke-opacity='0.13'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #000000 68%, #281034 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 12px;
 }
 
@@ -522,10 +524,10 @@
   --fc-accent: #60ea3e;
   --fc-accent-ink: #0a0f0e;
   --fc-band: linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
-  --fc-texture:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%2360ea3e' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E"),
-    linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
-  --fc-texture-size: 24px 24px, cover;
+  --fc-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 24L24 0M-6 6L6 -6M18 30L30 18' stroke='%2360ea3e' stroke-opacity='0.13' stroke-width='1.2'/%3E%3C/svg%3E");
+  --fc-motif-size: 24px 24px;
+  --fc-texture: var(--fc-motif), linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
+  --fc-texture-size: var(--fc-motif-size), cover;
   --fc-radius: 2px;
 }
 

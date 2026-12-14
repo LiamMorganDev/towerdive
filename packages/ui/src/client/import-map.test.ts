@@ -236,6 +236,11 @@ describe('orderSpells', () => {
     expect(orderSpells([14, 4], [12, 7])).toEqual([14, 4])
     expect(orderSpells([11, 6], [4, 12])).toEqual([11, 6])
   })
+  test('a chosen Flash key beats the current one', () => {
+    expect(orderSpells([4, 14], [12, 4], 'D')).toEqual([4, 14])
+    expect(orderSpells([4, 14], [4, 12], 'F')).toEqual([14, 4])
+    expect(orderSpells([11, 6], [4, 12], 'F')).toEqual([11, 6])
+  })
 })
 
 describe('pickBuild', () => {

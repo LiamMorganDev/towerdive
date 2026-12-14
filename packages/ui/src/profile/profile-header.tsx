@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { IconLink } from '../components/icon-link.tsx'
-import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.tsx'
+import { ChampionIcon, ProfileIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -16,6 +16,8 @@ import { FavouriteButton } from './nav.tsx'
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
 // Region themes paint the header backdrop: their gradient plus a faint accent motif (styles.css --fc-texture).
 const shellStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
+// The splash covers that backdrop, so the motif alone goes back on top of the art.
+const motifStyle = { backgroundImage: 'var(--fc-motif)', backgroundSize: 'var(--fc-motif-size)' }
 
 export function ProfileHeader({
   profile,
@@ -47,7 +49,7 @@ export function ProfileHeader({
     undefined,
   )
   const champions = useChampions()
-  const splash = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
+  const splash: ProfileOwner['splash'] = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
   const favIds = owner?.favChampions ?? []
   // Phone: the theme chip sits above the name instead of over it.
   const chip = themeChip && isThemeId(owner?.theme ?? null)
@@ -58,7 +60,16 @@ export function ProfileHeader({
       className={cn(shell, 'relative isolate', editLook && 'max-md:pb-14', chip && 'max-md:pt-11')}
       style={shellStyle}
     >
-      {splash && <SplashBand championId={splash.championId} skinNum={splash.skinNum} position="50% 30%" />}
+      {splash && (
+        <>
+          <SplashBand
+            championId={splash.championId}
+            skinNum={splash.skinNum}
+            position={`50% ${splash.focusY ?? SPLASH_FOCUS_Y}%`}
+          />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={motifStyle} />
+        </>
+      )}
       {themeChip && owner && <ThemeChip theme={owner.theme} />}
       {editLook && <EditLookChip {...editLook} />}
       <div className="relative shrink-0 self-start">
@@ -119,7 +130,13 @@ function SummaryLine({ summary }: { summary: Summary }) {
           const [a, b] = p.roles.map((r) => roleLabel[r])
           return (
             <span key={p.kind} className="whitespace-nowrap">
+              {p.style === 'only' && (
+                <>
+                  <Key>{a}</Key> or nothing
+                </>
+              )}
               {p.style === 'main' && <Key>{a} main</Key>}
+              {p.style === 'fluid' && <Key>Role fluid</Key>}
               {p.style === 'mostly' && (
                 <>
                   Mostly <Key>{a}</Key>
@@ -160,28 +177,54 @@ function SummaryLine({ summary }: { summary: Summary }) {
             </span>
           )
         }
+        if (p.kind === 'pool')
+          return (
+            <span key={p.kind}>
+              {sep}
+              <span className="whitespace-nowrap">
+                <Key>{p.champions}-champion</Key> pool
+              </span>
+            </span>
+          )
+        const champs = [
+          <Champ key={p.championId} id={p.championId} name={p.championName} />,
+          p.partner && <Champ key={p.partner.championId} id={p.partner.championId} name={p.partner.championName} />,
+        ]
         return (
           <span key={p.kind}>
             {sep}
             <span className="whitespace-nowrap">
-              best on{' '}
-              <IconLink
-                href={champHref(p.championId)}
-                name={p.championName}
-                size={18}
-                tabIndex={-1}
-                className="mr-1 align-[-4px]"
-              >
-                <ChampionIcon championId={p.championId} name={p.championName} size={18} className="rounded-[3px]" />
-              </IconLink>
-              <AppLink href={champHref(p.championId)} className="font-semibold text-fg hover:underline">
-                {p.championName}
-              </AppLink>
+              {p.style === 'otp' && (
+                <>
+                  {champs[0]} <Key>OTP</Key>
+                </>
+              )}
+              {p.style === 'duo' && (
+                <>
+                  {champs[0]} & {champs[1]} <Key>two-trick</Key>
+                </>
+              )}
+              {p.style === 'new' && <>picked up {champs[0]} this patch</>}
+              {p.style === 'best' && <>best on {champs[0]}</>}
             </span>
           </span>
         )
       })}
     </span>
+  )
+}
+
+/** Champion icon + linked name inside a summary clause. */
+function Champ({ id, name }: { id: string; name: string }) {
+  return (
+    <>
+      <IconLink href={champHref(id)} name={name} size={18} tabIndex={-1} className="mr-1 align-[-4px]">
+        <ChampionIcon championId={id} name={name} size={18} className="rounded-[3px]" />
+      </IconLink>
+      <AppLink href={champHref(id)} className="font-semibold text-fg hover:underline">
+        {name}
+      </AppLink>
+    </>
   )
 }
 

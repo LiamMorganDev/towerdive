@@ -1,5 +1,5 @@
 {
-  "id": "b0c4e558-d52f-4f59-b239-0368cdecf4ab",
+  "id": "5167729c-1a7e-4567-ac37-9b846c9807b7",
   "prevId": "1c02b401-5e39-4989-a2c3-e65c78e3fbe1",
   "version": "7",
   "dialect": "postgresql",
@@ -753,6 +753,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "splash_focus_y": {
+          "name": "splash_focus_y",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "theme": {
           "name": "theme",
           "type": "text",
@@ -1296,65 +1302,9 @@
           "notNull": true,
           "default": "''"
         },
-        "tag": {
-          "name": "tag",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "icon_id": {
           "name": "icon_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "icon_type": {
-          "name": "icon_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "icon_value": {
-          "name": "icon_value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "theme": {
-          "name": "theme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "splash_champion": {
-          "name": "splash_champion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "splash_skin": {
-          "name": "splash_skin",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "signature_champions": {
-          "name": "signature_champions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "default_queue": {
-          "name": "default_queue",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "default_season": {
-          "name": "default_season",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

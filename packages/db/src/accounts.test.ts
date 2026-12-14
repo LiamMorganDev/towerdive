@@ -334,10 +334,10 @@ describe.skipIf(!url)('accounts store', () => {
   test('customisation: patch per field, visibility switches, owner block hides look-off and unlisted alts', async () => {
     const u = await sign('discord', 'o1', null)
     expect((await getCustomisation(db, u)).savedAt).toBeNull()
-    await saveCustomisation(db, u, { splash: { championId: 'Thresh', skinNum: 13 }, bio: 'hi' }, T0)
+    await saveCustomisation(db, u, { splash: { championId: 'Thresh', skinNum: 13, focusY: 15 }, bio: 'hi' }, T0)
     const saved = await saveCustomisation(db, u, { theme: 'shadow-isles' }, T0)
     expect(saved).toEqual({
-      splash: { championId: 'Thresh', skinNum: 13 },
+      splash: { championId: 'Thresh', skinNum: 13, focusY: 15 },
       theme: 'shadow-isles',
       favChampions: [],
       bio: 'hi',

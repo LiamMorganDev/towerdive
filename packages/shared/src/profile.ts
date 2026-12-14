@@ -455,8 +455,11 @@ export type InsightsQueueSlice = z.infer<typeof insightsQueueSliceSchema>
 export const summaryPartSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('role'),
-    /** main ≥ 60% of games in the top role, mostly 40–59%, flex < 40% (top two roles), thin = under 10 games. */
-    style: z.enum(['main', 'mostly', 'flex', 'thin']),
+    /**
+     * only ≥ 90% of games in the top role (or one role), main 60–89%, mostly 40–59%; under 40%: fluid when 3+ roles
+     * have 25%+ (or 4+ have 15%+), else flex (top two roles). thin = under 10 games.
+     */
+    style: z.enum(['only', 'main', 'mostly', 'flex', 'fluid', 'thin']),
     roles: z.array(roleSchema).min(1).max(2),
     /** Games in the top role, out of `of` stored games. */
     games: z.number().int().positive(),
@@ -471,14 +474,23 @@ export const summaryPartSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('champion'),
+    /**
+     * otp = one champion in 50%+ of stored games; duo = top two in 60%+ (second 25%+); new = 5+ games and 25%+ of the
+     * newest patch with none before it; best = highest win rate with 10+ games and 15%+ of the source's games.
+     */
+    style: z.enum(['otp', 'duo', 'new', 'best']),
     championId: championIdSchema,
     championName: z.string(),
-    games: z.number().int().min(10),
+    games: z.number().int().min(1),
     wins: z.number().int().min(0),
+    /** duo only: the second champion. */
+    partner: z.object({ championId: championIdSchema, championName: z.string() }).optional(),
     /** season = championPool (whole-season ranked), recent = the stored games. */
     source: z.enum(['season', 'recent']),
     text: z.string(),
   }),
+  /** No champion clause fits and 12+ different champions in stored games. */
+  z.object({ kind: z.literal('pool'), champions: z.number().int().min(12), text: z.string() }),
 ])
 export type SummaryPart = z.infer<typeof summaryPartSchema>
 

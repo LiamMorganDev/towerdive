@@ -122,7 +122,7 @@ test('guessRoles: Smite is jungle, the rest by role share', () => {
   expect(guessRoles(t.slice(0, 4), games)).toEqual([null, null, null, null])
 })
 
-test("spectator uses our key's puuid; the stored (scraped) one only finds your own record", async () => {
+test("spectator uses our key's puuid; records are looked up by each player's stored (scraped) puuid", async () => {
   const seen: string[] = []
   const d = deps({
     activeGame: async (_p: string, puuid: string) => {
@@ -130,7 +130,7 @@ test("spectator uses our key's puuid; the stored (scraped) one only finds your o
       return game as RiotLiveGame
     },
   })
-  d.findPuuid = async () => 'puuid-opgg'
+  d.findPuuid = async (_p, id) => (id.gameName === 'Player Me' ? 'puuid-opgg' : `opgg-${id.gameName}`)
   const asked: string[] = []
   const records = d.records
   d.records = async (ps) => {
@@ -141,5 +141,6 @@ test("spectator uses our key's puuid; the stored (scraped) one only finds your o
   expect(seen).toEqual(['puuid-me'])
   expect(asked).toContain('puuid-opgg')
   expect(asked).not.toContain('puuid-me')
+  expect(asked.filter((a) => a.startsWith('puuid-'))).toEqual(['puuid-opgg'])
   expect(s.inGame && s.game?.participants.find((p) => p.subject)?.record).toEqual({ games: 20, wins: 12 })
 })

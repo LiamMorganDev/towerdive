@@ -74,8 +74,9 @@ export function champIdSet(raw: unknown): Set<number> | null {
 /**
  * What to hover now, or null. Only on your own action that isn't completed and has nothing hovered (never overwrites
  * a hover you made), once per action id (`done`). Picks: in planning or on your pick turn. Bans: on your ban turn.
- * No assigned position (blind) or a custom game (unless `allowCustom`) → null. "You don't own": the champ select's pickable list when
- * known (it counts free champions), else `owned`. Any set null = not known (that check is skipped).
+ * Uses `assignedPosition`; custom games have none and fall back to the first role with picks/bans configured. Non-custom
+ * games with no assigned position (blind pick) → null. "You don't own": the champ select's pickable list when known
+ * (it counts free champions), else `owned`. Any set null = not known (that check is skipped).
  */
 export function chooseHover(
   cs: LcuChampSelectDetail,
@@ -85,23 +86,24 @@ export function chooseHover(
     bannable,
     owned,
     done,
-    allowCustom = false,
   }: {
     pickable: Set<number> | null
     bannable: Set<number> | null
     owned: Set<number> | null
     done: Set<number>
-    /** Dev builds only: hover in custom games too, to test without queueing. */
-    allowCustom?: boolean
   },
 ): HoverChoice | null {
-  if ((cs.isCustomGame && !allowCustom) || !isRole(cs.assignedPosition)) return null
-  const role = cs.assignedPosition
+  const assigned = isRole(cs.assignedPosition) ? cs.assignedPosition : null
+  if (!assigned && !cs.isCustomGame) return null
+  const roleFor = (kind: 'pick' | 'ban'): HoverRole | null =>
+    assigned ?? HOVER_ROLES.find(([r]) => lists[r][kind === 'ban' ? 'bans' : 'picks'].length > 0)?.[0] ?? null
   const open = (a: LcuMyAction | null): a is LcuMyAction => !!a && !a.completed && a.championId === 0 && !done.has(a.id)
   const others = cs.allies.filter((a) => a.cellId !== cs.localPlayerCellId)
   const banned = new Set(cs.bans)
 
   if (open(cs.banAction) && cs.banAction.isInProgress) {
+    const role = roleFor('ban')
+    if (!role) return null
     const allyHover = new Set(others.flatMap((a) => [a.championId, a.pickIntentChampionId]))
     const why = (c: number): SkipReason | null =>
       banned.has(c) || (bannable && !bannable.has(c)) ? 'alreadyBanned' : allyHover.has(c) ? 'allyHovering' : null
@@ -109,6 +111,8 @@ export function chooseHover(
   }
   const planning = cs.timerPhase === 'PLANNING'
   if (open(cs.pickAction) && (planning || cs.pickAction.isInProgress)) {
+    const role = roleFor('pick')
+    if (!role) return null
     const taken = new Set([...others.map((a) => a.championId), ...cs.enemies.map((e) => e.championId)])
     const canPick = pickable ?? owned
     const why = (c: number): SkipReason | null =>

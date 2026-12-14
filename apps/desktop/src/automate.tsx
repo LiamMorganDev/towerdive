@@ -265,7 +265,7 @@ export function useAutomations(nav: DesktopNav) {
   const champKeys = nav.champions?.map((c) => c.key)
   const [avail, setAvail] = useState<{ pickable: Set<number> | null; bannable: Set<number> | null } | null>(null)
   const haveChamps = !!champKeys
-  const turn = `${!!detail?.banAction?.isInProgress}${!!detail?.pickAction?.isInProgress}`
+  const turn = `${detail?.banAction?.id ?? ''}:${!!detail?.banAction?.isInProgress}:${detail?.pickAction?.id ?? ''}:${!!detail?.pickAction?.isInProgress}`
   // biome-ignore lint/correctness/useExhaustiveDependencies: per champ select + turn change (fakes wait for the champion list)
   useEffect(() => {
     setAvail(null)
@@ -293,7 +293,6 @@ export function useAutomations(nav: DesktopNav) {
       ...avail,
       owned: nav.owned,
       done: done.current,
-      allowCustom: import.meta.env.DEV, // test hovers in a custom game; release builds skip customs (SPEC §3.2)
     })
     if (!h) return
     done.current.add(h.actionId)

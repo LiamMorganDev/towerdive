@@ -11,6 +11,7 @@ export const LOCAL_KEYS = {
   autoOpenLiveGame: 'towerdive.autoOpenLiveGame',
   autoOpenGameSummary: 'towerdive.autoOpenGameSummary',
   autoMatchTheme: 'towerdive.autoMatchTheme',
+  flashKey: 'towerdive.flashKey',
   // LCU automations (SPEC §3.2): this device only, never pushed to or pulled from the account.
   autoAccept: 'towerdive.autoAccept',
   autoRequeue: 'towerdive.autoRequeue',
@@ -64,6 +65,8 @@ export function readLocalSettings(): UserSettings {
   if (gs !== null) out.autoOpenGameSummary = gs !== '0'
   const am = get(LOCAL_KEYS.autoMatchTheme)
   if (am !== null) out.autoMatchTheme = am === '1'
+  const fk = get(LOCAL_KEYS.flashKey)
+  if (fk === 'D' || fk === 'F' || fk === 'current') out.flashKey = fk
   return out
 }
 
@@ -74,6 +77,7 @@ export function writeLocalSettings(s: UserSettings) {
   if (s.autoOpenLiveGame !== undefined) set(LOCAL_KEYS.autoOpenLiveGame, s.autoOpenLiveGame ? '1' : '0')
   if (s.autoOpenGameSummary !== undefined) set(LOCAL_KEYS.autoOpenGameSummary, s.autoOpenGameSummary ? '1' : '0')
   if (s.autoMatchTheme !== undefined) set(LOCAL_KEYS.autoMatchTheme, s.autoMatchTheme ? '1' : '0')
+  if (s.flashKey) set(LOCAL_KEYS.flashKey, s.flashKey)
   try {
     window.dispatchEvent(new CustomEvent(SETTINGS_EVENT))
   } catch {}
