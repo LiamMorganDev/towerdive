@@ -1,5 +1,5 @@
 import type { MergedBuild, Role } from '@towerdive/shared'
-import { ArrowRight, Check, Download, LoaderCircle, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, Check, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import { createContext, type ReactNode, use, useEffect, useId, useRef, useState } from 'react'
 import type { ChampionStatic } from '../champion/champion-page.tsx'
 import { Button } from '../components/button.tsx'
@@ -19,6 +19,7 @@ export type ImportRun = {
   id: number
   champion: { id: string; name: string }
   role: Role
+  variantName?: string
   kind: 'manual' | 'auto'
   /** Auto-import had no assigned role and used the champion's most-played one (D9). */
   mostPlayed: boolean
@@ -27,7 +28,9 @@ export type ImportRun = {
   parts: Record<ImportPart, PartState>
 }
 
-/** Your champ-select champion (locked, else hovered), with the build auto-import / the banner would use. */
+export type BannerVariant = { id: string; name: string; wr: number }
+
+/** Your champ-select champion (locked, else hovered), with the builds auto-import / the banner would use. */
 export type ChampPick = {
   key: number
   id: string
@@ -35,20 +38,25 @@ export type ChampPick = {
   locked: boolean
   /** Null = no towerdive build for it (the banner hides). */
   role: Role | null
+  /** Top 3 standard builds for `role`, shown as one-click pills in the banner. */
+  variants: BannerVariant[]
+  /** Variant currently imported in this champ-select lock-in, if any. */
+  importedVariantId: string | null
 }
 
-/** What the desktop shell gives the import UI (Runes header, champ-select banner, toast). Null on the web. */
+/** What the desktop shell gives the import UI (Runes status row, champ-select banner, toast). Null on the web. */
 export type DesktopImport = {
   pick: ChampPick | null
   /** Data Dragon id of the champion build page on screen (lowercased), else null. */
   viewing: string | null
   run: ImportRun | null
-  importBuild: (build: MergedBuild, data: ChampionStatic) => void
-  /** The banner's Import: the locked champion's build for its role. */
-  importPick: () => void
+  /** Switch & auto-import a build variant on the locked champion (no-op unless auto-import is enabled & champ is locked). */
+  importVariant: (build: MergedBuild, data: ChampionStatic, variantId: string) => void
+  /** Banner pill click: instant-imports when auto-import is enabled, else opens that build on the Champions page. */
+  selectBannerVariant: (variantId: string) => void
   retry: (part: ImportPart) => void
   dismiss: () => void
-  openBuild: (id: string, role?: Role | null) => void
+  openBuild: (id: string, role?: Role | null, variantId?: string | null) => void
   /** Opens Settings → Desktop app (the echo line's "Change"). */
   openSettings: () => void
   /** The banner is on screen (pages without the navbar, like home, have none): the toast then skips Open build. */
@@ -72,13 +80,12 @@ function bannerUp(ctx: DesktopImport, inChampSelect: boolean) {
 }
 
 /**
- * Runes panel Import button + helper/echo row (D8). Only the button's enabled state and the helper's reason live
- * here; progress and results are the toast's.
+ * Runes panel auto-import status row (no manual Import button — imports only happen when auto-import is enabled).
  */
 export function useRunesImport(
   b: MergedBuild | undefined,
   data: ChampionStatic,
-): { button: ReactNode; row: ReactNode } | null {
+): { row: ReactNode; canAutoSwitch: boolean; importVariant: (variantId: string) => void } | null {
   const ctx = use(DesktopImportContext)
   const desktop = useDesktopNav()
   const helpId = useId()
@@ -86,12 +93,13 @@ export function useRunesImport(
   const { view, nav } = desktop
   const c = data.champion
   const p = ctx.pick
-  let enabled = false
+  const canAutoSwitch = nav.autoImport && view.kind === 'champ' && !!p?.locked && p.key === c.key
   let help: ReactNode
-  if (view.kind === 'off' || view.kind === 'offline') help = 'Open League to import'
-  else if (view.kind === 'error') help = 'Import needs the League client'
+  if (!nav.autoImport) help = 'Turn on auto-import in Settings to sync runes, item sets & spells'
+  else if (view.kind === 'off' || view.kind === 'offline') help = 'Open League to auto-import'
+  else if (view.kind === 'error') help = 'Auto-import needs the League client'
   else if (view.kind === 'connecting') help = 'Connecting to League…'
-  else if (view.kind === 'connected') help = 'Join champ select to import'
+  else if (view.kind === 'connected') help = 'Auto-imports runes, top 3 item sets & spells on lock-in'
   else if (p && p.key !== c.key) {
     const verb = p.locked ? 'locked' : 'picked'
     help = p.role ? (
@@ -104,30 +112,16 @@ export function useRunesImport(
     ) : (
       `You ${verb} ${p.name}`
     )
+  } else if (p?.locked) {
+    help = `Picking a build updates runes & spells for ${c.name} ${roleLabel[b.role]}`
   } else {
-    enabled = !busy(ctx.run)
-    help = `Runes, item set and spells for ${c.name} ${roleLabel[b.role]}`
+    help = `Lock in ${c.name} to auto-import runes, top 3 item sets & spells`
   }
-  const button = (
-    <Button
-      className={xs}
-      disabled={!enabled}
-      aria-busy={busy(ctx.run) || undefined}
-      aria-describedby={helpId}
-      onClick={(e) => {
-        e.preventDefault() // inside the phone fold's <summary>: don't toggle it
-        ctx.importBuild(b, data)
-      }}
-    >
-      <Download aria-hidden="true" />
-      Import
-    </Button>
-  )
   const row = (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-raised-2 px-4 py-[7px] text-12 text-fg-faint seam-b">
       <span id={helpId}>{help}</span>
       <span>
-        Auto-import on lock-in:{' '}
+        Auto-import:{' '}
         <b className={cn('font-semibold', nav.autoImport ? 'text-accent' : 'text-fg-sub')}>
           {nav.autoImport ? 'On' : 'Off'}
         </b>{' '}
@@ -138,10 +132,16 @@ export function useRunesImport(
       </span>
     </div>
   )
-  return { button, row }
+  return {
+    row,
+    canAutoSwitch,
+    importVariant: (variantId: string) => {
+      if (canAutoSwitch) ctx.importVariant(b, data, variantId)
+    },
+  }
 }
 
-/** Under the navbar in champ select: the locked champion, Open build + Import. Never says "Imported". */
+/** Under the navbar in champ select: locked champion + one-click top-3 build pills (instant import when auto-import is On) + Open build. */
 export function ChampSelectBanner() {
   const ctx = use(DesktopImportContext)
   const desktop = useDesktopNav()
@@ -152,23 +152,48 @@ export function ChampSelectBanner() {
     report(true)
     return () => report(false)
   }, [up, report])
-  if (!ctx || !up) return null
+  if (!ctx || !desktop || !up) return null
   const p = ctx.pick as ChampPick & { role: Role }
+  const autoOn = desktop.nav.autoImport
+  const isBusy = busy(ctx.run)
   return (
-    <div className="flex items-center gap-3 bg-[color-mix(in_oklab,var(--color-accent)_10%,var(--color-ground))] px-4 py-2 text-13 seam-t animate-[fc-drop-in_200ms_ease-out] md:px-10">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-[color-mix(in_oklab,var(--color-accent)_10%,var(--color-ground))] px-4 py-2 text-13 seam-t animate-[fc-drop-in_200ms_ease-out] md:px-10">
       <ChampionIcon championId={p.id} name={p.name} size={24} />
       <span className="min-w-0 truncate">
-        <b className="font-semibold">{p.name} locked</b>{' '}
-        <span className="text-fg-sub">· building for {roleLabel[p.role]}</span>
+        <b className="font-semibold">{p.name} locked</b> <span className="text-fg-sub">· {roleLabel[p.role]}</span>
       </span>
+      {p.variants.length > 0 && (
+        <fieldset aria-label="Top builds" className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0">
+          {p.variants.map((v) => {
+            const active = autoOn && p.importedVariantId === v.id
+            return (
+              <button
+                key={v.id}
+                type="button"
+                disabled={autoOn && isBusy}
+                onClick={() => ctx.selectBannerVariant(v.id)}
+                title={autoOn ? `Switch & import ${v.name}` : `View ${v.name} build`}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-2 py-0.5 text-12 font-semibold seam transition-colors duration-150 disabled:cursor-default disabled:opacity-50',
+                  active
+                    ? 'border-accent bg-[color-mix(in_oklab,var(--color-accent)_18%,var(--color-raised))] text-fg'
+                    : 'bg-raised text-fg-sub hover:border-seam-strong hover:text-fg',
+                )}
+              >
+                {active && <Check className="size-3 text-accent" aria-hidden="true" />}
+                <span>{v.name}</span>
+                <span className={cn('tabular-nums text-11', v.wr >= 50 ? 'text-win' : 'text-loss')}>
+                  {Math.round(v.wr)}%
+                </span>
+              </button>
+            )
+          })}
+        </fieldset>
+      )}
       <span className="ml-auto flex shrink-0 items-center gap-2">
-        <Button variant="ghost" className={xs} onClick={() => ctx.openBuild(p.id, p.role)}>
+        <Button variant="ghost" className={xs} onClick={() => ctx.openBuild(p.id, p.role, p.importedVariantId)}>
           Open build
           <ArrowRight aria-hidden="true" />
-        </Button>
-        <Button className={xs} disabled={busy(ctx.run)} aria-busy={busy(ctx.run) || undefined} onClick={ctx.importPick}>
-          <Download aria-hidden="true" />
-          Import
         </Button>
       </span>
     </div>
@@ -211,7 +236,7 @@ export function ImportToast() {
   let body: ReactNode = null
   if (ctx && run) {
     const auto = run.kind === 'auto'
-    const build = `${run.champion.name} ${roleLabel[run.role]}`
+    const build = `${run.champion.name} ${roleLabel[run.role]}${run.variantName ? ` · ${run.variantName}` : ''}`
     const x = (
       <button
         type="button"

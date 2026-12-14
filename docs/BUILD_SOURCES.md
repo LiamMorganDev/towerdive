@@ -96,7 +96,7 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 ## Implications for the adapters
 
 - **Patch mismatch:** early in a patch, op.gg has the new patch on thin samples and u.gg still has the old one. The merge must handle per-source patch and weight by sample size, not assume both sources share a patch.
-- **Blitz fetch budget:** 5 position requests + 6 item requests per kept role (sequential, 250 ms apart) → 11 for one role, ~14 on average, 17 for Aatrox; ~2.4k per 4 h cycle (was ~850, 5 per champion). One failed item request keeps the build without items.
+- **Blitz fetch budget:** 5 position requests + 6 item requests + 1 OTP build request (`&is_otp=true`) per kept role (sequential, 250 ms apart) → 12 for one role, ~15 on average; failed item or OTP requests keep the standard build intact. Each Blitz tag is also kept as a cohesive `BuildVariant` (`name_tags` for standard builds, top `otp_players[0]` for OTP builds) on `MergedBuild.variants`.
 - **op.gg `trends`:** not used. It is a rate per patch with no games; patch win rate comes from stored builds + lolalytics `graph`.
 - **Fetch budget:** u.gg ≈ 170 requests/patch (+ refresh every ~4 h); op.gg ≈ 170 × 5 roles × tiers × regions, so start with GLOBAL + `emerald_plus` only (~850 requests) and throttle (e.g. 1 req/s via BullMQ limiter).
 - **Normalise to one shape:** all reduce to `{ games, wins, ids }` per block; skill order, runes (primary/sub style + 6 perks + 3 shards), items (starter / core / situational) and spells map cleanly.

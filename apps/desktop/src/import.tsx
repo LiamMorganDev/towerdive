@@ -1,7 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { type ChampionPageData, type Client, ddStatic } from '@towerdive/client'
-import type { MergedBuild, Role } from '@towerdive/shared'
+import { type MergedBuild, type Role, resolveBuildVariants } from '@towerdive/shared'
 import {
   type ChampionStatic,
   type ChampPick,
@@ -110,9 +110,29 @@ export function ImportProvider({ api, children }: { api: Client; children: React
   }, [api, champ, key])
   const picked = page?.key === key ? page.data : null
   const pickedBuild = picked && pickBuild(picked.builds, cs?.assignedPosition ?? null)
+  const pickedVariants =
+    picked && pickedBuild ? resolveBuildVariants(pickedBuild.build, picked.data.items).standard.slice(0, 3) : []
+
+  const [importedVariantId, setImportedVariantId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!cs?.locked || !key) setImportedVariantId(null)
+  }, [cs?.locked, key])
 
   const pick: ChampPick | null =
-    cs && champ ? { key, ...champ, locked: cs.locked, role: pickedBuild?.build.role ?? null } : null
+    cs && champ
+      ? {
+          key,
+          ...champ,
+          locked: cs.locked,
+          role: pickedBuild?.build.role ?? null,
+          variants: pickedVariants.map((v) => ({
+            id: v.id,
+            name: v.name,
+            wr: v.games > 0 ? (100 * v.wins) / v.games : 50,
+          })),
+          importedVariantId,
+        }
+      : null
 
   const [run, setRun] = useState<ImportRun | null>(null)
   const [bannerShown, setBannerShown] = useState(false)
@@ -159,8 +179,16 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     }
   }
 
-  function start(build: MergedBuild, data: ChampionStatic, kind: ImportRun['kind'], mostPlayed: boolean) {
-    const lcu = toLcuBuild(build, data)
+  function start(
+    build: MergedBuild,
+    data: ChampionStatic,
+    kind: ImportRun['kind'],
+    mostPlayed: boolean,
+    variantId?: string,
+  ) {
+    const lcu = toLcuBuild(build, data, undefined, variantId)
+    const resolvedId = variantId ?? resolveBuildVariants(build, data.items).standard[0]?.id ?? null
+    setImportedVariantId(resolvedId)
     target.current = {
       lcu,
       data,
@@ -171,6 +199,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
       id,
       champion: { id: data.champion.id, name: data.champion.name },
       role: build.role,
+      ...(lcu.variantName ? { variantName: lcu.variantName } : {}),
       kind,
       mostPlayed,
       noBuild: false,
@@ -206,20 +235,36 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     }
   }, [cs?.locked, key, page, champ, nav?.autoImport])
 
+  const openBuild = (id: string, role?: Role | null, variantId?: string | null) => {
+    const q = new URLSearchParams()
+    if (role) q.set('role', role)
+    if (variantId) q.set('build', variantId)
+    const qs = q.toString()
+    void navigate({ href: `/champions/${id}${qs ? `?${qs}` : ''}` })
+  }
+
   const ctx: DesktopImport = {
     pick,
     viewing,
     run,
-    importBuild: (build, data) => start(build, data, 'manual', false),
-    importPick: () => {
-      if (picked && pickedBuild) start(pickedBuild.build, picked.data, 'manual', false)
+    importVariant: (build, data, variantId) => {
+      if (!nav?.autoImport || !cs?.locked || key !== data.champion.key) return
+      start(build, data, 'auto', false, variantId)
+    },
+    selectBannerVariant: (variantId) => {
+      if (!picked || !pickedBuild) return
+      if (nav?.autoImport && cs?.locked) {
+        start(pickedBuild.build, picked.data, 'auto', pickedBuild.mostPlayed, variantId)
+      } else if (champ) {
+        openBuild(champ.id, pickedBuild.build.role, variantId)
+      }
     },
     retry: (part) => {
       if (!run) return
       void runParts(run.id, [part])
     },
     dismiss: () => setRun(null),
-    openBuild: (id: string, role?: Role | null) => navigate({ href: `/champions/${id}${role ? `?role=${role}` : ''}` }),
+    openBuild,
     openSettings: () => navigate({ href: '/settings#settings-desktop' }),
     bannerShown,
     setBannerShown,

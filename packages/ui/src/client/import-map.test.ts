@@ -32,6 +32,7 @@ const build = (over: Partial<MergedBuild> = {}): MergedBuild => ({
   items: [],
   runeStats: [],
   history: { all: [], emerald_plus: [] },
+  variants: [],
   updatedAt: '2026-12-11T00:00:00.000Z',
   ...over,
 })
@@ -143,6 +144,73 @@ describe('toLcuBuild', () => {
       itemSets: [],
       spells: null,
     })
+  })
+
+  test('named variants: imports top 3 standard builds as item sets and selected variant runes/spells', () => {
+    let n = 0
+    const b = build({
+      variants: [
+        {
+          id: 'tank',
+          name: 'Tank',
+          kind: 'standard',
+          games: 1000,
+          wins: 510,
+          pickRate: 0.7,
+          runes: build().runes[0]?.value ?? null,
+          spells: [4, 12],
+          starterItems: [1056, 2003],
+          coreItems: [6655, 3020, 4645],
+          boots: [3020],
+          situationalItems: [3089],
+          skillOrder: null,
+        },
+        {
+          id: 'burst',
+          name: 'Burst',
+          kind: 'standard',
+          games: 500,
+          wins: 270,
+          pickRate: 0.2,
+          runes: {
+            primaryStyle: 8200,
+            subStyle: 8100,
+            perks: [8230, 8226, 8210, 8237, 8126, 8105],
+            shards: [5008, 5008, 5001],
+          },
+          spells: [4, 14],
+          starterItems: [1056],
+          coreItems: [6655, 3089],
+          boots: [3020],
+          situationalItems: [4645],
+          skillOrder: null,
+        },
+        {
+          id: 'utility',
+          name: 'Utility',
+          kind: 'standard',
+          games: 200,
+          wins: 98,
+          pickRate: 0.1,
+          runes: null,
+          spells: [4, 12],
+          starterItems: [1056],
+          coreItems: [4645, 3089],
+          boots: [3158],
+          situationalItems: [],
+          skillOrder: null,
+        },
+      ],
+    })
+    const res = toLcuBuild(b, dd, () => `v${n++}`, 'burst')
+    expect(res.variantName).toBe('Burst')
+    expect(res.runePage?.primaryStyleId).toBe(8200)
+    expect(res.spells).toEqual([4, 14])
+    expect(res.itemSets.map((s) => s.title)).toEqual([
+      'towerdive · Ahri Mid #1 Tank (51% WR)',
+      'towerdive · Ahri Mid #2 Burst (54% WR)',
+      'towerdive · Ahri Mid #3 Utility (49% WR)',
+    ])
   })
 })
 

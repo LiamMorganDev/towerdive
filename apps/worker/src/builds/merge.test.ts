@@ -20,6 +20,7 @@ const base = (over: Partial<BuildCandidate>): BuildCandidate => ({
   items: [],
   runeStats: [],
   history: { all: [], emerald_plus: [] },
+  variants: [],
   ...over,
 })
 const page = (perks: number[]) => ({ primaryStyle: 8000, subStyle: 8400, perks, shards: [5008, 5008, 5001] })

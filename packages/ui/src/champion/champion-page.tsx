@@ -1,4 +1,4 @@
-import type { MergedBuild, PatchStat, Role } from '@towerdive/shared'
+import { type BuildVariant, type MergedBuild, type PatchStat, type Role, resolveBuildVariants } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { useRunesImport } from '../client/import-ui.tsx'
@@ -16,6 +16,7 @@ import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
+import { BuildSwitcher } from './build-switcher.tsx'
 import { ItemsPanel, SlotsPanel } from './stats-panels.tsx'
 import { type PatchStart, TrendPanel } from './trend-panel.tsx'
 
@@ -39,6 +40,8 @@ export type ChampionPageProps = {
   builds: MergedBuild[]
   role: Role
   onRole: (role: Role) => void
+  /** Optional initial build variant id (e.g. from `?build=...`). */
+  initialBuild?: string | undefined
   /** The Matchups panel for `role`, shown full width under the build. */
   matchups?: ReactNode
   onNavigate?: Navigate | undefined
@@ -653,11 +656,28 @@ function Fold({
   )
 }
 
+/** Project a selected BuildVariant onto a MergedBuild view so Runes/Items/Skills/Spells/Glance render that variant. */
+function projectVariant(b: MergedBuild, v: BuildVariant | undefined): MergedBuild {
+  if (!v) return b
+  const opt = <T,>(value: T) => ({ games: v.games, wins: v.wins, score: v.pickRate || 1, value })
+  return {
+    ...b,
+    runes: v.runes ? [opt(v.runes)] : b.runes,
+    spells: v.spells ? [opt(v.spells)] : b.spells,
+    starterItems: v.starterItems.length ? [opt(v.starterItems)] : b.starterItems,
+    coreItems: v.coreItems.length ? [opt(v.coreItems)] : b.coreItems,
+    boots: v.boots.length ? v.boots.map(opt) : b.boots,
+    situationalItems: v.situationalItems.length ? v.situationalItems.map(opt) : b.situationalItems,
+    skillOrder: v.skillOrder ? [opt(v.skillOrder)] : b.skillOrder,
+  }
+}
+
 export function ChampionPage({
   data,
   builds,
   role,
   onRole,
+  initialBuild,
   matchups,
   onNavigate,
   patches = [],
@@ -665,27 +685,28 @@ export function ChampionPage({
 }: ChampionPageProps) {
   const art = useArt(data, onNavigate)
   const b = builds.find((x) => x.role === role)
-  const [runePageByRole, setRunePageByRole] = useState<{ role: Role; idx: number }>({ role, idx: 0 })
-  const pageIdx = runePageByRole.role === role ? runePageByRole.idx : 0
-  const setPageIdx = (idx: number) => setRunePageByRole({ role, idx })
-  const activeRunePage = b?.runes[pageIdx] ?? b?.runes[0]
-  const styles = activeRunePage
-    ? `${data.runes[activeRunePage.value.primaryStyle]?.name} · ${data.runes[activeRunePage.value.subStyle]?.name}`
+  const resolved = b ? resolveBuildVariants(b, data.items) : { standard: [], otp: [], all: [] }
+  const defaultVariantId =
+    (initialBuild && resolved.all.some((v) => v.id === initialBuild) ? initialBuild : resolved.standard[0]?.id) ?? ''
+  const scopeKey = `${data.champion.id}:${role}:${initialBuild ?? ''}`
+  const [picked, setPicked] = useState<{ scope: string; id: string } | null>(null)
+  const selectedVariantId = picked?.scope === scopeKey ? picked.id : defaultVariantId
+
+  const activeVariant = resolved.all.find((v) => v.id === selectedVariantId) ?? resolved.standard[0]
+  const viewBuild = b ? projectVariant(b, activeVariant) : undefined
+
+  const styles = viewBuild?.runes[0]
+    ? `${data.runes[viewBuild.runes[0].value.primaryStyle]?.name} · ${data.runes[viewBuild.runes[0].value.subStyle]?.name}`
     : undefined
-  // Desktop only: Import + helper row (null on the web, or without a build). Selected page moves first for import.
-  const importBuild =
-    b && activeRunePage && pageIdx > 0
-      ? { ...b, runes: [activeRunePage, ...b.runes.filter((_, i) => i !== pageIdx)] }
-      : b
-  const imp = useRunesImport(importBuild, data)
-  const runesAside = imp ? (
-    <span className="flex items-center gap-3">
-      {styles}
-      {imp.button}
-    </span>
-  ) : (
-    styles
-  )
+  // Desktop only: auto-import status row + build-switch sync (null on web, or without a build).
+  const imp = useRunesImport(b, data)
+  const handleSelectVariant = (v: BuildVariant) => {
+    setPicked({ scope: scopeKey, id: v.id })
+    imp?.importVariant(v.id)
+  }
+  const showSwitcher = resolved.standard.length > 1 || resolved.otp.length > 0
+  const runesTitle = activeVariant ? `Runes · ${activeVariant.name}` : 'Runes'
+  const noopPage = () => {}
   return (
     <NavigateContext value={onNavigate}>
       <div className="min-h-dvh">
@@ -696,7 +717,7 @@ export function ChampionPage({
             <Header d={data} build={b} />
             <RoleCards builds={builds} role={role} onRole={onRole} />
           </div>
-          {!b ? (
+          {!b || !viewBuild ? (
             <div className="px-4 md:px-10">
               <Panel title="Builds">
                 <p className="p-4 text-fg-sub">
@@ -706,39 +727,70 @@ export function ChampionPage({
             </div>
           ) : (
             <>
-              {/* lg+: Runes | Items | Skills + spells */}
-              <div className="grid grid-cols-3 items-start gap-5 px-10 pb-6 max-lg:hidden">
-                <Panel title="Runes" aside={runesAside} headClassName={imp ? 'pr-2' : undefined}>
-                  {imp?.row}
-                  <RunesBody b={b} d={data} art={art} pageIdx={pageIdx} onPage={setPageIdx} />
-                </Panel>
-                <Panel title="Items">
-                  <ItemsBody b={b} art={art} />
-                </Panel>
-                <div className="flex flex-col gap-5">
-                  <Panel title="Skill order" aside={b.skillOrder[0]?.value.maxOrder.join(' › ')}>
-                    <SkillsBody b={b} art={art} />
-                  </Panel>
-                  <Panel title="Summoner spells">
-                    <SpellsBody b={b} art={art} />
-                  </Panel>
+              {/* lg+: 280px Blitz-style left rail + 2-column detail area (Runes+Skills | Spells+Items) */}
+              <div
+                className={cn(
+                  'grid items-start gap-5 px-10 pb-6 max-lg:hidden',
+                  showSwitcher ? 'grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1',
+                )}
+              >
+                {showSwitcher && (
+                  <BuildSwitcher
+                    championName={data.champion.name}
+                    standard={resolved.standard}
+                    otp={resolved.otp}
+                    selectedId={activeVariant?.id ?? ''}
+                    onSelect={handleSelectVariant}
+                    renderRune={(id, size) => art.rune(id, size)}
+                    renderItem={(id, size) => art.item(id, size)}
+                  />
+                )}
+                <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-5">
+                  <div className="flex flex-col gap-5">
+                    <Panel title={runesTitle} aside={styles}>
+                      {imp?.row}
+                      <RunesBody b={viewBuild} d={data} art={art} pageIdx={0} onPage={noopPage} />
+                    </Panel>
+                    <Panel title="Skill order" aside={viewBuild.skillOrder[0]?.value.maxOrder.join(' › ')}>
+                      <SkillsBody b={viewBuild} art={art} />
+                    </Panel>
+                  </div>
+                  <div className="flex flex-col gap-5">
+                    <Panel title="Summoner spells">
+                      <SpellsBody b={viewBuild} art={art} />
+                    </Panel>
+                    <Panel title="Items">
+                      <ItemsBody b={viewBuild} art={art} />
+                    </Panel>
+                  </div>
                 </div>
               </div>
-              {/* below lg: the answer first, details fold */}
+              {/* below lg: horizontal build switcher, glance, then foldable details */}
               <div className="flex flex-col gap-4 px-4 pb-4 md:px-10 lg:hidden">
-                <Glance b={b} art={art} />
-                <Fold title="Runes" open aside={imp?.button}>
+                {showSwitcher && (
+                  <BuildSwitcher
+                    championName={data.champion.name}
+                    standard={resolved.standard}
+                    otp={resolved.otp}
+                    selectedId={activeVariant?.id ?? ''}
+                    onSelect={handleSelectVariant}
+                    renderRune={(id, size) => art.rune(id, size)}
+                    renderItem={(id, size) => art.item(id, size)}
+                  />
+                )}
+                <Glance b={viewBuild} art={art} />
+                <Fold title={runesTitle} open aside={styles}>
                   {imp?.row}
-                  <RunesBody b={b} d={data} art={art} pageIdx={pageIdx} onPage={setPageIdx} />
+                  <RunesBody b={viewBuild} d={data} art={art} pageIdx={0} onPage={noopPage} />
                 </Fold>
                 <Fold title="Spells">
-                  <SpellsBody b={b} art={art} />
+                  <SpellsBody b={viewBuild} art={art} />
                 </Fold>
                 <Fold title="Items">
-                  <ItemsBody b={b} art={art} />
+                  <ItemsBody b={viewBuild} art={art} />
                 </Fold>
                 <Fold title="Skill order">
-                  <SkillsBody b={b} art={art} />
+                  <SkillsBody b={viewBuild} art={art} />
                 </Fold>
               </div>
             </>

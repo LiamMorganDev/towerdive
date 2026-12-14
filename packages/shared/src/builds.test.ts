@@ -30,6 +30,7 @@ const candidate: BuildCandidate = {
   items: [],
   runeStats: [],
   history: { all: [], emerald_plus: [] },
+  variants: [],
 }
 
 test('a decoded u.gg candidate matches the schema', () => {

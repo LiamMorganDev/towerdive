@@ -43,6 +43,7 @@ const build: MergedBuild = {
   items: [{ games: 7, wins: 4, score: 0.7, value: 6692 }],
   runeStats: [{ games: 9, wins: 5, score: 0.9, value: { id: 5008, shard: 'flex' } }],
   history: { all: [{ date: '2026-12-01', wr: 50, pr: 5, br: 6, games: 1000 }], emerald_plus: [] },
+  variants: [],
   updatedAt: '2026-12-09T12:00:00.000Z',
 }
 const NOW = new Date('2026-12-09T12:00:00Z')
