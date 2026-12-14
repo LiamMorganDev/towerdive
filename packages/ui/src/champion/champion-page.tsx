@@ -10,7 +10,6 @@ import { Panel } from '../components/panel.tsx'
 import { Art, SplashBand } from '../components/riot-art.tsx'
 import { ShareButton } from '../components/share-button.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
-import { LOW_SAMPLE } from '../lib/sample.ts'
 import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { itemHref, runeHref, shardHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
@@ -45,7 +44,7 @@ export type ChampionPageProps = {
   onRole: (role: Role) => void
   /** Optional initial build variant id (e.g. from `?build=...`). */
   initialBuild?: string | undefined
-  /** The Matchups panel for `role`, shown full width under the build. */
+  /** The Matchups panel for `role`, beside Items by buy slot under the build. */
   matchups?: ReactNode
   onNavigate?: Navigate | undefined
   /** Games and wins per stored patch for every role (the newest two), from `/builds/:key`. */
@@ -62,17 +61,6 @@ const SOURCE_NAME: Record<MergedBuild['sources'][number]['source'], string> = {
   deeplol: 'deeplol',
 }
 const CDN = 'https://ddragon.leagueoflegends.com/cdn'
-
-/**
- * Item options to show in one block: always the top 3 (by weighted pick share `score`, fair across sources of
- * very different size), then up to 6 in total while an option has LOW_SAMPLE+ games and a 2%+ score.
- * Shown most-played first; `popular` marks a count at least twice the box's average.
- */
-export function itemOptions<T extends { games: number; score: number }>(opts: T[]): (T & { popular: boolean })[] {
-  const shown = opts.filter((o, i) => i < 3 || (o.games >= LOW_SAMPLE && o.score >= 0.02)).slice(0, 6)
-  const avg = shown.reduce((s, o) => s + o.games, 0) / (shown.length || 1)
-  return shown.map((o) => ({ ...o, popular: o.games >= 2 * avg })).sort((a, b) => b.games - a.games)
-}
 
 /** Normalise pick/game counts: 71000 → "71k", 20063 → "20.1k", 738 → "738". */
 export const formatPicks = (n: number) =>
@@ -556,41 +544,85 @@ function SpellsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
   )
 }
 
-function ItemsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
-  const blocks: [string, { games: number; wins: number; score: number; value: number | number[] }[]][] = [
-    ['Starter', b.starterItems],
-    ['Core', b.coreItems],
-    ['Boots', b.boots],
-    ['Situational', b.situationalItems],
+/** Blitz-style build path: starter → core path (top boots as 2nd buy when the path has none), then 4th / 5th / situational options. */
+function ItemsBody({ b, slots, art }: { b: MergedBuild; slots: MergedBuild['itemSlots']; art: ArtFns }) {
+  const core = b.coreItems[0]
+  const starter = b.starterItems[0]?.value ?? []
+  const path = [...(core?.value ?? [])]
+  const boots = b.boots[0]?.value
+  const bootIds = new Set(b.boots.map((o) => o.value))
+  // Same rule as the imported item set (import-map fullBuild): boots are the 2nd buy.
+  if (boots && !path.some((id) => bootIds.has(id))) path.splice(Math.min(1, path.length), 0, boots)
+  if (!path.length && !starter.length) return <NoData />
+  // itemSlots count non-boots items, so the core path's items fill slots 1-3 and 4th/5th follow.
+  const slot = (k: number) =>
+    slots
+      .filter((r) => r.value.slot === k)
+      .sort((x, y) => y.games - x.games)
+      .slice(0, 3)
+      .map((r) => ({ id: r.value.item, wins: r.wins, games: r.games }))
+  const situational = b.situationalItems
+    .filter((o) => !path.includes(o.value))
+    .slice(0, 3)
+    .map((o) => ({ id: o.value, wins: o.wins, games: o.games }))
+  const cards: [string, { id: number; wins: number; games: number }[]][] = [
+    ['4th item', slot(4)],
+    ['5th item', slot(5)],
+    ['Situational', situational],
   ]
+  const arrow = (c: string) => (
+    <span aria-hidden="true" className="text-12 text-fg-faint">
+      {c}
+    </span>
+  )
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] items-start gap-3 p-4">
-      {blocks.map(([label, opts]) => (
-        <div key={label} className="flex flex-col gap-2 rounded-fc bg-raised-2 p-3 seam">
-          <span className="label-caps text-11 text-fg-faint">{label}</span>
-          {opts.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
-          {itemOptions(opts).map((o, oi) => {
-            const ids = Array.isArray(o.value) ? o.value : [o.value]
-            return (
-              // Wraps so a Low sample tag drops to its own right-aligned line in narrow cards instead of squeezing.
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same starter items can repeat across options
-                key={`${oi}-${ids.join()}`}
-                className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-13"
-              >
-                <div className="mr-auto flex gap-1">{keyed(ids.map((id) => art.item(id, 24)))}</div>
-                <Wr wins={o.wins} games={o.games} />
-                <span
-                  title={o.popular ? 'Played far more than the other options here' : undefined}
-                  className={o.popular ? 'font-semibold text-win' : 'text-fg-faint'}
-                >
-                  {count(o.games)}
-                </span>
+    <div className="flex flex-col gap-3.5 p-4">
+      <div className="flex flex-wrap items-end gap-x-2.5 gap-y-3">
+        {starter.length > 0 && (
+          <>
+            <div className="flex flex-col gap-1">
+              <span className="label-caps text-11 text-fg-faint">Starter</span>
+              <div className="flex gap-1">{keyed(starter.map((id) => art.item(id, 30)))}</div>
+            </div>
+            {path.length > 0 && <span className="pb-2">{arrow('→')}</span>}
+          </>
+        )}
+        {path.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <span className="label-caps text-11 text-fg-faint">Core path</span>
+            <div className="flex items-center gap-1">
+              {path.map((id, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: position is identity
+                <Fragment key={i}>
+                  {i > 0 && arrow('›')}
+                  {art.item(id, 36)}
+                </Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+        {core && (
+          <div className="ml-auto text-right">
+            <Wr wins={core.wins} games={core.games} className="block font-label text-20 leading-tight" />
+            <span className="text-12 text-fg-faint">{count(core.games)} games</span>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2.5 max-sm:grid-cols-1">
+        {cards.map(([label, rows]) => (
+          <div key={label} className="flex flex-col gap-1.5 rounded-fc bg-raised-2 p-2.5 seam">
+            <span className="label-caps text-11 text-fg-faint">{label}</span>
+            {rows.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
+            {rows.map((r) => (
+              <div key={r.id} className="flex items-center gap-2 text-13">
+                {art.item(r.id, 24)}
+                <Wr wins={r.wins} games={r.games} className="ml-auto" />
+                <span className="text-12 text-fg-faint">{count(r.games)}</span>
               </div>
-            )
-          })}
-        </div>
-      ))}
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -790,21 +822,19 @@ export function ChampionPage({
                   />
                 )}
                 <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-5">
-                  <div className="flex flex-col gap-5">
-                    <Panel title={runesTitle} aside={styles}>
-                      {imp?.row}
-                      <RunesBody b={viewBuild} d={data} art={art} pageIdx={0} onPage={noopPage} />
-                    </Panel>
-                    <Panel title="Skill order" aside={viewBuild.skillOrder[0]?.value.maxOrder.join(' › ')}>
-                      <SkillsBody b={viewBuild} art={art} />
-                    </Panel>
-                  </div>
+                  <Panel title={runesTitle} aside={styles}>
+                    {imp?.row}
+                    <RunesBody b={viewBuild} d={data} art={art} pageIdx={0} onPage={noopPage} />
+                  </Panel>
                   <div className="flex flex-col gap-5">
                     <Panel title="Summoner spells">
                       <SpellsBody b={viewBuild} art={art} />
                     </Panel>
                     <Panel title="Items">
-                      <ItemsBody b={viewBuild} art={art} />
+                      <ItemsBody b={viewBuild} slots={b.itemSlots} art={art} />
+                    </Panel>
+                    <Panel title="Skill order" aside={viewBuild.skillOrder[0]?.value.maxOrder.join(' › ')}>
+                      <SkillsBody b={viewBuild} art={art} />
                     </Panel>
                   </div>
                 </div>
@@ -831,7 +861,7 @@ export function ChampionPage({
                   <SpellsBody b={viewBuild} art={art} />
                 </Fold>
                 <Fold title="Items">
-                  <ItemsBody b={viewBuild} art={art} />
+                  <ItemsBody b={viewBuild} slots={b.itemSlots} art={art} />
                 </Fold>
                 <Fold title="Skill order">
                   <SkillsBody b={viewBuild} art={art} />
@@ -839,20 +869,23 @@ export function ChampionPage({
               </div>
             </>
           )}
-          {b && (
-            <div className="flex flex-col gap-4 px-4 md:px-10 lg:gap-5">
-              <TrendPanel
-                patches={patches.filter((p) => p.role === role)}
-                history={b.history}
-                patchStarts={patchStarts}
-              />
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
-                <SlotsPanel b={b} item={art.item} />
-                <ItemsPanel b={b} item={art.item} name={(id) => data.items[id] ?? `Item ${id}`} />
-              </div>
+          {/* lg+: two columns per row — buy slot | matchups, then item win rates | patch & trend */}
+          <div className="flex flex-col gap-4 px-4 pb-6 md:px-10 lg:gap-5">
+            <div className={cn('grid gap-4 lg:items-start lg:gap-5', b && 'lg:grid-cols-2')}>
+              {b && <SlotsPanel b={b} item={art.item} />}
+              {matchups}
             </div>
-          )}
-          {matchups && <div className="px-4 pb-6 md:px-10">{matchups}</div>}
+            {b && (
+              <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-5">
+                <ItemsPanel b={b} item={art.item} name={(id) => data.items[id] ?? `Item ${id}`} />
+                <TrendPanel
+                  patches={patches.filter((p) => p.role === role)}
+                  history={b.history}
+                  patchStarts={patchStarts}
+                />
+              </div>
+            )}
+          </div>
           <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
             <p className="max-w-[90ch]">{DISCLAIMER}</p>
           </footer>
