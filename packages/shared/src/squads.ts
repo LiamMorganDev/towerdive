@@ -71,8 +71,8 @@ export const squadTagSchema = z
   .trim()
   .transform((s) => s.toUpperCase())
   .refine(
-    (s) => s === '' || (s.length >= SQUAD_TAG_MIN && s.length <= SQUAD_TAG_MAX && /^[A-Z0-9]+$/.test(s)),
-    'tag must be empty or 2–5 uppercase letters/numbers',
+    (s) => s === '' || (s.length >= SQUAD_TAG_MIN && s.length <= SQUAD_TAG_MAX && /^[!-~]+$/.test(s)),
+    'tag must be empty or 2–5 letters, numbers or symbols (no spaces)',
   )
 
 export const squadSeasonDefaultSchema = z.enum(['all', 'this', 'last'])

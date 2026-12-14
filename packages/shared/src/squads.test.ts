@@ -15,7 +15,7 @@ const twoMembers = [
   { gameName: 'Bob', tagLine: 'EUW' },
 ]
 
-test('squadTagSchema trims, uppercases, and enforces empty or 2-5 ASCII alphanumeric', () => {
+test('squadTagSchema trims, uppercases, and enforces empty or 2-5 printable ASCII', () => {
   expect(SQUAD_TAG_MIN).toBe(2)
   expect(SQUAD_TAG_MAX).toBe(5)
   expect(squadTagSchema.parse('')).toBe('')
@@ -26,7 +26,9 @@ test('squadTagSchema trims, uppercases, and enforces empty or 2-5 ASCII alphanum
 
   expect(squadTagSchema.safeParse('A').success).toBe(false)
   expect(squadTagSchema.safeParse('ABCDEF').success).toBe(false)
-  expect(squadTagSchema.safeParse('AB-C').success).toBe(false)
+  expect(squadTagSchema.parse('///')).toBe('///')
+  expect(squadTagSchema.parse('a-c!')).toBe('A-C!')
+  expect(squadTagSchema.safeParse('AÉ').success).toBe(false)
   expect(squadTagSchema.safeParse('AB C').success).toBe(false)
 })
 
