@@ -115,7 +115,8 @@ pub async fn import_runes(http: &LcuHttp, page: RunePageInput) -> Result<RunesRe
     Ok(RunesResult { replaced })
 }
 
-/// Our sets for this champion replace any earlier towerdive sets for it; the player's own sets stay (D6).
+/// Our sets for this champion replace any earlier towerdive sets for it and go first (they also carry
+/// `priority`, so the shop lists them on top); the player's own sets stay after them (D6).
 fn merge_item_sets(doc: &mut Value, new: Vec<Value>, champion_key: i64) {
     let ours = |s: &Value| {
         s["title"].as_str().is_some_and(|t| t.starts_with(PREFIX))
@@ -123,9 +124,15 @@ fn merge_item_sets(doc: &mut Value, new: Vec<Value>, champion_key: i64) {
                 .as_array()
                 .is_some_and(|a| a.iter().any(|c| c.as_i64() == Some(champion_key)))
     };
-    let mut sets: Vec<Value> = doc["itemSets"].as_array().cloned().unwrap_or_default();
-    sets.retain(|s| !ours(s));
-    sets.extend(new);
+    let mut sets = new;
+    sets.extend(
+        doc["itemSets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| !ours(s))
+            .cloned(),
+    );
     doc["itemSets"] = Value::Array(sets);
 }
 
@@ -234,10 +241,10 @@ mod tests {
         assert_eq!(
             titles,
             [
-                "My Ahri",
-                "towerdive · Zed Mid",
                 "towerdive · Ahri Mid #1",
-                "towerdive · Ahri Mid #2"
+                "towerdive · Ahri Mid #2",
+                "My Ahri",
+                "towerdive · Zed Mid"
             ]
         );
         assert_eq!(doc["accountId"], 7);

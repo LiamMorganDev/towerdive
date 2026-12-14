@@ -26,7 +26,9 @@ export type LcuItemSet = {
   type: 'custom'
   map: 'any'
   mode: 'any'
-  priority: false
+  /** Sorts above the player's own sets (overrides `sortrank`). */
+  priority: true
+  /** Sorted descending: the first set gets the highest rank, so it tops the shop list. */
   sortrank: number
   startedFrom: 'blank'
   associatedChampions: number[]
@@ -92,8 +94,8 @@ function variantToItemSet(
     type: 'custom',
     map: 'any',
     mode: 'any',
-    priority: false,
-    sortrank: index,
+    priority: true,
+    sortrank: SET_COUNT - index,
     startedFrom: 'blank',
     associatedChampions: [d.champion.key],
     associatedMaps: MAPS,
@@ -135,10 +137,10 @@ export function toLcuBuild(
 
   let itemSets: LcuItemSet[]
   if (hasNamedVariants) {
-    // Top 3 standard builds as LCU item sets; if an OTP or #4+ variant is active, put it first.
-    const topStd = resolved.standard.slice(0, SET_COUNT)
-    const setVariants =
-      active && !topStd.some((v) => v.id === active.id) ? [active, ...topStd.slice(0, SET_COUNT - 1)] : topStd
+    // Top 3 standard builds as LCU item sets, the active (selected) variant first so it's the shop's default.
+    const setVariants = active
+      ? [active, ...resolved.standard.filter((v) => v.id !== active.id)].slice(0, SET_COUNT)
+      : resolved.standard.slice(0, SET_COUNT)
     itemSets = setVariants.flatMap((v, i) => {
       const set = variantToItemSet(b, d, name, v, i, bootIds, newUid)
       return set ? [set] : []
@@ -181,8 +183,8 @@ export function toLcuBuild(
           type: 'custom',
           map: 'any',
           mode: 'any',
-          priority: false,
-          sortrank: i,
+          priority: true,
+          sortrank: SET_COUNT - i,
           startedFrom: 'blank',
           associatedChampions: [d.champion.key],
           associatedMaps: MAPS,
