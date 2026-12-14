@@ -798,6 +798,8 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   const id = parseSlug(slug)
   const region = platformSlugSchema.safeParse(platform)
   const [res, setRes] = useState(initial)
+  // A revisit shows the router's cached copy, then reloads it in the background: take the fresh one.
+  useEffect(() => setRes(initial), [initial])
   const [failed, setFailed] = useState(false)
   const [squads, setSquads] = useState<ProfileSquad[]>([])
   const player = { platform, riotId: slug }
