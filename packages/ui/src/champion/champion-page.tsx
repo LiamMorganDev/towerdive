@@ -1,5 +1,6 @@
 import { type BuildVariant, type MergedBuild, type PatchStat, type Role, resolveBuildVariants } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
+import { Popover } from 'radix-ui'
 import { Fragment, type ReactNode, useState } from 'react'
 import { useRunesImport } from '../client/import-ui.tsx'
 import { CountUp } from '../components/count-up.tsx'
@@ -229,17 +230,65 @@ function Header({ d, build }: { d: ChampionStatic; build: MergedBuild | undefine
           }
         />
       </div>
-      {build && (
-        <ul aria-label="Data sources" className="flex basis-full flex-wrap gap-1.5">
-          {build.sources.map((s) => (
-            <li key={s.source} className="rounded-[3px] bg-raised px-2 py-0.5 text-12 text-fg-sub seam">
-              {SOURCE_NAME[s.source]} · {s.patch}
-              {s.patch !== build.patch && <span className="text-warn"> last patch</span>} · {count(s.games)} games
-            </li>
-          ))}
-        </ul>
-      )}
+      {build && build.sources.length > 0 && <SourcesMenu build={build} />}
     </section>
+  )
+}
+
+/** One "Sources" trigger with the summed sample; the popover lists each source's patch, games and share. */
+function SourcesMenu({ build }: { build: MergedBuild }) {
+  const total = build.sources.reduce((s, x) => s + x.games, 0)
+  const old = build.sources.filter((s) => s.patch !== build.patch).length
+  const sources = [...build.sources].sort((a, b) => b.games - a.games)
+  return (
+    <div className="basis-full">
+      <Popover.Root>
+        <Popover.Trigger className="inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] bg-raised px-2 py-0.5 text-12 text-fg-sub seam hover:border-seam-strong hover:bg-raised-2 data-[state=open]:bg-raised-2">
+          <span className="font-semibold text-fg">Sources</span>
+          <span>
+            {build.sources.length} sites · {build.patch}
+            {old > 0 && <span className="text-warn"> · {old} on last patch</span>} · {count(total)} games
+          </span>
+          <ChevronDown className="size-3.5 text-fg-faint" aria-hidden="true" />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            align="start"
+            sideOffset={6}
+            collisionPadding={8}
+            aria-label="Data sources"
+            className="z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]"
+          >
+            <p className="px-3 pt-2 pb-1.5 text-11 text-fg-faint">
+              Merged from {build.sources.length} sites, weighted by games. Samples overlap, so the total isn't real
+              games.
+            </p>
+            <ul>
+              {sources.map((s) => {
+                const share = total ? (100 * s.games) / total : 0
+                return (
+                  <li key={s.source} className="flex flex-col gap-1 rounded-[4px] px-3 py-2">
+                    <span className="flex items-baseline gap-2 text-13">
+                      <span className="font-medium text-fg">{SOURCE_NAME[s.source]}</span>
+                      <span className={cn('text-12', s.patch === build.patch ? 'text-fg-faint' : 'text-warn')}>
+                        {s.patch}
+                        {s.patch !== build.patch && ' · last patch'}
+                      </span>
+                      <span className="ml-auto text-12 text-fg-sub tabular-nums">
+                        {count(s.games)} games · {Math.round(share)}%
+                      </span>
+                    </span>
+                    <span className="h-1 overflow-hidden rounded-full bg-seam">
+                      <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </div>
   )
 }
 
