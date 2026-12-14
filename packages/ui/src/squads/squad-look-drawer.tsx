@@ -149,7 +149,7 @@ export function SquadLookDrawer({
   }
   const save = async (): Promise<void> => {
     if (!tagValid(draft.tag)) {
-      setTagError(`Use ${SQUAD_TAG_MIN}–${SQUAD_TAG_MAX} letters or numbers, or leave it empty.`)
+      setTagError(`Use ${SQUAD_TAG_MIN}–${SQUAD_TAG_MAX} letters, numbers or symbols, or leave it empty.`)
       return
     }
     setSaving(true)
@@ -245,7 +245,7 @@ export function SquadLookDrawer({
   )
 }
 
-/** Clan tag (2–5 uppercase letters/numbers) beside the default Queue + Season preset. */
+/** Clan tag (2–5 letters/numbers/symbols) beside the default Queue + Season preset. */
 function TagAndFilters({
   draft,
   change,
@@ -276,7 +276,7 @@ function TagAndFilters({
             change({
               tag: e.target.value
                 .toUpperCase()
-                .replace(/[^A-Z0-9]/g, '')
+                .replace(/[^!-~]/g, '') // printable ASCII, no spaces
                 .slice(0, SQUAD_TAG_MAX),
             })
           }
@@ -309,7 +309,7 @@ function TagAndFilters({
           </span>
         ) : short ? (
           <span className="text-loss">
-            Tags are {SQUAD_TAG_MIN}–{SQUAD_TAG_MAX} letters or numbers.
+            Tags are {SQUAD_TAG_MIN}–{SQUAD_TAG_MAX} letters, numbers or symbols.
           </span>
         ) : (
           'Tag shows as [TAG] before the name. The preset opens the page on that queue and season.'
