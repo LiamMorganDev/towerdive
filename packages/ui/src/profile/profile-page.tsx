@@ -74,14 +74,12 @@ export function ProfilePage({
   const me = useMyAccount()
   const [inGame, setInGame] = useState(false)
   const profile = state.status === 'ready' ? state.profile : null
-  // Owner: signed in and this page's puuid is one of the account's links. They see "Edit look" even with Look off.
-  const link = profile && account?.linked.find((l) => l.puuid === profile.puuid)
-  // Own profile (for hiding Favourite): any linked account (by puuid or Riot ID) or the connected League client.
-  const ownProfile =
-    !!profile &&
-    (!!link ||
-      (!!me && favouriteKey(me) === favouriteKey(profile)) ||
-      !!account?.linked.some((l) => favouriteKey(l) === favouriteKey(profile)))
+  // Owner: signed in and this page matches one of the account's links (by puuid or platform+Riot ID, since LCU puuids
+  // differ from op.gg/Riot-API encrypted puuids). They see "Edit look" even with Look off.
+  const link =
+    profile && account?.linked.find((l) => l.puuid === profile.puuid || favouriteKey(l) === favouriteKey(profile))
+  // Own profile (for hiding Favourite): any linked account or the connected League client.
+  const ownProfile = !!profile && (!!link || (!!me && favouriteKey(me) === favouriteKey(profile)))
   const saved = account?.customisation
   const [editing, setEditing] = useState(false)
   const look = useCustomiseDraft(saved ?? { splash: null, theme: null, favChampions: [], bio: '' }, () =>

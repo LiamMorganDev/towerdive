@@ -125,7 +125,7 @@ const app = createApp({
     getCustomisation: (userId) => getCustomisation(db, userId),
     saveCustomisation: (userId, patch) => saveCustomisation(db, userId, patch),
     setLinkVisibility: (userId, puuid, v) => setLinkVisibility(db, userId, puuid, v),
-    ownerForPuuid: (puuid) => ownerForPuuid(db, puuid),
+    ownerForPuuid: (puuid, who) => ownerForPuuid(db, puuid, who),
     clearBio: (userId) => clearBio(db, userId),
   },
   admin: {

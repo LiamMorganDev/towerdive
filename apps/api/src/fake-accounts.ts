@@ -203,16 +203,21 @@ export function fakeAccounts() {
       Object.assign(l, v)
       return true
     },
-    ownerForPuuid: async (puuid) => {
+    ownerForPuuid: async (puuid, who) => {
+      const sameWho = (x: LinkedAccount) =>
+        !!who &&
+        x.platform === who.platform &&
+        x.riotId.gameName.toLowerCase() === who.riotId.gameName.toLowerCase() &&
+        x.riotId.tagLine.toLowerCase() === who.riotId.tagLine.toLowerCase()
       for (const [uid, list] of links) {
-        const l = list.find((x) => x.puuid === puuid)
+        const l = list.find((x) => x.puuid === puuid || sameWho(x))
         if (!l) continue
         if (!l.showLook) return null
         const { savedAt: _, ...look } = looks.get(uid) ?? { ...EMPTY_CUSTOMISATION, savedAt: null }
         return {
           ...look,
           alts: list
-            .filter((x) => x.puuid !== puuid && x.listAsAlt)
+            .filter((x) => x.puuid !== l.puuid && x.listAsAlt)
             .map(({ platform, riotId, profileIconId, rank }) => ({ platform, riotId, profileIconId, rank })),
         }
       }

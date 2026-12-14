@@ -204,7 +204,7 @@ export type AccountStore = {
   getCustomisation(userId: string): Promise<MyCustomisation>
   saveCustomisation(userId: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation>
   setLinkVisibility(userId: string, puuid: string, v: LinkVisibility): Promise<boolean>
-  ownerForPuuid(puuid: string): Promise<ProfileOwner | null>
+  ownerForPuuid(puuid: string, who?: { platform: Platform; riotId: RiotId }): Promise<ProfileOwner | null>
   clearBio(userId: string): Promise<boolean>
 }
 
@@ -809,7 +809,9 @@ export function createApp(deps: AppDeps) {
         await deps.profiles.enqueue(who.platform, who.riotId, false)
         refresh = 'queued'
       }
-      const owner = profile?.puuid ? await deps.accounts.ownerForPuuid(profile.puuid) : null
+      const owner = profile
+        ? await deps.accounts.ownerForPuuid(profile.puuid, { platform: profile.platform, riotId: profile.riotId })
+        : null
       return c.json({ profile, refresh, owner } satisfies ProfileResponse)
     })
     .post('/profiles/:platform/:riotId/refresh', async (c) => {
