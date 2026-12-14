@@ -96,7 +96,7 @@ export function ProfileHeader({
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
           {owner && <AltsMenu alts={owner.alts} />}
           <span className="text-12 text-fg-faint" aria-live="polite">
-            {updating ? 'Fetching your latest games…' : `Updated ${ago(profile.refreshedAt, profile.asOf)}`}
+            Updated {ago(profile.refreshedAt, profile.asOf)}
           </span>
         </div>
       </div>
