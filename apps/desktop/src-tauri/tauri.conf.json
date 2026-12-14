@@ -33,6 +33,19 @@
         "resizable": false,
         "skipTaskbar": true,
         "alwaysOnTop": true
+      },
+      {
+        "label": "overlay",
+        "title": "towerdive overlay",
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "focus": false,
+        "focusable": false
       }
     ],
     "security": { "csp": null }

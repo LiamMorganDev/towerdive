@@ -39,6 +39,10 @@ export type SettingsRowDef = {
   soon?: boolean | undefined
   /** Live state chip beside the label (e.g. "Auto · Ionia"). */
   badge?: string | undefined
+  /** Plain outline chip beside the label for a requirement (e.g. "Borderless / Windowed"). */
+  note?: string | undefined
+  /** Small picture left of the label column (the skill overlay thumbnail). */
+  preview?: ReactNode
   /** Full-width content under the row (the hover editor). */
   extra?: ReactNode
 }
@@ -52,11 +56,13 @@ function Switch({
   label,
   onChange,
   disabled,
+  describedBy,
 }: {
   checked: boolean
   label: string
   onChange?: ((on: boolean) => void) | undefined
   disabled?: boolean | undefined
+  describedBy?: string | undefined
 }) {
   return (
     <button
@@ -64,6 +70,7 @@ function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
       className={cn(
@@ -76,6 +83,8 @@ function Switch({
 
 /** `lead` = first row under a group header (no seam above); unset = first in its container. */
 export function SettingsRow({ row, lead }: { row: SettingsRowDef; lead?: boolean | undefined }) {
+  const desc = `settings-row-${row.id}-desc`
+  const hint = `settings-row-${row.id}-hint`
   return (
     <div
       className={cn(
@@ -85,8 +94,9 @@ export function SettingsRow({ row, lead }: { row: SettingsRowDef; lead?: boolean
         row.soon && 'opacity-60',
       )}
     >
+      {row.preview && <div className="mr-1 shrink-0">{row.preview}</div>}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-14 font-semibold text-fg">
+        <div className="flex flex-wrap items-center gap-2 text-14 font-semibold text-fg">
           {row.label}
           {row.soon && (
             <span className="rounded-[3px] px-1 label-caps text-10 leading-[15px] text-fg-faint seam">Soon</span>
@@ -96,11 +106,28 @@ export function SettingsRow({ row, lead }: { row: SettingsRowDef; lead?: boolean
               {row.badge}
             </span>
           )}
+          {row.note && (
+            <span className="rounded-[3px] border border-seam-strong px-1.5 font-label text-11 leading-4 font-semibold tracking-[.06em] text-fg-faint">
+              {row.note}
+            </span>
+          )}
         </div>
-        <p className="max-w-[60ch] text-12 text-pretty text-fg-sub">{row.description}</p>
-        {row.hint && <p className="mt-1 text-12 text-fg-faint">{row.hint}</p>}
+        <p id={desc} className="max-w-[60ch] text-12 text-pretty text-fg-sub">
+          {row.description}
+        </p>
+        {row.hint && (
+          <p id={hint} className="mt-1 text-12 text-fg-faint">
+            {row.hint}
+          </p>
+        )}
       </div>
-      <Switch checked={row.checked} label={row.label} onChange={row.onChange} disabled={row.soon || !row.onChange} />
+      <Switch
+        checked={row.checked}
+        label={row.label}
+        onChange={row.onChange}
+        disabled={row.soon || !row.onChange}
+        describedBy={row.hint ? `${desc} ${hint}` : desc}
+      />
       {row.extra && <div className="-mt-1 basis-full">{row.extra}</div>}
     </div>
   )
@@ -131,6 +158,21 @@ function Appearance() {
           />
         </div>
       )}
+    </div>
+  )
+}
+
+/** Mini picture of the in-game skill overlay: a game-ish scene, the ability bar, an accent "Q" tile above it. */
+function SkillOverlayThumb() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative h-[54px] w-24 overflow-hidden rounded-[4px] bg-[linear-gradient(160deg,#1a2a1a,#16241f)] seam"
+    >
+      <i className="absolute bottom-1.5 left-1/2 h-[9px] w-11 -translate-x-1/2 rounded-[2px] bg-[#232a33]" />
+      <b className="absolute bottom-[18px] left-1/2 size-4 -translate-x-1/2 rounded-[3px] bg-accent text-center font-label text-12 leading-4 font-bold text-accent-ink">
+        Q
+      </b>
     </div>
   )
 }
@@ -207,6 +249,16 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
             'Opens your live game when it loads in, from Home or your profile. Elsewhere a banner offers it. On by default.',
           checked: nav.autoOpenLive,
           onChange: nav.setAutoOpenLive,
+        },
+        {
+          id: 'skill-overlay',
+          label: 'Level-up skill overlay',
+          description:
+            'Shows which ability to level when you have a skill point, from the build you imported or the top build for your role. On by default.',
+          note: 'Borderless / Windowed',
+          preview: <SkillOverlayThumb />,
+          checked: nav.skillOverlay,
+          onChange: nav.setSkillOverlay,
         },
         {
           id: 'quiet',

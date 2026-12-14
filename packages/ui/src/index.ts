@@ -43,6 +43,15 @@ export {
   type PartState,
 } from './client/import-ui.tsx'
 export { type DesktopNav, DesktopNavContext, type HoverChampion } from './client/lcu-status.tsx'
+export {
+  type Abilities,
+  nextSkill,
+  type SkillBadgeData,
+  type SkillKey,
+  skillBadge,
+  unspentPoints,
+} from './client/skill-next.ts'
+export { SkillBadge } from './client/skill-overlay.tsx'
 export { type TrayAccount, TrayMenu, type TrayUpdate } from './client/tray-menu.tsx'
 export {
   type AppUpdateState,

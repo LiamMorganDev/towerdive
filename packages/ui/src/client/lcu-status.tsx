@@ -44,6 +44,9 @@ export type DesktopNav = {
   /** Quiet in game: hold every toast while the game runs. On by default. */
   quiet: boolean
   setQuiet: (on: boolean) => void
+  /** In-game skill-point overlay (device-only, on by default). */
+  skillOverlay: boolean
+  setSkillOverlay: (on: boolean) => void
   hoverLists: HoverLists
   setHoverLists: (lists: HoverLists) => void
   /** Every champion, for the hover editor; null while Data Dragon loads. */

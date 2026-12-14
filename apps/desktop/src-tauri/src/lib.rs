@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod lcu;
+pub mod live;
 pub mod tray;
 
 use std::sync::Arc;
@@ -93,6 +94,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(auth::PendingLink::default())
+        .manage(live::Live::default())
         .setup(|app| {
             use tauri_plugin_deep_link::DeepLinkExt;
             // Dev builds aren't installed, so register the scheme for this exe (the NSIS installer does it in prod).
@@ -116,6 +118,7 @@ pub fn run() {
             lcu.spawn();
             app.manage(lcu);
             tray::setup(app.handle())?;
+            live::setup(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -135,7 +138,9 @@ pub fn run() {
             auth::auth_token_delete,
             auth::auth_open_browser,
             auth::open_league,
-            tray::tray_action
+            tray::tray_action,
+            live::live_poll,
+            live::skill_overlay
         ])
         .run(tauri::generate_context!())
         .expect("error while running towerdive");
