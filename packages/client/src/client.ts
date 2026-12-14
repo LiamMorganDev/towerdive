@@ -198,6 +198,7 @@ export function createClient({ apiUrl }: ClientConfig) {
           version: dd.version,
           champion: { id: c.id, key: Number(c.key), name: c.name, title: c.title },
           items: Object.fromEntries([...itemIds].map((id) => [id, dd.items[id]?.name ?? `Item ${id}`])),
+          itemTags: Object.fromEntries([...itemIds].map((id) => [id, dd.items[id]?.tags ?? []])),
           runes,
           trees,
           spells: Object.fromEntries(dd.spells.map((s) => [Number(s.key), { name: s.name, image: s.image.full }])),

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { styleVariantNames } from './build-names.ts'
 import { type Role, roleSchema } from './profile.ts'
 
 /** Sites a PoC scraper reads (SPEC §2). The Riot crawler joins this list at public launch. */
@@ -182,12 +183,18 @@ const MIN_STANDARD_VARIANTS = 3
  * Uses `build.variants` first (Blitz named builds + OTPs), and pads `standard` up to 3 builds
  * from the merged `coreItems` + top runes/spells/skills when fewer than 3 standard variants exist
  * (covers old cached DB rows, thin-sample champions, or when Blitz is unavailable).
+ * With `itemTags` (Data Dragon), standard builds get playstyle names and exact duplicates are dropped (`styleVariantNames`).
  */
 export function resolveBuildVariants(
   build: MergedBuild,
-  itemNames: Record<number, string> = {},
+  d: {
+    items: Record<number, string>
+    itemTags?: Record<number, readonly string[]>
+    runes?: Record<number, { name: string }>
+  } = { items: {} },
 ): { standard: BuildVariant[]; otp: BuildVariant[]; all: BuildVariant[] } {
-  const standard: BuildVariant[] = []
+  const itemNames = d.items
+  let standard: BuildVariant[] = []
   const otp: BuildVariant[] = []
   for (const v of build.variants) {
     if (v.kind === 'otp') otp.push(v)
@@ -261,6 +268,12 @@ export function resolveBuildVariants(
     }
   }
 
+  const tags = d.itemTags
+  if (tags)
+    standard = styleVariantNames(standard, (id) => tags[id], {
+      item: (id) => itemNames[id],
+      rune: (id) => d.runes?.[id]?.name,
+    })
   return { standard, otp, all: [...standard, ...otp] }
 }
 
