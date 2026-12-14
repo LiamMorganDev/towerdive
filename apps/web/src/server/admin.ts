@@ -3,7 +3,11 @@ import { deleteCookie, getCookie } from '@tanstack/react-start/server'
 import { createAdminClient, SignedOutError } from '@towerdive/client'
 import {
   type AdminQueueName,
+  type AdminSquadAddMember,
+  type AdminSquadPatch,
   adminQueueNameSchema,
+  adminSquadAddMemberSchema,
+  adminSquadPatchSchema,
   adminUsersQuerySchema,
   auditQuerySchema,
   type SiteSettingsPatch,
@@ -78,6 +82,39 @@ export const adminClearBio = createServerFn({ method: 'POST' })
 export const adminDeleteUser = createServerFn({ method: 'POST' })
   .validator(idOf)
   .handler(({ data }) => withToken((t) => admin().deleteUser(t, data.id)))
+
+export const getAdminSquads = createServerFn({ method: 'GET' })
+  .validator((d: unknown) => {
+    const q = (d as { q?: unknown } | null)?.q
+    return { q: typeof q === 'string' && q.trim() ? q.trim().slice(0, 100) : undefined }
+  })
+  .handler(({ data }) => withToken((t) => admin().listAdminSquads(t, data.q)))
+
+export const getAdminSquad = createServerFn({ method: 'GET' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().getAdminSquad(t, data.id)).then(wire))
+
+export const adminPatchSquad = createServerFn({ method: 'POST' })
+  .validator((d: unknown): { id: string; patch: AdminSquadPatch } => ({
+    id: idOf(d).id,
+    patch: adminSquadPatchSchema.parse((d as { patch?: unknown } | null)?.patch),
+  }))
+  .handler(({ data }) => withToken((t) => admin().patchAdminSquad(t, data.id, data.patch)))
+
+export const adminAddSquadMember = createServerFn({ method: 'POST' })
+  .validator((d: unknown): { id: string; input: AdminSquadAddMember } => ({
+    id: idOf(d).id,
+    input: adminSquadAddMemberSchema.parse((d as { input?: unknown } | null)?.input),
+  }))
+  .handler(({ data }) => withToken((t) => admin().addAdminSquadMember(t, data.id, data.input)))
+
+export const adminRemoveSquadMember = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => ({ id: idOf(d).id, key: str(100)((d as { key?: unknown } | null)?.key) }))
+  .handler(({ data }) => withToken((t) => admin().removeAdminSquadMember(t, data.id, data.key)))
+
+export const adminDeleteSquad = createServerFn({ method: 'POST' })
+  .validator(idOf)
+  .handler(({ data }) => withToken((t) => admin().deleteAdminSquad(t, data.id)))
 
 export const adminPatchSettings = createServerFn({ method: 'POST' })
   .validator((d: unknown): { patch: SiteSettingsPatch; undo: boolean } => ({

@@ -37,6 +37,7 @@ const token = {
     isTauri() ? invoke('auth_token_set', { token: t }) : Promise.resolve(sessionStorage.setItem(DEV_TOKEN, t)),
   clear: () => (isTauri() ? invoke('auth_token_delete') : Promise.resolve(sessionStorage.removeItem(DEV_TOKEN))),
 }
+export const getDesktopToken = () => token.get()
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000))

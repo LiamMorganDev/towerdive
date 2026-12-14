@@ -14,6 +14,15 @@ export const COPY = {
     gone: "That user isn't here. Maybe they left the rift.",
     error: 'That user slipped into the fog. Try again.',
   },
+  squads: {
+    empty: 'No squads yet. Everyone is still queueing solo.',
+    none: 'No squad matches that. Check the spelling, or try an owner or Riot ID.',
+    error: 'The squad list got lost in the jungle. Try again.',
+  },
+  squad: {
+    gone: "That squad isn't here. Maybe they disbanded.",
+    error: 'That squad slipped into the fog. Try again.',
+  },
   settings: { error: 'Settings wandered off. Try again.' },
   releases: {
     empty: 'Nothing shipped yet. First patch notes land here.',

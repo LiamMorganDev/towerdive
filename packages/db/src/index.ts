@@ -88,6 +88,8 @@ export {
   riotAccounts,
   sessions,
   siteSettings,
+  squadMembers,
+  squads,
   tierStats,
   userRiotLinkHistory,
   userRiotLinks,
@@ -95,6 +97,27 @@ export {
   users,
 } from './schema.ts'
 export { ladderPoints, seasonCard } from './season.ts'
+export { type SquadMatchParticipant, type SquadMatchRow, type SquadStatsResult, squadStats } from './squad-stats.ts'
+export {
+  adminAddSquadMember,
+  adminDeleteSquad,
+  adminPatchSquad,
+  adminRemoveSquadMember,
+  createSquad,
+  deleteSquad,
+  getAdminSquadDetail,
+  getSquadById,
+  getSquadBySlug,
+  getSquadMatches,
+  getSquadSuggestions,
+  type HydratedSquad,
+  leaveSquad,
+  listAdminSquads,
+  listAdminUserSquads,
+  listProfileSquads,
+  listUserSquads,
+  updateSquad,
+} from './squads.ts'
 export {
   comparePatch,
   findPuuid,

@@ -1,4 +1,4 @@
-import { Eye, House, List, Server, SlidersHorizontal, Tag, Users } from 'lucide-react'
+import { Eye, House, List, Server, SlidersHorizontal, Tag, Users, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
@@ -10,6 +10,7 @@ export const ADMIN_SECTIONS = [
   { id: 'system', label: 'System', href: '/admin/system', Icon: Server, group: 'Monitor' },
   { id: 'visitors', label: 'Visitors', href: '/admin/visitors', Icon: Eye, group: 'Monitor' },
   { id: 'users', label: 'Users', href: '/admin/users', Icon: Users, group: 'People' },
+  { id: 'squads', label: 'Squads', href: '/admin/squads', Icon: UsersRound, group: 'People' },
   { id: 'audit', label: 'Audit log', href: '/admin/audit', Icon: List, group: 'People' },
   { id: 'settings', label: 'Settings', href: '/admin/settings', Icon: SlidersHorizontal, group: 'Configure' },
   { id: 'releases', label: 'Releases', href: '/admin/releases', Icon: Tag, group: 'Configure' },

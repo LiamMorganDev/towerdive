@@ -35,6 +35,7 @@ import {
   userSettings,
   users,
 } from './schema.ts'
+import { listAdminUserSquads } from './squads.ts'
 
 const DAY_MS = 86_400_000
 /** Audit rows older than this are pruned (the panel says "Kept for 1 year"). */
@@ -170,7 +171,7 @@ export async function getAdminUser(
 ): Promise<AdminUserDetail | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
-  const [identities, links, sess, [favs], [settings], audit, [look]] = await Promise.all([
+  const [identities, links, sess, [favs], [settings], audit, [look], userSquads] = await Promise.all([
     db
       .select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt })
       .from(oauthAccounts)
@@ -189,6 +190,7 @@ export async function getAdminUser(
       .select({ bio: profileCustomisations.bio })
       .from(profileCustomisations)
       .where(eq(profileCustomisations.userId, userId)),
+    listAdminUserSquads(db, userId),
   ])
   return {
     user: {
@@ -210,6 +212,7 @@ export async function getAdminUser(
       hasSettings: (settings?.n ?? 0) > 0,
     },
     bio: look?.bio ?? '',
+    squads: userSquads,
     audit: audit.rows,
   }
 }

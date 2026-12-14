@@ -44,6 +44,7 @@ import { cn } from '../lib/utils.ts'
 import { usePwa } from '../pwa/pwa-context.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
 import { useSearchShortcut } from '../search/shortcut.ts'
+import { NavSquadsDropdown } from '../squads/nav-squads.tsx'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
 
 /** Site sections (docs/SPEC.md "Site structure"). Sections without an `href` don't exist yet and say so. */
@@ -57,6 +58,7 @@ export const SECTION_GROUPS = [
     { id: 'items', label: 'Items', href: '/items', desc: 'Item stats across every champion and role' },
   ],
   [{ id: 'live', label: 'Live game', href: null, desc: 'Your current game' }],
+  [{ id: 'squads', label: 'Squads', href: '/squads', desc: 'Your duo or five-stack together' }],
 ] as const
 export type Section = (typeof SECTION_GROUPS)[number][number]['id']
 type SectionLink = { id: Section; label: string; href: string | null; desc: string }
@@ -164,7 +166,9 @@ export function TopNav({
                   />
                 ) : (
                   group.map((s) =>
-                    s.href ? (
+                    s.id === 'squads' ? (
+                      <NavSquadsDropdown key={s.id} active={current === 'squads'} onNavigate={onNavigate} />
+                    ) : s.href ? (
                       <AppLink
                         key={s.id}
                         href={s.href}

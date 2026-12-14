@@ -123,5 +123,40 @@ export function describe(row: AuditRow): { text: ReactNode; detail?: string | un
         }
       return { text: <>changed {b('sources')}</>, detail: changed.map(sourceName).join(', ') || undefined }
     }
+    case 'squad.rename':
+      return {
+        text: <>renamed squad {target}</>,
+        ...(typeof d.old === 'string' && typeof d.new === 'string' && { detail: `${quote(d.old)} → ${quote(d.new)}` }),
+      }
+    case 'squad.transfer':
+      return {
+        text: <>transferred squad {target}</>,
+        ...(typeof d.old === 'string' && typeof d.new === 'string' && { detail: `${d.old} → ${d.new}` }),
+      }
+    case 'squad.add_member':
+      return typeof d.new === 'string'
+        ? {
+            text: (
+              <>
+                added {b(d.new)} to {target}
+              </>
+            ),
+          }
+        : { text: <>added a member to {target}</> }
+    case 'squad.remove_member':
+      return typeof d.old === 'string'
+        ? {
+            text: (
+              <>
+                removed {b(d.old)} from {target}
+              </>
+            ),
+          }
+        : { text: <>removed a member from {target}</> }
+    case 'squad.delete':
+      return {
+        text: <>deleted squad {target}</>,
+        ...(typeof d.old === 'string' && { detail: `/squad/${d.old}` }),
+      }
   }
 }

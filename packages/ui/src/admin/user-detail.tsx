@@ -1,5 +1,6 @@
-import type { AdminUserDetail } from '@towerdive/shared'
-import { ChevronLeft, Eraser, LogOut, Trash2, Unlink } from 'lucide-react'
+import type { AdminUserDetail, AdminUserSquad } from '@towerdive/shared'
+import { ChevronLeft, Ellipsis, Eraser, Eye, LogOut, Trash2, Unlink } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { useId, useRef, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { profileHref, regionOf } from '../account/avatar.tsx'
@@ -7,6 +8,8 @@ import { PROVIDER_NAME } from '../account/provider-marks.tsx'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
+import { cn } from '../lib/utils.ts'
+import { SquadIcon } from '../squads/squad-icon.tsx'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
 import { useAdminApi } from './api.ts'
 import { describe, whoOf } from './audit-text.tsx'
@@ -23,6 +26,7 @@ import {
   UserAvatar,
   useAction,
 } from './parts.tsx'
+import { adminMenuContent, adminMenuItem, DeleteSquadDialog } from './squad-dialogs.tsx'
 import { useQuery } from './use-query.ts'
 
 type Dialog = 'signout' | 'unlink' | 'delete' | 'bio' | null
@@ -98,6 +102,8 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
   const { account } = useAccount()
   const act = useAction()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [deletingSquad, setDeletingSquad] = useState<AdminUserSquad | null>(null)
+  const squadMenuFocusRef = useRef<HTMLElement | null>(null)
   const [typed, setTyped] = useState('')
   const typedRef = useRef<HTMLInputElement>(null)
   // A blank display name falls back to the id, so the confirmation is never an empty match.
@@ -109,6 +115,12 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
     setTyped('')
   }
   const pickedLink = d.links.find((l) => l.puuid === pick)
+  const ownedCount = d.squads.filter((s) => s.relation === 'owner').length
+  const memberCount = d.squads.length - ownedCount
+  const squadsAside =
+    [ownedCount ? `${ownedCount} owned` : null, memberCount ? `${memberCount} member` : null]
+      .filter(Boolean)
+      .join(' · ') || undefined
 
   return (
     <>
@@ -168,6 +180,67 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
                   <span className={hintClass}>linked {dayMonth(l.linkedAt)}</span>
                 </div>
               ))}
+            </Rows>
+          </Panel>
+          <Panel title="Squads" aside={squadsAside}>
+            <Rows>
+              {d.squads.length === 0 && <p className="py-3 text-14 text-fg-sub">Not in any squads.</p>}
+              {d.squads.map((s) => {
+                const href = `/admin/squads/${encodeURIComponent(s.id)}`
+                return (
+                  <div key={s.id} className={row}>
+                    <SquadIcon iconId={s.effectiveIconId} name={s.name} size={28} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <AppLink
+                          href={href}
+                          onNavigate={onNavigate}
+                          className="min-w-0 truncate rounded-[3px] text-13 font-semibold hover:text-accent"
+                          title={s.name}
+                        >
+                          {s.name}
+                        </AppLink>
+                        <Chip accent={s.relation === 'owner'}>{s.relation === 'owner' ? 'Owner' : 'Member'}</Chip>
+                      </div>
+                      <p className={cn('truncate', hintClass)}>
+                        {plural(s.memberCount, 'member')} · {plural(s.gamesTogether, 'game')} together
+                      </p>
+                    </div>
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Actions for ${s.name}`}
+                          className="size-8 shrink-0 px-0 text-fg-sub hover:text-fg max-md:size-11"
+                          onClick={(e) => {
+                            squadMenuFocusRef.current = e.currentTarget
+                          }}
+                        >
+                          <Ellipsis aria-hidden="true" />
+                        </Button>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content align="end" sideOffset={4} className={adminMenuContent}>
+                          <DropdownMenu.Item className={adminMenuItem} onSelect={() => onNavigate(href)}>
+                            <Eye aria-hidden="true" />
+                            View
+                          </DropdownMenu.Item>
+                          {s.relation === 'owner' && (
+                            <DropdownMenu.Item
+                              className={cn(adminMenuItem, 'text-loss')}
+                              onSelect={() => setDeletingSquad(s)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                              Delete squad
+                            </DropdownMenu.Item>
+                          )}
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+                )
+              })}
             </Rows>
           </Panel>
         </div>
@@ -346,6 +419,12 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
       >
         <DeleteBody d={d} target={target} typed={typed} setTyped={setTyped} inputRef={typedRef} />
       </ConfirmDialog>
+      <DeleteSquadDialog
+        squad={deletingSquad}
+        onClose={() => setDeletingSquad(null)}
+        onDone={reload}
+        returnFocus={squadMenuFocusRef}
+      />
     </>
   )
 }

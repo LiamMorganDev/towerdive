@@ -1,4 +1,4 @@
-import type { Profile, ProfileOwner, RiotId } from '@towerdive/shared'
+import type { Profile, ProfileOwner, ProfileSquad, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -8,6 +8,7 @@ import { Indicator, useIndicator } from '../components/indicator.tsx'
 import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
+import { ProfileSquadsPanel } from '../squads/profile-squads-panel.tsx'
 import { DISCLAIMER } from '../stats/parts.tsx'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
@@ -50,6 +51,8 @@ export type ProfilePageProps = {
   loadLiveStatus?: LoadLiveStatus | undefined
   /** The towerdive owner's look (`ProfileResponse.owner`): null = not linked to a user, or its Look is off. */
   owner?: ProfileOwner | null | undefined
+  /** Squads this player belongs to (Decision 23). Hidden when empty. */
+  squads?: readonly ProfileSquad[] | undefined
 }
 
 /** The profile tab bar: the mauve underline slides to the active tab. */
@@ -78,6 +81,7 @@ export function ProfilePage({
   onNavigate,
   loadLiveStatus,
   owner,
+  squads,
   tab: tabProp,
   onTabChange,
 }: ProfilePageProps) {
@@ -212,6 +216,11 @@ export function ProfilePage({
               {state.status === 'ready' && (
                 <Body
                   rank={<RankCard rank={state.profile.rank} flexRank={state.profile.flexRank} />}
+                  squads={
+                    squads && squads.length > 0 ? (
+                      <ProfileSquadsPanel squads={squads} onNavigate={onNavigate} />
+                    ) : undefined
+                  }
                   main={
                     <MatchHistory
                       matches={state.profile.matches}
@@ -288,11 +297,12 @@ function Tab({ value, className, children }: { value: string; className?: string
  * Sidebar (rank, champions) beside the match history, op.gg-style. Below lg the page reads rank, then history;
  * the full list is the Champions tab.
  */
-function Body({ rank, main, pool }: { rank: ReactNode; main: ReactNode; pool: ReactNode }) {
+function Body({ rank, squads, main, pool }: { rank: ReactNode; squads?: ReactNode; main: ReactNode; pool: ReactNode }) {
   return (
     <div className="grid items-start gap-4 px-4 py-4 md:px-10 md:py-6 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] lg:gap-5">
       <div className="flex flex-col gap-4 lg:sticky lg:top-[4.5rem] lg:gap-5">
         {rank}
+        {squads}
         <div className="max-lg:hidden">{pool}</div>
       </div>
       <div className="min-w-0">{main}</div>
