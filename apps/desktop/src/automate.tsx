@@ -289,7 +289,12 @@ export function useAutomations(nav: DesktopNav) {
   }, [inChamp])
   useEffect(() => {
     if (!nav.autoHover || !detail || !avail || !inChamp) return
-    const h = chooseHover(detail, nav.hoverLists, { ...avail, owned: nav.owned, done: done.current })
+    const h = chooseHover(detail, nav.hoverLists, {
+      ...avail,
+      owned: nav.owned,
+      done: done.current,
+      allowCustom: import.meta.env.DEV, // test hovers in a custom game; release builds skip customs (SPEC §3.2)
+    })
     if (!h) return
     done.current.add(h.actionId)
     const byKey = new Map(nav.champions?.map((c) => [c.key, c]))

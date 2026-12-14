@@ -96,6 +96,7 @@ describe('chooseHover picks', () => {
 
   test('custom game → none', () => {
     expect(chooseHover(cs({ isCustomGame: true }), lists(), ctx())).toBeNull()
+    expect(chooseHover(cs({ isCustomGame: true }), lists(), { ...ctx(), allowCustom: true })).not.toBeNull()
   })
 
   test('every choice unavailable → none', () => {
