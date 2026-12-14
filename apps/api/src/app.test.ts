@@ -608,7 +608,13 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
     accounts: acc.store,
     admin: fakeAdmin(acc).deps,
     auth: testAuth(),
-    getProfile: async () => ({ ...mockProfile(), puuid: 'p-main' }),
+    // Scraped/API puuid differs from the League client's UUID on user_riot_links; owner still matches by platform+Riot ID.
+    getProfile: async () => ({
+      ...mockProfile(),
+      puuid: 'opgg-enc-main',
+      platform: 'EUW1',
+      riotId: { gameName: 'Main', tagLine: 'EUW' },
+    }),
     profiles: { status: async () => 'idle', enqueue: async () => {} },
   } as unknown as AppDeps)
   const uid = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''

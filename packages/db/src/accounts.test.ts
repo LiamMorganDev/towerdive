@@ -352,6 +352,13 @@ describe.skipIf(!url)('accounts store', () => {
     expect(owner?.theme).toBe('shadow-isles')
     expect(owner?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt Shown'])
     expect(JSON.stringify(owner)).not.toContain(u)
+    // Scraped/API puuids never equal the LCU puuid on user_riot_links: platform + Riot ID still finds the owner and excludes self from alts.
+    const byId = await ownerForPuuid(db, 'opgg-enc-different', {
+      platform: 'EUW1',
+      riotId: { gameName: 'main', tagLine: 'euw' },
+    })
+    expect(byId?.theme).toBe('shadow-isles')
+    expect(byId?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt Shown'])
     await setLinkVisibility(db, u, 'acct-test-oa', { showLook: false })
     expect(await ownerForPuuid(db, 'acct-test-oa')).toBeNull()
     expect(await ownerForPuuid(db, 'acct-test-unlinked')).toBeNull()

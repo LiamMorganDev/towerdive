@@ -19,6 +19,7 @@ import {
   type ProfileCustomisationPatch,
   type ProfileOwner,
   type Rank,
+  type RiotId,
   type SessionClient,
   type Streak,
   SUMMONERS_RIFT_QUEUES,
@@ -417,13 +418,38 @@ export async function patchSettings(
 
 // ─── Account ───
 
+/**
+ * `user_riot_links.puuid` is the League client's UUID, whereas `riot_accounts.puuid` is op.gg's / Riot API's
+ * key-encrypted puuid — so they match by puuid OR by platform + lowercased Riot ID.
+ */
+const linkRiotIdKey = sql`lower(${userRiotLinks.gameName} || '#' || ${userRiotLinks.tagLine})`
+const linkMatchesAccount = () =>
+  or(
+    eq(riotAccounts.puuid, userRiotLinks.puuid),
+    and(eq(riotAccounts.platform, userRiotLinks.platform), eq(riotAccounts.riotIdKey, linkRiotIdKey)),
+  )
+
+/** Deduplicates a `user_riot_links` left-join by link puuid (preferring an exact puuid match on a rare collision). */
+function dedupeLinkRows<A extends { puuid: string } | null>(
+  rows: { link: typeof userRiotLinks.$inferSelect; account: A }[],
+) {
+  const byLink = new Map<string, { link: typeof userRiotLinks.$inferSelect; account: A }>()
+  for (const r of rows) {
+    const prev = byLink.get(r.link.puuid)
+    if (!prev || (r.account && r.account.puuid === r.link.puuid)) byLink.set(r.link.puuid, r)
+  }
+  return [...byLink.values()]
+}
+
 export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]> {
-  const rows = await db
-    .select({ link: userRiotLinks, account: riotAccounts })
-    .from(userRiotLinks)
-    .leftJoin(riotAccounts, eq(riotAccounts.puuid, userRiotLinks.puuid))
-    .where(eq(userRiotLinks.userId, userId))
-    .orderBy(desc(userRiotLinks.lastSeenAt))
+  const rows = dedupeLinkRows(
+    await db
+      .select({ link: userRiotLinks, account: riotAccounts })
+      .from(userRiotLinks)
+      .leftJoin(riotAccounts, linkMatchesAccount())
+      .where(eq(userRiotLinks.userId, userId))
+      .orderBy(desc(userRiotLinks.lastSeenAt)),
+  )
   return rows.map(({ link: l, account: a }) => ({
     puuid: l.puuid,
     riotId: { gameName: l.gameName, tagLine: l.tagLine },
@@ -729,23 +755,39 @@ export async function setLinkVisibility(db: Db, userId: string, puuid: string, v
 }
 
 /**
- * The public `owner` block of a profile: null unless the puuid is linked to a user and its Look is on. `alts` = the
- * user's other links with "List as alt" on (hidden ones never leave the db).
+ * The public `owner` block of a profile: null unless the profile matches a linked account (by puuid, or by platform +
+ * Riot ID since LCU puuids differ from scraped/API puuids) and its Look is on. `alts` = the user's other links with
+ * "List as alt" on (hidden ones never leave the db).
  */
-export async function ownerForPuuid(db: Db, puuid: string): Promise<ProfileOwner | null> {
-  const [link] = await db.select().from(userRiotLinks).where(eq(userRiotLinks.puuid, puuid))
+export async function ownerForPuuid(
+  db: Db,
+  puuid: string,
+  who?: { platform: Platform; riotId: RiotId },
+): Promise<ProfileOwner | null> {
+  const match = who
+    ? or(
+        eq(userRiotLinks.puuid, puuid),
+        and(eq(userRiotLinks.platform, who.platform), eq(linkRiotIdKey, riotIdKey(who.riotId))),
+      )
+    : eq(userRiotLinks.puuid, puuid)
+  const [link] = await db.select().from(userRiotLinks).where(match).orderBy(desc(userRiotLinks.lastSeenAt)).limit(1)
   if (!link?.showLook) return null
-  const [look, others] = await Promise.all([
+  const [look, rawOthers] = await Promise.all([
     db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, link.userId)),
     db
       .select({ link: userRiotLinks, account: riotAccounts })
       .from(userRiotLinks)
-      .leftJoin(riotAccounts, eq(riotAccounts.puuid, userRiotLinks.puuid))
+      .leftJoin(riotAccounts, linkMatchesAccount())
       .where(
-        and(eq(userRiotLinks.userId, link.userId), ne(userRiotLinks.puuid, puuid), eq(userRiotLinks.listAsAlt, true)),
+        and(
+          eq(userRiotLinks.userId, link.userId),
+          ne(userRiotLinks.puuid, link.puuid),
+          eq(userRiotLinks.listAsAlt, true),
+        ),
       )
       .orderBy(desc(userRiotLinks.isPrimary), desc(userRiotLinks.lastSeenAt)),
   ])
+  const others = dedupeLinkRows(rawOthers)
   return {
     ...toLook(look[0]),
     alts: others.map(({ link: l, account: a }) => ({
