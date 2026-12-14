@@ -185,7 +185,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Mocha Pink-Red** (loss): loss marks, loss labels, the 6% loss-row tint, "worse than usual" trend icons, and input error text and borders. Also stands for red side.
 
 ### Tertiary
-- **Mocha Yellow** (warn): the MVP chip, the "Low sample" tag (12% tint background), the low-sample notice strip (8% tint), and the filled favourite star.
+- **Mocha Yellow** (warn): the MVP chip, the "Low sample" tag (12% tint background), the low-sample notice strip (8% tint; it replaces the per-row tags and dimming when every row in a list is low sample), and the filled favourite star.
 
 ### Neutral
 - **Crust Ground** (ground): the page, the sticky navbar, outline-button fill.
@@ -278,12 +278,12 @@ Compact, caps-labelled, no lift.
 - **Tier chip:** the tier letter (S+, S, A, B, C, D) in condensed 700 13px, 28px min wide, 3px corner, on mauve mixed at 100 / 70 / 45 / 28 / 16 / 8% for S+ → D; crust ink on S+ and S, fg on the rest. The letter is always there, so tier never rests on colour.
 - **Win-rate bar:** the figure, then a 44×6 bar (seam track, win-blue fill, 3px corner, aria-hidden). Grows from 0 over 600ms ease-out-expo on load (`grow-in`, used by every share bar: tier list, encounters, vs page, item buy share); static under reduced motion.
 - **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
-- **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 11px, 18px high. Shown next to any stat backed by fewer than 10 games.
+- **Low sample tag:** yellow text on a 12% yellow tint, condensed caps 11px, 18px high. Shown next to any stat backed by fewer than 10 games. When every row of a list is under 10 games (the profile Champions panel and Champions tab), one notice strip above the list replaces the row tags and dimming.
 - **Soon tag:** fg-sub on seam, 11px, for sections and settings that do not exist yet.
 - **Route loading bar (web):** a 2px mauve sliver sweeping across the very top of the window while a page or its filters load; fades in after 150ms so quick switches don't flash it. Full-width and static under reduced motion. The page being left keeps its content; only a page reloading its own data shows skeleton rows.
 
 ### Cards / Containers (Panel)
-The one container. Raised fill, seam border, 6px corner, overflow clipped, a 6% fg rim on the top edge; on hover the border steps to seam-strong (200ms). A 44px header row in mantle (lifted by a 3% fg gradient at its top) with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
+The one container. Raised fill, seam border, 6px corner, overflow clipped, a 6% fg rim on the top edge. Static on hover: a Panel is never clickable, so its border never changes (approved 2026-12-14). A 44px header row in mantle (lifted by a 3% fg gradient at its top) with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
 
 ### Inputs / Fields
 - **Universal search (combobox):** one search for players, champions, items, runes and shards. Raised fill, seam border, 6px corner, hover seam-strong, focus mauve border (no ring). Home: 56px high, 17px text, search icon inset left, placeholder "Search a player, champion, item or rune". Navbar palette: 36px in the box, 14px text. Phone compact (full-screen search): 40px, 16px text so iOS doesn't zoom. Invalid Riot ID: loss border plus a small message panel that says what is missing ("Add the tag, like Name#EUW").

@@ -1,11 +1,11 @@
 import { type ChampionPoolEntry, RANKED_QUEUES, type RankedQueue, type Role } from '@towerdive/shared'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
+import { LowSampleNotice, LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { games, queueLabel, roleLabel } from '../lib/format.ts'
-import { isLowSample } from '../lib/sample.ts'
+import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref, compact, Segmented } from '../tiers/parts.tsx'
 import {
@@ -64,6 +64,8 @@ export function ChampionsTab({ pool }: { pool: ChampionPoolEntry[] }) {
   const all = championRows(pool, queue, role)
   const rows = sortRows(all, sort, dir)
   const top = sortRows(all, 'games', 'desc').slice(0, 3)
+  // Every row under the threshold: one notice instead of a tag and dimming on each row.
+  const allLow = all.length > 0 && all.every((r) => isLowSample(r.games))
   const flip = useFlip<HTMLDivElement>(rows.map((r) => r.championId).join())
   const onSort = (k: SortKey) => {
     setDir(k === sort && dir === 'desc' ? 'asc' : 'desc')
@@ -88,13 +90,18 @@ export function ChampionsTab({ pool }: { pool: ChampionPoolEntry[] }) {
         <EmptyFilter pool={pool} queue={queue} role={role} setQueue={setQueue} setRole={setRole} />
       ) : (
         <div ref={flip}>
+          {allLow && (
+            <LowSampleNotice className="mb-3.5 rounded-fc">
+              Every champion here has under {LOW_SAMPLE} games, so treat these as a guess for now.
+            </LowSampleNotice>
+          )}
           <ul aria-label="Most played" className="mb-3.5 grid gap-3 sm:grid-cols-3">
             {top.map((r) => (
               <HeroTile key={r.championId} r={r} />
             ))}
           </ul>
-          <ChampionTable rows={rows} sort={sort} dir={dir} onSort={onSort} />
-          <ChampionCards rows={rows} />
+          <ChampionTable rows={rows} sort={sort} dir={dir} onSort={onSort} allLow={allLow} />
+          <ChampionCards rows={rows} allLow={allLow} />
         </div>
       )}
     </div>
@@ -281,11 +288,13 @@ function ChampionTable({
   sort,
   dir,
   onSort,
+  allLow,
 }: {
   rows: ChampionView[]
   sort: SortKey
   dir: SortDir
   onSort: (k: SortKey) => void
+  allLow: boolean
 }) {
   const t = totals(rows)
   const sortable = (k: string): k is SortKey => !k.startsWith('m')
@@ -333,7 +342,7 @@ function ChampionTable({
           </thead>
           <tbody>
             {rows.map((r, i) => {
-              const low = isLowSample(r.games)
+              const low = !allLow && isLowSample(r.games)
               return (
                 // Low sample dims the main figures to 62% (still ~5:1); faint sub-text keeps its own colour (AA).
                 <tr key={r.championId} data-flip={r.championId}>
@@ -389,11 +398,11 @@ function ChampionTable({
 const one2 = (n: number | null) => (n === null ? <Dash /> : n.toFixed(2))
 
 /** Phone (decision 7): one card per champion with a 4-stat strip. */
-function ChampionCards({ rows }: { rows: ChampionView[] }) {
+function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean }) {
   return (
     <ul aria-label="Champion stats" className="grid gap-2 sm:hidden">
       {rows.map((r) => {
-        const low = isLowSample(r.games)
+        const low = !allLow && isLowSample(r.games)
         return (
           <li
             key={r.championId}

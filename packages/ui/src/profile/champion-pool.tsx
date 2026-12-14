@@ -1,9 +1,9 @@
 import type { ChampionPoolEntry } from '@towerdive/shared'
-import { LowSampleTag } from '../components/low-sample.tsx'
+import { LowSampleNotice, LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { games, pct, roleLabel } from '../lib/format.ts'
-import { isLowSample } from '../lib/sample.ts'
+import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref } from '../tiers/parts.tsx'
 import { poolByChampionRole } from './champion-stats.ts'
@@ -15,15 +15,22 @@ export function ChampionPool({ pool, onShowAll }: { pool: ChampionPoolEntry[]; o
   const sorted = poolByChampionRole(pool)
   const shown = sorted.slice(0, PREVIEW)
   const champions = new Set(pool.map((c) => c.championId)).size
+  // Every row under the threshold: one notice instead of a tag on each row.
+  const allLow = sorted.length > 0 && sorted.every((c) => isLowSample(c.games))
   return (
     <Panel id="pool-h" title="Champions" aside="Ranked · this season">
       {sorted.length === 0 ? (
         <p className="p-4 text-fg-sub">No champions played this season yet.</p>
       ) : (
         <>
+          {allLow && (
+            <LowSampleNotice className="seam-b">
+              Every champion here has under {LOW_SAMPLE} games, so treat these as a guess for now.
+            </LowSampleNotice>
+          )}
           <ul>
             {shown.map((c) => {
-              const low = isLowSample(c.games)
+              const low = !allLow && isLowSample(c.games)
               return (
                 <li
                   key={`${c.role}-${c.championId}`}

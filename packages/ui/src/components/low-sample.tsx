@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 
@@ -22,4 +23,9 @@ export function LowSampleTag({
       {short ? 'Low' : 'Low sample'}
     </span>
   )
+}
+
+/** One yellow strip in place of a tag on every row, when every row is under the sample threshold. */
+export function LowSampleNotice({ children, className }: { children: ReactNode; className?: string | undefined }) {
+  return <p className={cn('bg-warn/8 px-4 py-2 text-13 text-fg-sub', className)}>{children}</p>
 }
