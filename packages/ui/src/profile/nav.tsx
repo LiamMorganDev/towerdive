@@ -14,7 +14,7 @@ import {
   User,
 } from 'lucide-react'
 import { DropdownMenu, Popover } from 'radix-ui'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, type RefObject, useEffect, useRef, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
 import { AccountAvatar, PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
@@ -58,8 +58,8 @@ export const SECTION_GROUPS = [
     { id: 'runes', label: 'Runes', href: '/runes', desc: 'Rune stats across every champion and role' },
     { id: 'items', label: 'Items', href: '/items', desc: 'Item stats across every champion and role' },
   ],
-  [{ id: 'live', label: 'Live game', href: null, desc: 'Your current game' }],
   [{ id: 'squads', label: 'Squads', href: '/squads', desc: 'Your duo or five-stack together' }],
+  [{ id: 'live', label: 'Live game', href: null, desc: 'Your current game' }],
 ] as const
 export type Section = (typeof SECTION_GROUPS)[number][number]['id']
 type SectionLink = { id: Section; label: string; href: string | null; desc: string }
@@ -80,6 +80,43 @@ const menuContent = 'z-50 min-w-60 rounded-fc bg-raised p-1 seam data-[state=ope
 const menuItem =
   'flex cursor-pointer items-center gap-3 rounded-[4px] px-3 py-2 text-fg outline-none data-[disabled]:cursor-default data-[disabled]:text-fg-faint data-[highlighted]:bg-seam [&_svg]:size-4 [&_svg]:text-fg-faint'
 const menuLabel = 'px-3 pt-2 pb-1 label-caps text-11 text-fg-faint'
+
+/**
+ * Centres the navbar search: both sides get the wider side's content width as `min-width`, capped so the search keeps
+ * its own min-width (then it sits as close to centre as fits). null on a phone, where the bar is an icon.
+ */
+function useCentredSearch(row: RefObject<HTMLDivElement | null>): [number, number] | null {
+  const [mins, setMins] = useState<[number, number] | null>(null)
+  useEffect(() => {
+    const el = row.current
+    const [left, search, right] = el ? ([...el.children] as HTMLElement[]) : []
+    if (!el || !left || !search || !right) return
+    // A side's content width: its visible children's outer extent (they sit packed at one end).
+    const extent = (side: HTMLElement) => {
+      const rects = [...side.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0)
+      return rects.length ? Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left)) : 0
+    }
+    const measure = () => {
+      if (!search.offsetWidth) return setMins(null)
+      const s = getComputedStyle(el)
+      const free =
+        el.clientWidth -
+        Number.parseFloat(s.paddingLeft) -
+        Number.parseFloat(s.paddingRight) -
+        2 * Number.parseFloat(s.columnGap) -
+        Number.parseFloat(getComputedStyle(search).minWidth)
+      const l = extent(left)
+      const r = extent(right)
+      const m = Math.max(l, r)
+      const next: [number, number] = [Math.min(m, free - r), Math.min(m, free - l)]
+      setMins((p) => (p && p[0] === next[0] && p[1] === next[1] ? p : next))
+    }
+    const ro = new ResizeObserver(measure)
+    for (const x of [el, ...left.children, ...right.children]) ro.observe(x)
+    return () => ro.disconnect()
+  }, [row])
+  return mins
+}
 
 /** True once the page has scrolled off the top: the navbar turns frosted so content reads as passing under it. */
 function useScrolled() {
@@ -122,6 +159,8 @@ export function TopNav({
   const onMyProfile = !!mine && (here === mine || here.startsWith(`${mine}/`))
   const logoHref = myProfile && !onMyProfile ? myProfile : '/'
   const drag = desktopWin ? { 'data-tauri-drag-region': '' } : undefined
+  const row = useRef<HTMLDivElement>(null)
+  const sideMins = useCentredSearch(row)
   return (
     <>
       <header
@@ -135,6 +174,7 @@ export function TopNav({
         style={scrolled ? undefined : { backgroundImage: 'var(--fc-band)' }}
       >
         <div
+          ref={row}
           {...drag}
           className={cn(
             'flex h-14 items-center gap-3',
@@ -143,55 +183,62 @@ export function TopNav({
               : 'mx-auto max-w-[1440px] px-4 md:gap-6 md:px-10',
           )}
         >
-          <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
-            <Wordmark />
-          </AppLink>
-          {desktopWin && (
-            <>
-              <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
-              <HistoryArrows className="max-sm:hidden" />
-            </>
-          )}
-          <nav {...drag} aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
-            {groups.map((group, gi) => (
-              <Fragment key={group[0]?.id ?? gi}>
-                {/* Dropdowns sit side by side; the rule sets off the plain links after them. */}
-                {gi > 0 && group.length === 1 && (
-                  <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />
-                )}
-                {group.length > 1 && group[0] ? (
-                  <SectionDropdown
-                    label={GROUP_LABEL[group[0].id] ?? group[0].label}
-                    group={group}
-                    current={current}
-                    onNavigate={onNavigate}
-                  />
-                ) : (
-                  group.map((s) =>
-                    s.id === 'squads' ? (
-                      <NavSquadsDropdown key={s.id} active={current === 'squads'} onNavigate={onNavigate} />
-                    ) : s.href ? (
-                      <AppLink
-                        key={s.id}
-                        href={s.href}
-                        onNavigate={onNavigate}
-                        aria-current={current === s.id ? 'page' : undefined}
-                        className={cn(
-                          sectionTab,
-                          current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
-                        )}
-                      >
-                        {s.id === 'live' && inGame && (
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                        )}
-                        {s.label}
-                      </AppLink>
-                    ) : null,
-                  )
-                )}
-              </Fragment>
-            ))}
-          </nav>
+          {/* Equal sides keep the search centred in the bar (it shrinks first when space runs out). */}
+          <div
+            {...drag}
+            className="flex flex-1 basis-0 items-center gap-[inherit]"
+            style={sideMins ? { minWidth: sideMins[0] } : undefined}
+          >
+            <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
+              <Wordmark />
+            </AppLink>
+            {desktopWin && (
+              <>
+                <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
+                <HistoryArrows className="max-sm:hidden" />
+              </>
+            )}
+            <nav {...drag} aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
+              {groups.map((group, gi) => (
+                <Fragment key={group[0]?.id ?? gi}>
+                  {/* Champions, Builds and Squads sit side by side; a rule sets off Live game. */}
+                  {gi > 0 && group[0]?.id === 'live' && (
+                    <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong" />
+                  )}
+                  {group.length > 1 && group[0] ? (
+                    <SectionDropdown
+                      label={GROUP_LABEL[group[0].id] ?? group[0].label}
+                      group={group}
+                      current={current}
+                      onNavigate={onNavigate}
+                    />
+                  ) : (
+                    group.map((s) =>
+                      s.id === 'squads' ? (
+                        <NavSquadsDropdown key={s.id} active={current === 'squads'} onNavigate={onNavigate} />
+                      ) : s.href ? (
+                        <AppLink
+                          key={s.id}
+                          href={s.href}
+                          onNavigate={onNavigate}
+                          aria-current={current === s.id ? 'page' : undefined}
+                          className={cn(
+                            sectionTab,
+                            current === s.id ? 'border-accent text-fg' : 'border-transparent text-fg-faint',
+                          )}
+                        >
+                          {s.id === 'live' && inGame && (
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                          )}
+                          {s.label}
+                        </AppLink>
+                      ) : null,
+                    )
+                  )}
+                </Fragment>
+              ))}
+            </nav>
+          </div>
           <button
             type="button"
             aria-haspopup="dialog"
@@ -205,38 +252,44 @@ export function TopNav({
               Ctrl K
             </kbd>
           </button>
-          <button
-            type="button"
-            aria-label="Search"
-            aria-haspopup="dialog"
-            onClick={() => setSearching(true)}
-            className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub hover:bg-raised hover:text-fg md:hidden"
+          <div
+            {...drag}
+            className="flex flex-1 basis-0 items-center justify-end gap-[inherit]"
+            style={sideMins ? { minWidth: sideMins[1] } : undefined}
           >
-            <Search aria-hidden="true" className="size-5" />
-          </button>
-          {searching && <SearchOverlay onClose={() => setSearching(false)} />}
-          {/* Actions sit as one tight cluster, apart from search; a rule sets "you" off from the site's own CTA. */}
-          <div className="flex shrink-0 items-center gap-1 md:gap-2">
-            {!desktop && (
+            <button
+              type="button"
+              aria-label="Search"
+              aria-haspopup="dialog"
+              onClick={() => setSearching(true)}
+              className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-fc text-fg-sub hover:bg-raised hover:text-fg md:hidden"
+            >
+              <Search aria-hidden="true" className="size-5" />
+            </button>
+            {searching && <SearchOverlay onClose={() => setSearching(false)} />}
+            {/* Actions sit as one tight cluster, apart from search; a rule sets "you" off from the site's own CTA. */}
+            <div className="flex shrink-0 items-center gap-1 md:gap-2">
+              {!desktop && (
+                <>
+                  <GetAppPopover />
+                  <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong max-md:hidden" />
+                </>
+              )}
+              {adminChip && (
+                <span className="shrink-0 rounded-[3px] bg-accent/13 px-1.5 py-1 text-11 leading-none font-semibold text-accent">
+                  Admin
+                </span>
+              )}
+              <AccountMenu onNavigate={onNavigate} />
+              <SectionsMenu current={current} inGame={inGame} onNavigate={onNavigate} />
+            </div>
+            {desktopWin && (
               <>
-                <GetAppPopover />
-                <span aria-hidden="true" className="mx-1.5 h-4 w-(--seam) bg-seam-strong max-md:hidden" />
+                <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
+                <WindowControls />
               </>
             )}
-            {adminChip && (
-              <span className="shrink-0 rounded-[3px] bg-accent/13 px-1.5 py-1 text-11 leading-none font-semibold text-accent">
-                Admin
-              </span>
-            )}
-            <AccountMenu onNavigate={onNavigate} />
-            <SectionsMenu current={current} inGame={inGame} onNavigate={onNavigate} />
           </div>
-          {desktopWin && (
-            <>
-              <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
-              <WindowControls />
-            </>
-          )}
         </div>
         <ChampSelectBanner />
         <LiveGameBanner current={current} onNavigate={onNavigate} />
@@ -397,7 +450,7 @@ function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActPr
 
 /**
  * Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites strip → [version line] → Settings | Sign out.
- * The trigger: ringed avatar + rank badge (Home sign-in mock 2026-12-13), then the name; the title bar shows the avatar only.
+ * The trigger: ringed avatar (Home sign-in mock 2026-12-13), then the name; the title bar shows the avatar only.
  */
 export function SignedInMenu({
   account,
@@ -436,7 +489,6 @@ export function SignedInMenu({
       >
         <TriggerAvatar
           account={account}
-          rank={rank}
           size={titlebar ? 26 : 30}
           desktop={desktop}
           className={place === 'home' ? 'size-[34px] md:size-[30px]' : undefined}

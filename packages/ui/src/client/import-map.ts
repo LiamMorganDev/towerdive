@@ -11,7 +11,7 @@ import { roleLabel } from '../lib/format.ts'
 
 /** LCU payloads for one build: what the desktop's `lcu_import_*` commands send to the client. */
 export type LcuBuild = {
-  /** `towerdive · Ahri Mid` (D6): the rune page name, and the prefix of every item set title. */
+  /** `towerdive · Ahri Mid` (D6): the rune page name. Item sets are titled `Ahri Mid #1 …` (`setName`). */
   name: string
   /** Selected variant name when importing a named build (e.g. "Tank", "Bruiser"). */
   variantName?: string
@@ -46,6 +46,8 @@ const SET_COUNT = 3
 const MAPS = [11, 12]
 
 export const importName = (champion: string, role: Role) => `towerdive · ${champion} ${roleLabel[role]}`
+/** Item set title base, `Ahri Mid`; the desktop knows our sets by `<base> #<1-3>` (lcu/import.rs `is_ours`). */
+export const setName = (champion: string, role: Role) => `${champion} ${roleLabel[role]}`
 
 /** Perks in slot order (keystone, then each row), using the style's rows from Data Dragon. */
 function slotOrder(perks: number[], rows: number[][] | undefined): number[] {
@@ -88,8 +90,7 @@ function variantToItemSet(
     },
   ].filter((x) => x.items.length > 0)
   if (!blocks.length) return null
-  const wr = v.games ? ` (${Math.round((v.wins / v.games) * 100)}% WR)` : ''
-  const title = `${name} #${index + 1} ${v.name}${wr}`
+  const title = `${name} #${index + 1} ${v.name}`
   return {
     title,
     type: 'custom',
@@ -113,6 +114,7 @@ export function toLcuBuild(
   variantId?: string,
 ): LcuBuild {
   const name = importName(d.champion.name, b.role)
+  const base = setName(d.champion.name, b.role)
   const hasNamedVariants = b.variants.length > 0
   const resolved = resolveBuildVariants(b, d)
   const active = (variantId ? resolved.all.find((v) => v.id === variantId) : undefined) ?? resolved.standard[0]
@@ -143,7 +145,7 @@ export function toLcuBuild(
       ? [active, ...resolved.standard.filter((v) => v.id !== active.id)].slice(0, SET_COUNT)
       : resolved.standard.slice(0, SET_COUNT)
     itemSets = setVariants.flatMap((v, i) => {
-      const set = variantToItemSet(b, d, name, v, i, bootIds, newUid)
+      const set = variantToItemSet(b, d, base, v, i, bootIds, newUid)
       return set ? [set] : []
     })
   } else {
@@ -170,14 +172,13 @@ export function toLcuBuild(
         },
       ].filter((x) => x.items.length > 0)
       if (!blocks.length) return []
-      // Named after the path's first item no better path is already named after: "#2 Rabadon's Deathcap (54% WR)".
+      // Named after the path's first item no better path is already named after: "Ahri Mid #2 Rabadon's Deathcap".
       const key = core
         .filter((id) => !bootIds.has(id))
         .map((id) => d.items[id])
         .find((n) => n && !used.includes(n))
       if (key) used.push(key)
-      const wr = path?.games ? ` (${Math.round((path.wins / path.games) * 100)}% WR)` : ''
-      const title = path ? `${name} #${i + 1}${key ? ` ${key}` : ''}${wr}` : name
+      const title = `${base} #${i + 1}${key ? ` ${key}` : ''}`
       return [
         {
           title,

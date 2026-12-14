@@ -75,7 +75,7 @@ describe('toLcuBuild', () => {
     const [set, ...rest] = toLcuBuild(build(), dd, () => 'u').itemSets
     expect(rest).toEqual([])
     expect(set).toMatchObject({
-      title: "towerdive · Ahri Mid #1 Luden's Companion (50% WR)",
+      title: "Ahri Mid #1 Luden's Companion",
       associatedChampions: [103],
       uid: 'u',
     })
@@ -119,9 +119,9 @@ describe('toLcuBuild', () => {
     })
     const sets = toLcuBuild(b, dd, () => `u${n++}`).itemSets
     expect(sets.map((s) => [s.title, s.uid, s.sortrank])).toEqual([
-      ["towerdive · Ahri Mid #1 Luden's Companion (17% WR)", 'u0', 3],
-      ["towerdive · Ahri Mid #2 Rabadon's Deathcap (25% WR)", 'u1', 2],
-      ['towerdive · Ahri Mid #3 Shadowflame (50% WR)', 'u2', 1],
+      ["Ahri Mid #1 Luden's Companion", 'u0', 3],
+      ["Ahri Mid #2 Rabadon's Deathcap", 'u1', 2],
+      ['Ahri Mid #3 Shadowflame', 'u2', 1],
     ])
     expect(sets[1]?.blocks.find((x) => x.type === 'Core Final Build')?.items.map((i) => i.id)).toEqual([
       '6655',
@@ -130,10 +130,8 @@ describe('toLcuBuild', () => {
     ])
   })
 
-  test('no core path: one set from the other blocks, plain name', () => {
-    expect(toLcuBuild(build({ coreItems: [] }), dd, () => 'u').itemSets.map((s) => s.title)).toEqual([
-      'towerdive · Ahri Mid',
-    ])
+  test('no core path: one set from the other blocks, titled #1', () => {
+    expect(toLcuBuild(build({ coreItems: [] }), dd, () => 'u').itemSets.map((s) => s.title)).toEqual(['Ahri Mid #1'])
   })
 
   test('empty blocks are left out; no data at all gives nulls', () => {
@@ -206,11 +204,7 @@ describe('toLcuBuild', () => {
     expect(res.variantName).toBe('Burst')
     expect(res.runePage?.primaryStyleId).toBe(8200)
     expect(res.spells).toEqual([4, 14])
-    expect(res.itemSets.map((s) => s.title)).toEqual([
-      'towerdive · Ahri Mid #1 Burst (54% WR)',
-      'towerdive · Ahri Mid #2 Tank (51% WR)',
-      'towerdive · Ahri Mid #3 Utility (49% WR)',
-    ])
+    expect(res.itemSets.map((s) => s.title)).toEqual(['Ahri Mid #1 Burst', 'Ahri Mid #2 Tank', 'Ahri Mid #3 Utility'])
   })
 })
 

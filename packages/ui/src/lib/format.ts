@@ -99,26 +99,6 @@ export function rankName(rank: Pick<Rank, 'tier' | 'division'>): string {
   return rank.division ? `${tier} ${rank.division}` : tier
 }
 
-const TIER_SHORT: Record<Rank['tier'], string> = {
-  IRON: 'I',
-  BRONZE: 'B',
-  SILVER: 'S',
-  GOLD: 'G',
-  PLATINUM: 'P',
-  EMERALD: 'E',
-  DIAMOND: 'D',
-  MASTER: 'M',
-  GRANDMASTER: 'GM',
-  CHALLENGER: 'C',
-}
-const DIVISION_NUMBER = { I: 1, II: 2, III: 3, IV: 4 } as const
-
-/** The account trigger's rank badge: "E2", "G4"; apex tiers have no number ("M", "GM", "C"). null = no rank. */
-export function rankShort(rank: Pick<Rank, 'tier' | 'division'> | null | undefined): string | null {
-  if (!rank) return null
-  return `${TIER_SHORT[rank.tier]}${rank.division ? DIVISION_NUMBER[rank.division] : ''}`
-}
-
 export const platformLabel: Record<string, string> = {
   EUW1: 'EUW',
   EUN1: 'EUNE',

@@ -663,6 +663,26 @@
   a {
     text-underline-offset: 0.2em;
   }
+  /* Everything clickable shows the pointer (Tailwind 4 resets buttons to default); disabled ones keep the arrow. */
+  :is(
+    button,
+    summary,
+    select,
+    label[for],
+    input:is([type="checkbox"], [type="radio"], [type="range"]),
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="option"],
+    [role^="menuitem"]
+  ) {
+    cursor: pointer;
+  }
+  :is(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: default;
+  }
   /* Theme switch: colours crossfade for 200ms while <html data-theme-fading> is set (themes/theme.tsx). */
   html[data-theme-fading] *,
   html[data-theme-fading] *::before,

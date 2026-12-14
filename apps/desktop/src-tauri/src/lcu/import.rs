@@ -8,8 +8,28 @@ use serde_json::{Value, json};
 
 use super::http::{LcuError, LcuHttp};
 
-/// Every towerdive page / item set title starts with this (`towerdive · Ahri Mid`).
+/// Every towerdive rune page name starts with this (`towerdive · Ahri Mid`); item sets carried it before 2026-12-14.
 pub const PREFIX: &str = "towerdive · ";
+const ROLES: [&str; 5] = ["Top", "Jungle", "Mid", "Bottom", "Support"];
+
+/// A towerdive item set title: `<Champion> <Role> #<1-3>`, then optionally ` <item or variant>`
+/// (`Ahri Mid #1 Luden's Companion`), or an older `towerdive · …` one.
+fn is_our_set_title(title: &str) -> bool {
+    if title.starts_with(PREFIX) {
+        return true;
+    }
+    let Some((head, tail)) = title.split_once(" #") else {
+        return false;
+    };
+    let mut n = tail.chars();
+    matches!(n.next(), Some('1'..='3'))
+        && matches!(n.next(), None | Some(' '))
+        && ROLES.iter().any(|r| {
+            head.strip_suffix(r)
+                .and_then(|c| c.strip_suffix(' '))
+                .is_some_and(|c| !c.is_empty())
+        })
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -119,7 +139,7 @@ pub async fn import_runes(http: &LcuHttp, page: RunePageInput) -> Result<RunesRe
 /// `priority`, so the shop lists them on top); the player's own sets stay after them (D6).
 fn merge_item_sets(doc: &mut Value, new: Vec<Value>, champion_key: i64) {
     let ours = |s: &Value| {
-        s["title"].as_str().is_some_and(|t| t.starts_with(PREFIX))
+        s["title"].as_str().is_some_and(is_our_set_title)
             && s["associatedChampions"]
                 .as_array()
                 .is_some_and(|a| a.iter().any(|c| c.as_i64() == Some(champion_key)))
@@ -142,7 +162,7 @@ pub async fn import_item_sets(
     champion_key: i64,
     sets: Vec<Value>,
 ) -> Result<(), LcuError> {
-    let titled = |s: &Value| s["title"].as_str().is_some_and(|t| t.starts_with(PREFIX));
+    let titled = |s: &Value| s["title"].as_str().is_some_and(is_our_set_title);
     if sets.is_empty() || !sets.iter().all(titled) {
         return Err(LcuError::Rejected {
             message: "bad item set".into(),
@@ -222,13 +242,14 @@ mod tests {
         let mut doc = json!({ "accountId": 7, "itemSets": [
             { "title": "My Ahri", "associatedChampions": [103] },
             { "title": "towerdive · Ahri Top", "associatedChampions": [103] },
-            { "title": "towerdive · Zed Mid", "associatedChampions": [238] },
+            { "title": "Ahri Support #2 Zaz'Zak's Realmspike", "associatedChampions": [103] },
+            { "title": "Zed Mid #1", "associatedChampions": [238] },
         ]});
         merge_item_sets(
             &mut doc,
             vec![
-                json!({ "title": "towerdive · Ahri Mid #1", "associatedChampions": [103] }),
-                json!({ "title": "towerdive · Ahri Mid #2", "associatedChampions": [103] }),
+                json!({ "title": "Ahri Mid #1", "associatedChampions": [103] }),
+                json!({ "title": "Ahri Mid #2", "associatedChampions": [103] }),
             ],
             103,
         );
@@ -240,13 +261,30 @@ mod tests {
             .collect();
         assert_eq!(
             titles,
-            [
-                "towerdive · Ahri Mid #1",
-                "towerdive · Ahri Mid #2",
-                "My Ahri",
-                "towerdive · Zed Mid"
-            ]
+            ["Ahri Mid #1", "Ahri Mid #2", "My Ahri", "Zed Mid #1"]
         );
         assert_eq!(doc["accountId"], 7);
+    }
+
+    #[test]
+    fn our_set_titles() {
+        for t in [
+            "Ahri Mid #1 Luden's Companion",
+            "Miss Fortune Bottom #3 Burst",
+            "Kai'Sa Bottom #2",
+            "towerdive · Ahri Mid",
+        ] {
+            assert!(is_our_set_title(t), "{t}");
+        }
+        for t in [
+            "My Ahri",
+            "Ahri Mid #4 Shadowflame",
+            "Ahri Mid #12",
+            "Ahri Lane #1",
+            "Mid #1",
+            "Ahri Mid build",
+        ] {
+            assert!(!is_our_set_title(t), "{t}");
+        }
     }
 }

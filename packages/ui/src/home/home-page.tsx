@@ -148,7 +148,7 @@ export function HomePage({
       </main>
       {/* After main in the source so Tab reaches the search first; shown top-right (decisions 1, 8, 12). */}
       {!desktopWin && (
-        <div className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] flex items-center gap-2 md:top-5 md:right-10">
+        <div className="absolute top-[calc(1.75rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] flex items-center gap-2 md:top-8 md:right-10">
           {accountControl}
           <DownloadAppButton variant={account ? 'outline' : 'default'} />
         </div>
