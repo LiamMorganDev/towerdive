@@ -82,13 +82,17 @@ async function fetchDebrief(api: Client, record: GameSummaryRecord) {
   const id = ++run
   const live = () => id === run && state.record?.eog.gameId === record.eog.gameId
   const retry = () => void fetchDebrief(api, record)
-  const kind = summaryKind(record.eog)
-  if (kind !== 'rift') return set({ debrief: { status: 'none', mode: queueName(record.eog) } })
-  set({ debrief: { status: 'pending' } })
-  if (held === 'pending') return
+  // Every game refreshes the profile until it lands in its history; only Summoner's Rift games also get a debrief.
+  // shortcut: modes excluded at ingest (Arena, Co-op vs AI) never land, so they poll the full ~5 min; skip them if it matters.
+  const rift = summaryKind(record.eog) === 'rift'
+  set({ debrief: rift ? { status: 'pending' } : { status: 'none', mode: queueName(record.eog) } })
+  if (rift && held === 'pending') return
   const matchId = matchIdOf(record)
   const slug = record.account.platform && slugOf(record.account.platform)
-  if (held === 'failed' || !matchId || !slug) return set({ debrief: { status: 'failed', retry } })
+  if (!matchId || !slug || (rift && held === 'failed')) {
+    if (rift) set({ debrief: { status: 'failed', retry } })
+    return
+  }
   const player = { platform: slug, riotId: `${record.account.gameName}-${record.account.tagLine}` }
   for (const wait of POLL_S) {
     await new Promise((r) => setTimeout(r, wait * 1000))
@@ -99,6 +103,10 @@ async function fetchDebrief(api: Client, record: GameSummaryRecord) {
       await api.refreshProfile(player).catch(() => false)
     }
     try {
+      if (!rift) {
+        if ((await api.getProfile(player)).profile?.matches.some((m) => m.id === matchId)) return
+        continue
+      }
       const [detail, res] = await Promise.all([api.getMatchDetail({ ...player, matchId }), api.getProfile(player)])
       const profile = res.profile
       if (profile?.matches.some((m) => m.id === matchId)) {
@@ -109,7 +117,7 @@ async function fetchDebrief(api: Client, record: GameSummaryRecord) {
       // Not stored yet (404) or the api is down: look again after the next wait.
     }
   }
-  if (live()) set({ debrief: { status: 'failed', retry } })
+  if (rift && live()) set({ debrief: { status: 'failed', retry } })
 }
 
 /** Mounted once (desktop Root): loads the card art and the debrief for the current record. */
