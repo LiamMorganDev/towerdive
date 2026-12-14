@@ -189,7 +189,7 @@ export function SplashBand({
           state === 'ready' ? 'opacity-55' : 'opacity-0',
         )}
       />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)_80%,var(--color-ground)_98%),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
     </div>
   )
 }

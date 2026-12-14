@@ -301,7 +301,7 @@ One easing for every arrival: `ease-out-expo` (cubic-bezier(0.16, 1, 0.3, 1)). E
 - **Indicators:** tab underline and segmented fill slide (300ms). Expands keep 200ms open / 180ms close.
 
 ### Header art
-On the champion page (behind the header and role cards) and the profile header (the owner's chosen champion + skin when customised, else the most-played champion's default splash): the champion's splash, `object-cover` (50% 22% champion, 50% 30% profile), at 55% opacity under two gradients: ground left to right (solid at 8%, 55% mix at 50%, 80% mix at the right) and ground rising from the bottom. Fades in over 700ms once loaded; a failed image leaves the plain ground. Decorative (aria-hidden). Item, rune, shard, tier list and vs pages have none.
+On the champion page (behind the header and role cards) and the profile header (the owner's chosen champion + skin when customised, else the most-played champion's default splash): the champion's splash, `object-cover` (50% 22% champion, 50% 30% profile), at 55% opacity under two gradients: ground left to right (solid at 8%, 55% mix at 50%, 80% mix at 80%, solid at 98% so the right edge never cuts off) and ground rising from the bottom. Fades in over 700ms once loaded; a failed image leaves the plain ground. Decorative (aria-hidden). Item, rune, shard, tier list and vs pages have none.
 
 ### Home (landing)
 - **Layout:** a centred stack, vertically centred in the viewport: wordmark, the Try line, the search box, the section links. The Riot disclaimer is the footer (faint 12px, seam top). Gutters 16px phone, 40px md+.
