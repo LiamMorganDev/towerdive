@@ -81,7 +81,7 @@ Private `/admin` on the web (SPEC §3.1). Access is `ADMIN_USER_IDS` (comma-sepa
 | `users`, `oauth_accounts`, `sessions` | towerdive accounts (Discord/Google identities); sessions = revocable JWT ids |
 | `user_settings` | jsonb settings synced across app + site: `theme`, `searchRegion`, `searchRecents`, `autoImport`, `autoOpenLiveGame` |
 | `user_riot_links` | auto-linked via desktop LCU; puuid unique (one owner, latest link wins), one `primary` per user = "me" (first link; primary unlinked → the most recently seen link); `show_look` (the owner's look shows on that profile) and `list_as_alt` (listed under the owner's other profiles), both default on |
-| `profile_customisations` | one row per user: splash champion + skin, profile theme, up to 3 favourite champions, bio (≤100). Public profiles read it via the owning link's `show_look` |
+| `profile_customisations` | one row per user: splash champion + skin + vertical position (focus Y), profile theme, up to 3 favourite champions, bio (≤100). Public profiles read it via the owning link's `show_look` |
 | `user_riot_link_history` | user + puuid ever linked: `POST /me/links` answers `firstTime` from it, so the app shows the "Linked … · Undo" toast once, and an unlinked account relinks silently |
 | `favourites` | saved players (= followed; no separate follows table) |
 | `squads` | owner-made public team groups: `id` pk, unique `slug`, `name`, `tagline`, nullable `icon_id` (null = auto), `platform`, `owner_id` → `users` cascade (indexed), `created_at`, `updated_at` (migration `0013_shocking_mojo.sql`) |

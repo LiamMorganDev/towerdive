@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { IconLink } from '../components/icon-link.tsx'
-import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.tsx'
+import { ChampionIcon, ProfileIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -49,7 +49,7 @@ export function ProfileHeader({
     undefined,
   )
   const champions = useChampions()
-  const splash = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
+  const splash: ProfileOwner['splash'] = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
   const favIds = owner?.favChampions ?? []
   // Phone: the theme chip sits above the name instead of over it.
   const chip = themeChip && isThemeId(owner?.theme ?? null)
@@ -62,7 +62,11 @@ export function ProfileHeader({
     >
       {splash && (
         <>
-          <SplashBand championId={splash.championId} skinNum={splash.skinNum} position="50% 30%" />
+          <SplashBand
+            championId={splash.championId}
+            skinNum={splash.skinNum}
+            position={`50% ${splash.focusY ?? SPLASH_FOCUS_Y}%`}
+          />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={motifStyle} />
         </>
       )}

@@ -152,6 +152,9 @@ export function ItemIcon({
   )
 }
 
+/** The profile header splash's default vertical position (%), when the owner hasn't moved it. */
+export const SPLASH_FOCUS_Y = 30
+
 /**
  * A champion's splash behind a page header (champion page, profile), faded into the ground so text on it keeps its
  * contrast. Decorative: hidden from assistive tech; fades in once loaded and disappears if the CDN fails. The parent

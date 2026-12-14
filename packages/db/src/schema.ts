@@ -314,6 +314,8 @@ export const profileCustomisations = pgTable('profile_customisations', {
   /** Data Dragon champion id; null (with splash_skin) = most-played default splash. */
   splashChampion: text('splash_champion'),
   splashSkin: integer('splash_skin'),
+  /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
+  splashFocusY: integer('splash_focus_y'),
   /** Theme id; null = no repaint. */
   theme: text('theme'),
   favChampions: text('fav_champions').array().notNull().default([]),

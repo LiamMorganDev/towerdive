@@ -1,0 +1,1 @@
+ALTER TABLE "profile_customisations" ADD COLUMN "splash_focus_y" integer;
