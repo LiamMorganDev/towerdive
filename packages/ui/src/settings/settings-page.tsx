@@ -1,7 +1,8 @@
-import { Check, Smartphone } from 'lucide-react'
+import { Check, Download, Smartphone } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { AccountSection } from '../account/account-section.tsx'
+import { DOWNLOAD_URL } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
 import { Button } from '../components/button.tsx'
@@ -230,10 +231,32 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
 function WebAppSection({ pwa }: { pwa: PwaContextValue }) {
   return (
     <div className="p-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-14 font-semibold text-fg">
-            Install towerdive
+            towerdive for Windows
+            <span className="rounded-[3px] px-1.5 py-0.5 label-caps text-10 leading-none text-fg-faint seam">
+              Desktop
+            </span>
+          </div>
+          <p className="mt-1 max-w-[60ch] text-13 text-pretty text-fg-sub">
+            One-click rune and item import, live-game scouting in champ select, and post-game debrief against your own
+            history.
+          </p>
+          <p className="mt-1 text-12 text-fg-faint">Windows installer (.exe) · auto-updates</p>
+        </div>
+        <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+          <a href={DOWNLOAD_URL}>
+            <Download aria-hidden="true" />
+            Download for Windows
+          </a>
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-4 pt-4 seam-t">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-14 font-semibold text-fg">
+            Install web app
             {(pwa.standalone || pwa.installed) && (
               <span className="inline-flex items-center gap-1 rounded-[3px] bg-win/15 px-1.5 py-0.5 label-caps text-10 leading-none text-win">
                 <Check aria-hidden="true" className="size-3" />
@@ -252,9 +275,9 @@ function WebAppSection({ pwa }: { pwa: PwaContextValue }) {
           </p>
         </div>
         {pwa.canInstall && (
-          <Button onClick={() => void pwa.install()} className="shrink-0 max-sm:h-11 max-sm:w-full">
+          <Button variant="outline" onClick={() => void pwa.install()} className="shrink-0 max-sm:h-11 max-sm:w-full">
             <Smartphone aria-hidden="true" />
-            {pwa.platform === 'ios' ? 'Add to Home Screen' : 'Install app'}
+            {pwa.platform === 'ios' ? 'Add to Home Screen' : 'Install web app'}
           </Button>
         )}
       </div>
