@@ -6,7 +6,6 @@ import {
   liveQueueLabel,
   type Rank,
   type RiotId,
-  type Role,
   type Team,
 } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
@@ -17,7 +16,7 @@ import { IconLink } from '../components/icon-link.tsx'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
-import { platformLabel, rankName, roleLabel } from '../lib/format.ts'
+import { platformLabel, rankName, roleLabel, shortRole } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { runeHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
@@ -295,8 +294,6 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
     </>
   )
 }
-
-const shortRole: Record<Role, string> = { TOP: 'Top', JUNGLE: 'Jgl', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Sup' }
 
 /** "Ahri · Mid · Diamond IV 30 LP · 42 games on Ahri this season (60%)" */
 function SubjectLine({ p, onNavigate }: { p: LiveParticipant; onNavigate?: Navigate | undefined }) {

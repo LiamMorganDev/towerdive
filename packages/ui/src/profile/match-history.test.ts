@@ -194,6 +194,18 @@ describe('MatchHistory & MatchDetailView rendering', () => {
     expect(html).not.toContain('SR Insights')
   })
 
+  test('SR scoreboard pairs each lane: own player and their opponent share one row, role between', () => {
+    const m = match('sr-pairs', { queue: 'RANKED_SOLO', role: 'MIDDLE' })
+    const detail = mockMatchDetail(m, profile.riotId)
+    const me = detail.participants.find((p) => p.isPlayer)
+    const opp = detail.participants.find((p) => p.team !== me?.team && p.role === 'MIDDLE')
+    const html = renderToStaticMarkup(createElement(MatchDetailView, { match: m, detail, window: profile.matches }))
+    const pairs = html.slice(html.indexOf('lane by lane'))
+    const midRow = pairs.split('<tr').find((r) => r.includes('>Mid<'))
+    expect(midRow).toContain(`>${me?.gameName}`)
+    expect(midRow).toContain(`>${opp?.gameName}<`)
+  })
+
   test('WinLevers reads SR totals from insights even when matches is mostly ARAM', () => {
     const aramHeavyMatches = [
       ...Array.from({ length: 5 }, (_, i) => match(`sr${i}`, { queue: 'RANKED_SOLO', result: 'WIN' })),
