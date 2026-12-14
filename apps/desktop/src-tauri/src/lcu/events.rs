@@ -362,11 +362,15 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
         .filter_map(Value::as_array)
         .flatten()
         .collect();
-    // The local player's last action of a type (last one wins: some modes re-open picks).
+    // The local player's active action of a type, else the next incomplete one, else the last (completed) one.
+    // Custom / tournament draft gives one player multiple sequential ban actions; rfind would skip straight to the last.
     let mine = |ty: &str| {
+        let own = |a: &&&Value| a["actorCellId"].as_i64() == Some(local) && a["type"] == ty;
         actions
             .iter()
-            .rfind(|a| a["actorCellId"].as_i64() == Some(local) && a["type"] == ty)
+            .find(|a| own(a) && a["isInProgress"] == true)
+            .or_else(|| actions.iter().find(|a| own(a) && a["completed"] != true))
+            .or_else(|| actions.iter().rfind(|a| own(a)))
             .copied()
     };
     let my_pick = mine("pick");
@@ -887,5 +891,40 @@ mod tests {
         let cs = champ_select(&s).unwrap();
         assert_eq!((cs.pick_action, cs.ban_action), (None, None));
         assert!(cs.bans.is_empty());
+    }
+
+    #[test]
+    fn champ_select_custom_multi_ban_picks_active_then_next_incomplete() {
+        let mut s = json!({
+            "localPlayerCellId": 0,
+            "isCustomGame": true,
+            "queueId": 0,
+            "timer": { "phase": "BAN_PICK" },
+            "actions": [
+                [ban(0, 0, 0, false, true)],
+                [ban(1, 5, 0, false, false)],
+                [ban(2, 0, 0, false, false)],
+                [ban(3, 5, 0, false, false)],
+                [{ "id": 6, "actorCellId": 0, "type": "pick", "championId": 0, "completed": false, "isInProgress": false }]
+            ],
+            "myTeam": [{ "cellId": 0, "championId": 0, "championPickIntent": 0, "assignedPosition": "" }],
+            "theirTeam": [{ "cellId": 5, "championId": 0 }]
+        });
+        // First ban is active even though a later ban (id 2) exists.
+        let cs = champ_select(&s).unwrap();
+        assert_eq!(cs.ban_action.as_ref().map(|a| (a.id, a.is_in_progress)), Some((0, true)));
+        assert_eq!(cs.assigned_position, None);
+
+        // Once ban 0 completes and enemy ban 1 is active, ban_action points to our next incomplete ban (2, not in progress).
+        s["actions"][0][0] = ban(0, 0, 238, true, false);
+        s["actions"][1][0] = ban(1, 5, 0, false, true);
+        let cs = champ_select(&s).unwrap();
+        assert_eq!(cs.ban_action.as_ref().map(|a| (a.id, a.is_in_progress)), Some((2, false)));
+
+        // When ban 2 becomes active, it is selected.
+        s["actions"][1][0] = ban(1, 5, 157, true, false);
+        s["actions"][2][0] = ban(2, 0, 0, false, true);
+        let cs = champ_select(&s).unwrap();
+        assert_eq!(cs.ban_action.as_ref().map(|a| (a.id, a.is_in_progress)), Some((2, true)));
     }
 }
