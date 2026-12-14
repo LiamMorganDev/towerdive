@@ -1,6 +1,6 @@
 import type { LcuAccount } from '@towerdive/shared'
 import { describe, expect, test } from 'vitest'
-import { lcuView, regionLabel } from './lcu-view.ts'
+import { isLcuInGame, lcuView, regionLabel } from './lcu-view.ts'
 
 const account: LcuAccount = {
   gameName: 'Velvetfang',
@@ -44,7 +44,11 @@ describe('lcuView', () => {
   test('in-game phases get the green dot', () => {
     for (const phase of ['GameStart', 'InProgress', 'Reconnect']) {
       expect(lcuView({ state: 'connected', account, phase }, null)).toMatchObject({ phaseText: 'In game', dot: 'live' })
+      expect(isLcuInGame({ state: 'connected', account, phase })).toBe(true)
     }
+    expect(isLcuInGame({ state: 'connected', account, phase: 'Lobby' })).toBe(false)
+    expect(isLcuInGame({ state: 'connected', account, phase: 'ChampSelect' })).toBe(false)
+    expect(isLcuInGame({ state: 'notRunning' })).toBe(false)
   })
 
   test.each([
