@@ -119,9 +119,9 @@ describe('toLcuBuild', () => {
     })
     const sets = toLcuBuild(b, dd, () => `u${n++}`).itemSets
     expect(sets.map((s) => [s.title, s.uid, s.sortrank])).toEqual([
-      ["towerdive · Ahri Mid #1 Luden's Companion (17% WR)", 'u0', 0],
-      ["towerdive · Ahri Mid #2 Rabadon's Deathcap (25% WR)", 'u1', 1],
-      ['towerdive · Ahri Mid #3 Shadowflame (50% WR)', 'u2', 2],
+      ["towerdive · Ahri Mid #1 Luden's Companion (17% WR)", 'u0', 3],
+      ["towerdive · Ahri Mid #2 Rabadon's Deathcap (25% WR)", 'u1', 2],
+      ['towerdive · Ahri Mid #3 Shadowflame (50% WR)', 'u2', 1],
     ])
     expect(sets[1]?.blocks.find((x) => x.type === 'Core Final Build')?.items.map((i) => i.id)).toEqual([
       '6655',
@@ -207,8 +207,8 @@ describe('toLcuBuild', () => {
     expect(res.runePage?.primaryStyleId).toBe(8200)
     expect(res.spells).toEqual([4, 14])
     expect(res.itemSets.map((s) => s.title)).toEqual([
-      'towerdive · Ahri Mid #1 Tank (51% WR)',
-      'towerdive · Ahri Mid #2 Burst (54% WR)',
+      'towerdive · Ahri Mid #1 Burst (54% WR)',
+      'towerdive · Ahri Mid #2 Tank (51% WR)',
       'towerdive · Ahri Mid #3 Utility (49% WR)',
     ])
   })
