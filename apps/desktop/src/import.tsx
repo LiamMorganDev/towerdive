@@ -192,7 +192,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     target.current = {
       lcu,
       data,
-      spells: lcu.spells && orderSpells(lcu.spells, [cs?.spell1Id ?? 0, cs?.spell2Id ?? 0]),
+      spells: lcu.spells && orderSpells(lcu.spells, [cs?.spell1Id ?? 0, cs?.spell2Id ?? 0], nav?.flashKey),
     }
     const id = ++seq.current
     setRun({
