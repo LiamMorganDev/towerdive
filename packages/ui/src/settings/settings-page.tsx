@@ -9,7 +9,6 @@ import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { ProfileSection } from '../profile/profile-section.tsx'
 import { type PwaContextValue, usePwa } from '../pwa/pwa-context.tsx'
 import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
@@ -285,7 +284,7 @@ function WebAppSection({ pwa }: { pwa: PwaContextValue }) {
   )
 }
 
-/** The sections every surface shows: Appearance, Account + Profile while signed in, Desktop app inside the desktop app. */
+/** The sections every surface shows: Appearance, Account while signed in, Desktop app inside the desktop app. */
 export function useSettingsSections(): SettingsSection[] {
   const desktop = useDesktopNav()
   const groups = useDesktopSettingsGroups()
@@ -295,10 +294,7 @@ export function useSettingsSections(): SettingsSection[] {
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
     ...(account
-      ? [
-          { id: 'account', title: 'Account', content: <AccountSection account={account} />, bare: true },
-          { id: 'profile', title: 'Profile', content: <ProfileSection account={account} /> },
-        ]
+      ? [{ id: 'account', title: 'Account', content: <AccountSection account={account} />, bare: true }]
       : []),
     ...(pwa && !desktop ? [{ id: 'app', title: 'App', content: <WebAppSection pwa={pwa} /> }] : []),
     ...(groups.length

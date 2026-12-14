@@ -1,4 +1,4 @@
-// The profile customisation fields, shared by the profile's drawer and Settings → Profile (decisions 11-13).
+// The profile customisation fields for the profile's Customise drawer (decisions 11-13).
 import { BIO_MAX, FAV_CHAMPIONS_MAX, type LinkedAccount, type ProfileCustomisation } from '@towerdive/shared'
 import { Search, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
