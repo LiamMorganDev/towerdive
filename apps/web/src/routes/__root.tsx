@@ -19,6 +19,7 @@ import {
   MaintenanceScreen,
   markHydrated,
   PwaProvider,
+  profileAfterSignIn,
   RootErrorScreen,
   type SearchEnv,
   SearchEnvContext,
@@ -30,6 +31,7 @@ import {
   ToastStack,
   themeGround,
   useAccount,
+  useMyAccount,
 } from '@towerdive/ui'
 import { useEffect, useMemo } from 'react'
 import {
@@ -162,9 +164,14 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
   )
 }
 
-/** Toasts for the OAuth round trip (?signedIn=<provider> / ?authError=1) and an expired session; then drops the flag. */
+/**
+ * Toasts for the OAuth round trip (?signedIn=<provider> / ?authError=1) and an expired session; then drops the flag.
+ * A sign-in that started on Home (it returns to `/`) goes on to My profile when towerdive knows who you are.
+ */
 function AuthToasts({ expired }: { expired: boolean }) {
   const { account, openSignIn } = useAccount()
+  const me = useMyAccount()
+  const navigate = useNavigate()
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per page load
   useEffect(() => {
     const u = new URL(window.location.href)
@@ -187,7 +194,9 @@ function AuthToasts({ expired }: { expired: boolean }) {
     } else if (expired) {
       showToast({ id: 'auth', title: 'Signed out', meta: 'Sign in again to see your favourites' })
     }
-    if (signedIn || failed) {
+    const profile = signedIn && account ? profileAfterSignIn({ fromHome: u.pathname === '/', me }) : null
+    if (profile) navigate({ href: profile, replace: true })
+    else if (signedIn || failed) {
       u.searchParams.delete('signedIn')
       u.searchParams.delete('authError')
       window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash)

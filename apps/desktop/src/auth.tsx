@@ -8,13 +8,17 @@ import {
   type AccountState,
   DesktopNavContext,
   dismissToast,
+  myAccountOf,
   PlayerIcon,
+  profileAfterSignIn,
   Spinner,
   showToast,
   signedInToast,
+  takeHomeSignIn,
   useAccount,
 } from '@towerdive/ui'
 import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { router } from './routes.tsx'
 
 // Desktop sign-in (SPEC §3.2): system browser → api OAuth → towerdive://auth?code= → exchange → Credential Manager.
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
@@ -45,6 +49,10 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
   const tok = useRef<string | null>(null)
   const pending = useRef<{ provider: AuthProvider; until: number; timer: ReturnType<typeof setInterval> } | null>(null)
   const cancelled = useRef(false)
+  // The League client's account, for "who am I" once a sign-in finishes (read in the deep-link callback).
+  const navNow = use(DesktopNavContext)
+  const nav = useRef(navNow)
+  nav.current = navNow
 
   /** Signed out: ask the api which sign-in options it has keys for (no answer = down). */
   const signedOut = useCallback(
@@ -153,6 +161,7 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
     async (raw: string) => {
       if (cancelled.current) return
       const provider = pending.current?.provider
+      const fromHome = takeHomeSignIn()
       stopWaiting()
       let url: URL
       try {
@@ -173,7 +182,11 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
         await token.set(t)
         tok.current = t
         const a = await load(t)
-        if (a) signedInToast(a, provider)
+        if (!a) return
+        signedInToast(a, provider)
+        // Started on Home (the title-bar Sign in or the ghost You card) + "me" known → My profile.
+        const profile = profileAfterSignIn({ fromHome, me: myAccountOf(nav.current, a) })
+        if (profile) void router.navigate({ href: profile, replace: true })
       } catch {
         failed(() => provider && signIn(provider))
       }

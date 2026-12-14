@@ -19,8 +19,17 @@ export function resolveDownloadAppMode(
   return pwa?.canInstall ? 'desktop-or-pwa' : 'desktop-only'
 }
 
-/** Top-right app CTA on Home. Desktop web links the Windows installer; phone offers PWA install when available, else hides. */
-export function DownloadAppButton({ className }: { className?: string | undefined }) {
+/**
+ * Top-right app CTA on Home. Desktop web links the Windows installer; phone offers PWA install when available, else hides.
+ * Below md the install button is a 44px icon. `outline` once signed in, so the search keeps first place (Home mock 2026-12-13).
+ */
+export function DownloadAppButton({
+  className,
+  variant = 'default',
+}: {
+  className?: string | undefined
+  variant?: 'default' | 'outline' | undefined
+}) {
   const { surface } = useAccount()
   const pwa = usePwa()
   const mode = resolveDownloadAppMode(surface, pwa)
@@ -30,11 +39,13 @@ export function DownloadAppButton({ className }: { className?: string | undefine
     <Button
       type="button"
       size="sm"
+      variant={variant}
       onClick={() => void pwa.install()}
-      className={cn(mode === 'desktop-or-pwa' ? 'h-11 md:hidden' : 'max-md:h-11', className)}
+      className={cn('max-md:size-11 max-md:px-0', mode === 'desktop-or-pwa' && 'md:hidden', className)}
     >
-      <Smartphone aria-hidden="true" />
-      Install app
+      <Smartphone aria-hidden="true" className="max-md:hidden" />
+      <Download aria-hidden="true" className="size-[18px]! md:hidden" />
+      <span className="max-md:sr-only">Install app</span>
     </Button>
   )
 
@@ -42,7 +53,7 @@ export function DownloadAppButton({ className }: { className?: string | undefine
 
   return (
     <>
-      <Button asChild size="sm" className={cn('max-md:hidden', className)}>
+      <Button asChild size="sm" variant={variant} className={cn('max-md:hidden', className)}>
         <a href={DOWNLOAD_URL} title="Windows installer">
           <Download aria-hidden="true" />
           Download app

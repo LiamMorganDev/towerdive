@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { createContext, use } from 'react'
+import { createContext, type ReactNode, use } from 'react'
 import { TowerMark } from '../components/brand.tsx'
 import { cn } from '../lib/utils.ts'
 
@@ -153,8 +153,9 @@ export function WindowControls({ className }: { className?: string }) {
 /**
  * Transparent 38px drag overlay for navbar-free desktop screens (Home splash, pick 6A, and root crash fallback).
  * Champion splash bleeds to the top pixel underneath a soft top scrim so brand, arrows and window buttons stay legible.
+ * `account` (Home) sits before the window controls behind a seam, outside the drag spacer, like the controls themselves.
  */
-export function HomeTitleOverlay({ minimal }: { minimal?: boolean }) {
+export function HomeTitleOverlay({ minimal, account }: { minimal?: boolean; account?: ReactNode }) {
   const win = useDesktopWindow()
   if (!win) return null
   return (
@@ -185,6 +186,12 @@ export function HomeTitleOverlay({ minimal }: { minimal?: boolean }) {
         </>
       )}
       <div data-tauri-drag-region="" className="h-full flex-1" />
+      {account && (
+        <>
+          {account}
+          <span aria-hidden="true" className="ml-1 h-3.5 w-(--seam) shrink-0 bg-seam-strong/75" />
+        </>
+      )}
       <WindowControls />
     </div>
   )

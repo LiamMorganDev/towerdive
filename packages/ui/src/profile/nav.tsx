@@ -11,16 +11,18 @@ import {
   ShieldCheck,
   Smartphone,
   Star,
+  User,
 } from 'lucide-react'
 import { DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, useEffect, useState } from 'react'
 import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
 import { AccountAvatar, PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
+import { markHomeSignIn } from '../account/home-sign-in.ts'
 import { PROVIDER_NAME, ProviderMark } from '../account/provider-marks.tsx'
+import { accountName, TriggerAvatar, useMyRank } from '../account/rank-badge.tsx'
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
-  AccountLcuBadge,
   type ActProps,
   AutomationsRow,
   LcuClientSection,
@@ -326,10 +328,7 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
     return (
       <>
         {desktop && <LcuStatusButton {...desktop} go={go} />}
-        <span aria-hidden="true" className="flex h-9 items-center gap-2 pr-2 pl-1">
-          <Skeleton className="size-[30px] rounded-full" />
-          <Skeleton className="h-3 w-20 max-md:hidden" />
-        </span>
+        <AccountSkeleton />
       </>
     )
   }
@@ -344,6 +343,23 @@ function AccountMenu({ onNavigate }: { onNavigate?: Navigate | undefined }) {
   }
   return <SignedInMenu account={state.account} desktop={desktop} onNavigate={onNavigate} />
 }
+
+/** The account slot while the session loads: a 30px circle, plus a name bar from md (26px circle in the title bar). */
+export function AccountSkeleton({ compact }: { compact?: boolean | undefined }) {
+  return compact ? (
+    <span aria-hidden="true" className="flex h-8 items-center px-1.5">
+      <Skeleton className="size-[26px] rounded-full" />
+    </span>
+  ) : (
+    <span aria-hidden="true" className="flex h-9 items-center gap-2 pr-2 pl-1 max-md:h-11">
+      <Skeleton className="size-[30px] rounded-full" />
+      <Skeleton className="h-3 w-20 max-md:hidden" />
+    </span>
+  )
+}
+
+/** Where an account control sits: the navbar, Home's top-right corner, or the desktop Home title bar (compact). */
+export type AccountPlace = 'nav' | 'home' | 'titlebar'
 
 const MENU_FAVOURITES = 6
 
@@ -371,17 +387,24 @@ function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActPr
   )
 }
 
-/** Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites strip → [version line] → Settings | Sign out. */
-function SignedInMenu({
+/**
+ * Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites strip → [version line] → Settings | Sign out.
+ * The trigger: ringed avatar + rank badge (Home sign-in mock 2026-12-13), then the name; the title bar shows the avatar only.
+ */
+export function SignedInMenu({
   account,
   desktop,
   onNavigate,
+  place = 'nav',
 }: {
   account: Account
   desktop: ReturnType<typeof useDesktopNav>
   onNavigate?: Navigate | undefined
+  place?: AccountPlace | undefined
 }) {
   const { signOut, surface, openLeague } = useAccount()
+  const rank = useMyRank(account)
+  const titlebar = place === 'titlebar'
   const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
   // "You" = the League client's account on desktop (linked or not), else the primary linked account.
   const me = useMyAccount()
@@ -396,23 +419,29 @@ function SignedInMenu({
   return (
     <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
       <DropdownMenu.Trigger
-        aria-label={`Account: ${account.displayName}${desktop ? `. League client: ${desktop.view.phaseText}${updateSuffix(desktop.nav)}` : ''}`}
+        aria-label={`${accountName(account, rank)}${desktop ? `. League client: ${desktop.view.phaseText}${updateSuffix(desktop.nav)}` : ''}`}
         className={cn(
-          'group flex items-center gap-2 rounded-fc pr-2 pl-1 text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
-          desktop ? 'h-11' : 'h-9 max-md:h-11',
+          'group flex shrink-0 items-center gap-2 rounded-fc text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
+          titlebar ? 'h-8 px-1.5' : desktop ? 'h-11 px-2' : 'h-9 px-2 max-md:h-11',
+          place === 'home' && 'max-md:px-1.5',
         )}
       >
-        <span className="relative inline-flex">
-          <AccountAvatar account={account} size={30} />
-          {desktop && <AccountLcuBadge view={desktop.view} />}
-        </span>
-        {desktop ? (
-          <NameOverPhase name={account.displayName} phase={desktop.view.phaseText} />
+        <TriggerAvatar
+          account={account}
+          rank={rank}
+          size={titlebar ? 26 : 30}
+          desktop={desktop}
+          className={place === 'home' ? 'size-[34px] md:size-[30px]' : undefined}
+        />
+        {titlebar ? null : desktop ? (
+          <span className="ml-1 flex">
+            <NameOverPhase name={account.displayName} phase={desktop.view.phaseText} />
+          </span>
         ) : (
-          <span className="max-w-32 truncate text-13 max-xl:hidden">{account.displayName}</span>
+          <span className="ml-1 max-w-32 truncate text-13 max-xl:hidden">{account.displayName}</span>
         )}
         {updater && <UpdateChip updater={updater} />}
-        <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />
+        {!titlebar && <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -520,32 +549,54 @@ function SignedInMenu({
 
 const PROVIDERS: AuthProvider[] = ['discord', 'google']
 
-/** Signed out: one "Sign in" menu with the providers, then Settings (and GitHub on the web). */
-function SignInMenu({
+/**
+ * Signed out: one "Sign in" menu with the providers, then Settings (and GitHub on the web). On Home it can be opened
+ * from outside (the ghost "You" card) and the sign-in remembers it started there; the title bar gets a 28px button.
+ */
+export function SignInMenu({
   off,
   providers = PROVIDERS,
   onNavigate,
+  place = 'nav',
+  open,
+  onOpenChange,
 }: {
   /** Why sign-in can't start right now; the providers are disabled and it's read out. */
   off: string | undefined
   providers?: AuthProvider[] | undefined
   onNavigate?: Navigate | undefined
+  place?: AccountPlace | undefined
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
 }) {
   const { signIn, surface } = useAccount()
   const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
   const shown = PROVIDERS.filter((p) => providers.includes(p))
+  const ctl = open === undefined ? {} : { open, onOpenChange }
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root {...ctl}>
       <DropdownMenu.Trigger asChild>
-        <Button
-          variant="outline"
-          aria-label="Sign in"
-          className="data-[state=open]:border-accent data-[state=open]:text-accent max-md:size-11 max-md:px-0"
-        >
-          <LogIn aria-hidden="true" />
-          <span className="max-md:hidden">Sign in</span>
-          <ChevronDown aria-hidden="true" className="max-md:hidden" />
-        </Button>
+        {place === 'titlebar' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0 data-[state=open]:border-accent data-[state=open]:text-accent [&_svg]:size-3.5"
+          >
+            <LogIn aria-hidden="true" />
+            Sign in
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            aria-label="Sign in"
+            className="data-[state=open]:border-accent data-[state=open]:text-accent max-md:size-11 max-md:px-0"
+          >
+            <LogIn aria-hidden="true" className={cn(place === 'home' && 'max-md:hidden')} />
+            {place === 'home' && <User aria-hidden="true" className="size-[18px]! md:hidden" />}
+            <span className="max-md:hidden">Sign in</span>
+            <ChevronDown aria-hidden="true" className="max-md:hidden" />
+          </Button>
+        )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -560,7 +611,10 @@ function SignInMenu({
               <DropdownMenu.Item
                 key={p}
                 disabled={!!off}
-                onSelect={() => signIn(p)}
+                onSelect={() => {
+                  markHomeSignIn(place !== 'nav')
+                  signIn(p)
+                }}
                 className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-fc bg-ground text-14 font-semibold text-fg outline-none seam transition-colors duration-150 data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[highlighted]:border-accent"
               >
                 <ProviderMark provider={p} size={16} />
