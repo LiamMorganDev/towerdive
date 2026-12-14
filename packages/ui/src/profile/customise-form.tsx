@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { Switch } from '../admin/parts.tsx'
 import { Button } from '../components/button.tsx'
-import { ChampionIcon } from '../components/riot-art.tsx'
+import { artSrc, ChampionIcon, SPLASH_FOCUS_Y } from '../components/riot-art.tsx'
 import { showToast } from '../components/toast.tsx'
 import { cn } from '../lib/utils.ts'
 import { THEMES } from '../themes/registry.ts'
@@ -120,6 +120,103 @@ function revealPressed(strip: HTMLElement | null) {
   if (strip && on) strip.scrollLeft += on.getBoundingClientRect().left - strip.getBoundingClientRect().left - 8
 }
 
+const SPLASH_AR = 717 / 1215
+
+/** The share of a splash's height the profile header shows (object-cover); a wide-header guess when none is on screen. */
+function useHeaderShare() {
+  const [share, setShare] = useState(0.32)
+  useEffect(() => {
+    const measure = () => {
+      const h = document.querySelector('section[aria-label="Player"]')
+      if (h?.clientWidth) setShare(Math.min(1, h.clientHeight / (h.clientWidth * SPLASH_AR)))
+    }
+    measure()
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+  }, [])
+  return share
+}
+
+/** Splash position (approved mock 2026-12-14, 1C): the whole splash with the header's visible strip as a draggable box. */
+function SplashCrop({
+  championId,
+  skinNum,
+  focusY,
+  onChange,
+}: {
+  championId: string
+  skinNum: number
+  focusY: number
+  /** undefined = back to the default position. */
+  onChange: (y: number | undefined) => void
+}) {
+  const share = useHeaderShare()
+  const frame = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ y: number; from: number } | null>(null)
+  const set = (y: number) => onChange(Math.round(Math.max(0, Math.min(100, y))))
+  const src = artSrc.splash(championId, skinNum)
+  return (
+    <div className="mt-1 flex flex-col gap-2">
+      <span className={label}>Position · drag the box</span>
+      <div
+        ref={frame}
+        className="relative aspect-[1215/717] touch-none overflow-hidden rounded-fc border border-seam-strong select-none"
+      >
+        <img src={src} alt="" draggable={false} className="block size-full brightness-50" />
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Background position"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={focusY}
+          aria-valuetext={`${focusY}% from the top`}
+          onKeyDown={(e) => {
+            const step = ({ ArrowUp: -5, ArrowDown: 5, PageUp: -20, PageDown: 20 } as Record<string, number>)[e.key]
+            if (e.key === 'Home') set(0)
+            else if (e.key === 'End') set(100)
+            else if (step != null) set(focusY + step)
+            else return
+            e.preventDefault()
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { y: e.clientY, from: focusY }
+          }}
+          onPointerMove={(e) => {
+            const range = (frame.current?.clientHeight ?? 0) * (1 - share)
+            if (drag.current && range > 0) set(drag.current.from + ((e.clientY - drag.current.y) / range) * 100)
+          }}
+          onPointerUp={() => {
+            drag.current = null
+          }}
+          style={{
+            height: `${share * 100}%`,
+            top: `${(1 - share) * focusY}%`,
+            backgroundImage: `url(${src})`,
+            backgroundSize: '100% auto',
+            backgroundPosition: `0 ${focusY}%`,
+          }}
+          className="absolute inset-x-0 cursor-grab rounded-[4px] border-2 border-accent bg-no-repeat shadow-[0_0_0_1px_var(--color-accent-ink)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg active:cursor-grabbing"
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-12 text-fg-faint">The box is what your header shows. Arrow keys move it.</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ml-auto max-md:h-11"
+          disabled={focusY === SPLASH_FOCUS_Y}
+          onClick={() => onChange(undefined)}
+        >
+          Reset
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /** Decision 11 C: Most played (default), your 5 most-played as chips, search, then that champion's skins. */
 function BackgroundField({
   value,
@@ -208,6 +305,16 @@ function BackgroundField({
             </button>
           ))}
         </fieldset>
+      )}
+      {value && (
+        <SplashCrop
+          championId={value.championId}
+          skinNum={value.skinNum}
+          focusY={value.focusY ?? SPLASH_FOCUS_Y}
+          onChange={(y) =>
+            onChange({ championId: value.championId, skinNum: value.skinNum, ...(y != null && { focusY: y }) })
+          }
+        />
       )}
     </Field>
   )
@@ -464,6 +571,7 @@ const same = (a: ProfileCustomisation, b: ProfileCustomisation) =>
   a.bio.trim() === b.bio.trim() &&
   a.splash?.championId === b.splash?.championId &&
   a.splash?.skinNum === b.splash?.skinNum &&
+  a.splash?.focusY === b.splash?.focusY &&
   a.favChampions.join() === b.favChampions.join()
 
 /**
