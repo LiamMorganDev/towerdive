@@ -49,7 +49,7 @@ export function IconLink({
       {children}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-20 hidden -translate-x-1/2 rounded-[4px] bg-raised px-2 py-1 text-12 leading-none whitespace-nowrap text-fg seam group-hover/ic:block group-focus-visible/ic:block"
+        className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-20 hidden -translate-x-1/2 rounded-[4px] border border-seam-strong bg-ground px-2 py-1 text-12 leading-none whitespace-nowrap text-fg shadow-md group-hover/ic:block group-focus-visible/ic:block"
       >
         {name}
       </span>

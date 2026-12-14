@@ -144,7 +144,7 @@ function useArt(d: ChampionStatic, onNavigate?: Navigate) {
         icon
       )
     },
-    shard: (id: number, size = 32) => (
+    shard: (id: number, size = 32, className?: string) => (
       <IconLink
         href={shardHref(id)}
         name={SHARD[id] ?? `Shard ${id}`}
@@ -153,6 +153,7 @@ function useArt(d: ChampionStatic, onNavigate?: Navigate) {
         className="rounded-full"
       >
         <Icon
+          className={className}
           src={`${CDN}/img/${shardIconPath(id)}`}
           name={SHARD[id] ?? `Shard ${id}`}
           size={size}
@@ -358,14 +359,11 @@ function RunesBody({
               const r = single.get(id)
               return (
                 <span key={id} className="flex min-w-0 flex-col items-center gap-[3px] text-center">
-                  <span
-                    className={cn(
-                      'rounded-full',
-                      on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale',
-                    )}
-                  >
+                  <span className={cn('rounded-full', on && 'outline-2 outline-offset-1 outline-accent')}>
                     {/* Keystones drop to 32px on phones so four fit in half the panel. */}
-                    {keystones && i === 0 ? art.rune(id, 40, 'max-sm:!size-8') : art.rune(id)}
+                    {keystones && i === 0
+                      ? art.rune(id, 40, cn('max-sm:!size-8', !on && 'opacity-25 grayscale'))
+                      : art.rune(id, 32, !on ? 'opacity-25 grayscale' : undefined)}
                   </span>
                   {showWr && <RuneStatLines r={r} on={on} />}
                 </span>
@@ -387,13 +385,8 @@ function RunesBody({
             const r = shardStat.get(`${slot}:${id}`)
             return (
               <span key={`${slot}-${id}`} className="flex min-w-0 flex-col items-center gap-[3px] text-center">
-                <span
-                  className={cn(
-                    'rounded-full',
-                    on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale',
-                  )}
-                >
-                  {art.shard(id, 24)}
+                <span className={cn('rounded-full', on && 'outline-2 outline-offset-1 outline-accent')}>
+                  {art.shard(id, 24, !on ? 'opacity-25 grayscale' : undefined)}
                 </span>
                 {showWr && <RuneStatLines r={r} on={on} />}
               </span>
