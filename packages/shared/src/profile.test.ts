@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { accountSchema } from './account.ts'
 import { mockAccount, mockMatchDetail, mockProfile } from './mock/profile.ts'
 import {
+  championPoolEntrySchema,
   isSummonersRiftQueue,
   matchDetailSchema,
   profileSchema,
@@ -9,6 +10,7 @@ import {
   queueById,
   queueFilterOf,
   queueFilterSchema,
+  RANKED_QUEUES,
   SUMMONERS_RIFT_QUEUES,
 } from './profile.ts'
 import { participantCandidateSchema } from './profile-sources.ts'
@@ -38,9 +40,9 @@ test('queueById includes all 5v5 PvP queues and excludes Arena, Co-op vs AI, Cus
   }
 })
 
-test('isSummonersRiftQueue separates the 7 SR queues from non-SR 5v5 modes', () => {
+test('isSummonersRiftQueue separates the 8 SR queues from non-SR 5v5 modes', () => {
   const sr = new Set<Queue>(SUMMONERS_RIFT_QUEUES)
-  expect(sr.size).toBe(7)
+  expect(sr.size).toBe(8)
   for (const q of Object.values(queueById)) {
     expect(isSummonersRiftQueue(q)).toBe(sr.has(q))
   }
@@ -135,10 +137,21 @@ test('lever counts agree with their proving games and include only SR matches', 
   }
 })
 
-test('season pool adds up to the rank record', () => {
+test('season Solo/Duo pool adds up to the rank record; other queues and null stats are in the fixture', () => {
   const p = mockProfile('ready')
-  expect(p.championPool.reduce((s, c) => s + c.games, 0)).toBe((p.rank?.wins ?? 0) + (p.rank?.losses ?? 0))
-  expect(p.championPool.reduce((s, c) => s + c.wins, 0)).toBe(p.rank?.wins)
+  const solo = p.championPool.filter((c) => c.queue === 'RANKED_SOLO')
+  expect(solo.reduce((s, c) => s + c.games, 0)).toBe((p.rank?.wins ?? 0) + (p.rank?.losses ?? 0))
+  expect(solo.reduce((s, c) => s + c.wins, 0)).toBe(p.rank?.wins)
+  expect(new Set(p.championPool.map((c) => c.queue))).toEqual(new Set(RANKED_QUEUES))
+  expect(p.championPool.some((c) => c.stats === null)).toBe(true)
+  expect(profileSchema.parse(p).championPool).toEqual(p.championPool)
+})
+
+test('pool entries stored before queue/stats existed read as Solo/Duo with no stats', () => {
+  const old = { championId: 'Ahri', championName: 'Ahri', role: 'MIDDLE', games: 3, wins: 2 }
+  expect(championPoolEntrySchema.parse(old)).toEqual({ ...old, queue: 'RANKED_SOLO', stats: null })
+  expect(championPoolEntrySchema.safeParse({ ...old, queue: 'ARAM' }).success).toBe(false)
+  expect(queueById[710]).toBe('RANKED_5S')
 })
 
 test('mock match detail matches the schema for both SR and non-SR matches and keeps the player at their placement', () => {

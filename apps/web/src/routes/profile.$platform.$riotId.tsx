@@ -4,9 +4,11 @@ import {
   type DemoState,
   demoLiveStatus,
   demoStates,
+  isProfileTab,
   type LoadLiveStatus,
   ProfilePage,
   type ProfileState,
+  type ProfileTab,
   useDemoProfile,
 } from '@towerdive/ui'
 import { useEffect, useState } from 'react'
@@ -31,8 +33,12 @@ const loadLiveStatus: LoadLiveStatus = ({ platform, riotId }) => {
 const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLiveStatus() })
 
 export const Route = createFileRoute('/profile/$platform/$riotId')({
-  validateSearch: (search: Record<string, unknown>): { state?: DemoState | undefined } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { state?: DemoState | undefined; tab?: Exclude<ProfileTab, 'overview'> | undefined } => ({
     state: demoStates.find((s) => s === search.state),
+    // Overview is the default, so it never shows in the URL.
+    tab: isProfileTab(search.tab) && search.tab !== 'overview' ? search.tab : undefined,
   }),
   loaderDeps: ({ search }) => ({ state: search.state }),
   loader: async ({ params, deps }) => {
@@ -57,6 +63,17 @@ function ProfileRoute() {
   return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
 }
 
+/** The profile tab lives in `?tab=` (deep links, Back); each switch is a history entry. */
+function useTab() {
+  const { tab } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  return {
+    tab: tab ?? 'overview',
+    onTabChange: (t: ProfileTab) =>
+      navigate({ search: (prev) => ({ ...prev, tab: t === 'overview' ? undefined : t }), resetScroll: false }),
+  } as const
+}
+
 function useNavHref() {
   const navigate = useNavigate()
   return (href: string) => navigate({ href })
@@ -73,7 +90,7 @@ function useSearchNav(platform: string) {
 
 function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
   const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
-  return <ProfilePage {...props} onNavigate={useNavHref()} loadLiveStatus={loadDemoLive} />
+  return <ProfilePage {...props} {...useTab()} onNavigate={useNavHref()} loadLiveStatus={loadDemoLive} />
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
@@ -140,6 +157,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
 
   return (
     <ProfilePage
+      {...useTab()}
       state={state}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}

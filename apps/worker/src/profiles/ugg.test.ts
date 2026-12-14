@@ -12,7 +12,13 @@ test('decodes profile + match details into a candidate', () => {
   // Season 25's final rank; Master has no division even though u.gg says "I".
   expect(c?.lastSeasonRank).toEqual({ tier: 'MASTER', division: null, lp: 285 })
   expect(c?.rank).toMatchObject({ tier: 'DIAMOND', division: 'I', lp: 75, wins: 448, losses: 371 })
-  expect(c?.championPool?.find((x) => x.championKey === 777)).toMatchObject({ role: 'MIDDLE' })
+  // Per role per queue, with season totals but no game time (CS/min unknown).
+  expect(c?.championPool?.find((x) => x.championKey === 777)).toMatchObject({
+    role: 'MIDDLE',
+    queue: 'RANKED_SOLO',
+    games: 61,
+    stats: { kills: 300, deaths: 270, assists: 362, cs: 14562, doubleKills: 23, seconds: null },
+  })
   expect(c?.matches).toHaveLength(3)
   const m = c?.matches[0]
   expect(m).toMatchObject({ riotMatchId: 'KR_8421752997', patch: '16.20', startedAt: '2026-10-16T16:36:23.474Z' })
@@ -97,4 +103,19 @@ test('maps ARAM and rotating modes while skipping Arena/bots/missing queueType a
     expect(m.firstDragon).toBeNull()
     expect(m.participants.every((x) => x.role === null)).toBe(true)
   }
+})
+
+test('pool per queue: Flex rows map to RANKED_FLEX; a row with a missing total keeps games/wins, stats null', () => {
+  const flex = { championId: 103, totalMatches: 4, wins: 3, kills: 20, deaths: null }
+  const withFlex = { ...p, data: { ...p.data, mid_440: [{ basicChampionPerformances: [flex] }] } } as UggProfile
+  const pool = parseUggProfile('KR', withFlex, [], { data: {} }, 26)?.championPool ?? []
+  expect(pool.find((x) => x.queue === 'RANKED_FLEX')).toEqual({
+    championKey: 103,
+    role: 'MIDDLE',
+    queue: 'RANKED_FLEX',
+    games: 4,
+    wins: 3,
+    stats: null,
+  })
+  expect(pool.filter((x) => x.queue === 'RANKED_5S')).toEqual([])
 })

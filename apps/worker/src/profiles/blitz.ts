@@ -1,10 +1,12 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot API before public launch.
 // Endpoints and shapes: docs/PROFILE_SOURCES.md#blitz. Blitz's puuid is its own: never used (see merge).
 import {
+  type ChampionSeasonStats,
   type ChampionStatCandidate,
   type ProfileCandidate,
   type ProfileSource,
   profileCandidateSchema,
+  type RankedQueue,
   type Role,
   roleSchema,
 } from '@towerdive/shared'
@@ -21,15 +23,50 @@ export type BlitzAccount = {
     | null
   summoner: { profile_icon_id: number; summoner_level: number }
 }
-/** One row per champion, role, queue and season. */
-export type BlitzChampions = {
+/** Ranked queues Blitz aggregates per champion: Riot queue id → ours (710 = Ranked 5s, seen in a real aggregate 2026-12-14). */
+const POOL_QUEUES: Record<number, RankedQueue> = { 420: 'RANKED_SOLO', 440: 'RANKED_FLEX', 710: 'RANKED_5S' }
+const STAT_KEYS = [
+  'kills',
+  'deaths',
+  'assists',
+  'minions_killed_total',
+  'minions_killed_neutral',
+  'damage_to_champions',
+  'gold_earned',
+  'double_kills',
+  'triple_kills',
+  'quadra_kills',
+  'penta_kills',
+  'game_duration',
+] as const
+/** One row per champion, role, queue and season; season totals (Blitz sends many more fields, unused). */
+export type BlitzChampions = ({
   champion_id: number
   role: string
   queue_id: number
   riot_season_id: number
   game_count: number
   wins: number
-}[]
+} & Partial<Record<(typeof STAT_KEYS)[number], number | null>>)[]
+
+/** Totals incl. game time (so CS/min works), or null when Blitz left any out. */
+function blitzStats(c: BlitzChampions[number]): ChampionSeasonStats | null {
+  if (!STAT_KEYS.every((k) => typeof c[k] === 'number')) return null
+  const n = (k: (typeof STAT_KEYS)[number]) => c[k] as number
+  return {
+    kills: n('kills'),
+    deaths: n('deaths'),
+    assists: n('assists'),
+    cs: n('minions_killed_total') + n('minions_killed_neutral'),
+    damage: n('damage_to_champions'),
+    gold: n('gold_earned'),
+    doubleKills: n('double_kills'),
+    tripleKills: n('triple_kills'),
+    quadraKills: n('quadra_kills'),
+    pentaKills: n('penta_kills'),
+    seconds: n('game_duration'),
+  }
+}
 
 // shortcut: no match_list (Blitz ids carry no detail or time, so the merge could not use them).
 export function parseBlitz(acct: BlitzAccount, champs: BlitzChampions): ProfileCandidate {
@@ -37,8 +74,21 @@ export function parseBlitz(acct: BlitzAccount, champs: BlitzChampions): ProfileC
   // The aggregate spans every season Blitz has; the newest is the current one.
   const season = Math.max(...champs.map((c) => c.riot_season_id))
   const championPool: ChampionStatCandidate[] = champs
-    .filter((c) => c.riot_season_id === season && c.game_count > 0 && roleSchema.safeParse(c.role).success)
-    .map((c) => ({ championKey: c.champion_id, role: c.role as Role, games: c.game_count, wins: c.wins }))
+    .filter(
+      (c) =>
+        c.riot_season_id === season &&
+        c.game_count > 0 &&
+        POOL_QUEUES[c.queue_id] &&
+        roleSchema.safeParse(c.role).success,
+    )
+    .map((c) => ({
+      championKey: c.champion_id,
+      role: c.role as Role,
+      queue: POOL_QUEUES[c.queue_id] as RankedQueue,
+      games: c.game_count,
+      wins: c.wins,
+      stats: blitzStats(c),
+    }))
   return profileCandidateSchema.parse({
     source: 'blitz',
     puuid: null,
@@ -60,8 +110,12 @@ export function createBlitz(get: Http = http): ProfileSource {
       if (res.status === 404) return null
       const acct = expectOk(BASE, res) as BlitzAccount
       if (!sameRiotId({ gameName: acct.account.game_name, tagLine: acct.account.tag_line }, riotId)) return null
-      const champs = expectOk(BASE, await get(`${BASE}/lol/player_champion_aggregate/${who}/420`)) as BlitzChampions
-      return parseBlitz(acct, champs)
+      const champs = await Promise.all(
+        Object.keys(POOL_QUEUES).map(
+          async (q) => expectOk(BASE, await get(`${BASE}/lol/player_champion_aggregate/${who}/${q}`)) as BlitzChampions,
+        ),
+      )
+      return parseBlitz(acct, champs.flat())
     },
   }
 }

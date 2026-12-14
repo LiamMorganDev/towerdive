@@ -1,4 +1,4 @@
-import { type ChampionPoolEntry, mockProfile, type Role } from '@towerdive/shared'
+import { type ChampionPoolEntry, mockProfile, type RankedQueue, type Role } from '@towerdive/shared'
 import { describe, expect, test } from 'vitest'
 import { insights } from './insights.ts'
 import type { LeverGame } from './levers.ts'
@@ -37,13 +37,13 @@ function game(o: Partial<LeverGame> = {}): LeverGame {
 /** `results` newest first, e.g. 'WWLLW'. */
 const games = (results: string, o: Partial<LeverGame> = {}) =>
   [...results].map((r) => game({ result: r === 'W' ? 'WIN' : 'LOSS', ...o }))
-const pool = (championId: string, role: Role, games: number, wins: number): ChampionPoolEntry => ({
-  championId,
-  championName: championId,
-  role,
-  games,
-  wins,
-})
+const pool = (
+  championId: string,
+  role: Role,
+  games: number,
+  wins: number,
+  queue: RankedQueue = 'RANKED_SOLO',
+): ChampionPoolEntry => ({ championId, championName: championId, role, queue, games, wins, stats: null })
 const line = (gs: LeverGame[], p: ChampionPoolEntry[] = []) => summaryLine(insights(gs), p)
 
 describe('summaryLine', () => {
@@ -90,6 +90,11 @@ describe('summaryLine', () => {
     expect(
       line(gs, [pool('Lux', 'MIDDLE', 6, 2), pool('Lux', 'UTILITY', 6, 2), pool('Udyr', 'JUNGLE', 9, 9)])?.text,
     ).toBe('Jungle main, best on Lux')
+    // All three ranked queues count: 6 Solo/Duo + 4 Flex games clear the 10-game bar.
+    expect(
+      line(gs, [pool('Udyr', 'JUNGLE', 6, 6), pool('Udyr', 'JUNGLE', 4, 4, 'RANKED_FLEX'), pool('Lux', 'MIDDLE', 9, 1)])
+        ?.text,
+    ).toBe('Jungle main, best on Udyr')
     // Ties on win rate go to the more-played champion.
     expect(line(gs, [pool('Ahri', 'MIDDLE', 10, 5), pool('Zed', 'MIDDLE', 20, 10)])?.parts[1]).toMatchObject({
       championId: 'Zed',

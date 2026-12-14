@@ -1,5 +1,4 @@
 import type { ChampionPoolEntry } from '@towerdive/shared'
-import { useState } from 'react'
 import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
@@ -7,17 +6,19 @@ import { games, pct, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref } from '../tiers/parts.tsx'
+import { poolByChampionRole } from './champion-stats.ts'
 
 const PREVIEW = 7
 
-export function ChampionPool({ pool }: { pool: ChampionPoolEntry[] }) {
-  const [all, setAll] = useState(false)
-  const sorted = [...pool].sort((a, b) => b.games - a.games)
-  const shown = all ? sorted : sorted.slice(0, PREVIEW)
+/** Overview side panel: top 7 champion + role rows across all three ranked queues; "Show all" opens the Champions tab. */
+export function ChampionPool({ pool, onShowAll }: { pool: ChampionPoolEntry[]; onShowAll?: (() => void) | undefined }) {
+  const sorted = poolByChampionRole(pool)
+  const shown = sorted.slice(0, PREVIEW)
+  const champions = new Set(pool.map((c) => c.championId)).size
   return (
-    <Panel id="pool-h" title="Champions" aside="This season">
+    <Panel id="pool-h" title="Champions" aside="Ranked · this season">
       {sorted.length === 0 ? (
-        <p className="p-4 text-fg-sub">No champions played yet. Your season pool builds up here game by game.</p>
+        <p className="p-4 text-fg-sub">No champions played this season yet.</p>
       ) : (
         <>
           <ul>
@@ -54,13 +55,13 @@ export function ChampionPool({ pool }: { pool: ChampionPoolEntry[] }) {
               )
             })}
           </ul>
-          {sorted.length > PREVIEW && (
+          {onShowAll && (
             <button
               type="button"
-              onClick={() => setAll(!all)}
-              className="w-full py-2.5 label-caps text-12 text-accent seam-t hover:bg-raised-2 hover:text-fg"
+              onClick={onShowAll}
+              className="w-full cursor-pointer py-2.5 label-caps text-12 text-accent seam-t hover:bg-raised-2 hover:text-fg"
             >
-              {all ? 'Show fewer' : `Show all ${sorted.length}`}
+              Show all {champions}
             </button>
           )}
         </>

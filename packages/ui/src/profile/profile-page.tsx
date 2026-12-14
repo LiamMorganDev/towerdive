@@ -13,6 +13,8 @@ import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { ChampionPool } from './champion-pool.tsx'
+import { championRows } from './champion-stats.ts'
+import { ChampionsTab, ChampionsTabSkeleton } from './champions-tab.tsx'
 import { CustomiseDrawer } from './customise-drawer.tsx'
 import { useCustomiseDraft } from './customise-form.tsx'
 import { Encounters } from './encounters.tsx'
@@ -28,8 +30,16 @@ export type ProfileState =
   | { status: 'error'; riotId?: RiotId; message: string }
   | { status: 'ready'; profile: Profile }
 
+/** `?tab=` on the profile route (web + desktop). */
+export const PROFILE_TABS = ['overview', 'champions', 'insights', 'encounters'] as const
+export type ProfileTab = (typeof PROFILE_TABS)[number]
+export const isProfileTab = (v: unknown): v is ProfileTab => PROFILE_TABS.includes(v as ProfileTab)
+
 export type ProfilePageProps = {
   state: ProfileState
+  /** Controlled tab (the route's `?tab=`); omitted = the page keeps its own, starting on Overview. */
+  tab?: ProfileTab | undefined
+  onTabChange?: ((tab: ProfileTab) => void) | undefined
   onSearch?: ((id: RiotId) => void) | undefined
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
@@ -68,7 +78,20 @@ export function ProfilePage({
   onNavigate,
   loadLiveStatus,
   owner,
+  tab: tabProp,
+  onTabChange,
 }: ProfilePageProps) {
+  const [ownTab, setOwnTab] = useState<ProfileTab>('overview')
+  const tab = tabProp ?? ownTab
+  const setTab = (t: ProfileTab) => {
+    setOwnTab(t)
+    onTabChange?.(t)
+  }
+  // "Show all" in the side panel: the Champions tab, from the top.
+  const showAllChampions = () => {
+    setTab('champions')
+    window.scrollTo({ top: 0 })
+  }
   const { account, isFavourite, toggleFavourite } = useAccount()
   const me = useMyAccount()
   const [inGame, setInGame] = useState(false)
@@ -102,7 +125,7 @@ export function ProfilePage({
   }, [visit, setVisit])
   useEffect(() => () => setVisit(null), [setVisit])
   const mostPlayed = profile
-    ? [...profile.championPool]
+    ? championRows(profile.championPool, 'ALL', 'ALL')
         .sort((a, b) => b.games - a.games)
         .slice(0, 5)
         .map((c) => c.championId)
@@ -159,13 +182,11 @@ export function ProfilePage({
             />
           )}
 
-          <Tabs.Root defaultValue="overview">
+          <Tabs.Root value={tab} onValueChange={(v) => isProfileTab(v) && setTab(v)}>
             <div className="flex items-center gap-6 px-4 seam-b md:px-10">
               <TabBar>
                 <Tab value="overview">Overview</Tab>
-                <Tab value="champions" className="lg:hidden">
-                  Champions
-                </Tab>
+                <Tab value="champions">Champions</Tab>
                 <Tab value="insights">Insights</Tab>
                 <Tab value="encounters" className="flex items-center gap-1.5">
                   Encounters
@@ -200,14 +221,14 @@ export function ProfilePage({
                       onNavigate={onNavigate}
                     />
                   }
-                  pool={<ChampionPool pool={state.profile.championPool} />}
+                  pool={<ChampionPool pool={state.profile.championPool} onShowAll={showAllChampions} />}
                 />
               )}
             </Tabs.Content>
-            <Tabs.Content value="champions" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6 lg:hidden">
-              {state.status === 'loading' && <PanelSkeleton title="Champions" rows={6} />}
+            <Tabs.Content value="champions" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
+              {state.status === 'loading' && <ChampionsTabSkeleton />}
               {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
-              {state.status === 'ready' && <ChampionPool pool={state.profile.championPool} />}
+              {state.status === 'ready' && <ChampionsTab pool={state.profile.championPool} />}
             </Tabs.Content>
             <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
               <div className="mx-auto flex max-w-[1200px] flex-col gap-4 lg:gap-5">
@@ -265,7 +286,7 @@ function Tab({ value, className, children }: { value: string; className?: string
 
 /**
  * Sidebar (rank, champions) beside the match history, op.gg-style. Below lg the page reads rank, then history;
- * champions move to their own tab.
+ * the full list is the Champions tab.
  */
 function Body({ rank, main, pool }: { rank: ReactNode; main: ReactNode; pool: ReactNode }) {
   return (

@@ -90,6 +90,8 @@ export const queueById = {
   480: 'SWIFTPLAY',
   490: 'QUICKPLAY',
   700: 'CLASH',
+  /** Ranked 5s (premade team queue): id from CommunityDragon queues.json + a real Blitz aggregate (KR_8274373808), 2026-12-14. */
+  710: 'RANKED_5S',
   720: 'ARAM_CLASH',
   900: 'ARURF',
   1020: 'ONE_FOR_ALL',
@@ -107,6 +109,7 @@ export const SUMMONERS_RIFT_QUEUES = [
   'RANKED_SOLO',
   'NORMAL_BLIND',
   'RANKED_FLEX',
+  'RANKED_5S',
   'SWIFTPLAY',
   'QUICKPLAY',
   'CLASH',
@@ -119,6 +122,7 @@ export const queueFilterSchema = z.enum([
   'ALL',
   'RANKED_SOLO',
   'RANKED_FLEX',
+  'RANKED_5S',
   'NORMAL',
   'ARAM',
   'CLASH',
@@ -139,6 +143,7 @@ const QUEUE_FILTER_BY_QUEUE: Record<Queue, Exclude<QueueFilter, 'ALL'>> = {
   SWIFTPLAY: 'NORMAL',
   RANKED_SOLO: 'RANKED_SOLO',
   RANKED_FLEX: 'RANKED_FLEX',
+  RANKED_5S: 'RANKED_5S',
   CLASH: 'CLASH',
   ARAM: 'ARAM',
   ARAM_CLASH: 'ARAM_CLASH',
@@ -225,12 +230,41 @@ export const matchDetailSchema = z.object({
 })
 export type MatchDetail = z.infer<typeof matchDetailSchema>
 
+/** The three ranked Summoner's Rift queues (Champions tab, season pool). */
+export const RANKED_QUEUES = ['RANKED_SOLO', 'RANKED_FLEX', 'RANKED_5S'] as const satisfies readonly Queue[]
+export const rankedQueueSchema = z.enum(RANKED_QUEUES)
+export type RankedQueue = z.infer<typeof rankedQueueSchema>
+
+const total = z.number().int().min(0)
+/** Full-season totals for one champion + role + queue. The UI derives averages; never store averages (they don't sum). */
+export const championSeasonStatsSchema = z.object({
+  kills: total,
+  deaths: total,
+  assists: total,
+  /** Lane minions + jungle monsters. */
+  cs: total,
+  /** Damage to champions. */
+  damage: total,
+  gold: total,
+  doubleKills: total,
+  tripleKills: total,
+  quadraKills: total,
+  pentaKills: total,
+  /** Summed game length; null when the source doesn't give it (u.gg), so CS/min is unknown. */
+  seconds: total.nullable(),
+})
+export type ChampionSeasonStats = z.infer<typeof championSeasonStatsSchema>
+
+/** One champion + role + ranked queue this season. Rows stored before 2026-12-14 lack queue/stats: read as Solo/Duo, no stats. */
 export const championPoolEntrySchema = z.object({
   championId: championIdSchema,
   championName: z.string(),
   role: roleSchema,
+  queue: rankedQueueSchema.default('RANKED_SOLO'),
   games: z.number().int().positive(),
   wins: z.number().int().min(0),
+  /** null when the source gave games and wins only (op.gg): the UI shows "—". */
+  stats: championSeasonStatsSchema.nullable().default(null),
 })
 export type ChampionPoolEntry = z.infer<typeof championPoolEntrySchema>
 

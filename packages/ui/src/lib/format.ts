@@ -12,6 +12,7 @@ export const roleLabel: Record<Role, string> = {
 export const queueLabel: Record<Queue, string> = {
   RANKED_SOLO: 'Solo/Duo',
   RANKED_FLEX: 'Flex',
+  RANKED_5S: 'Ranked 5s',
   NORMAL_DRAFT: 'Draft',
   NORMAL_BLIND: 'Blind',
   SWIFTPLAY: 'Swiftplay',
@@ -32,6 +33,7 @@ export const queueFilterLabel: Record<QueueFilter, string> = {
   ALL: 'All',
   RANKED_SOLO: 'Solo/Duo',
   RANKED_FLEX: 'Flex',
+  RANKED_5S: 'Ranked 5s',
   NORMAL: 'Normal',
   ARAM: 'ARAM',
   CLASH: 'Clash',
@@ -49,6 +51,7 @@ export const QUEUE_FILTER_ORDER: readonly QueueFilter[] = [
   'ALL',
   'RANKED_SOLO',
   'RANKED_FLEX',
+  'RANKED_5S',
   'NORMAL',
   'ARAM',
   'CLASH',

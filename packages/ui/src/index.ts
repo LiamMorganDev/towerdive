@@ -127,8 +127,16 @@ export { InGameButton, type LoadLiveStatus } from './live/in-game-button.tsx'
 export { LivePage, type LivePageProps, type LiveState, RECHECK_MS } from './live/live-page.tsx'
 export { LiveView, type LiveViewProps } from './live/live-view.tsx'
 export type { LiveStatic } from './live/parts.tsx'
+export { ChampionsTab } from './profile/champions-tab.tsx'
 export { type DemoState, demoStates, useDemoProfile } from './profile/demo.ts'
-export { ProfilePage, type ProfilePageProps, type ProfileState } from './profile/profile-page.tsx'
+export {
+  isProfileTab,
+  PROFILE_TABS,
+  ProfilePage,
+  type ProfilePageProps,
+  type ProfileState,
+  type ProfileTab,
+} from './profile/profile-page.tsx'
 export {
   canNativeShare,
   detectPwaPlatform,

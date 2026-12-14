@@ -1,31 +1,5 @@
 {
   "data": {
-    "adc": [
-      {
-        "basicChampionPerformances": [
-          {
-            "championId": 81,
-            "totalMatches": 3,
-            "wins": 3
-          },
-          {
-            "championId": 236,
-            "totalMatches": 1,
-            "wins": 1
-          },
-          {
-            "championId": 804,
-            "totalMatches": 1,
-            "wins": 0
-          },
-          {
-            "championId": 110,
-            "totalMatches": 1,
-            "wins": 0
-          }
-        ]
-      }
-    ],
     "info": {
       "playerInfo": {
         "iconId": 6,
@@ -34,32 +8,6 @@
         "summonerLevel": 946
       }
     },
-    "jungle": [
-      {
-        "basicChampionPerformances": [
-          {
-            "championId": 254,
-            "totalMatches": 21,
-            "wins": 11
-          },
-          {
-            "championId": 64,
-            "totalMatches": 18,
-            "wins": 9
-          },
-          {
-            "championId": 799,
-            "totalMatches": 8,
-            "wins": 6
-          },
-          {
-            "championId": 154,
-            "totalMatches": 5,
-            "wins": 3
-          }
-        ]
-      }
-    ],
     "matches": {
       "matchSummaries": [
         {
@@ -343,32 +291,6 @@
         }
       ]
     },
-    "mid": [
-      {
-        "basicChampionPerformances": [
-          {
-            "championId": 777,
-            "totalMatches": 61,
-            "wins": 30
-          },
-          {
-            "championId": 893,
-            "totalMatches": 56,
-            "wins": 33
-          },
-          {
-            "championId": 13,
-            "totalMatches": 52,
-            "wins": 31
-          },
-          {
-            "championId": 69,
-            "totalMatches": 42,
-            "wins": 23
-          }
-        ]
-      }
-    ],
     "ranks": {
       "rankScores": [
         {
@@ -391,33 +313,30 @@
         }
       ]
     },
-    "support": [
+    "history": [
       {
-        "basicChampionPerformances": [
-          {
-            "championId": 432,
-            "totalMatches": 6,
-            "wins": 5
-          },
-          {
-            "championId": 34,
-            "totalMatches": 5,
-            "wins": 5
-          },
-          {
-            "championId": 164,
-            "totalMatches": 4,
-            "wins": 1
-          },
-          {
-            "championId": 111,
-            "totalMatches": 3,
-            "wins": 1
-          }
-        ]
+        "lp": 285,
+        "queueId": 420,
+        "rank": "I",
+        "season": 25,
+        "tier": "MASTER"
+      },
+      {
+        "lp": 83,
+        "queueId": 420,
+        "rank": "I",
+        "season": 24,
+        "tier": "MASTER"
+      },
+      {
+        "lp": 40,
+        "queueId": 420,
+        "rank": "I",
+        "season": 22,
+        "tier": "DIAMOND"
       }
     ],
-    "top": [
+    "top_420": [
       {
         "basicChampionPerformances": [
           {
@@ -443,27 +362,198 @@
         ]
       }
     ],
-    "history": [
+    "top_440": [
       {
-        "lp": 285,
-        "queueId": 420,
-        "rank": "I",
-        "season": 25,
-        "tier": "MASTER"
-      },
+        "basicChampionPerformances": []
+      }
+    ],
+    "top_710": [
       {
-        "lp": 83,
-        "queueId": 420,
-        "rank": "I",
-        "season": 24,
-        "tier": "MASTER"
-      },
+        "basicChampionPerformances": []
+      }
+    ],
+    "jungle_420": [
       {
-        "lp": 40,
-        "queueId": 420,
-        "rank": "I",
-        "season": 22,
-        "tier": "DIAMOND"
+        "basicChampionPerformances": [
+          {
+            "championId": 254,
+            "totalMatches": 21,
+            "wins": 11
+          },
+          {
+            "championId": 64,
+            "totalMatches": 18,
+            "wins": 9
+          },
+          {
+            "championId": 799,
+            "totalMatches": 8,
+            "wins": 6
+          },
+          {
+            "championId": 154,
+            "totalMatches": 5,
+            "wins": 3
+          }
+        ]
+      }
+    ],
+    "jungle_440": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "jungle_710": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "mid_420": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 777,
+            "totalMatches": 61,
+            "wins": 30,
+            "kills": 300,
+            "deaths": 270,
+            "assists": 362,
+            "cs": 14562,
+            "damage": 1501704,
+            "gold": 720160,
+            "doubleKills": 23,
+            "tripleKills": 2,
+            "quadraKills": 0,
+            "pentaKills": 0
+          },
+          {
+            "championId": 893,
+            "totalMatches": 56,
+            "wins": 33,
+            "kills": 403,
+            "deaths": 232,
+            "assists": 329,
+            "cs": 12837,
+            "damage": 1614715,
+            "gold": 685645,
+            "doubleKills": 32,
+            "tripleKills": 3,
+            "quadraKills": 0,
+            "pentaKills": 0
+          },
+          {
+            "championId": 13,
+            "totalMatches": 52,
+            "wins": 31,
+            "kills": 358,
+            "deaths": 239,
+            "assists": 356,
+            "cs": 13118,
+            "damage": 1376347,
+            "gold": 674875,
+            "doubleKills": 33,
+            "tripleKills": 4,
+            "quadraKills": 1,
+            "pentaKills": 0
+          },
+          {
+            "championId": 69,
+            "totalMatches": 42,
+            "wins": 23,
+            "kills": 259,
+            "deaths": 190,
+            "assists": 264,
+            "cs": 9218,
+            "damage": 1079207,
+            "gold": 473238,
+            "doubleKills": 22,
+            "tripleKills": 2,
+            "quadraKills": 0,
+            "pentaKills": 0
+          }
+        ]
+      }
+    ],
+    "mid_440": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "mid_710": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "adc_420": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 81,
+            "totalMatches": 3,
+            "wins": 3
+          },
+          {
+            "championId": 236,
+            "totalMatches": 1,
+            "wins": 1
+          },
+          {
+            "championId": 804,
+            "totalMatches": 1,
+            "wins": 0
+          },
+          {
+            "championId": 110,
+            "totalMatches": 1,
+            "wins": 0
+          }
+        ]
+      }
+    ],
+    "adc_440": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "adc_710": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "support_420": [
+      {
+        "basicChampionPerformances": [
+          {
+            "championId": 432,
+            "totalMatches": 6,
+            "wins": 5
+          },
+          {
+            "championId": 34,
+            "totalMatches": 5,
+            "wins": 5
+          },
+          {
+            "championId": 164,
+            "totalMatches": 4,
+            "wins": 1
+          },
+          {
+            "championId": 111,
+            "totalMatches": 3,
+            "wins": 1
+          }
+        ]
+      }
+    ],
+    "support_440": [
+      {
+        "basicChampionPerformances": []
+      }
+    ],
+    "support_710": [
+      {
+        "basicChampionPerformances": []
       }
     ]
   }
