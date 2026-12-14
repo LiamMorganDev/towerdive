@@ -12,7 +12,14 @@ test('decodes summary + games into a candidate', () => {
   expect(p).toMatchObject({ source: 'opgg', puuid: 'puuid-subject', level: 946, profileIconId: 6 })
   expect(p.riotId).toEqual({ gameName: 'Hide on bush', tagLine: 'KR1' })
   expect(p.rank).toEqual({ queue: 'RANKED_SOLO_5x5', tier: 'DIAMOND', division: 'I', lp: 75, wins: 448, losses: 371 })
-  expect(p.championPool?.[0]).toEqual({ championKey: 777, role: null, games: 63, wins: 31 })
+  expect(p.championPool?.[0]).toEqual({
+    championKey: 777,
+    role: null,
+    queue: 'RANKED_SOLO',
+    games: 63,
+    wins: 31,
+    stats: null,
+  })
   expect(p.matches).toHaveLength(3)
   const [m] = p.matches
   // created_at is the game end; start = end - duration, matching u.gg's matchCreationTime to the second.

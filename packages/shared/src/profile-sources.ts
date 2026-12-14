@@ -2,11 +2,13 @@ import { z } from 'zod'
 import { accountRankSchema, profileCustomisationSchema } from './account.ts'
 import { championKeySchema, patchSchema } from './builds.ts'
 import {
+  championSeasonStatsSchema,
   type Platform,
   pastRankSchema,
   platformSchema,
   profileSchema,
   type RiotId,
+  rankedQueueSchema,
   rankSchema,
   riotIdSchema,
   roleSchema,
@@ -64,12 +66,15 @@ export const matchCandidateSchema = z.object({
 })
 export type MatchCandidate = z.infer<typeof matchCandidateSchema>
 
-/** Season ranked champion stats. `role` is null when the source doesn't split by role (op.gg). */
+/** Season ranked champion stats per queue. `role` is null when the source doesn't split by role (op.gg). */
 export const championStatCandidateSchema = z.object({
   championKey: championKeySchema,
   role: roleSchema.nullable(),
+  queue: rankedQueueSchema,
   games: z.number().int().positive(),
   wins: count,
+  /** Full-season totals; null when the source gives games and wins only. */
+  stats: championSeasonStatsSchema.nullable(),
 })
 export type ChampionStatCandidate = z.infer<typeof championStatCandidateSchema>
 

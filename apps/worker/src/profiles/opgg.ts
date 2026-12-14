@@ -141,12 +141,14 @@ export function parseOpggProfile(summary: OpggSummary, games: OpggGames): Profil
     level: s.level || null,
     profileIconId: icon ? Number(icon) : null,
     rank: rankOf(s),
-    // Season ranked, top 10, not split by role; merge assigns roles from match history.
+    // Season Solo/Duo, top 10, not split by role (merge assigns roles from match history); games and wins only.
     championPool: (s.most_champions?.champion_stats ?? []).map((c) => ({
       championKey: c.id,
       role: null,
+      queue: 'RANKED_SOLO',
       games: c.play,
       wins: c.win,
+      stats: null,
     })),
     matches,
   })

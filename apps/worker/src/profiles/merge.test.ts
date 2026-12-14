@@ -38,8 +38,12 @@ test('account fields follow the priority rules', () => {
   })
   expect(w.account.rank).toMatchObject({ tier: 'DIAMOND', lp: 75 })
   expect(w.account.lastSeasonRank).toEqual({ tier: 'MASTER', division: null, lp: 285 })
-  // u.gg's role-split pool wins over op.gg's.
-  expect(w.account.championPool.find((c) => c.championId === 'C777')?.role).toBe('MIDDLE')
+  // u.gg's role-split pool (with totals) wins over op.gg's.
+  expect(w.account.championPool.find((c) => c.championId === 'C777')).toMatchObject({
+    role: 'MIDDLE',
+    queue: 'RANKED_SOLO',
+    stats: { kills: 300 },
+  })
 })
 
 test('rank: the snapshot with more games wins', () => {
@@ -150,9 +154,35 @@ test('rank: xdx counts only when no other source has an opinion (it can be a spl
   expect(merge([{ ...opggCandidate(), rank: undefined }, xdxCandidate()]).account.rank?.tier).toBe('DIAMOND')
 })
 
-test("champion pool: the first role-split source wins (u.gg, then Blitz); op.gg's roleless pool is the fallback", () => {
-  const blitzPool = merge([opggCandidate(), blitzCandidate()]).account.championPool
+test("champion pool: per queue, the first role-split source wins (Blitz, then u.gg); op.gg's roleless pool is the fallback", () => {
+  const blitzPool = merge([opggCandidate(), uggCandidate(), blitzCandidate()]).account.championPool
+  // Blitz beats u.gg (it gives game time, so CS/min); its Ranked 5s row comes along.
   expect(blitzPool.find((c) => c.championId === 'C777')).toMatchObject({ role: 'MIDDLE', games: 63 })
+  expect(blitzPool.find((c) => c.championId === 'C777')?.stats?.seconds).toBeGreaterThan(0)
+  expect(blitzPool.find((c) => c.queue === 'RANKED_5S')).toMatchObject({ championId: 'C131', games: 1 })
+  // Per queue: Blitz has no Flex rows here, so u.gg's Flex rows (no stats) win that queue; op.gg's rows are Solo only.
+  const ugg = uggCandidate()
+  ugg.championPool = [
+    ...(ugg.championPool ?? []),
+    { championKey: 103, role: 'MIDDLE', queue: 'RANKED_FLEX', games: 4, wins: 3, stats: null },
+  ]
+  const mixed = merge([opggCandidate(), ugg, blitzCandidate()]).account.championPool
+  expect(mixed.filter((c) => c.queue === 'RANKED_FLEX')).toEqual([
+    {
+      championId: 'C103',
+      championName: 'Champ 103',
+      role: 'MIDDLE',
+      queue: 'RANKED_FLEX',
+      games: 4,
+      wins: 3,
+      stats: null,
+    },
+  ])
+  expect(mixed.filter((c) => c.queue === 'RANKED_SOLO')).toEqual(blitzPool.filter((c) => c.queue === 'RANKED_SOLO'))
+  // op.gg alone: Solo/Duo rows, no stats.
+  expect(
+    merge([opggCandidate()]).account.championPool.every((c) => c.queue === 'RANKED_SOLO' && c.stats === null),
+  ).toBe(true)
   // deeplol and xdx supply no pool: op.gg's (roles taken from the stored matches).
   const op = merge([opggCandidate(), deeplolCandidate(), xdxCandidate()]).account.championPool
   expect(op.every((c) => c.role)).toBe(true)

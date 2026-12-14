@@ -1,6 +1,7 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot API before public launch.
 // GraphQL fields and shapes: docs/PROFILE_SOURCES.md#ugg.
 import {
+  type ChampionSeasonStats,
   type ChampionStatCandidate,
   isSummonersRiftQueue,
   type MatchCandidate,
@@ -11,6 +12,7 @@ import {
   profileCandidateSchema,
   queueById,
   type Rank,
+  type RankedQueue,
   type RiotId,
   type Role,
   type Team,
@@ -42,6 +44,21 @@ const QUEUE: Record<string, keyof typeof queueById> = {
   brawl: 2300,
   aram_mayhem: 2400,
 }
+/** Ranked queues for the season pool: Riot queue id → ours. Ranked 5s (710) answers on u.gg but was empty when probed. */
+const POOL_QUEUES = { 420: 'RANKED_SOLO', 440: 'RANKED_FLEX', 710: 'RANKED_5S' } as const satisfies Record<
+  number,
+  RankedQueue
+>
+type PoolAlias = `${keyof typeof ROLE_ALIAS}_${keyof typeof POOL_QUEUES}`
+const POOL_ALIASES = Object.entries(ROLE_ALIAS).flatMap(([alias, role]) =>
+  Object.keys(POOL_QUEUES).map((q) => ({
+    alias: `${alias}_${q}` as PoolAlias,
+    role,
+    queueId: Number(q) as keyof typeof POOL_QUEUES,
+  })),
+)
+const STAT_FIELDS =
+  'championId totalMatches wins kills deaths assists cs damage gold doubleKills tripleKills quadraKills pentaKills'
 const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER'])
 const TEAM: Record<number, Team> = { 100: 'BLUE', 200: 'RED' }
 
@@ -52,12 +69,10 @@ const PROFILE_QUERY = `query Profile(${VARS}, $seasonId: Int!) {
   ranks: fetchProfileRanks(${ARGS}, seasonId: $seasonId) { rankScores { queueType tier rank lp wins losses lastUpdatedAt } }
   history: getHistoricRanks(${ARGS}) { season queueId tier rank lp }
   matches: fetchPlayerMatchSummaries(${ARGS}, seasonIds: [$seasonId], page: 1) { matchSummaries { matchId matchCreationTime matchDuration version queueType } }
-  ${Object.entries(ROLE_ALIAS)
-    .map(
-      ([alias, role]) =>
-        `${alias}: fetchPlayerStatistics(${ARGS}, queueType: [420], role: ${role}, seasonId: $seasonId) { basicChampionPerformances { championId totalMatches wins } }`,
-    )
-    .join('\n  ')}
+  ${POOL_ALIASES.map(
+    ({ alias, role, queueId }) =>
+      `${alias}: fetchPlayerStatistics(${ARGS}, queueType: [${queueId}], role: ${role}, seasonId: $seasonId) { basicChampionPerformances { ${STAT_FIELDS} } }`,
+  ).join('\n  ')}
 }`
 const DETAIL =
   'winningTeam historicalData { teamOneOverview { dragonKills } teamTwoOverview { dragonKills } postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs damage gold visionScore items } }'
@@ -78,12 +93,37 @@ export type UggProfile = {
     matches: { matchSummaries: Summary[] } | null
     /** Final rank per past season (u.gg season id, 25 = 2025); lp can be null on very old seasons. */
     history?: { season: number; queueId: number; tier: string; rank: string; lp: number | null }[] | null
-  } & Record<
-    keyof typeof ROLE_ALIAS,
-    { basicChampionPerformances: { championId: number; totalMatches: number; wins: number }[] }[]
-  >
+  } & Partial<Record<PoolAlias, { basicChampionPerformances: UggChampion[] }[]>>
   errors?: { message: string }[]
 }
+/** Season totals per champion (all nullable in u.gg's schema). No game time, so CS/min stays unknown. */
+type UggChampion = {
+  championId: number
+  totalMatches: number
+  wins: number
+} & Partial<Record<Exclude<keyof ChampionSeasonStats, 'seconds'>, number | null>>
+
+/** Totals, or null when u.gg left any of them out. */
+function uggStats(c: UggChampion): ChampionSeasonStats | null {
+  const { kills, deaths, assists, cs, damage, gold, doubleKills, tripleKills, quadraKills, pentaKills } = c
+  const all = [kills, deaths, assists, cs, damage, gold, doubleKills, tripleKills, quadraKills, pentaKills]
+  return all.every((n) => typeof n === 'number')
+    ? ({
+        kills,
+        deaths,
+        assists,
+        cs,
+        damage,
+        gold,
+        doubleKills,
+        tripleKills,
+        quadraKills,
+        pentaKills,
+        seconds: null,
+      } as ChampionSeasonStats)
+    : null
+}
+
 type UggMatch = {
   winningTeam: number
   historicalData: {
@@ -197,10 +237,17 @@ export function parseUggProfile(
           lp: last.lp ?? 0,
         }
       : null
-  const championPool: ChampionStatCandidate[] = Object.entries(ROLE_ALIAS).flatMap(([alias, role]) =>
-    (profile.data[alias as keyof typeof ROLE_ALIAS]?.[0]?.basicChampionPerformances ?? [])
+  const championPool: ChampionStatCandidate[] = POOL_ALIASES.flatMap(({ alias, role, queueId }) =>
+    (profile.data[alias]?.[0]?.basicChampionPerformances ?? [])
       .filter((c) => c.totalMatches > 0)
-      .map((c) => ({ championKey: c.championId, role: ROLE[role] as Role, games: c.totalMatches, wins: c.wins })),
+      .map((c) => ({
+        championKey: c.championId,
+        role: ROLE[role] as Role,
+        queue: POOL_QUEUES[queueId],
+        games: c.totalMatches,
+        wins: c.wins,
+        stats: uggStats(c),
+      })),
   )
   const matches = summaries.flatMap((s, i) => {
     const qid = queueIdOf(s)

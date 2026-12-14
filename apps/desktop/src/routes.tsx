@@ -50,6 +50,7 @@ import {
   HomeTitleOverlay,
   ItemPage,
   ItemsPage,
+  isProfileTab,
   type LiveDemoState,
   LiveView,
   type LoadLiveStatus,
@@ -62,6 +63,7 @@ import {
   meParam,
   ProfilePage,
   type ProfileState,
+  type ProfileTab,
   parseChampionsFilters,
   queueName,
   RootErrorScreen,
@@ -689,8 +691,12 @@ const POLL_MS = 2000
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile/$platform/$riotId',
-  validateSearch: (search: Record<string, unknown>): { state?: DemoState | undefined } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { state?: DemoState | undefined; tab?: Exclude<ProfileTab, 'overview'> | undefined } => ({
     state: demoStates.find((s) => s === search.state),
+    // Overview is the default, so it never shows in the URL.
+    tab: isProfileTab(search.tab) && search.tab !== 'overview' ? search.tab : undefined,
   }),
   loaderDeps: ({ search }) => ({ state: search.state }),
   loader: ({ params, deps }) => {
@@ -711,6 +717,17 @@ function ProfileRoute() {
   return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
 }
 
+/** The profile tab lives in `?tab=` (deep links, Back); each switch is a history entry. */
+function useTab() {
+  const { tab } = profileRoute.useSearch()
+  const navigate = profileRoute.useNavigate()
+  return {
+    tab: tab ?? 'overview',
+    onTabChange: (t: ProfileTab) =>
+      navigate({ search: (prev) => ({ ...prev, tab: t === 'overview' ? undefined : t }), resetScroll: false }),
+  } as const
+}
+
 function useSearchNav(platform: string) {
   const navigate = useNavigate()
   return (id: RiotId) =>
@@ -729,7 +746,7 @@ const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLi
 
 function DemoProfile({ platform, slug, state }: { platform: string; slug: string; state: DemoState }) {
   const props = useDemoProfile({ initial: state, riotId: parseSlug(slug), onSearch: useSearchNav(platform) })
-  return <ProfilePage {...props} {...useNav()} loadLiveStatus={loadDemoLive} />
+  return <ProfilePage {...props} {...useTab()} {...useNav()} loadLiveStatus={loadDemoLive} />
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
@@ -795,6 +812,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
 
   return (
     <ProfilePage
+      {...useTab()}
       state={state}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}

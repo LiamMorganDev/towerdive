@@ -9,6 +9,7 @@ import {
   type ProfileCandidate,
   type ProfileSourceId,
   queueById,
+  RANKED_QUEUES,
   type Role,
 } from '@towerdive/shared'
 
@@ -18,6 +19,8 @@ import {
  * op.gg's is not ours either: Riot calls never use the stored puuid (riot.ts / live check look ours up via account-v1).
  */
 const PRIORITY: ProfileSourceId[] = ['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot']
+/** Season pool, per ranked queue: Blitz first (role split + totals + game time, so CS/min), then u.gg (no game time). */
+const POOL_PRIORITY: ProfileSourceId[] = ['blitz', 'ugg']
 /** Sources' start times for one game differ by < 1 s; anything within a minute is the same game. */
 const SAME_GAME_MS = 60_000
 const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
@@ -184,8 +187,8 @@ export function mergeProfile(args: {
     })
   }
 
-  // Champion pool: u.gg splits by role; op.gg doesn't, so its champions take their most-played SR role in our matches.
-  const pool = cs.find((c) => c.championPool?.some((x) => x.role)) ?? cs.find((c) => c.championPool?.length)
+  // Champion pool, per ranked queue: the first role-split source (POOL_PRIORITY); op.gg doesn't split by role, so its
+  // champions take their most-played SR role in our matches. Stats come with the winning source's rows (null = "—").
   const myRoles = out.flatMap((m) =>
     m.participants.filter((p): p is typeof p & { role: Role } => p.puuid === puuid && p.role !== null),
   )
@@ -196,13 +199,32 @@ export function mergeProfile(args: {
       (a, b) => b[1].length - a[1].length,
     )[0]?.[0]
   }
-  const championPool: ChampionPoolEntry[] = (pool?.championPool ?? [])
-    .flatMap((c) => {
+  const poolRank = (c: ProfileCandidate) => {
+    const i = POOL_PRIORITY.indexOf(c.source)
+    return i < 0 ? POOL_PRIORITY.length : i
+  }
+  const byPool = [...cs].sort((a, b) => poolRank(a) - poolRank(b))
+  const championPool: ChampionPoolEntry[] = RANKED_QUEUES.flatMap((queue) => {
+    const rows = (c: ProfileCandidate) => c.championPool?.filter((x) => x.queue === queue) ?? []
+    const pool = byPool.find((c) => rows(c).some((x) => x.role)) ?? byPool.find((c) => rows(c).length)
+    return (pool ? rows(pool) : []).flatMap((c) => {
       const role = c.role ?? roleFor(c.championKey)
       const champ = args.champion(c.championKey)
-      return role ? [{ championId: champ.id, championName: champ.name, role, games: c.games, wins: c.wins }] : []
+      return role
+        ? [
+            {
+              championId: champ.id,
+              championName: champ.name,
+              role,
+              queue,
+              games: c.games,
+              wins: c.wins,
+              stats: c.stats,
+            },
+          ]
+        : []
     })
-    .sort((a, b) => b.games - a.games)
+  }).sort((a, b) => b.games - a.games)
 
   return {
     account: {

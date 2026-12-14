@@ -9,6 +9,7 @@ import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { isThemeId } from '../themes/registry.ts'
 import { AppLink, champHref } from '../tiers/parts.tsx'
+import { type ChampionView, championRows } from './champion-stats.ts'
 import { AltsMenu, championName, EditLookChip, FavStack, MemberBadge, ThemeChip, useChampions } from './look.tsx'
 import { FavouriteButton } from './nav.tsx'
 
@@ -41,7 +42,7 @@ export function ProfileHeader({
   live?: { node: ReactNode; inGame: boolean } | undefined
 }) {
   // The header art: the owner's chosen splash, else the player's most-played champion.
-  const top = profile.championPool.reduce<Profile['championPool'][number] | undefined>(
+  const top = championRows(profile.championPool, 'ALL', 'ALL').reduce<ChampionView | undefined>(
     (a, c) => (!a || c.games > a.games ? c : a),
     undefined,
   )

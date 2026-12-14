@@ -31,32 +31,90 @@ export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
 
 const AS_OF = '2026-12-09T10:40:00.000Z'
 
-// Season pool: 263 games, 142 wins (matches the rank record below).
-const POOL: ChampionPoolEntry[] = [
-  ['Ahri', 'Ahri', 'MIDDLE', 84, 47],
-  ['Orianna', 'Orianna', 'MIDDLE', 41, 23],
-  ['Syndra', 'Syndra', 'MIDDLE', 22, 11],
-  ['Akali', 'Akali', 'MIDDLE', 18, 10],
-  ['Viktor', 'Viktor', 'MIDDLE', 14, 8],
-  ['Sylas', 'Sylas', 'MIDDLE', 14, 9],
-  ['Hwei', 'Hwei', 'MIDDLE', 9, 4],
-  ['Taliyah', 'Taliyah', 'MIDDLE', 6, 2],
-  ['Azir', 'Azir', 'MIDDLE', 3, 1],
-  ['Lux', 'Lux', 'UTILITY', 12, 7],
-  ['Karma', 'Karma', 'UTILITY', 5, 3],
-  ['Gragas', 'Gragas', 'TOP', 11, 6],
-  ['Jayce', 'Jayce', 'TOP', 4, 2],
-  ['Ezreal', 'Ezreal', 'BOTTOM', 8, 3],
-  ['Jhin', 'Jhin', 'BOTTOM', 3, 2],
-  ['Lillia', 'Lillia', 'JUNGLE', 7, 4],
-  ['Nidalee', 'Nidalee', 'JUNGLE', 2, 0],
-].map(([championId, championName, role, games, wins]) => ({
-  championId: championId as string,
-  championName: championName as string,
-  role: role as Role,
-  games: games as number,
-  wins: wins as number,
-}))
+// Season pool per ranked queue. Solo/Duo: 263 games, 142 wins (matches the rank record below); Flex + Ranked 5s add more.
+// Per champion: solo [games, wins], flex, 5s, then per-game averages k/d/a, CS/min, damage, gold and season multikills
+// (double, triple, quadra, penta). `stats: false` = a source that gives games and wins only ("—" in the UI).
+const MINUTES = 29.5
+const NO_STATS = {
+  kills: 0,
+  deaths: 0,
+  assists: 0,
+  cs: 0,
+  damage: 0,
+  gold: 0,
+  doubleKills: 0,
+  tripleKills: 0,
+  quadraKills: 0,
+  pentaKills: 0,
+  seconds: 0 as number | null,
+}
+type PoolSeed = [
+  string,
+  Role,
+  [number, number],
+  [number, number],
+  [number, number],
+  number[],
+  [number, number, number, number],
+  boolean,
+]
+const SEED: PoolSeed[] = [
+  ['Ahri', 'MIDDLE', [84, 47], [9, 5], [4, 3], [6.1, 4.2, 7.0, 7.8, 24100, 11900], [18, 4, 1, 0], true],
+  ['Orianna', 'MIDDLE', [41, 23], [6, 3], [0, 0], [4.8, 3.1, 9.2, 8.1, 22800, 11400], [7, 1, 0, 0], true],
+  ['Syndra', 'MIDDLE', [22, 11], [3, 1], [2, 1], [7.2, 5.0, 6.1, 7.6, 26300, 12100], [6, 2, 0, 0], true],
+  ['Akali', 'MIDDLE', [18, 10], [0, 0], [0, 0], [8.4, 5.6, 4.9, 7.2, 21900, 12300], [9, 3, 1, 1], true],
+  ['Viktor', 'MIDDLE', [14, 8], [2, 1], [0, 0], [6.3, 4.0, 6.4, 8.3, 25200, 12000], [4, 1, 0, 0], false],
+  ['Sylas', 'MIDDLE', [14, 9], [0, 0], [0, 0], [7.9, 4.8, 7.7, 6.9, 23300, 11800], [5, 1, 0, 0], true],
+  ['Hwei', 'MIDDLE', [9, 4], [0, 0], [0, 0], [5.5, 5.1, 8.3, 7.4, 23900, 11100], [2, 0, 0, 0], true],
+  ['Taliyah', 'MIDDLE', [6, 2], [0, 0], [0, 0], [4.9, 5.5, 6.0, 7.1, 18800, 10500], [1, 0, 0, 0], true],
+  ['Azir', 'MIDDLE', [3, 1], [0, 0], [0, 0], [3.3, 4.7, 5.3, 7.7, 19900, 10800], [0, 0, 0, 0], true],
+  ['Lux', 'UTILITY', [12, 7], [5, 3], [3, 2], [3.2, 4.4, 13.1, 1.4, 16200, 8900], [1, 0, 0, 0], true],
+  ['Karma', 'UTILITY', [5, 3], [1, 1], [0, 0], [2.1, 3.6, 12.4, 1.1, 12800, 8100], [0, 0, 0, 0], false],
+  ['Gragas', 'TOP', [11, 6], [4, 2], [1, 0], [4.1, 3.9, 8.0, 6.8, 19100, 10900], [2, 0, 0, 0], true],
+  ['Jayce', 'TOP', [4, 2], [0, 0], [0, 0], [6.7, 6.0, 4.5, 7.0, 22100, 11400], [1, 0, 0, 0], true],
+  ['Ezreal', 'BOTTOM', [8, 3], [3, 1], [0, 0], [6.0, 5.2, 6.6, 7.9, 20400, 11600], [3, 0, 0, 0], false],
+  ['Jhin', 'BOTTOM', [3, 2], [0, 0], [0, 0], [7.0, 3.7, 7.3, 8.0, 22600, 12200], [2, 1, 0, 0], true],
+  ['Lillia', 'JUNGLE', [7, 4], [0, 0], [2, 2], [5.8, 4.3, 8.8, 6.1, 21700, 11000], [2, 1, 0, 0], true],
+  ['Nidalee', 'JUNGLE', [2, 0], [0, 0], [0, 0], [3.0, 6.5, 4.0, 5.6, 14100, 8800], [0, 0, 0, 0], false],
+]
+const POOL: ChampionPoolEntry[] = SEED.flatMap(([id, role, solo, flex, five, [k, d, a, csm, dmg, gold], multi, has]) =>
+  (
+    [
+      ['RANKED_SOLO', solo],
+      ['RANKED_FLEX', flex],
+      ['RANKED_5S', five],
+    ] as const
+  ).flatMap(([queue, [games, wins]], q) =>
+    games
+      ? [
+          {
+            championId: id,
+            championName: id,
+            role,
+            queue,
+            games,
+            wins,
+            stats: has
+              ? {
+                  kills: Math.round((k ?? 0) * games),
+                  deaths: Math.round((d ?? 0) * games),
+                  assists: Math.round((a ?? 0) * games),
+                  cs: Math.round((csm ?? 0) * MINUTES * games),
+                  damage: (dmg ?? 0) * games,
+                  gold: (gold ?? 0) * games,
+                  // Season multikills land on Solo/Duo.
+                  doubleKills: q ? 0 : multi[0],
+                  tripleKills: q ? 0 : multi[1],
+                  quadraKills: q ? 0 : multi[2],
+                  pentaKills: q ? 0 : multi[3],
+                  seconds: Math.round(MINUTES * 60 * games),
+                }
+              : null,
+          },
+        ]
+      : [],
+  ),
+)
 
 const MID_OPPONENTS: [string, string, number][] = [
   ['Yasuo', 'Yasuo', 11],
@@ -665,11 +723,23 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
         championId: m.championId,
         championName: m.championName,
         role: m.role,
+        queue: 'RANKED_SOLO' as const,
         games: 0,
         wins: 0,
+        stats: { ...NO_STATS },
       }
       e.games++
       if (m.result === 'WIN') e.wins++
+      if (e.stats) {
+        e.stats.kills += m.kills
+        e.stats.deaths += m.deaths
+        e.stats.assists += m.assists
+        e.stats.cs += m.cs
+        e.stats.damage += m.damage
+        // Synthetic: MatchSummary carries no gold, so ~420 gold/min.
+        e.stats.gold += Math.round(m.durationSec * 7)
+        e.stats.seconds = (e.stats.seconds ?? 0) + m.durationSec
+      }
       pool.set(m.championId, e)
     }
     const championPool = [...pool.values()].sort((a, b) => b.games - a.games)
