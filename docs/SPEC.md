@@ -168,6 +168,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - **Future plans** (noted 2026-12-12, not built):
   - **Runes page keystones**: *built* 2026-12-13 (§3.0): stacked **Keystones** table above **Minor runes & shards** (no duplicates, hidden on `Shards`), shared sort, mauve left stripe + 28px icon + `Keystone` pill.
   - **Fuzzy search**: universal search should tolerate typos / doubled letters (e.g. "shawzyy" finds "shawzzyy"); exact matching keeps missing friends' profiles. *built* 2026-12-13 (§3.0 Universal search ranking): pg_trgm on stored profiles, edit-distance fallback for entities; swapped letters ("tset") can still miss.
+  - **Motion polish** (noted 2026-12-14): menu/popover/dialog exit fades, re-sort row slide (FLIP) on every sortable table, count-ups that tween from the previous value, page-change View Transitions, animated GIF share card (`gifenc`, needs approval). Reuses the house motion system; no animation library. Plan: [MOTION_PLAN.md](MOTION_PLAN.md).
 - v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
 
 ## 9. Feature ideas (not scheduled)
