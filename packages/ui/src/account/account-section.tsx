@@ -297,12 +297,11 @@ function Favourites({ account }: { account: Account }) {
 }
 
 /**
- * Settings → Account (decision 12 C): Account panel, then League accounts | Favourites side by side from lg, then
- * the Danger zone. Only while signed in.
+ * Settings → Account (decision 12 C): Account panel, then Sign-in methods | League accounts side by side from lg,
+ * then Favourites. Only while signed in.
  */
 export function AccountSection({ account }: { account: Account }) {
-  const { signOut, deleteAccount } = useAccount()
-  const [deleting, setDeleting] = useState(false)
+  const { signOut } = useAccount()
   const merging = useConnectReturn()
   const providers = account.providers.map((p) => PROVIDER_NAME[p]).join(' and ')
   return (
@@ -330,6 +329,17 @@ export function AccountSection({ account }: { account: Account }) {
       <Panel title="Favourites" aside={`${account.favourites.length}/${FAVOURITES_CAP}`}>
         <Favourites account={account} />
       </Panel>
+      <MergeDialog preview={merging.preview} onCancel={merging.cancel} onMerge={merging.merge} />
+    </div>
+  )
+}
+
+/** Settings → Danger zone (last section while signed in). */
+export function DangerZone({ account }: { account: Account }) {
+  const { deleteAccount } = useAccount()
+  const [deleting, setDeleting] = useState(false)
+  return (
+    <>
       <Panel title="Danger zone" className="border-[color-mix(in_oklab,var(--color-loss)_40%,var(--color-seam))]">
         <div className={row}>
           <span className="min-w-[140px] flex-1">
@@ -344,7 +354,6 @@ export function AccountSection({ account }: { account: Account }) {
         </div>
       </Panel>
       <DeleteAccountDialog account={account} open={deleting} onOpenChange={setDeleting} onDelete={deleteAccount} />
-      <MergeDialog preview={merging.preview} onCancel={merging.cancel} onMerge={merging.merge} />
-    </div>
+    </>
   )
 }

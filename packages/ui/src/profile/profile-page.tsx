@@ -214,18 +214,18 @@ export function ProfilePage({
             </Tabs.Content>
             <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
               <div className="mx-auto flex max-w-4xl flex-col gap-4 lg:gap-5">
-                {state.status === 'loading' && <PanelSkeleton title="Win levers" rows={4} />}
+                {state.status === 'loading' && <PanelSkeleton title="Insights" rows={4} />}
                 {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
                 {state.status === 'ready' && (
                   <>
                     <SeasonCard rank={state.profile.rank} season={state.profile.season} />
-                    <WinLevers
-                      levers={state.profile.levers}
+                    <InsightSections
                       insights={state.profile.insights}
                       matches={state.profile.matches}
                       asOf={state.profile.asOf}
                     />
-                    <InsightSections
+                    <WinLevers
+                      levers={state.profile.levers}
                       insights={state.profile.insights}
                       matches={state.profile.matches}
                       asOf={state.profile.asOf}

@@ -6,7 +6,7 @@ export {
   signedInToast,
   useAccount,
 } from './account/account-context.tsx'
-export { AccountSection } from './account/account-section.tsx'
+export { AccountSection, DangerZone } from './account/account-section.tsx'
 export { AccountAvatar, PlayerIcon, profileHref } from './account/avatar.tsx'
 export { profileAfterSignIn, takeHomeSignIn } from './account/home-sign-in.ts'
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'

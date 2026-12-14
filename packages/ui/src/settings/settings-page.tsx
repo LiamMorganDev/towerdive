@@ -1,7 +1,7 @@
 import { Check, Download, Smartphone } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
-import { AccountSection } from '../account/account-section.tsx'
+import { AccountSection, DangerZone } from '../account/account-section.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
@@ -336,6 +336,7 @@ export function useSettingsSections(): SettingsSection[] {
           },
         ]
       : []),
+    ...(account ? [{ id: 'danger', title: 'Danger zone', content: <DangerZone account={account} />, bare: true }] : []),
   ]
 }
 

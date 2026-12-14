@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { IconLink } from '../components/icon-link.tsx'
 import { ChampionIcon, ProfileIcon, SplashBand } from '../components/riot-art.tsx'
-import { ShareButton } from '../components/share-button.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -95,7 +94,6 @@ export function ProfileHeader({
           </Button>
           {live?.node}
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
-          <ShareButton title={`${profile.riotId.gameName}#${profile.riotId.tagLine} · towerdive`} />
           {owner && <AltsMenu alts={owner.alts} />}
           <span className="text-12 text-fg-faint" aria-live="polite">
             {updating ? 'Fetching your latest games…' : `Updated ${ago(profile.refreshedAt, profile.asOf)}`}
