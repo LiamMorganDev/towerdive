@@ -74,7 +74,7 @@ export function champIdSet(raw: unknown): Set<number> | null {
 /**
  * What to hover now, or null. Only on your own action that isn't completed and has nothing hovered (never overwrites
  * a hover you made), once per action id (`done`). Picks: in planning or on your pick turn. Bans: on your ban turn.
- * No assigned position (blind) or a custom game → null. "You don't own": the champ select's pickable list when
+ * No assigned position (blind) or a custom game (unless `allowCustom`) → null. "You don't own": the champ select's pickable list when
  * known (it counts free champions), else `owned`. Any set null = not known (that check is skipped).
  */
 export function chooseHover(
@@ -85,9 +85,17 @@ export function chooseHover(
     bannable,
     owned,
     done,
-  }: { pickable: Set<number> | null; bannable: Set<number> | null; owned: Set<number> | null; done: Set<number> },
+    allowCustom = false,
+  }: {
+    pickable: Set<number> | null
+    bannable: Set<number> | null
+    owned: Set<number> | null
+    done: Set<number>
+    /** Dev builds only: hover in custom games too, to test without queueing. */
+    allowCustom?: boolean
+  },
 ): HoverChoice | null {
-  if (cs.isCustomGame || !isRole(cs.assignedPosition)) return null
+  if ((cs.isCustomGame && !allowCustom) || !isRole(cs.assignedPosition)) return null
   const role = cs.assignedPosition
   const open = (a: LcuMyAction | null): a is LcuMyAction => !!a && !a.completed && a.championId === 0 && !done.has(a.id)
   const others = cs.allies.filter((a) => a.cellId !== cs.localPlayerCellId)
