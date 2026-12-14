@@ -2,7 +2,7 @@ import { type LiveResponse, platformSlugSchema, type RiotId } from '@towerdive/s
 import { useCallback, useEffect, useState } from 'react'
 import type { Navigate } from '../tiers/parts.tsx'
 import { demoLiveGame, type LiveDemoState } from './demo.ts'
-import { LivePage, type LiveState } from './live-page.tsx'
+import { RECHECK_MS as IDLE_RECHECK_MS, LivePage, type LiveState } from './live-page.tsx'
 import type { LiveStatic } from './parts.tsx'
 
 /** "Name-TAG" in the URL; the tag is everything after the last dash. */
@@ -55,8 +55,11 @@ export function LiveView({ platform, slug, demo: preview, loadGame, loadArt, onN
             if (res.state === 'queued') t = setTimeout(run, POLL_MS)
             else if (res.state === 'not_found') setLive({ status: 'not_found' })
             else if (res.state === 'failed' || !res.live) setLive({ status: 'error' })
-            else if (!res.live.inGame) setLive({ status: 'none', checkedAt: res.live.checkedAt })
-            else if (!res.live.game) setLive({ status: 'error' })
+            else if (!res.live.inGame) {
+              // Timed from arrival, not `checkedAt`: the job finishes after it stamps checkedAt, so the api would still serve this cached answer.
+              setLive({ status: 'none', checkedAt: res.live.checkedAt, recheckAt: Date.now() + IDLE_RECHECK_MS })
+              t = setTimeout(run, IDLE_RECHECK_MS)
+            } else if (!res.live.game) setLive({ status: 'error' })
             else {
               setLive({ status: 'game', game: res.live.game })
               if (!rechecked) {
@@ -80,7 +83,7 @@ export function LiveView({ platform, slug, demo: preview, loadGame, loadArt, onN
     : demo === 'game'
       ? { status: 'game', game: demoLiveGame() }
       : demo === 'none'
-        ? { status: 'none', checkedAt: new Date(Date.now() - 6000).toISOString() }
+        ? { status: 'none', checkedAt: new Date(Date.now() - 6000).toISOString(), recheckAt: Date.now() + 24_000 }
         : demo
           ? { status: demo }
           : live

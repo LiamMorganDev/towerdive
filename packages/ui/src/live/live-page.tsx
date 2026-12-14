@@ -27,7 +27,8 @@ import { type LiveStatic, masteryText, useGameClock } from './parts.tsx'
 
 export type LiveState =
   | { status: 'loading' }
-  | { status: 'none'; checkedAt: string }
+  /** `recheckAt`: client ms when LiveView asks again (from when the answer arrived: `checkedAt` is server time). */
+  | { status: 'none'; checkedAt: string; recheckAt: number }
   | { status: 'game'; game: LiveGame }
   | { status: 'error' }
   | { status: 'not_found' }
@@ -37,7 +38,7 @@ export type LivePageProps = {
   riotId: RiotId
   state: LiveState
   art: LiveStatic | null
-  /** Asks the api again (Check again, Refresh, Try again, and the not-in-game auto re-check). */
+  /** Asks the api again (Check again, Refresh, Try again). */
   onCheck: () => void
   /** `/profile/...` href for a player. */
   profileHref: (riotId: RiotId) => string
@@ -45,7 +46,7 @@ export type LivePageProps = {
 }
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn'
-/** Not in a game: re-check this often while the page is open (the api answers from its 30 s cache in between). */
+/** Not in a game: re-check this long after each answer arrives (the api's not-in-game cache has expired by then). */
 export const RECHECK_MS = LIVE_IDLE_CACHE_MS
 
 export function LivePage(props: LivePageProps) {
@@ -55,7 +56,9 @@ export function LivePage(props: LivePageProps) {
       <TopNav current="live" onNavigate={props.onNavigate} />
       <main className="mx-auto min-w-0 max-w-[1440px] px-4 py-4 md:px-10 md:py-6">
         {state.status === 'loading' && <LiveSkeleton />}
-        {state.status === 'none' && <NotInGame riotId={riotId} checkedAt={state.checkedAt} onCheck={props.onCheck} />}
+        {state.status === 'none' && (
+          <NotInGame riotId={riotId} checkedAt={state.checkedAt} recheckAt={state.recheckAt} onCheck={props.onCheck} />
+        )}
         {state.status === 'error' && (
           <Message
             title="Couldn't reach Riot."
@@ -89,24 +92,25 @@ function Message({ title, body, onCheck }: { title: string; body: string; onChec
   )
 }
 
-/** Not in a game: cheeky line, a countdown to the automatic re-check, Check again. */
-function NotInGame({ riotId, checkedAt, onCheck }: { riotId: RiotId; checkedAt: string; onCheck: () => void }) {
+/** Not in a game: cheeky line, a countdown to the automatic re-check (LiveView runs it), Check again. */
+function NotInGame({
+  riotId,
+  checkedAt,
+  recheckAt,
+  onCheck,
+}: {
+  riotId: RiotId
+  checkedAt: string
+  recheckAt: number
+  onCheck: () => void
+}) {
   const [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
-    const due = Date.parse(checkedAt) + RECHECK_MS
-    let fired = false // once per answer: the next one brings a new checkedAt
-    const tick = () => {
-      const s = Math.max(0, Math.ceil((due - Date.now()) / 1000))
-      setLeft(s)
-      if (s === 0 && !fired) {
-        fired = true
-        onCheck()
-      }
-    }
+    const tick = () => setLeft(Math.max(0, Math.ceil((recheckAt - Date.now()) / 1000)))
     tick()
     const t = setInterval(tick, 1000)
     return () => clearInterval(t)
-  }, [checkedAt, onCheck])
+  }, [recheckAt])
   const at = new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   return (
     <div role="status" className="px-4 py-12 text-center">
