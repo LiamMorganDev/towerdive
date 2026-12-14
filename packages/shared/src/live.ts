@@ -44,7 +44,7 @@ export const liveParticipantSchema = z.object({
   riotId: z.object({ gameName: z.string(), tagLine: z.string() }).nullable(),
   /** Solo/Duo, null = unranked (or hidden). */
   rank: rankSchema.nullable(),
-  /** Ranked Solo/Duo + Flex games on this champion this season from stored games; null = no towerdive profile. */
+  /** Ranked Solo/Duo, Flex + 5s games on this champion this season from stored games; null = no towerdive profile. */
   record: z.object({ games: z.number().int(), wins: z.number().int() }).nullable(),
   /** Only fetched when there is no record to show. */
   mastery: z.object({ level: z.number().int(), points: z.number().int() }).nullable(),

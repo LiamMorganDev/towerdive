@@ -11,6 +11,7 @@ import {
   profileCandidateSchema,
   queueById,
   type Rank,
+  type RankQueue,
   type Role,
 } from '@towerdive/shared'
 import { expectOk, type Http, http, sleep } from './http.ts'
@@ -71,17 +72,17 @@ export type OpggGames = {
   }[]
 }
 
-function rankOf(s: OpggSummary['data']['summoner']): Rank | null {
-  const solo = s.league_stats.find((l) => l.game_type === 'SOLORANKED')
-  const t = solo?.tier_info
-  if (!solo || !t?.tier || t.lp === null) return null
+function rankOf(s: OpggSummary['data']['summoner'], gameType: string, queue: RankQueue): Rank | null {
+  const l = s.league_stats.find((x) => x.game_type === gameType)
+  const t = l?.tier_info
+  if (!l || !t?.tier || t.lp === null) return null
   return {
-    queue: 'RANKED_SOLO_5x5',
+    queue,
     tier: t.tier as Rank['tier'],
     division: APEX.has(t.tier) || !t.division ? null : DIVISION[t.division],
     lp: t.lp,
-    wins: solo.win ?? 0,
-    losses: solo.lose ?? 0,
+    wins: l.win ?? 0,
+    losses: l.lose ?? 0,
   }
 }
 
@@ -140,7 +141,8 @@ export function parseOpggProfile(summary: OpggSummary, games: OpggGames): Profil
     riotId: { gameName: s.game_name, tagLine: s.tagline },
     level: s.level || null,
     profileIconId: icon ? Number(icon) : null,
-    rank: rankOf(s),
+    rank: rankOf(s, 'SOLORANKED', 'RANKED_SOLO_5x5'),
+    flexRank: rankOf(s, 'FLEXRANKED', 'RANKED_FLEX_SR'),
     // Season Solo/Duo, top 10, not split by role (merge assigns roles from match history); games and wins only.
     championPool: (s.most_champions?.champion_stats ?? []).map((c) => ({
       championKey: c.id,

@@ -103,7 +103,8 @@ describe.skipIf(!url)('merged_builds retention', () => {
     expect(await runeChampions(db, ITEM, 'flex')).toHaveLength(2)
     expect(await runeChampions(db, ITEM, 'offense')).toEqual([])
     // no shard = not a shard row: the flex rows are not mixed in
-    expect(await runeChampions(db, ITEM)).toEqual([
+    // equal games: order between the two roles is unspecified
+    expect((await runeChampions(db, ITEM)).sort((a, b) => (a.role ?? '').localeCompare(b.role ?? ''))).toEqual([
       { championKey: KEY, role: 'JUNGLE', games: 7, wins: 3 },
       { championKey: KEY, role: 'TOP', games: 7, wins: 3 },
     ])

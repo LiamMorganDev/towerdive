@@ -274,6 +274,8 @@ describe.skipIf(!url)('profiles store', () => {
           ...w.account,
           rank: { queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp, wins, losses: 5 },
           lastSeasonRank: { tier: 'SILVER', division: 'I', lp: 12 },
+          flexRank: { queue: 'RANKED_FLEX_SR', tier: 'BRONZE', division: 'I', lp: 70, wins: 2, losses: 1 },
+          lastSeasonFlexRank: null,
           refreshedAt: new Date(at),
         },
       }
@@ -282,9 +284,11 @@ describe.skipIf(!url)('profiles store', () => {
     await saveProfile(db, ranked('2026-12-09T12:20:00Z', 40, 5)) // unchanged: no row
     await saveProfile(db, ranked('2026-12-09T13:00:00Z', 61, 6))
     const rows = await db.select().from(rankHistory).where(eq(rankHistory.puuid, 'test-puuid-me'))
-    expect(rows.map((r) => [r.season, r.lp])).toEqual([
-      [16, 40],
-      [16, 61],
+    // Flex is unchanged across saves: one row; Solo/Duo changed once: two rows.
+    expect(rows.map((r) => [r.queue, r.season, r.lp]).sort()).toEqual([
+      ['RANKED_FLEX_SR', 16, 70],
+      ['RANKED_SOLO_5x5', 16, 40],
+      ['RANKED_SOLO_5x5', 16, 61],
     ])
     const p = await getProfile(db, 'OC1', ID)
     expect(p?.season).toMatchObject({
@@ -294,6 +298,8 @@ describe.skipIf(!url)('profiles store', () => {
       lpChange: 21,
       lastSeason: { tier: 'SILVER', division: 'I', lp: 12 },
     })
+    expect(p?.flexRank?.tier).toBe('BRONZE')
+    expect(p?.flexSeason).toMatchObject({ snapshots: 1, start: { lp: 70 }, lastSeason: null })
   })
 
   test('ARAM/URF stored with role null: returned in history + encounters, excluded from SR analytics', async () => {

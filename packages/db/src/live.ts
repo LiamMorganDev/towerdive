@@ -4,11 +4,11 @@ import { and, count, eq, inArray, max, sql, sum } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { matches, matchParticipants, riotAccounts, tierStats } from './schema.ts'
 
-const RANKED = ['RANKED_SOLO', 'RANKED_FLEX'] as const
+const RANKED = ['RANKED_SOLO', 'RANKED_FLEX', 'RANKED_5S'] as const
 export type LiveRecord = { games: number; wins: number }
 
 /**
- * Ranked Solo/Duo + Flex games on the given champion this season (newest stored season, no remakes), per puuid.
+ * Ranked Solo/Duo, Flex + 5s games on the given champion this season (newest stored season, no remakes), per puuid.
  * A puuid without a towerdive profile maps to null.
  */
 export async function liveRecords(

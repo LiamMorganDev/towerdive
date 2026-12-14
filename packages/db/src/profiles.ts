@@ -131,13 +131,14 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
     const [{ season } = { season: null }] = await tx
       .select({ season: sql<number | null>`max(${matches.season})` })
       .from(matches)
-    // Season card: a rank snapshot only when the rank or record changed (or a new season began).
-    if (a.rank && season !== null) {
-      const { queue: _, ...r } = a.rank
+    // Season card: per queue, a rank snapshot only when the rank or record changed (or a new season began).
+    for (const rank of [a.rank, a.flexRank]) {
+      if (!rank || season === null) continue
+      const { queue, ...r } = rank
       const [last] = await tx
         .select()
         .from(rankHistory)
-        .where(eq(rankHistory.puuid, a.puuid))
+        .where(and(eq(rankHistory.puuid, a.puuid), eq(rankHistory.queue, queue)))
         .orderBy(desc(rankHistory.takenAt))
         .limit(1)
       const same =
@@ -148,7 +149,7 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
         last.lp === r.lp &&
         last.wins === r.wins &&
         last.losses === r.losses
-      if (!same) await tx.insert(rankHistory).values({ puuid: a.puuid, season, takenAt: a.refreshedAt, ...r })
+      if (!same) await tx.insert(rankHistory).values({ puuid: a.puuid, queue, season, takenAt: a.refreshedAt, ...r })
     }
     // Retention: current + previous season across the whole table (participants cascade).
     if (season !== null) {
@@ -292,12 +293,22 @@ export function toProfile(
     level: account.level,
     profileIconId: account.profileIconId,
     rank: account.rank ?? null,
+    flexRank: account.flexRank ?? null,
     championPool: account.championPool,
     levers: winLevers(srGames),
     insights: stats,
     ...(byQueue && { insightsByQueue: byQueue }),
     summary: summaryLine(stats, account.championPool),
-    season: seasonCard(account.rank ?? null, history, account.lastSeasonRank ?? null),
+    season: seasonCard(
+      account.rank ?? null,
+      history.filter((h) => h.queue === 'RANKED_SOLO_5x5'),
+      account.lastSeasonRank ?? null,
+    ),
+    flexSeason: seasonCard(
+      account.flexRank ?? null,
+      history.filter((h) => h.queue === 'RANKED_FLEX_SR'),
+      account.lastSeasonFlexRank ?? null,
+    ),
     encounters: encounters(account.puuid, met),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),

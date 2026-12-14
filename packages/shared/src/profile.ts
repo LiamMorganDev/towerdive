@@ -43,8 +43,16 @@ export const riotIdSchema = z.object({
 })
 export type RiotId = z.infer<typeof riotIdSchema>
 
+/**
+ * Riot league queues towerdive shows a rank for. Ranked 5s (queue 710) has no rank slot in any source yet (op.gg
+ * `league_stats` lists SOLORANKED / FLEXRANKED / ARENA only, probed 2026-12-14), so it isn't here.
+ */
+export const RANK_QUEUES = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'] as const
+export const rankQueueSchema = z.enum(RANK_QUEUES)
+export type RankQueue = z.infer<typeof rankQueueSchema>
+
 export const rankSchema = z.object({
-  queue: z.literal('RANKED_SOLO_5x5'),
+  queue: rankQueueSchema,
   tier: tierSchema,
   /** null for Master and above. */
   division: z.enum(['I', 'II', 'III', 'IV']).nullable(),
@@ -58,13 +66,14 @@ export type Rank = z.infer<typeof rankSchema>
 export const pastRankSchema = rankSchema.pick({ tier: true, division: true, lp: true })
 export type PastRank = z.infer<typeof pastRankSchema>
 
-/** A stored Solo/Duo rank snapshot (rank_history row). */
+/** A stored rank snapshot (rank_history row) of one queue. */
 export const rankSnapshotSchema = rankSchema.omit({ queue: true }).extend({ at: z.iso.datetime() })
 export type RankSnapshot = z.infer<typeof rankSnapshotSchema>
 
 /**
- * Season card (SPEC §3.1 Insights): the player's own Solo/Duo season from towerdive's rank snapshots, which start
- * the first time we see the player. Current rank, games and win rate come from `profile.rank`. Facts only (SPEC §5).
+ * Season card (SPEC §3.1 Insights): the player's own season in one ranked queue from towerdive's rank snapshots, which
+ * start the first time we see the player. Current rank, games and win rate come from `profile.rank` / `flexRank`.
+ * Facts only (SPEC §5).
  */
 export const seasonCardSchema = z.object({
   /** Snapshots this season (written only when the rank or record changes). Under 2 = no movement yet. */
@@ -75,7 +84,7 @@ export const seasonCardSchema = z.object({
   peak: rankSnapshotSchema.nullable(),
   /** Net LP on Riot's ladder from `start` to now (divisions 100 LP apart; Master+ LP continues). null under 2 snapshots or unranked now. */
   lpChange: z.number().int().nullable(),
-  /** Last season's final Solo/Duo rank (u.gg), null when unranked or unknown. */
+  /** Last season's final rank in this queue (u.gg), null when unranked or unknown. */
   lastSeason: pastRankSchema.nullable(),
 })
 export type SeasonCard = z.infer<typeof seasonCardSchema>
@@ -536,7 +545,10 @@ export const profileSchema = z.object({
   level: z.number().int().min(1),
   /** Data Dragon profile icon id. */
   profileIconId: z.number().int().min(0),
+  /** Ranked Solo/Duo; null = unranked. */
   rank: rankSchema.nullable(),
+  /** Ranked Flex; null = unranked (older servers don't send it). */
+  flexRank: rankSchema.nullable().default(null),
   championPool: z.array(championPoolEntrySchema),
   levers: z.array(winLeverSchema),
   insights: insightsSchema,
@@ -545,7 +557,10 @@ export const profileSchema = z.object({
     .partialRecord(z.enum(['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']), insightsQueueSliceSchema)
     .optional(),
   summary: summarySchema,
+  /** Solo/Duo season card. */
   season: seasonCardSchema,
+  /** Flex season card (same shape, Flex snapshots and last season's Flex rank). */
+  flexSeason: seasonCardSchema.default({ snapshots: 0, start: null, peak: null, lpChange: null, lastSeason: null }),
   encounters: encountersSchema,
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */

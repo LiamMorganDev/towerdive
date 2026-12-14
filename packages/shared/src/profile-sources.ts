@@ -94,8 +94,12 @@ export const profileCandidateSchema = z.object({
   profileIconId: z.number().int().min(0).nullable(),
   /** Ranked Solo/Duo; null = unranked. */
   rank: rankSchema.nullable().optional(),
+  /** Ranked Flex; null = unranked. */
+  flexRank: rankSchema.nullable().optional(),
   /** Last season's final Solo/Duo rank; null = unranked then. Only u.gg's season ids map to years. */
   lastSeasonRank: pastRankSchema.nullable().optional(),
+  /** Last season's final Flex rank (u.gg). */
+  lastSeasonFlexRank: pastRankSchema.nullable().optional(),
   championPool: z.array(championStatCandidateSchema).optional(),
   /** Newest first. May skip matches listed in `knownMatchIds`. */
   matches: z.array(matchCandidateSchema),

@@ -224,3 +224,26 @@ test('non-SR queues (ARAM, URF) keep role null for all 10 participants and never
   const aramOnly = merge([{ ...op, matches: [aramMatch] }])
   expect(aramOnly.account.championPool).toEqual([])
 })
+
+test('flex rank: per queue, the snapshot with more games wins; sources report unranked Flex as null', () => {
+  // Fixture account has no Flex rank: op.gg FLEXRANKED slot is empty, u.gg/Blitz have none.
+  expect(opggCandidate().flexRank).toBeNull()
+  expect(uggCandidate().flexRank).toBeNull()
+  expect(uggCandidate().lastSeasonFlexRank).toBeNull()
+  expect(blitzCandidate().flexRank).toBeNull()
+  const flex = (tier: 'GOLD' | 'PLATINUM', games: number) => ({
+    queue: 'RANKED_FLEX_SR' as const,
+    tier,
+    division: 'I' as const,
+    lp: 10,
+    wins: games,
+    losses: games,
+  })
+  const op = { ...opggCandidate(), flexRank: flex('GOLD', 5) }
+  const ug = { ...uggCandidate(), flexRank: flex('PLATINUM', 20) }
+  const w = merge([op, ug])
+  expect(w.account.flexRank?.tier).toBe('PLATINUM')
+  // Solo/Duo is untouched by the Flex pick.
+  expect(w.account.rank?.queue).toBe('RANKED_SOLO_5x5')
+  expect(merge([opggCandidate()]).account.flexRank).toBeNull()
+})

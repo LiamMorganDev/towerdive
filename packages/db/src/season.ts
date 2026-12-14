@@ -1,4 +1,11 @@
-import { type PastRank, type Rank, type RankSnapshot, type SeasonCard, tierSchema } from '@towerdive/shared'
+import {
+  type PastRank,
+  type Rank,
+  type RankQueue,
+  type RankSnapshot,
+  type SeasonCard,
+  tierSchema,
+} from '@towerdive/shared'
 
 const DIVISIONS = ['IV', 'III', 'II', 'I'] as const
 const MASTER = tierSchema.options.indexOf('MASTER')
@@ -14,7 +21,7 @@ export function ladderPoints(r: Pick<Rank, 'tier' | 'division' | 'lp'>): number 
 }
 
 /** One stored rank_history row, minus the puuid. */
-export type SnapshotRow = Omit<RankSnapshot, 'at'> & { season: number; takenAt: Date }
+export type SnapshotRow = Omit<RankSnapshot, 'at'> & { queue: RankQueue; season: number; takenAt: Date }
 
 /**
  * Season card (SPEC §3.1) from the player's own rank snapshots. Pure.
