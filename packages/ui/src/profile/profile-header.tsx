@@ -16,6 +16,8 @@ import { FavouriteButton } from './nav.tsx'
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
 // Region themes paint the header backdrop: their gradient plus a faint accent motif (styles.css --fc-texture).
 const shellStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
+// The splash covers that backdrop, so the motif alone goes back on top of the art.
+const motifStyle = { backgroundImage: 'var(--fc-motif)', backgroundSize: 'var(--fc-motif-size)' }
 
 export function ProfileHeader({
   profile,
@@ -58,7 +60,12 @@ export function ProfileHeader({
       className={cn(shell, 'relative isolate', editLook && 'max-md:pb-14', chip && 'max-md:pt-11')}
       style={shellStyle}
     >
-      {splash && <SplashBand championId={splash.championId} skinNum={splash.skinNum} position="50% 30%" />}
+      {splash && (
+        <>
+          <SplashBand championId={splash.championId} skinNum={splash.skinNum} position="50% 30%" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={motifStyle} />
+        </>
+      )}
       {themeChip && owner && <ThemeChip theme={owner.theme} />}
       {editLook && <EditLookChip {...editLook} />}
       <div className="relative shrink-0 self-start">

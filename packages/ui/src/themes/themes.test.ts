@@ -63,7 +63,15 @@ const COLOURS = [
   '--fc-accent',
   '--fc-accent-ink',
 ]
-const ALL = [...COLOURS, '--fc-band', '--fc-texture', '--fc-texture-size', '--fc-radius']
+const ALL = [
+  ...COLOURS,
+  '--fc-band',
+  '--fc-motif',
+  '--fc-motif-size',
+  '--fc-texture',
+  '--fc-texture-size',
+  '--fc-radius',
+]
 
 describe('themes', () => {
   it('has one CSS block per registry theme, and no others', () => {
