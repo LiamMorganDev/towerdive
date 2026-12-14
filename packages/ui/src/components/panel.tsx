@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/utils.ts'
 
-/** The one container: raised surface, seam border, titled header row. */
+/** The one container: raised surface, seam border, titled header row. Static: it never looks clickable on hover. */
 export function Panel({
   id,
   title,
@@ -27,10 +27,7 @@ export function Panel({
       aria-label={id ? undefined : title}
       aria-busy={busy || undefined}
       data-enter=""
-      className={cn(
-        'overflow-hidden rounded-fc bg-raised seam panel-rim transition-colors duration-200 hover:border-seam-strong',
-        className,
-      )}
+      className={cn('overflow-hidden rounded-fc bg-raised seam panel-rim', className)}
     >
       <div
         className={cn(
