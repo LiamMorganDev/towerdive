@@ -424,12 +424,14 @@ export function SignedInMenu({
     gameName: me.riotId.gameName,
     tagLine: me.riotId.tagLine,
   }
+  // Primary League name (no #tag) beats the sign-in provider's name.
+  const navName = account.primary?.riotId.gameName ?? account.displayName
   return (
     <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
       <DropdownMenu.Trigger
         aria-label={`${accountName(account, rank)}${desktop ? `. League client: ${desktop.view.phaseText}${updateSuffix(desktop.nav)}` : ''}`}
         className={cn(
-          'group flex shrink-0 items-center gap-2 rounded-fc text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
+          'group flex shrink-0 items-center gap-2 rounded-fc text-left text-fg-sub hover:bg-raised data-[state=open]:bg-raised',
           titlebar ? 'h-8 px-1.5' : desktop ? 'h-11 px-2' : 'h-9 px-2 max-md:h-11',
           place === 'home' && 'max-md:px-1.5',
         )}
@@ -443,10 +445,10 @@ export function SignedInMenu({
         />
         {titlebar ? null : desktop ? (
           <span className="ml-1 flex">
-            <NameOverPhase name={account.displayName} phase={desktop.view.phaseText} />
+            <NameOverPhase name={navName} phase={desktop.view.phaseText} />
           </span>
         ) : (
-          <span className="ml-1 max-w-32 truncate text-13 max-xl:hidden">{account.displayName}</span>
+          <span className="ml-1 max-w-32 truncate text-13 max-xl:hidden">{navName}</span>
         )}
         {updater && <UpdateChip updater={updater} />}
         {!titlebar && <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />}
