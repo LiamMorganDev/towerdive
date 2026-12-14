@@ -176,6 +176,25 @@ export const mergedBuildSchema = z.object({
 })
 export type MergedBuild = z.infer<typeof mergedBuildSchema>
 
+const patchTuple = (p: string): [number, number] => {
+  const [maj = 0, min = 0] = p.split('.').map(Number)
+  return [maj, min]
+}
+
+const comparePatch = (a: string, b: string) => {
+  const [aMaj, aMin] = patchTuple(a)
+  const [bMaj, bMin] = patchTuple(b)
+  return aMaj - bMaj || aMin - bMin
+}
+
+/**
+ * Pick a champion's most-played role build: newest patch first (so a stale off-role from last patch
+ * can't beat the main role on patch day), then most games.
+ */
+export function mostPlayedBuild(builds: readonly MergedBuild[]): MergedBuild | undefined {
+  return [...builds].sort((a, b) => comparePatch(b.patch, a.patch) || b.games - a.games)[0]
+}
+
 const MIN_STANDARD_VARIANTS = 3
 
 /**

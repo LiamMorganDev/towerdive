@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { type Role, roleSchema, type YouMatchup } from '@towerdive/shared'
+import { mostPlayedBuild, type Role, roleSchema, type YouMatchup } from '@towerdive/shared'
 import { ChampionPage, MatchupsPanel, meParam, useMe } from '@towerdive/ui'
 import { useEffect, useState } from 'react'
 import { getChampionPage } from '../server/champion.ts'
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/champions/$champion')({
   loader: async ({ params, deps }) => {
     const page = await getChampionPage({ data: { champion: params.champion } })
     if (!page) throw notFound()
-    const role = deps.role ?? [...page.builds].sort((a, b) => b.games - a.games)[0]?.role ?? 'TOP'
+    const role = deps.role ?? mostPlayedBuild(page.builds)?.role ?? 'TOP'
     // Matchups are extra: the build page still renders when the stats api is down.
     const matchups = await getMatchups({ data: { championKey: page.data.champion.key, role } }).catch(() => null)
     return { ...page, role, matchups }

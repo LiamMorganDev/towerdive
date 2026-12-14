@@ -16,6 +16,7 @@ import { createClient, parseEntityId } from '@towerdive/client'
 import {
   DEFAULT_BRACKET,
   DEFAULT_REGION,
+  mostPlayedBuild,
   type ProfileResponse,
   patchSchema,
   platformBySlug,
@@ -371,7 +372,7 @@ const championRoute = createRoute({
   loader: async ({ params, deps }) => {
     const page = await api.getChampionPage(params.champion)
     if (!page) throw notFound()
-    const role = deps.role ?? [...page.builds].sort((a, b) => b.games - a.games)[0]?.role ?? 'TOP'
+    const role = deps.role ?? mostPlayedBuild(page.builds)?.role ?? 'TOP'
     // Matchups are extra: the build page still renders when the stats api is down.
     const matchups = await api.getMatchups({ championKey: page.data.champion.key, role }).catch(() => null)
     return { ...page, role, matchups }

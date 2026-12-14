@@ -1,4 +1,10 @@
-import { type BuildVariant, type MergedBuild, type Role, resolveBuildVariants } from '@towerdive/shared'
+import {
+  type BuildVariant,
+  type MergedBuild,
+  mostPlayedBuild,
+  type Role,
+  resolveBuildVariants,
+} from '@towerdive/shared'
 import type { ChampionStatic } from '../champion/champion-page.tsx'
 import { roleLabel } from '../lib/format.ts'
 
@@ -242,6 +248,6 @@ export function pickBuild(
   const role = position ? POSITION_ROLE[position] : undefined
   const assigned = role && builds.find((b) => b.role === role)
   if (assigned) return { build: assigned, mostPlayed: false }
-  const top = [...builds].sort((a, b) => b.games - a.games)[0]
+  const top = mostPlayedBuild(builds)
   return top ? { build: top, mostPlayed: true } : null
 }

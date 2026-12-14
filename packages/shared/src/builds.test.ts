@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { type BuildCandidate, buildCandidateSchema } from './builds.ts'
+import { type BuildCandidate, buildCandidateSchema, type MergedBuild, mostPlayedBuild } from './builds.ts'
 
 const candidate: BuildCandidate = {
   source: 'ugg',
@@ -40,4 +40,15 @@ test('a decoded u.gg candidate matches the schema', () => {
 test('rejects an option with more wins than games (flipped column order)', () => {
   const flipped = { ...candidate, situationalItems: [{ games: 54, wins: 82, value: 6333 }] }
   expect(buildCandidateSchema.safeParse(flipped).success).toBe(false)
+})
+
+const mergedStub = (role: MergedBuild['role'], patch: string, games: number) => ({ role, patch, games }) as MergedBuild
+
+test('mostPlayedBuild prefers newest patch numerically, then most games', () => {
+  expect(mostPlayedBuild([])).toBeUndefined()
+  expect(mostPlayedBuild([mergedStub('TOP', '16.24', 500), mergedStub('MIDDLE', '16.24', 12_000)])?.role).toBe('MIDDLE')
+  expect(mostPlayedBuild([mergedStub('UTILITY', '16.23', 50_000), mergedStub('MIDDLE', '16.24', 400)])?.role).toBe(
+    'MIDDLE',
+  )
+  expect(mostPlayedBuild([mergedStub('TOP', '16.9', 50_000), mergedStub('JUNGLE', '16.10', 200)])?.role).toBe('JUNGLE')
 })
