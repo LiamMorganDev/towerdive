@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { itemOptions } from './champion-page.tsx'
+import { formatPicks, itemOptions } from './champion-page.tsx'
 
 const o = (games: number, score: number) => ({ games, score })
 
@@ -20,4 +20,13 @@ test('sorts by games and flags counts at least twice the box average', () => {
   expect(r.map((x) => x.games)).toEqual([48565, 12445, 1077])
   expect(r.map((x) => x.popular)).toEqual([true, false, false]) // avg ≈ 20.7k
   expect(itemOptions([o(100, 0.5), o(90, 0.4)]).some((x) => x.popular)).toBe(false)
+})
+
+test('formatPicks normalises thousands and millions without trailing .0', () => {
+  expect(formatPicks(71000)).toBe('71k')
+  expect(formatPicks(20063)).toBe('20.1k')
+  expect(formatPicks(1000)).toBe('1k')
+  expect(formatPicks(738)).toBe('738')
+  expect(formatPicks(1_000_000)).toBe('1M')
+  expect(formatPicks(1_250_000)).toBe('1.3M')
 })

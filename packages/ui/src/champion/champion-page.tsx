@@ -5,18 +5,17 @@ import { useRunesImport } from '../client/import-ui.tsx'
 import { CountUp } from '../components/count-up.tsx'
 import { Icon } from '../components/icon.tsx'
 import { IconLink } from '../components/icon-link.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Art, SplashBand } from '../components/riot-art.tsx'
 import { ShareButton } from '../components/share-button.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
-import { isLowSample, isStatsLow, LOW_SAMPLE, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { LOW_SAMPLE } from '../lib/sample.ts'
 import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { itemHref, runeHref, shardHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
-import { AppLink, type Navigate, NavigateContext } from '../tiers/parts.tsx'
+import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { ItemsPanel, SlotsPanel } from './stats-panels.tsx'
 import { type PatchStart, TrendPanel } from './trend-panel.tsx'
 
@@ -69,7 +68,14 @@ export function itemOptions<T extends { games: number; score: number }>(opts: T[
   return shown.map((o) => ({ ...o, popular: o.games >= 2 * avg })).sort((a, b) => b.games - a.games)
 }
 
-const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
+/** Normalise pick/game counts: 71000 → "71k", 20063 → "20.1k", 738 → "738". */
+export const formatPicks = (n: number) =>
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+    : n >= 1000
+      ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`
+      : String(n)
+const count = formatPicks
 const winRate = (wins: number, games: number) => (games ? `${((100 * wins) / games).toFixed(1)}%` : '–')
 /** Win rate at 52%+ reads as strong (blue); below stays neutral. */
 const strong = (wins: number, games: number) => games > 0 && wins / games >= 0.52
@@ -167,7 +173,6 @@ function Sample({ wins, games }: { wins: number; games: number }) {
     <span className="ml-auto flex shrink-0 items-center gap-1.5 text-right whitespace-nowrap">
       <Wr wins={wins} games={games} />
       <span className="text-12 text-fg-faint">· {count(games)} games</span>
-      {isLowSample(games) && <LowSampleTag />}
     </span>
   )
 }
@@ -278,22 +283,73 @@ function RoleCards({ builds, role, onRole }: { builds: MergedBuild[]; role: Role
 
 /* ── Sections ── */
 
-function RunesBody({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtFns }) {
-  const top = b.runes[0]
-  if (!top) return <NoData />
-  const v = top.value
-  // Win rate of each rune on its own, any page (lolalytics, Blitz). Without it the panel stays as it was.
+/** Canonical League client 3×3 stat shard layout: Offense, Flex, Defense. */
+const SHARD_CLIENT_GRID: Record<(typeof SHARD_ROWS)[number], readonly [number, number, number]> = {
+  offense: [5008, 5005, 5007],
+  flex: [5008, 5010, 5001],
+  defense: [5011, 5013, 5001],
+}
+
+function RuneStatLines({ r, on }: { r: { wins: number; games: number } | undefined; on: boolean }) {
+  const has = Boolean(r?.games)
+  return (
+    <>
+      <span
+        className={cn(
+          'text-11 leading-tight whitespace-nowrap max-sm:text-10',
+          on && r && strong(r.wins, r.games)
+            ? 'font-semibold text-win'
+            : on
+              ? 'font-semibold text-fg'
+              : 'text-fg-faint',
+        )}
+      >
+        {has && r ? `${pc((100 * r.wins) / r.games)} WR` : '–'}
+      </span>
+      <span className="text-10 leading-tight whitespace-nowrap text-fg-faint">
+        {has && r ? formatPicks(r.games) : '\u00A0'}
+      </span>
+    </>
+  )
+}
+
+function RunesBody({
+  b,
+  d,
+  art,
+  pageIdx,
+  onPage,
+}: {
+  b: MergedBuild
+  d: ChampionStatic
+  art: ArtFns
+  pageIdx: number
+  onPage: (idx: number) => void
+}) {
+  const pages = b.runes.slice(0, 3)
+  const activeIdx = pageIdx < pages.length ? pageIdx : 0
+  const active = pages[activeIdx]
+  if (!active) return <NoData />
+  const v = active.value
+  const primaryName = d.runes[v.primaryStyle]?.name ?? 'Primary'
+  const subName = d.runes[v.subStyle]?.name ?? 'Secondary'
+  const keystoneId = v.perks[0] ?? v.primaryStyle
+  const pickShare = active.score > 0 ? Math.round(active.score * 100) : null
+
+  // Standalone stats per rune (any page) and per shard slot (lolalytics, Blitz).
   const single = new Map(b.runeStats.filter((r) => !r.value.shard).map((r) => [r.value.id, r]))
+  const shardStat = new Map(b.runeStats.filter((r) => r.value.shard).map((r) => [`${r.value.shard}:${r.value.id}`, r]))
   const showWr = b.runeStats.length > 0
-  const tree = (style: number, rows: number[][], keystones: boolean) => (
-    <div>
+
+  const tree = (style: number, rows: number[][], keystones: boolean, extra?: ReactNode) => (
+    <div className="min-w-0">
       <div className="mb-2 flex items-center gap-2 text-13 font-semibold">
         {art.rune(style, 24)}
-        {d.runes[style]?.name}
+        <span className="truncate">{d.runes[style]?.name}</span>
       </div>
-      <div className={cn('flex flex-col', showWr ? 'gap-1.5' : 'gap-2.5')}>
+      <div className={cn('flex flex-col', showWr ? 'gap-2' : 'gap-2.5')}>
         {rows.map((row, i) => (
-          <div key={row.join()} className="flex justify-around gap-1.5">
+          <div key={row.join()} className="flex justify-around gap-1">
             {row.map((id) => {
               const on = v.perks.includes(id)
               const r = single.get(id)
@@ -308,122 +364,133 @@ function RunesBody({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtF
                     {/* Keystones drop to 32px on phones so four fit in half the panel. */}
                     {keystones && i === 0 ? art.rune(id, 40, 'max-sm:!size-8') : art.rune(id)}
                   </span>
-                  {showWr && (
-                    <>
-                      <span
-                        className={cn('text-11 leading-tight', (!on || isStatsLow(r?.games ?? 0)) && 'text-fg-faint')}
-                      >
-                        {r?.games ? pc((100 * r.wins) / r.games) : '–'}
-                        <span className="sr-only">{r?.games ? ' win rate' : ' no data'}</span>
-                      </span>
-                      {r?.games && isStatsLow(r.games) ? <LowSampleTag short threshold={STATS_LOW_SAMPLE} /> : null}
-                    </>
-                  )}
+                  {showWr && <RuneStatLines r={r} on={on} />}
                 </span>
               )
             })}
           </div>
         ))}
       </div>
+      {extra}
     </div>
   )
+
+  const shardsGrid = (
+    <section aria-label="Stat shards" className="mt-3 flex flex-col gap-2 pt-3 seam-t">
+      {SHARD_ROWS.map((slot, idx) => (
+        <div key={slot} className="flex justify-around gap-1">
+          {SHARD_CLIENT_GRID[slot].map((id) => {
+            const on = v.shards[idx] === id
+            const r = shardStat.get(`${slot}:${id}`)
+            return (
+              <span key={`${slot}-${id}`} className="flex min-w-0 flex-col items-center gap-[3px] text-center">
+                <span
+                  className={cn(
+                    'rounded-full',
+                    on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale',
+                  )}
+                >
+                  {art.shard(id, 24)}
+                </span>
+                {showWr && <RuneStatLines r={r} on={on} />}
+              </span>
+            )
+          })}
+        </div>
+      ))}
+    </section>
+  )
+
   return (
     <div className="p-4">
-      <div className="mb-3 flex items-baseline gap-3">
-        <Wr wins={top.wins} games={top.games} className="font-label text-20 leading-none font-bold" />
-        <span className="text-12 text-fg-faint">{count(top.games)} games with this page</span>
-        {isLowSample(top.games) && <LowSampleTag />}
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        {tree(v.primaryStyle, d.trees[v.primaryStyle] ?? [], true)}
-        {tree(v.subStyle, (d.trees[v.subStyle] ?? []).slice(1), false)}
-      </div>
-      {showWr ? (
-        <RuneExtras b={b} d={d} art={art} />
-      ) : (
-        <ul aria-label="Stat shards" className="mt-3 flex flex-wrap gap-1.5">
-          {v.shards.map((s, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: shards repeat (e.g. two Adaptive Force); position is identity
-            <li key={i} className="rounded-[3px] px-1.5 py-0.5 text-12 text-fg-sub seam">
-              <AppLink href={shardHref(s)} className="hover:text-fg hover:underline">
-                {SHARD[s] ?? `Shard ${s}`}
-              </AppLink>
-            </li>
-          ))}
-        </ul>
+      {pages.length > 1 && (
+        <nav aria-label="Rune pages" className="mb-3 flex flex-wrap gap-2">
+          {pages.map((p, i) => {
+            const on = i === activeIdx
+            const ks = p.value.perks[0] ?? p.value.primaryStyle
+            const ksIcon = d.runes[ks]?.icon
+            const subIcon = d.runes[p.value.subStyle]?.icon
+            const ksName = d.runes[ks]?.name ?? `Page ${i + 1}`
+            return (
+              <button
+                key={`${p.value.primaryStyle}-${p.value.subStyle}-${p.value.perks.join('-')}`}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onPage(i)}
+                style={on ? { borderColor: 'var(--color-accent)' } : undefined}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-fc bg-raised-2 px-2.5 py-1.5 text-left seam transition-colors duration-150 hover:border-seam-strong',
+                  on && 'bg-accent/10',
+                )}
+              >
+                <span className="relative flex shrink-0 items-center">
+                  {ksIcon && (
+                    <Icon src={`${CDN}/img/${ksIcon}`} name={ksName} size={26} round decorative title={false} />
+                  )}
+                  {subIcon && (
+                    <span className="-ml-1.5 mt-3 rounded-full bg-ground p-[1px] seam">
+                      <Icon
+                        src={`${CDN}/img/${subIcon}`}
+                        name={d.runes[p.value.subStyle]?.name ?? ''}
+                        size={14}
+                        round
+                        decorative
+                        title={false}
+                      />
+                    </span>
+                  )}
+                </span>
+                <span className="flex flex-col leading-tight">
+                  <span className="text-12 font-semibold whitespace-nowrap">
+                    <Wr wins={p.wins} games={p.games} /> <span className="font-normal text-fg-faint">WR</span>
+                  </span>
+                  <span className="text-11 text-fg-faint whitespace-nowrap">{formatPicks(p.games)} picks</span>
+                </span>
+              </button>
+            )
+          })}
+        </nav>
       )}
-    </div>
-  )
-}
 
-/** Under the two trees: the other keystones and every shard, each with its own win rate; the page's picks are ringed. */
-const OTHER_SHOWN = 3
-
-function RuneExtras({ b, d, art }: { b: MergedBuild; d: ChampionStatic; art: ArtFns }) {
-  const [all, setAll] = useState(false)
-  const v = b.runes[0]?.value
-  if (!v) return null
-  const keystones = new Set(Object.values(d.trees).flatMap((rows) => rows[0] ?? []))
-  const singles = b.runeStats.filter((r) => !r.value.shard && keystones.has(r.value.id))
-  const total = singles.reduce((s, r) => s + r.games, 0)
-  const others = singles.filter((r) => !v.perks.includes(r.value.id)).sort((x, y) => y.games - x.games)
-  const cell = (r: MergedBuild['runeStats'][number], on: boolean, shard: boolean) => {
-    const name = shard
-      ? (SHARD[r.value.id] ?? `Shard ${r.value.id}`)
-      : (d.runes[r.value.id]?.name ?? `Rune ${r.value.id}`)
-    return (
-      <span
-        key={`${r.value.shard}${r.value.id}`}
-        title={`${name}: ${total ? pc((100 * r.games) / total) : '–'} pick, ${count(r.games)} sample`}
-        className="flex flex-col items-center gap-[3px] text-center"
-      >
-        <span className={cn('rounded-full', on ? 'outline-2 outline-offset-1 outline-accent' : 'opacity-25 grayscale')}>
-          {shard ? art.shard(r.value.id, 24) : art.rune(r.value.id, 24)}
-        </span>
-        <span className={cn('text-11 leading-tight', !on && 'text-fg-faint')}>
-          {r.games ? pc((100 * r.wins) / r.games) : '–'}
-          <span className="sr-only"> win rate{on ? ', on this page' : ''}</span>
-        </span>
-        {isStatsLow(r.games) && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
-      </span>
-    )
-  }
-  const row = (label: string, cells: ReactNode[], more?: ReactNode) =>
-    cells.length > 0 && (
-      <div key={label} className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2">
-        <span className="label-caps pt-1 text-11 text-fg-faint">{label}</span>
-        <div className="flex flex-wrap items-start gap-x-3.5 gap-y-2">
-          {cells}
-          {more}
+      {/* Split summary bar */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-fc bg-raised-2 px-3 py-2 seam">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {art.rune(keystoneId, 28)}
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-13 font-semibold">
+              {primaryName} + {subName}
+            </div>
+            <div className="text-11 text-fg-faint">
+              {activeIdx === 0 ? 'Most played page' : `Alt page ${activeIdx + 1}`}
+              {pickShare != null ? ` · ${pickShare}% pick` : ''}
+            </div>
+          </div>
         </div>
+        <dl className="flex shrink-0 items-center gap-4">
+          <div className="text-right">
+            <dt className="label-caps text-10 text-fg-faint">Win rate</dt>
+            <dd className="font-label text-20 leading-tight font-bold">
+              <Wr wins={active.wins} games={active.games} />
+            </dd>
+          </div>
+          <div className="text-right">
+            <dt className="label-caps text-10 text-fg-faint">Games</dt>
+            <dd className="font-label text-20 leading-tight font-bold">{formatPicks(active.games)}</dd>
+          </div>
+        </dl>
       </div>
-    )
-  return (
-    <div className="mt-3 flex flex-col gap-2">
-      {row(
-        'Other',
-        others.slice(0, all ? undefined : OTHER_SHOWN).map((r) => cell(r, false, false)),
-        others.length > OTHER_SHOWN && (
-          <button
-            type="button"
-            aria-expanded={all}
-            onClick={() => setAll(!all)}
-            className="cursor-pointer self-center label-caps text-12 text-accent hover:text-fg"
-          >
-            {all ? 'Show fewer' : `Show all ${others.length}`}
-          </button>
-        ),
+
+      {showWr && (
+        <p className="mb-2.5 text-11 text-fg-faint">
+          Top: <strong className="font-semibold text-fg">WR</strong> · Bottom:{' '}
+          <strong className="font-semibold text-fg">Picks</strong> (standalone, any page)
+        </p>
       )}
-      {SHARD_ROWS.map((k, idx) =>
-        row(
-          k,
-          b.runeStats
-            .filter((r) => r.value.shard === k)
-            .sort((x, y) => y.games - x.games)
-            .map((r) => cell(r, v.shards[idx] === r.value.id, true)),
-        ),
-      )}
-      <p className="text-12 text-fg-faint">Under each rune: its win rate on its own, any page.</p>
+
+      <div className="grid grid-cols-2 gap-4 max-sm:gap-2">
+        {tree(v.primaryStyle, d.trees[v.primaryStyle] ?? [], true)}
+        {tree(v.subStyle, (d.trees[v.subStyle] ?? []).slice(1), false, shardsGrid)}
+      </div>
     </div>
   )
 }
@@ -472,7 +539,6 @@ function ItemsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
                 >
                   {count(o.games)}
                 </span>
-                {isLowSample(o.games) && <LowSampleTag />}
               </div>
             )
           })}
@@ -599,11 +665,19 @@ export function ChampionPage({
 }: ChampionPageProps) {
   const art = useArt(data, onNavigate)
   const b = builds.find((x) => x.role === role)
-  const styles = b?.runes[0]
-    ? `${data.runes[b.runes[0].value.primaryStyle]?.name} · ${data.runes[b.runes[0].value.subStyle]?.name}`
+  const [runePageByRole, setRunePageByRole] = useState<{ role: Role; idx: number }>({ role, idx: 0 })
+  const pageIdx = runePageByRole.role === role ? runePageByRole.idx : 0
+  const setPageIdx = (idx: number) => setRunePageByRole({ role, idx })
+  const activeRunePage = b?.runes[pageIdx] ?? b?.runes[0]
+  const styles = activeRunePage
+    ? `${data.runes[activeRunePage.value.primaryStyle]?.name} · ${data.runes[activeRunePage.value.subStyle]?.name}`
     : undefined
-  // Desktop only: Import + helper row (null on the web, or without a build).
-  const imp = useRunesImport(b, data)
+  // Desktop only: Import + helper row (null on the web, or without a build). Selected page moves first for import.
+  const importBuild =
+    b && activeRunePage && pageIdx > 0
+      ? { ...b, runes: [activeRunePage, ...b.runes.filter((_, i) => i !== pageIdx)] }
+      : b
+  const imp = useRunesImport(importBuild, data)
   const runesAside = imp ? (
     <span className="flex items-center gap-3">
       {styles}
@@ -636,7 +710,7 @@ export function ChampionPage({
               <div className="grid grid-cols-3 items-start gap-5 px-10 pb-6 max-lg:hidden">
                 <Panel title="Runes" aside={runesAside} headClassName={imp ? 'pr-2' : undefined}>
                   {imp?.row}
-                  <RunesBody b={b} d={data} art={art} />
+                  <RunesBody b={b} d={data} art={art} pageIdx={pageIdx} onPage={setPageIdx} />
                 </Panel>
                 <Panel title="Items">
                   <ItemsBody b={b} art={art} />
@@ -655,7 +729,7 @@ export function ChampionPage({
                 <Glance b={b} art={art} />
                 <Fold title="Runes" open aside={imp?.button}>
                   {imp?.row}
-                  <RunesBody b={b} d={data} art={art} />
+                  <RunesBody b={b} d={data} art={art} pageIdx={pageIdx} onPage={setPageIdx} />
                 </Fold>
                 <Fold title="Spells">
                   <SpellsBody b={b} art={art} />
