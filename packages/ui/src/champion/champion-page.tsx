@@ -265,7 +265,7 @@ function RoleCards({ builds, role, onRole }: { builds: MergedBuild[]; role: Role
             onClick={() => onRole(r)}
             // Inline so the accent border always beats the seam utility's border shorthand.
             style={on ? { borderColor: 'var(--color-accent)' } : undefined}
-            className="flex cursor-pointer flex-col gap-0.5 rounded-fc bg-raised px-3 py-2.5 text-left seam panel-rim transition-colors duration-150 hover:border-seam-strong hover:bg-raised-2 disabled:cursor-default disabled:opacity-50"
+            className="flex cursor-pointer flex-col gap-0.5 rounded-fc bg-raised px-3 py-2.5 text-left seam transition-colors duration-150 hover:border-seam-strong hover:bg-raised-2 disabled:cursor-default disabled:opacity-50"
           >
             <span className={cn('label-caps text-13', on && 'text-accent')}>{roleLabel[r]}</span>
             {b ? (

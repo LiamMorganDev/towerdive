@@ -28,13 +28,13 @@ export function Panel({
       aria-busy={busy || undefined}
       data-enter=""
       className={cn(
-        'overflow-hidden rounded-fc bg-raised seam panel-rim transition-colors duration-200 hover:border-seam-strong',
+        'overflow-hidden rounded-fc bg-raised seam transition-colors duration-200 hover:border-seam-strong',
         className,
       )}
     >
       <div
         className={cn(
-          'flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 bg-raised-2 panel-head px-4 py-1.5 seam-b',
+          'flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 bg-raised-2 px-4 py-1.5 seam-b',
           headClassName,
         )}
       >

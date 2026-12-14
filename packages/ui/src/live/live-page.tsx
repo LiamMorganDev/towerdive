@@ -81,7 +81,7 @@ export function LivePage(props: LivePageProps) {
 
 function Message({ title, body, onCheck }: { title: string; body: string; onCheck?: () => void }) {
   return (
-    <div role="alert" className="rounded-fc bg-raised px-4 py-12 text-center seam panel-rim">
+    <div role="alert" className="rounded-fc bg-raised px-4 py-12 text-center seam">
       <CloudOff aria-hidden="true" className="mx-auto mb-2 size-6 text-fg-faint" />
       <h1 className="mb-1.5 font-label text-24 font-bold">{title}</h1>
       <p className="mx-auto mb-4 max-w-[46ch] text-fg-sub">{body}</p>
@@ -182,7 +182,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
       <section
         aria-label="Game"
         data-enter=""
-        className="mb-4 flex flex-wrap items-center gap-4 rounded-fc bg-raised p-4 seam panel-rim"
+        className="mb-4 flex flex-wrap items-center gap-4 rounded-fc bg-raised p-4 seam"
       >
         {me && (
           <ChampionIcon
@@ -227,11 +227,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
       ) : (
         <>
           {/* lg+: lane pairs, blue left, red right, bans in the header. */}
-          <section
-            aria-label="Teams"
-            className="overflow-hidden rounded-fc bg-raised seam panel-rim max-lg:hidden"
-            data-enter=""
-          >
+          <section aria-label="Teams" className="overflow-hidden rounded-fc bg-raised seam max-lg:hidden" data-enter="">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 bg-raised-2 px-4 py-1.5 seam-b">
               <span className="flex items-center gap-2.5">
                 <span className="flex items-center gap-2 label-caps text-13">
@@ -273,11 +269,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
           {/* Below lg: one panel per team, two-line rows. */}
           <div className="flex flex-col gap-4 lg:hidden">
             {(['BLUE', 'RED'] as const).map((t) => (
-              <section
-                key={t}
-                aria-label={TEAM_LABEL[t]}
-                className="overflow-hidden rounded-fc bg-raised seam panel-rim"
-              >
+              <section key={t} aria-label={TEAM_LABEL[t]} className="overflow-hidden rounded-fc bg-raised seam">
                 <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 bg-raised-2 px-4 py-1.5 seam-b">
                   <span className="flex items-center gap-2 label-caps text-13">
                     <SideSquare team={t} />

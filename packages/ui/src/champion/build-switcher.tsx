@@ -141,7 +141,7 @@ export function BuildSwitcher({
   const ordered = sortStandard(standard, sort)
 
   return (
-    <aside aria-label="Champion builds" className="overflow-hidden rounded-fc bg-raised seam panel-rim">
+    <aside aria-label="Champion builds" className="overflow-hidden rounded-fc bg-raised seam">
       <div className="flex items-center gap-1 bg-raised-2 p-2 seam-b" role="tablist" aria-label="Sort builds">
         {SORTS.map((s) => {
           const on = sort === s.id

@@ -167,7 +167,7 @@ The density is a data table's: 14px body, 10px row padding, 16px gutters on a ph
 
 **Key Characteristics:**
 - Conventional reference-app structure: top navbar, header, tabs, sidebar plus hero history.
-- Catppuccin Mocha palette, tonal layering, no drop shadows (only a 6% top rim on panels).
+- Catppuccin Mocha palette, tonal layering, no drop shadows.
 - One-device-pixel seams on every rule and border.
 - Win/loss carried by shape first (round vs diamond), colour second.
 - Condensed caps for labels and figures, Barlow for reading text, tabular numerals everywhere.
@@ -257,7 +257,7 @@ Flat. There are no drop shadows anywhere, including menus and popovers. Depth is
 ### Named Rules
 **The One Device Pixel Rule.** Every seam is exactly one physical pixel. The `--seam` width is 1px at 1x and shrinks to 0.8 / 0.667 / 0.5 / 0.334 CSS px at 1.25 / 1.5 / 2 / 3 dppx. Use the seam utilities for all rules and borders; a hard-coded `1px` border is a bug.
 
-**The No-Lift Rule.** No drop shadow, no glow, no lift. Menus float on a seam border and a raised fill. Two approved finishes (2026-12-11), and nothing else: the Panel's top rim (an inset 1px line of fg at 6%, `panel-rim`) and the navbar's frost once the page scrolls (72% ground, 14px backdrop blur). Popovers, the search palette and its scrim stay unblurred.
+**The No-Lift Rule.** No drop shadow, no glow, no lift. Menus float on a seam border and a raised fill. One approved finish (2026-12-11), and nothing else: the navbar's frost once the page scrolls (72% ground, 14px backdrop blur). Popovers, the search palette and its scrim stay unblurred.
 
 ## Shapes
 
@@ -283,7 +283,7 @@ Compact, caps-labelled, no lift.
 - **Route loading bar (web):** a 2px mauve sliver sweeping across the very top of the window while a page or its filters load; fades in after 150ms so quick switches don't flash it. Full-width and static under reduced motion. The page being left keeps its content; only a page reloading its own data shows skeleton rows.
 
 ### Cards / Containers (Panel)
-The one container. Raised fill, seam border, 6px corner, overflow clipped, a 6% fg rim on the top edge; on hover the border steps to seam-strong (200ms). A 44px header row in mantle (lifted by a 3% fg gradient at its top) with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
+The one container. Raised fill, seam border, 6px corner, overflow clipped; on hover the border steps to seam-strong (200ms). A 44px flat header row in mantle with a seam beneath holds the title (condensed caps 13px) on the left and an optional faint aside (12px, e.g. "This season", "120 games") on the right. Internal padding 16px. Every list, card and empty state on a profile lives in a Panel.
 
 ### Inputs / Fields
 - **Universal search (combobox):** one search for players, champions, items, runes and shards. Raised fill, seam border, 6px corner, hover seam-strong, focus mauve border (no ring). Home: 56px high, 17px text, search icon inset left, placeholder "Search a player, champion, item or rune". Navbar palette: 36px in the box, 14px text. Phone compact (full-screen search): 40px, 16px text so iOS doesn't zoom. Invalid Riot ID: loss border plus a small message panel that says what is missing ("Add the tag, like Name#EUW").
