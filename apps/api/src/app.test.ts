@@ -10,10 +10,12 @@ import {
   mergedBuildSchema,
   mockMatchDetail,
   mockProfile,
+  mySquadsSchema,
   type Profile,
   profileResponseSchema,
   profileSuggestionSchema,
   type RefreshState,
+  squadPageSchema,
   type TierRow,
   tiersResponseSchema,
   vsResponseSchema,
@@ -22,6 +24,7 @@ import { expect, test } from 'vitest'
 import { type AppDeps, createApp } from './app.ts'
 import { signSession } from './auth.ts'
 import { fakeAccounts, fakeAdmin, fakeProfile, testAuth } from './fake-accounts.ts'
+import { fakeSquads } from './fake-squads.ts'
 
 const build: MergedBuild = {
   championKey: 266,
@@ -102,8 +105,10 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const calls: unknown[] = []
   const searches: string[] = []
   const acc = fakeAccounts()
+  const sq = fakeSquads(acc)
   const app = createApp({
     accounts: acc.store,
+    squads: sq.store,
     admin: fakeAdmin(acc).deps,
     auth: testAuth(),
     tiers: {
@@ -604,8 +609,10 @@ test('/admin/visitors hands the Umami share URL to admins only; run now → 409 
 
 test('customisation: save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
   const acc = fakeAccounts()
+  const sq = fakeSquads(acc)
   const app = createApp({
     accounts: acc.store,
+    squads: sq.store,
     admin: fakeAdmin(acc).deps,
     auth: testAuth(),
     // Scraped/API puuid differs from the League client's UUID on user_riot_links; owner still matches by platform+Riot ID.
@@ -672,4 +679,262 @@ test('admin clear bio: audit-logged; nothing to clear → 404', async () => {
   expect((await clear()).status).toBe(204)
   expect((await acc.store.getCustomisation(target)).bio).toBe('')
   expect(admin.audit[0]).toMatchObject({ action: 'user.clear_bio', targetId: target, details: { old: 'rude words' } })
+})
+
+test('squads: create/cap/size/bio-filter/unique, owner-only edit/delete, leave by linked puuid, profile panel', async () => {
+  const acc = fakeAccounts()
+  const sq = fakeSquads(acc)
+  const admin = fakeAdmin(acc, ['user-1'])
+  const app = createApp({
+    accounts: acc.store,
+    squads: sq.store,
+    admin: admin.deps,
+    auth: testAuth(),
+    profiles: { status: async () => 'idle', enqueue: async () => {} },
+    now: () => NOW,
+  } as unknown as AppDeps)
+
+  const ownerId = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  const otherId =
+    (await acc.store.upsertOAuthUser(
+      { provider: 'discord', ...fakeProfile, providerUserId: 'd-2', displayName: 'other' },
+      true,
+    )) ?? ''
+  await acc.store.linkRiotAccount(otherId, {
+    puuid: 'puuid-bob',
+    platform: 'EUW1',
+    riotId: { gameName: 'Bob', tagLine: 'EUW' },
+  })
+  const ownerSess = await acc.store.createSession(ownerId, 'web')
+  const otherSess = await acc.store.createSession(otherId, 'web')
+  const hOwner = {
+    Authorization: `Bearer ${await signSession(ownerSess.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+  const hOther = {
+    Authorization: `Bearer ${await signSession(otherSess.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+
+  const twoMembers = [
+    { gameName: 'Alice', tagLine: 'EUW', role: 'TOP' },
+    { gameName: 'Bob', tagLine: 'EUW', role: 'JUNGLE' },
+  ]
+  const create = (body: unknown, headers = hOwner) =>
+    app.request('/me/squads', { method: 'POST', headers, body: JSON.stringify(body) })
+
+  // Size validation: <2 or >10 → 400
+  expect((await create({ name: 'Solo', platform: 'EUW1', members: [twoMembers[0]] })).status).toBe(400)
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ gameName: `Player${i}`, tagLine: 'EUW' }))
+  expect((await create({ name: 'Eleven', platform: 'EUW1', members: eleven })).status).toBe(400)
+
+  // Bio filter on name and tagline
+  expect(await (await create({ name: 'see example.com', platform: 'EUW1', members: twoMembers })).json()).toEqual({
+    error: 'bio_link',
+    field: 'name',
+  })
+  expect(
+    await (await create({ name: 'Good Name', tagline: 'you retard', platform: 'EUW1', members: twoMembers })).json(),
+  ).toEqual({ error: 'bio_blocked', field: 'tagline' })
+
+  // Create valid squad
+  const r1 = await create({ name: 'Night Owls', tagline: 'Late night flex', platform: 'EUW1', members: twoMembers })
+  expect(r1.status).toBe(201)
+  const squad1 = (await r1.json()) as { id: string; slug: string }
+  expect(squad1.slug).toBe('night-owls')
+
+  // Duplicate slug → 409 taken
+  expect((await create({ name: 'night owls!', platform: 'EUW1', members: twoMembers })).status).toBe(409)
+
+  // Cap at 5 owned squads
+  for (let i = 2; i <= 5; i++) {
+    expect((await create({ name: `Squad ${i}`, platform: 'EUW1', members: twoMembers })).status).toBe(201)
+  }
+  const r6 = await create({ name: 'Squad 6', platform: 'EUW1', members: twoMembers })
+  expect(r6.status).toBe(409)
+  expect(await r6.json()).toEqual({ error: 'full' })
+
+  // Owner-only edit & delete
+  expect(
+    (
+      await app.request(`/me/squads/${squad1.id}`, {
+        method: 'PATCH',
+        headers: hOther,
+        body: JSON.stringify({ name: 'Hijack' }),
+      })
+    ).status,
+  ).toBe(403)
+  expect((await app.request(`/me/squads/${squad1.id}`, { method: 'DELETE', headers: hOther })).status).toBe(403)
+
+  // My squads: owner sees 5 owned, other sees memberOf
+  const myOwner = mySquadsSchema.parse(await (await app.request('/me/squads', { headers: hOwner })).json())
+  expect(myOwner.owned).toHaveLength(5)
+  const myOther = mySquadsSchema.parse(await (await app.request('/me/squads', { headers: hOther })).json())
+  expect(myOther.memberOf.length).toBeGreaterThanOrEqual(1)
+
+  // Profile squads panel
+  const profSquads = (await (await app.request('/profiles/euw/Bob-EUW/squads')).json()) as { slug: string }[]
+  expect(profSquads.some((s) => s.slug === 'night-owls')).toBe(true)
+
+  // Viewer roles on GET /squads/:slug
+  const asOwner = squadPageSchema.parse(await (await app.request('/squads/night-owls', { headers: hOwner })).json())
+  expect(asOwner.viewerRole).toBe('owner')
+  const asMember = squadPageSchema.parse(await (await app.request('/squads/night-owls', { headers: hOther })).json())
+  expect(asMember.viewerRole).toBe('member')
+  const asVisitor = squadPageSchema.parse(await (await app.request('/squads/night-owls')).json())
+  expect(asVisitor.viewerRole).toBe('visitor')
+
+  // Leave by linked puuid
+  expect((await app.request(`/me/squads/${squad1.id}/membership`, { method: 'DELETE', headers: hOther })).status).toBe(
+    204,
+  )
+  const afterLeave = squadPageSchema.parse(await (await app.request('/squads/night-owls', { headers: hOther })).json())
+  expect(afterLeave.viewerRole).toBe('visitor')
+
+  // Owner deletes squad
+  expect((await app.request(`/me/squads/${squad1.id}`, { method: 'DELETE', headers: hOwner })).status).toBe(204)
+  expect((await app.request('/squads/night-owls')).status).toBe(404)
+})
+
+test('squads: refresh fan-out respects 15m stale on GET and 2m cooldown on POST', async () => {
+  const acc = fakeAccounts()
+  const enqueued: { riotId: string; renew: boolean }[] = []
+  const sq = fakeSquads(acc, {
+    memberRefreshedAt: {
+      'fresh#euw': minutesAgo(1), // within 2 min cooldown & not stale
+      'warm#euw': minutesAgo(5), // past 2 min cooldown, not stale (<15 min)
+      'stale#euw': minutesAgo(30), // stale (>15 min)
+    },
+  })
+  const app = createApp({
+    accounts: acc.store,
+    squads: sq.store,
+    admin: fakeAdmin(acc).deps,
+    auth: testAuth(),
+    profiles: {
+      status: async () => 'idle',
+      enqueue: async (_p: string, r: { gameName: string; tagLine: string }, renew: boolean) => {
+        enqueued.push({ riotId: `${r.gameName}#${r.tagLine}`, renew })
+      },
+    },
+    now: () => NOW,
+  } as unknown as AppDeps)
+
+  const uid = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  await sq.store.create(uid, {
+    name: 'Refresh Test',
+    tagline: '',
+    iconId: null,
+    platform: 'EUW1',
+    members: [
+      { gameName: 'Fresh', tagLine: 'EUW', role: null },
+      { gameName: 'Warm', tagLine: 'EUW', role: null },
+      { gameName: 'Stale', tagLine: 'EUW', role: null },
+    ],
+  })
+
+  // GET queues only stale (>15 min)
+  const getRes = await app.request('/squads/refresh-test')
+  expect(getRes.status).toBe(200)
+  expect(enqueued).toEqual([{ riotId: 'Stale#EUW', renew: false }])
+
+  // POST /refresh queues warm + stale, skips fresh (<2 min cooldown) silently
+  enqueued.length = 0
+  const postRes = await app.request('/squads/refresh-test/refresh', { method: 'POST' })
+  expect(postRes.status).toBe(202)
+  expect(await postRes.json()).toEqual({ refreshing: true, queued: 2, skipped: 1 })
+  expect(enqueued.map((e) => e.riotId).sort()).toEqual(['Stale#EUW', 'Warm#EUW'])
+})
+
+test('admin squads: rename, transfer, add/remove member, delete all write audit rows', async () => {
+  const acc = fakeAccounts()
+  const sq = fakeSquads(acc)
+  const admin = fakeAdmin(acc, ['user-1'])
+  const app = createApp({
+    accounts: acc.store,
+    squads: sq.store,
+    admin: admin.deps,
+    auth: testAuth(),
+    profiles: { status: async () => 'idle', enqueue: async () => {} },
+    now: () => NOW,
+  } as unknown as AppDeps)
+
+  const adminId = (await acc.store.upsertOAuthUser({ provider: 'discord', ...fakeProfile }, true)) ?? ''
+  const user2 =
+    (await acc.store.upsertOAuthUser(
+      { provider: 'discord', ...fakeProfile, providerUserId: 'd-2', displayName: 'NewOwner' },
+      true,
+    )) ?? ''
+  const s = await acc.store.createSession(adminId, 'web')
+  const h = {
+    Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}`,
+    'Content-Type': 'application/json',
+  }
+
+  const created = await sq.store.create(adminId, {
+    name: 'Old Squad',
+    tagline: '',
+    iconId: null,
+    platform: 'EUW1',
+    members: [
+      { gameName: 'Alice', tagLine: 'EUW', role: null },
+      { gameName: 'Bob', tagLine: 'EUW', role: null },
+    ],
+  })
+  if (typeof created === 'string') throw new Error(created)
+  const id = created.squad.id
+
+  // List & detail
+  expect(((await (await app.request('/admin/squads?q=old', { headers: h })).json()) as { total: number }).total).toBe(1)
+  expect((await app.request(`/admin/squads/${id}`, { headers: h })).status).toBe(200)
+
+  // Rename + Transfer
+  expect(
+    (
+      await app.request(`/admin/squads/${id}`, {
+        method: 'PATCH',
+        headers: h,
+        body: JSON.stringify({ name: 'New Squad', ownerId: user2 }),
+      })
+    ).status,
+  ).toBe(200)
+  expect(admin.audit.map((a) => a.action)).toContain('squad.rename')
+  expect(admin.audit.map((a) => a.action)).toContain('squad.transfer')
+
+  // Add member
+  expect(
+    (
+      await app.request(`/admin/squads/${id}/members`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ gameName: 'Cara', tagLine: 'EUW' }),
+      })
+    ).status,
+  ).toBe(201)
+  expect(admin.audit[0]).toMatchObject({ action: 'squad.add_member', targetType: 'squad', targetId: id })
+
+  // Remove member
+  expect(
+    (
+      await app.request(`/admin/squads/${id}/members/${encodeURIComponent('cara#euw')}`, {
+        method: 'DELETE',
+        headers: h,
+      })
+    ).status,
+  ).toBe(200)
+  expect(admin.audit[0]).toMatchObject({ action: 'squad.remove_member', targetType: 'squad', targetId: id })
+
+  // Cannot remove below 2 members → 409 too_few
+  expect(
+    (
+      await app.request(`/admin/squads/${id}/members/${encodeURIComponent('bob#euw')}`, {
+        method: 'DELETE',
+        headers: h,
+      })
+    ).status,
+  ).toBe(409)
+
+  // Delete squad
+  expect((await app.request(`/admin/squads/${id}`, { method: 'DELETE', headers: h })).status).toBe(204)
+  expect(admin.audit[0]).toMatchObject({ action: 'squad.delete', targetType: 'squad', targetId: id })
 })

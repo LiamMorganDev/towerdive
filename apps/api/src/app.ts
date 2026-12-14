@@ -1,7 +1,10 @@
 import {
   type AuditInput,
+  type HydratedSquad,
   type OAuthProfile,
+  type SquadMatchRow,
   seasonOf,
+  squadStats,
   type YouRow,
   youChampions,
   youMatchups,
@@ -13,6 +16,10 @@ import {
   type AdminOverview,
   type AdminReleases,
   type AdminSettings,
+  type AdminSquadAddMember,
+  type AdminSquadDetail,
+  type AdminSquadPatch,
+  type AdminSquads,
   type AdminUserDetail,
   type AdminUsers,
   type AdminUsersQuery,
@@ -20,6 +27,8 @@ import {
   type AuditPage,
   type AuthProvider,
   adminQueueNameSchema,
+  adminSquadAddMemberSchema,
+  adminSquadPatchSchema,
   adminUsersQuerySchema,
   auditQuerySchema,
   authProviderSchema,
@@ -46,6 +55,7 @@ import {
   type MergePreview,
   type MergeSide,
   type MyCustomisation,
+  type MySquads,
   matchupQuerySchema,
   type PatchStat,
   type Platform,
@@ -53,8 +63,10 @@ import {
   type ProfileCustomisationPatch,
   type ProfileOwner,
   type ProfileResponse,
+  type ProfileSquad,
   type ProfileSuggestion,
   platformBySlug,
+  platformSchema,
   platformSlugSchema,
   profileCustomisationPatchSchema,
   profileSearchQuerySchema,
@@ -68,8 +80,19 @@ import {
   type SiteConfig,
   type SiteSettings,
   type SiteSettingsPatch,
+  type Squad,
+  type SquadInput,
+  type SquadMember,
+  type SquadPage,
+  type SquadPatch,
+  type SquadSuggestion,
+  type SquadViewerRole,
   sessionClientSchema,
   siteSettingsPatchSchema,
+  squadFiltersSchema,
+  squadInputSchema,
+  squadPatchSchema,
+  squadRiotIdKey,
   type TierBracket,
   type TierRegion,
   type TierRow,
@@ -136,6 +159,7 @@ export type AppDeps = {
   live: LiveChecker
   tiers: TierDeps
   accounts: AccountStore
+  squads: SquadsStore
   admin: AdminDeps
   auth: AuthConfig
   now?: () => Date
@@ -206,6 +230,47 @@ export type AccountStore = {
   setLinkVisibility(userId: string, puuid: string, v: LinkVisibility): Promise<boolean>
   ownerForPuuid(puuid: string, who?: { platform: Platform; riotId: RiotId }): Promise<ProfileOwner | null>
   clearBio(userId: string): Promise<boolean>
+}
+
+/** packages/db/src/squads.ts bound to a db (tests pass an in-memory fake). */
+export type SquadsStore = {
+  getBySlug(slug: string): Promise<HydratedSquad | null>
+  getMatches(platform: Platform, members: readonly Pick<SquadMember, 'puuid' | 'riotIdKey'>[]): Promise<SquadMatchRow[]>
+  listForUser(userId: string): Promise<MySquads>
+  listForProfile(platform: Platform, riotId: RiotId): Promise<ProfileSquad[]>
+  create(ownerId: string, input: SquadInput): Promise<{ squad: Squad } | 'full' | 'taken' | 'bad_slug'>
+  update(
+    ownerId: string,
+    squadId: string,
+    patch: SquadPatch,
+  ): Promise<{ squad: Squad } | 'not_found' | 'forbidden' | 'taken' | 'bad_slug'>
+  delete(ownerId: string, squadId: string): Promise<'deleted' | 'not_found' | 'forbidden'>
+  leave(userId: string, squadId: string): Promise<'left' | 'not_found' | 'not_member'>
+  suggestions(
+    userId: string,
+    opts?: { squadId?: string | undefined; platform?: Platform | undefined },
+  ): Promise<SquadSuggestion[]>
+  adminList(q?: string): Promise<AdminSquads>
+  adminDetail(squadId: string): Promise<AdminSquadDetail | null>
+  adminPatch(
+    squadId: string,
+    patch: AdminSquadPatch,
+  ): Promise<
+    | { squad: Squad; oldName: string; oldOwnerId: string; oldOwnerName: string; newOwnerName: string }
+    | 'not_found'
+    | 'taken'
+    | 'bad_slug'
+    | 'owner_not_found'
+  >
+  adminAddMember(
+    squadId: string,
+    input: AdminSquadAddMember,
+  ): Promise<{ squad: Squad; memberLabel: string } | 'not_found' | 'full' | 'exists'>
+  adminRemoveMember(
+    squadId: string,
+    keyOrSlug: string,
+  ): Promise<{ squad: Squad; memberLabel: string } | 'not_found' | 'member_not_found' | 'too_few'>
+  adminDelete(squadId: string): Promise<{ name: string; slug: string } | 'not_found'>
 }
 
 type Env = { Variables: { userId: string; sid: string } }
@@ -303,6 +368,12 @@ export function createApp(deps: AppDeps) {
   const cookieUser = async (c: Context) => {
     const t = getCookie(c, SESSION_COOKIE)
     const sid = t ? await verifySession(t, deps.auth.secret) : null
+    return sid ? ((await deps.accounts.useSession(sid))?.userId ?? null) : null
+  }
+  /** Optional Bearer auth for public routes that personalize actions (e.g. Squad viewerRole). */
+  const bearerUser = async (c: Context) => {
+    const h = c.req.header('Authorization')
+    const sid = h?.startsWith('Bearer ') ? await verifySession(h.slice(7), deps.auth.secret) : null
     return sid ? ((await deps.accounts.useSession(sid))?.userId ?? null) : null
   }
   const adminIds = new Set(deps.admin.ids)
@@ -529,6 +600,60 @@ export function createApp(deps: AppDeps) {
       if (!(await deps.accounts.mergeUsers(offer.into, offer.from))) return c.json({ error: 'merge expired' }, 404)
       return c.json(await account(offer.into))
     })
+    .get('/me/squads', authed, async (c) => c.json(await deps.squads.listForUser(c.get('userId'))))
+    .post('/me/squads', authed, async (c) => {
+      const b = squadInputSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad squad' }, 400)
+      const nameErr = checkBio(b.data.name)
+      if (nameErr) return c.json({ error: nameErr, field: 'name' }, 400)
+      const tagErr = b.data.tagline ? checkBio(b.data.tagline) : null
+      if (tagErr) return c.json({ error: tagErr, field: 'tagline' }, 400)
+      const r = await deps.squads.create(c.get('userId'), b.data)
+      if (r === 'full') return c.json({ error: 'full' }, 409)
+      if (r === 'taken') return c.json({ error: 'taken' }, 409)
+      if (r === 'bad_slug') return c.json({ error: 'bad name' }, 400)
+      return c.json(r.squad, 201)
+    })
+    .patch('/me/squads/:id', authed, async (c) => {
+      const b = squadPatchSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad squad' }, 400)
+      const nameErr = b.data.name ? checkBio(b.data.name) : null
+      if (nameErr) return c.json({ error: nameErr, field: 'name' }, 400)
+      const tagErr = b.data.tagline ? checkBio(b.data.tagline) : null
+      if (tagErr) return c.json({ error: tagErr, field: 'tagline' }, 400)
+      const r = await deps.squads.update(c.get('userId'), c.req.param('id'), b.data)
+      if (r === 'not_found') return c.json({ error: 'not found' }, 404)
+      if (r === 'forbidden') return c.json({ error: 'forbidden' }, 403)
+      if (r === 'taken') return c.json({ error: 'taken' }, 409)
+      if (r === 'bad_slug') return c.json({ error: 'bad name' }, 400)
+      return c.json(r.squad)
+    })
+    .delete('/me/squads/:id', authed, async (c) => {
+      const r = await deps.squads.delete(c.get('userId'), c.req.param('id'))
+      if (r === 'not_found') return c.json({ error: 'not found' }, 404)
+      if (r === 'forbidden') return c.json({ error: 'forbidden' }, 403)
+      return c.body(null, 204)
+    })
+    .delete('/me/squads/:id/membership', authed, async (c) => {
+      const r = await deps.squads.leave(c.get('userId'), c.req.param('id'))
+      if (r !== 'left') return c.json({ error: 'not found' }, 404)
+      return c.body(null, 204)
+    })
+    .get('/me/squad-suggestions', authed, async (c) => {
+      const squadId = c.req.query('squadId') || undefined
+      const rawPlatform = c.req.query('platform')
+      let platform: Platform | undefined
+      if (rawPlatform) {
+        const direct = platformSchema.safeParse(rawPlatform)
+        if (direct.success) platform = direct.data
+        else {
+          const slug = platformSlugSchema.safeParse(rawPlatform.toLowerCase())
+          if (!slug.success) return c.json({ error: 'bad platform' }, 400)
+          platform = platformBySlug[slug.data]
+        }
+      }
+      return c.json(await deps.squads.suggestions(c.get('userId'), { squadId, platform }))
+    })
     .get('/health', (c) => c.json({ status: 'ok', service: 'api' } satisfies Health))
     .get('/site-config', async (c) => c.json(await getSiteConfig()))
     .use('/admin/*', authed, admin)
@@ -702,6 +827,87 @@ export function createApp(deps: AppDeps) {
       if (!q.success) return c.json({ error: 'bad audit query' }, 400)
       return c.json(await store.listAudit(q.data))
     })
+    .get('/admin/squads', async (c) => c.json(await deps.squads.adminList(c.req.query('q'))))
+    .get('/admin/squads/:id', async (c) => {
+      const d = await deps.squads.adminDetail(c.req.param('id'))
+      return d ? c.json(d) : c.json({ error: 'not found' }, 404)
+    })
+    .patch('/admin/squads/:id', async (c) => {
+      const id = c.req.param('id')
+      const b = adminSquadPatchSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad squad patch' }, 400)
+      const nameErr = b.data.name ? checkBio(b.data.name) : null
+      if (nameErr) return c.json({ error: nameErr, field: 'name' }, 400)
+      const r = await deps.squads.adminPatch(id, b.data)
+      if (r === 'not_found') return c.json({ error: 'not found' }, 404)
+      if (r === 'owner_not_found') return c.json({ error: 'owner not found' }, 404)
+      if (r === 'taken') return c.json({ error: 'taken' }, 409)
+      if (r === 'bad_slug') return c.json({ error: 'bad name' }, 400)
+      if (b.data.name !== undefined && r.oldName !== r.squad.name) {
+        await audit(c, {
+          action: 'squad.rename',
+          targetType: 'squad',
+          targetId: id,
+          targetLabel: r.squad.name,
+          details: { old: r.oldName, new: r.squad.name },
+        })
+      }
+      if (b.data.ownerId !== undefined && r.oldOwnerId !== r.squad.ownerId) {
+        await audit(c, {
+          action: 'squad.transfer',
+          targetType: 'squad',
+          targetId: id,
+          targetLabel: r.squad.name,
+          details: { old: r.oldOwnerName, new: r.newOwnerName },
+        })
+      }
+      return c.json(r.squad)
+    })
+    .post('/admin/squads/:id/members', async (c) => {
+      const id = c.req.param('id')
+      const b = adminSquadAddMemberSchema.safeParse(await body(c))
+      if (!b.success) return c.json({ error: 'bad member' }, 400)
+      const r = await deps.squads.adminAddMember(id, b.data)
+      if (r === 'not_found') return c.json({ error: 'not found' }, 404)
+      if (r === 'full') return c.json({ error: 'full' }, 409)
+      if (r === 'exists') return c.json({ error: 'exists' }, 409)
+      await audit(c, {
+        action: 'squad.add_member',
+        targetType: 'squad',
+        targetId: id,
+        targetLabel: r.squad.name,
+        details: { new: r.memberLabel },
+      })
+      return c.json(r.squad, 201)
+    })
+    .delete('/admin/squads/:id/members/:key', async (c) => {
+      const id = c.req.param('id')
+      const key = c.req.param('key')
+      const r = await deps.squads.adminRemoveMember(id, key)
+      if (r === 'not_found' || r === 'member_not_found') return c.json({ error: 'not found' }, 404)
+      if (r === 'too_few') return c.json({ error: 'too_few' }, 409)
+      await audit(c, {
+        action: 'squad.remove_member',
+        targetType: 'squad',
+        targetId: id,
+        targetLabel: r.squad.name,
+        details: { old: r.memberLabel },
+      })
+      return c.json(r.squad)
+    })
+    .delete('/admin/squads/:id', async (c) => {
+      const id = c.req.param('id')
+      const r = await deps.squads.adminDelete(id)
+      if (r === 'not_found') return c.json({ error: 'not found' }, 404)
+      await audit(c, {
+        action: 'squad.delete',
+        targetType: 'squad',
+        targetId: id,
+        targetLabel: r.name,
+        details: { old: r.slug },
+      })
+      return c.body(null, 204)
+    })
 
     .get('/vantage/ping', vantageAuth, (c) => {
       const commit = deps.vantage?.commit || null
@@ -836,6 +1042,104 @@ export function createApp(deps: AppDeps) {
       if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
       const detail = await deps.getMatchDetail(who.platform, who.riotId, c.req.param('matchId'))
       return detail ? c.json(detail) : c.json({ error: 'match not found' }, 404)
+    })
+    .get('/profiles/:platform/:riotId/squads', async (c) => {
+      const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
+      if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
+      return c.json(await deps.squads.listForProfile(who.platform, who.riotId))
+    })
+    .get('/squads/:slug', async (c) => {
+      const rawWith = c.req.query('with')
+      const rawMin = c.req.query('min')
+      const parsedFilters = squadFiltersSchema.safeParse({
+        with: rawWith
+          ? rawWith
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [],
+        exact: c.req.query('exact') === '1' || c.req.query('exact') === 'true',
+        min: rawMin ? Number(rawMin) : undefined,
+        q: c.req.query('q') || 'ALL',
+        season: c.req.query('season') || 'all',
+      })
+      if (!parsedFilters.success) return c.json({ error: 'bad squad filters' }, 400)
+
+      const hydrated = await deps.squads.getBySlug(c.req.param('slug'))
+      if (!hydrated) return c.json({ error: 'not found' }, 404)
+      const { squad, memberRefreshedAt } = hydrated
+
+      const [viewerId, rows] = await Promise.all([bearerUser(c), deps.squads.getMatches(squad.platform, squad.members)])
+
+      let viewerRole: SquadViewerRole = 'visitor'
+      if (viewerId) {
+        if (viewerId === squad.ownerId) {
+          viewerRole = 'owner'
+        } else {
+          const viewerAcc = await account(viewerId)
+          const linked = viewerAcc?.linked ?? []
+          const isMember = linked.some((l) =>
+            squad.members.some(
+              (m) =>
+                (m.puuid && m.puuid === l.puuid) ||
+                (l.platform === squad.platform && m.riotIdKey === squadRiotIdKey(l.riotId.gameName, l.riotId.tagLine)),
+            ),
+          )
+          if (isMember) viewerRole = 'member'
+        }
+      }
+
+      // Queue stale member refreshes (> STALE_MS) via the profile queue (one job id per player).
+      const currentMs = now().getTime()
+      let refreshing = false
+      let newestRefreshMs = -Infinity
+      await Promise.all(
+        squad.members.map(async (m) => {
+          const refIso = memberRefreshedAt[m.riotIdKey] ?? null
+          const refMs = refIso ? Date.parse(refIso) : Number.NaN
+          if (Number.isFinite(refMs) && refMs > newestRefreshMs) newestRefreshMs = refMs
+          const riotId = { gameName: m.gameName, tagLine: m.tagLine }
+          const state = await deps.profiles.status(squad.platform, riotId)
+          const stale = !Number.isFinite(refMs) || currentMs - refMs > STALE_MS
+          if (stale && state === 'idle') {
+            await deps.profiles.enqueue(squad.platform, riotId, false)
+            refreshing = true
+          } else if (state === 'queued') {
+            refreshing = true
+          }
+        }),
+      )
+
+      const stats = squadStats(squad.members, rows, parsedFilters.data)
+      return c.json({
+        squad,
+        viewerRole,
+        lastRefreshedAt: Number.isFinite(newestRefreshMs) ? new Date(newestRefreshMs).toISOString() : null,
+        refreshing,
+        asOf: now().toISOString(),
+        ...stats,
+      } satisfies SquadPage)
+    })
+    .post('/squads/:slug/refresh', async (c) => {
+      const hydrated = await deps.squads.getBySlug(c.req.param('slug'))
+      if (!hydrated) return c.json({ error: 'not found' }, 404)
+      const { squad, memberRefreshedAt } = hydrated
+      const currentMs = now().getTime()
+      let queued = 0
+      let skipped = 0
+      await Promise.all(
+        squad.members.map(async (m) => {
+          const refIso = memberRefreshedAt[m.riotIdKey] ?? null
+          const age = refIso ? currentMs - Date.parse(refIso) : Infinity
+          if (age < UPDATE_COOLDOWN_MS) {
+            skipped++
+            return
+          }
+          await deps.profiles.enqueue(squad.platform, { gameName: m.gameName, tagLine: m.tagLine }, true)
+          queued++
+        }),
+      )
+      return c.json({ refreshing: queued > 0, queued, skipped }, 202)
     })
 }
 

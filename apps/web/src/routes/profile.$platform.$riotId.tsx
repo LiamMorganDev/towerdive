@@ -1,5 +1,11 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { type ProfileResponse, platformBySlug, platformSlugSchema, type RiotId } from '@towerdive/shared'
+import {
+  type ProfileResponse,
+  type ProfileSquad,
+  platformBySlug,
+  platformSlugSchema,
+  type RiotId,
+} from '@towerdive/shared'
 import {
   type DemoState,
   demoLiveStatus,
@@ -13,6 +19,7 @@ import {
 } from '@towerdive/ui'
 import { useEffect, useState } from 'react'
 import { getLiveStatus, getMatchDetail, getProfile, refreshProfile } from '../server/profile.ts'
+import { getProfileSquads } from '../server/squads.ts'
 
 /** "Name-TAG" in the URL; the tag is everything after the last dash. */
 function parseSlug(slug: string) {
@@ -43,8 +50,13 @@ export const Route = createFileRoute('/profile/$platform/$riotId')({
   loaderDeps: ({ search }) => ({ state: search.state }),
   loader: async ({ params, deps }) => {
     const ok = platformSlugSchema.safeParse(params.platform).success && parseSlug(params.riotId)
-    if (!ok || isDemo(params.platform, params.riotId, deps.state)) return null
-    return getProfile({ data: { platform: params.platform, riotId: params.riotId } })
+    if (!ok || isDemo(params.platform, params.riotId, deps.state))
+      return { profile: null, squads: [] as ProfileSquad[] }
+    const [profile, squads] = await Promise.all([
+      getProfile({ data: { platform: params.platform, riotId: params.riotId } }),
+      getProfileSquads({ data: { platform: params.platform, riotId: params.riotId } }).catch(() => []),
+    ])
+    return { profile, squads }
   },
   head: ({ params }) => {
     const id = parseSlug(params.riotId)
@@ -56,11 +68,11 @@ export const Route = createFileRoute('/profile/$platform/$riotId')({
 function ProfileRoute() {
   const { platform, riotId } = Route.useParams()
   const { state } = Route.useSearch()
-  const initial = Route.useLoaderData()
+  const { profile: initial, squads } = Route.useLoaderData()
   const key = `${platform}/${riotId}/${state}`
   if (isDemo(platform, riotId, state))
     return <DemoProfile key={key} platform={platform} slug={riotId} state={state ?? 'ready'} />
-  return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} />
+  return <LiveProfile key={key} platform={platform} slug={riotId} initial={initial} squads={squads} />
 }
 
 /** The profile tab lives in `?tab=` (deep links, Back); each switch is a history entry. */
@@ -94,7 +106,17 @@ function DemoProfile({ platform, slug, state }: { platform: string; slug: string
 }
 
 /** Real data from the api; polls while a refresh is queued, then shows the new copy. */
-function LiveProfile({ platform, slug, initial }: { platform: string; slug: string; initial: ProfileResponse | null }) {
+function LiveProfile({
+  platform,
+  slug,
+  initial,
+  squads,
+}: {
+  platform: string
+  slug: string
+  initial: ProfileResponse | null
+  squads: ProfileSquad[]
+}) {
   const onSearch = useSearchNav(platform)
   const id = parseSlug(slug)
   const region = platformSlugSchema.safeParse(platform)
@@ -167,6 +189,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       loadDetail={(m) => getMatchDetail({ data: { ...player, matchId: m.id } })}
       loadLiveStatus={loadLiveStatus}
       owner={res?.owner}
+      squads={squads}
     />
   )
 }

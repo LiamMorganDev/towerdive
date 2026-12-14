@@ -3,6 +3,10 @@ import type {
   AdminQueueName,
   AdminReleases,
   AdminSettings,
+  AdminSquadAddMember,
+  AdminSquadDetail,
+  AdminSquadPatch,
+  AdminSquads,
   AdminSystem,
   AdminUserDetail,
   AdminUsers,
@@ -11,6 +15,7 @@ import type {
   AuditQuery,
   SiteSettings,
   SiteSettingsPatch,
+  Squad,
 } from '@towerdive/shared'
 import { createContext, useContext } from 'react'
 
@@ -25,6 +30,12 @@ export type AdminApi = {
   deleteUser: (id: string) => Promise<void>
   /** Profile bio → '' (audit-logged). */
   clearBio: (id: string) => Promise<void>
+  listAdminSquads: (q?: string) => Promise<AdminSquads>
+  getAdminSquad: (id: string) => Promise<AdminSquadDetail | null>
+  patchAdminSquad: (id: string, patch: AdminSquadPatch) => Promise<Squad>
+  addAdminSquadMember: (id: string, input: AdminSquadAddMember) => Promise<Squad>
+  removeAdminSquadMember: (id: string, key: string) => Promise<Squad>
+  deleteAdminSquad: (id: string) => Promise<void>
   settings: () => Promise<AdminSettings>
   patchSettings: (patch: SiteSettingsPatch, opts?: { undo?: boolean }) => Promise<SiteSettings>
   releases: () => Promise<AdminReleases>

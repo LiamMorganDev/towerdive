@@ -12,19 +12,27 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
-import { createClient, parseEntityId } from '@towerdive/client'
+import { createClient, createSquadsClient, parseEntityId, SquadError } from '@towerdive/client'
 import {
   DEFAULT_BRACKET,
   DEFAULT_REGION,
+  type MySquads,
   mostPlayedBuild,
   type ProfileResponse,
+  type ProfileSquad,
   patchSchema,
   platformBySlug,
   platformSlugSchema,
+  queueFilterSchema,
   type RiotId,
   type Role,
   roleSchema,
   type SearchIndexEntry,
+  SQUAD_MEMBERS_MAX,
+  SQUAD_MEMBERS_MIN,
+  type SquadFilters,
+  type SquadPage as SquadPageData,
+  squadSeasonFilterSchema,
   tierBracketSchema,
   tierRegionSchema,
   tierRoleFilterSchema,
@@ -61,6 +69,7 @@ import {
   MatchupsPanel,
   markHydrated,
   meParam,
+  NavSquadsContext,
   ProfilePage,
   type ProfileState,
   type ProfileTab,
@@ -74,6 +83,10 @@ import {
   SearchEnvContext,
   SettingsPage,
   ShardPage,
+  SquadPage,
+  type SquadPageState,
+  SquadsHub,
+  type SquadsHubState,
   setDdragonVersion,
   setEntityNamesLoader,
   showToast,
@@ -83,19 +96,23 @@ import {
   useAccount,
   useDemoProfile,
   useMe,
+  useNavSquads,
   useSettingsSections,
   useSiteConfig,
   VsPage,
 } from '@towerdive/ui'
-import { use, useEffect, useMemo, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import pkg from '../package.json' with { type: 'json' }
+import { getDesktopToken } from './auth.tsx'
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
 import { useRefreshSiteConfig } from './site-config.tsx'
 import { useTrayBridge, useTrayOpen } from './tray.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
-const api = createClient({ apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000' })
+const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+const api = createClient({ apiUrl })
+const squadsApi = createSquadsClient({ apiUrl })
 
 // ─── Shared bits (mirror apps/web/src/routes) ───
 
@@ -196,6 +213,27 @@ function Root() {
   const config = useSiteConfig()
   const { account } = useAccount()
   const refreshConfig = useRefreshSiteConfig()
+  const [navSquads, setNavSquads] = useState<MySquads | null>(null)
+  const refreshNavSquads = useCallback(() => {
+    void getDesktopToken().then((tok) => {
+      if (!tok) {
+        setNavSquads(null)
+        return
+      }
+      void squadsApi.getMySquads(tok).then(setNavSquads, () => setNavSquads(null))
+    })
+  }, [])
+  useEffect(() => {
+    if (!account) {
+      setNavSquads(null)
+      return
+    }
+    refreshNavSquads()
+  }, [account, refreshNavSquads])
+  const navSquadsValue = useMemo(
+    () => ({ squads: navSquads, refresh: refreshNavSquads }),
+    [navSquads, refreshNavSquads],
+  )
   // Maintenance hides the app's pages from everyone but admins (the api and worker keep running).
   const down = !!config?.maintenance.on && !account?.isAdmin
   return (
@@ -210,17 +248,19 @@ function Root() {
         </div>
       )}
       <SearchEnvContext value={env}>
-        <ImportProvider api={api}>
-          {down && config ? (
-            <MaintenanceScreen
-              message={config.maintenance.message}
-              onRetry={refreshConfig}
-              onNavigate={(href) => navigate({ href })}
-            />
-          ) : (
-            <Outlet />
-          )}
-        </ImportProvider>
+        <NavSquadsContext value={navSquadsValue}>
+          <ImportProvider api={api}>
+            {down && config ? (
+              <MaintenanceScreen
+                message={config.maintenance.message}
+                onRetry={refreshConfig}
+                onNavigate={(href) => navigate({ href })}
+              />
+            ) : (
+              <Outlet />
+            )}
+          </ImportProvider>
+        </NavSquadsContext>
       </SearchEnvContext>
     </>
   )
@@ -756,7 +796,18 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   const region = platformSlugSchema.safeParse(platform)
   const [res, setRes] = useState(initial)
   const [failed, setFailed] = useState(false)
+  const [squads, setSquads] = useState<ProfileSquad[]>([])
   const player = { platform, riotId: slug }
+
+  useEffect(() => {
+    let stop = false
+    squadsApi.getProfileSquads(platform, slug).then((list) => {
+      if (!stop) setSquads(list)
+    })
+    return () => {
+      stop = true
+    }
+  }, [platform, slug])
 
   useEffect(() => {
     if (res && res.refresh !== 'queued') return
@@ -822,6 +873,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       loadLiveStatus={loadLiveStatus}
       {...useNav()}
       owner={res?.owner}
+      squads={squads}
     />
   )
 }
@@ -853,6 +905,271 @@ const liveRoute = createRoute({
 
 // ─── Router ───
 
+// ─── Squads ───
+
+type DesktopSquadSearch = {
+  with?: string | undefined
+  exact?: 1 | undefined
+  min?: number | undefined
+  q?: Exclude<SquadFilters['q'], 'ALL'> | undefined
+  season?: Exclude<SquadFilters['season'], 'all'> | undefined
+}
+
+function parseSquadSearch(search: Record<string, unknown>): DesktopSquadSearch {
+  const out: DesktopSquadSearch = {}
+  if (typeof search.with === 'string' && search.with.trim()) {
+    out.with = search.with
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(',')
+  }
+  if (search.exact === '1' || search.exact === 1 || search.exact === true) out.exact = 1
+  const minNum = Number(search.min)
+  if (Number.isInteger(minNum) && minNum > SQUAD_MEMBERS_MIN && minNum <= SQUAD_MEMBERS_MAX) out.min = minNum
+  const qParsed = queueFilterSchema.safeParse(search.q)
+  if (qParsed.success && qParsed.data !== 'ALL') out.q = qParsed.data
+  const seasonParsed = squadSeasonFilterSchema.safeParse(search.season)
+  if (seasonParsed.success && seasonParsed.data !== 'all') out.season = seasonParsed.data
+  return out
+}
+
+function toSquadFilters(s: DesktopSquadSearch): SquadFilters {
+  return {
+    with: s.with ? s.with.split(',').filter(Boolean) : [],
+    exact: s.exact === 1,
+    min: s.min,
+    q: s.q ?? 'ALL',
+    season: s.season ?? 'all',
+  }
+}
+
+function toSquadSearch(f: SquadFilters): DesktopSquadSearch {
+  return {
+    with: f.with.length > 0 ? f.with.join(',') : undefined,
+    exact: f.exact && f.with.length >= 2 ? 1 : undefined,
+    min: f.min && f.min > SQUAD_MEMBERS_MIN ? f.min : undefined,
+    q: f.q !== 'ALL' ? f.q : undefined,
+    season: f.season !== 'all' ? f.season : undefined,
+  }
+}
+
+const squadsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/squads',
+  validateSearch: (search: Record<string, unknown>): { new?: 1 | undefined } => ({
+    new: search.new === '1' || search.new === 1 || search.new === true ? 1 : undefined,
+  }),
+  component: function SquadsRoute() {
+    const search = squadsRoute.useSearch()
+    const { account } = useAccount()
+    const { refresh: refreshNavSquads } = useNavSquads()
+    const [state, setState] = useState<SquadsHubState>({ status: 'loading' })
+    const [reloadKey, setReloadKey] = useState(0)
+
+    // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey intentionally retriggers fetch
+    useEffect(() => {
+      if (!account) {
+        setState({ status: 'signedout' })
+        return
+      }
+      let stop = false
+      setState({ status: 'loading' })
+      getDesktopToken().then((tok) => {
+        if (stop) return
+        if (!tok) {
+          setState({ status: 'signedout' })
+          return
+        }
+        squadsApi.getMySquads(tok).then(
+          (data) => !stop && setState({ status: 'ready', data }),
+          (e) => !stop && setState({ status: 'error', message: apiDown(e) }),
+        )
+      })
+      return () => {
+        stop = true
+      }
+    }, [account, reloadKey])
+
+    return (
+      <SquadsHub
+        state={state}
+        initialCreate={search.new === 1}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        onCreate={async (input) => {
+          const tok = await getDesktopToken()
+          if (!tok) return { ok: false, code: 'signed_out' }
+          try {
+            const squad = await squadsApi.createSquad(tok, input)
+            refreshNavSquads?.()
+            return { ok: true, squad }
+          } catch (e) {
+            if (e instanceof SquadError) return { ok: false, code: e.code, field: e.field }
+            return { ok: false, code: 'error' }
+          }
+        }}
+        loadSuggestions={async (params) => {
+          const tok = await getDesktopToken()
+          if (!tok) return []
+          return squadsApi.getSquadSuggestions(tok, params).catch(() => [])
+        }}
+        {...useNav()}
+      />
+    )
+  },
+})
+
+const squadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/squad/$slug',
+  validateSearch: parseSquadSearch,
+  component: function SquadRoute() {
+    const { slug } = squadRoute.useParams()
+    const search = squadRoute.useSearch()
+    const navigate = useNavigate()
+    const routeNavigate = useNavigate({ from: squadRoute.fullPath })
+    const navProps = useNav()
+    const { refresh: refreshNavSquads } = useNavSquads()
+    const filters = toSquadFilters(search)
+
+    const [notFoundErr, setNotFoundErr] = useState(false)
+    const [data, setData] = useState<SquadPageData | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [refreshing, setRefreshing] = useState(false)
+    const [reloadKey, setReloadKey] = useState(0)
+
+    const load = useCallback(async () => {
+      const tok = await getDesktopToken()
+      return squadsApi.getSquadPage(slug, toSquadFilters(search), tok || undefined)
+    }, [slug, search])
+
+    // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey intentionally retriggers fetch
+    useEffect(() => {
+      let stop = false
+      setError(null)
+      setNotFoundErr(false)
+      load().then(
+        (res) => {
+          if (stop) return
+          if (!res) {
+            setNotFoundErr(true)
+            setData(null)
+          } else {
+            setData(res)
+            setRefreshing(res.refreshing)
+          }
+        },
+        (e) => {
+          if (!stop) setError(apiDown(e))
+        },
+      )
+      return () => {
+        stop = true
+      }
+    }, [load, reloadKey])
+
+    useEffect(() => {
+      if (!refreshing || !data) return
+      let stop = false
+      const t = setTimeout(() => {
+        load().then(
+          (res) => {
+            if (stop) return
+            if (res) {
+              setData(res)
+              setRefreshing(res.refreshing)
+            } else {
+              setRefreshing(false)
+            }
+          },
+          () => {
+            if (!stop) setRefreshing(false)
+          },
+        )
+      }, 2500)
+      return () => {
+        stop = true
+        clearTimeout(t)
+      }
+    }, [refreshing, data, load])
+
+    if (notFoundErr) return <RouteError kind="notFound" />
+
+    const state: SquadPageState = error
+      ? { status: 'error', message: error }
+      : data
+        ? { status: 'ready', data }
+        : { status: 'loading' }
+
+    return (
+      <SquadPage
+        state={state}
+        filters={filters}
+        onFiltersChange={(next) => void routeNavigate({ search: toSquadSearch(next), resetScroll: false })}
+        onRefresh={() => {
+          setRefreshing(true)
+          squadsApi.refreshSquad(slug).then(
+            (res) => {
+              if (!res.refreshing) {
+                setRefreshing(false)
+                showToast({ id: 'squad-refresh', title: 'Already up to date', meta: 'Updated in the last 2 minutes' })
+              }
+            },
+            () => {
+              setRefreshing(false)
+              showToast({ id: 'squad-refresh', tone: 'error', title: "Couldn't queue refresh" })
+            },
+          )
+        }}
+        refreshing={refreshing}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        onUpdate={async (id, patch) => {
+          const tok = await getDesktopToken()
+          if (!tok) return { ok: false, code: 'signed_out' }
+          try {
+            const squad = await squadsApi.updateSquad(tok, id, patch)
+            refreshNavSquads?.()
+            if (squad.slug !== slug) {
+              await navigate({ to: '/squad/$slug', params: { slug: squad.slug }, search, replace: true })
+            } else {
+              setReloadKey((k) => k + 1)
+            }
+            return { ok: true, squad }
+          } catch (e) {
+            if (e instanceof SquadError) return { ok: false, code: e.code, field: e.field }
+            return { ok: false, code: 'error' }
+          }
+        }}
+        onDelete={async (id) => {
+          const tok = await getDesktopToken()
+          if (!tok) return
+          await squadsApi.deleteSquad(tok, id)
+          refreshNavSquads?.()
+          showToast({ id: 'squad-delete', title: 'Squad deleted' })
+          await navigate({ to: '/squads' })
+        }}
+        onLeave={async (id) => {
+          const tok = await getDesktopToken()
+          if (!tok) return
+          await squadsApi.leaveSquad(tok, id)
+          refreshNavSquads?.()
+          showToast({ id: 'squad-leave', title: 'Left squad' })
+          setReloadKey((k) => k + 1)
+        }}
+        loadSuggestions={async (params) => {
+          const tok = await getDesktopToken()
+          if (!tok) return []
+          return squadsApi.getSquadSuggestions(tok, params).catch(() => [])
+        }}
+        loadMatchDetail={(platform, riotId, matchId) =>
+          api.getMatchDetail({ platform: platformSlugOf(platform), riotId: toSlug(riotId), matchId })
+        }
+        {...navProps}
+      />
+    )
+  },
+})
+
 // ─── Settings ───
 
 const settingsRoute = createRoute({
@@ -875,6 +1192,8 @@ const routeTree = rootRoute.addChildren([
   runeRoute,
   shardRoute,
   profileRoute,
+  squadsRoute,
+  squadRoute,
   settingsRoute,
   liveRoute,
   gameSummaryRoute,

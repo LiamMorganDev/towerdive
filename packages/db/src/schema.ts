@@ -355,6 +355,48 @@ export const favourites = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.platform, t.riotIdKey] })],
 )
 
+// ─── Squads (SPEC §3.1) ───
+
+/** An owner-made, public, linkable group of 2–10 Riot accounts on one platform. Cap 5 owned per user. */
+export const squads = pgTable(
+  'squads',
+  {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    name: text('name').notNull(),
+    tagline: text('tagline').notNull().default(''),
+    /** Explicit Data Dragon profile icon id; null = auto (owner's primary linked icon, else first member's). */
+    iconId: integer('icon_id'),
+    platform: text('platform').$type<Platform>().notNull(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('squads_owner_id').on(t.ownerId)],
+)
+
+/** One Riot account in a squad. Keyed by lower-case Riot ID so unstored profiles can be added; puuid filled when known. */
+export const squadMembers = pgTable(
+  'squad_members',
+  {
+    squadId: text('squad_id')
+      .notNull()
+      .references(() => squads.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<Platform>().notNull(),
+    /** lower("gameName#tagLine"), like `riot_accounts.riot_id_key`. */
+    riotIdKey: text('riot_id_key').notNull(),
+    gameName: text('game_name').notNull(),
+    tagLine: text('tag_line').notNull(),
+    puuid: text('puuid'),
+    /** Owner-set position tag; null = auto (most common role in squad games). */
+    role: text('role').$type<Role>(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.squadId, t.riotIdKey] }), index('squad_members_puuid').on(t.puuid)],
+)
+
 // ─── Admin panel ───
 
 /** Site-wide settings (`siteSettingsSchema`): one row, id 1. No row = `SITE_SETTINGS_DEFAULTS`. */

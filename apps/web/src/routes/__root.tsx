@@ -19,6 +19,7 @@ import {
   type LoadLiveStatus,
   MaintenanceScreen,
   markHydrated,
+  NavSquadsContext,
   PwaProvider,
   profileAfterSignIn,
   RootErrorScreen,
@@ -34,7 +35,7 @@ import {
   useAccount,
   useMyAccount,
 } from '@towerdive/ui'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   addFavourite,
   deleteAccount,
@@ -55,6 +56,7 @@ import {
 } from '../server/account.ts'
 import { getLiveStatus } from '../server/profile.ts'
 import { getSiteConfig } from '../server/site-config.ts'
+import { getMySquads } from '../server/squads.ts'
 import { getChampionSkins, getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
@@ -103,7 +105,8 @@ export const Route = createRootRoute({
       getPublicApiUrl(),
       getSiteConfig(),
     ])
-    return { dd, theme, themeColor: themeGround(theme), account, publicApiUrl, site }
+    const navSquads = account.status === 'in' ? await getMySquads().catch(() => null) : null
+    return { dd, theme, themeColor: themeGround(theme), account, publicApiUrl, site, navSquads }
   },
   staleTime: Number.POSITIVE_INFINITY,
   component: RootDocument,
@@ -216,7 +219,18 @@ function AuthToasts({ expired }: { expired: boolean }) {
 
 function RootDocument() {
   const env = useSearchEnv()
-  const { dd, theme, account, publicApiUrl, site } = Route.useLoaderData()
+  const { dd, theme, account, publicApiUrl, site, navSquads: initialNavSquads } = Route.useLoaderData()
+  const [navSquads, setNavSquads] = useState(initialNavSquads)
+  useEffect(() => {
+    setNavSquads(initialNavSquads)
+  }, [initialNavSquads])
+  const refreshNavSquads = useCallback(() => {
+    void getMySquads().then(setNavSquads, () => {})
+  }, [])
+  const navSquadsValue = useMemo(
+    () => ({ squads: navSquads, refresh: refreshNavSquads }),
+    [navSquads, refreshNavSquads],
+  )
   const backend = useAccountBackend(account, publicApiUrl)
   const router = useRouter()
   const navigate = useNavigate()
@@ -238,15 +252,17 @@ function RootDocument() {
             <AccountProvider backend={backend}>
               <SiteConfigProvider config={config}>
                 <SearchEnvContext value={env}>
-                  {down && config ? (
-                    <MaintenanceScreen
-                      message={config.maintenance.message}
-                      onRetry={() => router.invalidate()}
-                      onNavigate={(href) => navigate({ href })}
-                    />
-                  ) : (
-                    <Outlet />
-                  )}
+                  <NavSquadsContext value={navSquadsValue}>
+                    {down && config ? (
+                      <MaintenanceScreen
+                        message={config.maintenance.message}
+                        onRetry={() => router.invalidate()}
+                        onNavigate={(href) => navigate({ href })}
+                      />
+                    ) : (
+                      <Outlet />
+                    )}
+                  </NavSquadsContext>
                 </SearchEnvContext>
               </SiteConfigProvider>
               <AuthToasts expired={account.status === 'out' && !!account.expired} />

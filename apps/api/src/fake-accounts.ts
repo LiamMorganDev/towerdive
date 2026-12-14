@@ -309,6 +309,7 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
           sessions: [],
           counts: { sessions: mine, signIns: u.ids.size, links: l.length, favourites: 0, hasSettings: false },
           bio: acc.looks.get(id)?.bio ?? '',
+          squads: [],
           audit: [],
         }
       },

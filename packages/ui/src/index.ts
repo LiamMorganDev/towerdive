@@ -166,6 +166,24 @@ export {
 } from './settings/settings-page.tsx'
 export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'
 export { ThemePicker } from './settings/theme-picker.tsx'
+export { squadHeroLine } from './squads/hero-line.ts'
+export { LineupFilter } from './squads/lineup-filter.tsx'
+export { NavSquadsContext, type NavSquadsData, NavSquadsDropdown, useNavSquads } from './squads/nav-squads.tsx'
+export { ProfileSquadsPanel } from './squads/profile-squads-panel.tsx'
+export {
+  SquadEditor,
+  type SquadEditorDraft,
+  type SquadEditorMember,
+  type SquadSaveResult,
+} from './squads/squad-editor.tsx'
+export { SquadIcon } from './squads/squad-icon.tsx'
+export {
+  type LoadSquadMatchDetail,
+  SquadPage,
+  type SquadPageProps,
+  type SquadPageState,
+} from './squads/squad-page.tsx'
+export { SquadsHub, type SquadsHubProps, type SquadsHubState } from './squads/squads-hub.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
 export { ItemPage, type ItemPageData, type ItemPageProps } from './stats/item-page.tsx'
 export {

@@ -3,6 +3,10 @@ import {
   type AdminQueueName,
   type AdminReleases,
   type AdminSettings,
+  type AdminSquadAddMember,
+  type AdminSquadDetail,
+  type AdminSquadPatch,
+  type AdminSquads,
   type AdminSystem,
   type AdminUserDetail,
   type AdminUsers,
@@ -13,6 +17,8 @@ import {
   adminOverviewSchema,
   adminReleasesSchema,
   adminSettingsSchema,
+  adminSquadDetailSchema,
+  adminSquadsSchema,
   adminSystemSchema,
   adminUserDetailSchema,
   adminUsersSchema,
@@ -21,8 +27,10 @@ import {
   type SiteConfig,
   type SiteSettings,
   type SiteSettingsPatch,
+  type Squad,
   siteConfigSchema,
   siteSettingsSchema,
+  squadSchema,
 } from '@towerdive/shared'
 import { SignedOutError } from './account.ts'
 
@@ -73,7 +81,16 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
       signal: AbortSignal.timeout(15_000),
     })
     if (res.status === 401) throw new SignedOutError()
-    if (!res.ok) throw new AdminApiError(res.status, `${method} ${path}`)
+    if (!res.ok) {
+      let detail: string | undefined
+      if (res.status === 400 || res.status === 409) {
+        try {
+          const j = (await res.json()) as { error?: unknown }
+          if (typeof j.error === 'string' && j.error) detail = j.error
+        } catch {}
+      }
+      throw new AdminApiError(res.status, detail ? `${method} ${path} (${detail})` : `${method} ${path}`)
+    }
     return parse(res.status === 204 ? undefined : await res.json())
   }
   const none = () => undefined
@@ -102,6 +119,25 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
     deleteUser: (token: string, id: string): Promise<void> => call(token, 'DELETE', `/admin/users/${e(id)}`, none),
     clearBio: (token: string, id: string): Promise<void> =>
       call(token, 'POST', `/admin/users/${e(id)}/clear-bio`, none),
+    listAdminSquads: (token: string, q?: string): Promise<AdminSquads> =>
+      call(token, 'GET', `/admin/squads${qs({ q })}`, (x) => adminSquadsSchema.parse(x)),
+    /** null when the squad is gone. */
+    getAdminSquad: async (token: string, id: string): Promise<AdminSquadDetail | null> => {
+      try {
+        return await call(token, 'GET', `/admin/squads/${e(id)}`, (x) => adminSquadDetailSchema.parse(x))
+      } catch (err) {
+        if (err instanceof AdminApiError && err.status === 404) return null
+        throw err
+      }
+    },
+    patchAdminSquad: (token: string, id: string, patch: AdminSquadPatch): Promise<Squad> =>
+      call(token, 'PATCH', `/admin/squads/${e(id)}`, (x) => squadSchema.parse(x), patch),
+    addAdminSquadMember: (token: string, id: string, input: AdminSquadAddMember): Promise<Squad> =>
+      call(token, 'POST', `/admin/squads/${e(id)}/members`, (x) => squadSchema.parse(x), input),
+    removeAdminSquadMember: (token: string, id: string, key: string): Promise<Squad> =>
+      call(token, 'DELETE', `/admin/squads/${e(id)}/members/${e(key)}`, (x) => squadSchema.parse(x)),
+    deleteAdminSquad: (token: string, id: string): Promise<void> =>
+      call(token, 'DELETE', `/admin/squads/${e(id)}`, none),
     settings: (token: string): Promise<AdminSettings> =>
       call(token, 'GET', '/admin/settings', (x) => adminSettingsSchema.parse(x)),
     /** `undo` marks the audit row as an Undo re-save. */

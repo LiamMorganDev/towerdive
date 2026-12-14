@@ -3,6 +3,7 @@ import { authProviderSchema, linkedAccountSchema, sessionClientSchema } from './
 import type { BuildSourceId } from './builds.ts'
 import { platformSchema, riotIdSchema } from './profile.ts'
 import type { ProfileSourceId } from './profile-sources.ts'
+import { adminSquadDetailBaseSchema, adminUserSquadSchema } from './squads.ts'
 
 // Admin panel (/admin) contracts. Lockstep with packages/db/src/schema.ts (`site_settings`, `admin_audit`).
 
@@ -96,9 +97,14 @@ export const auditActionSchema = z.enum([
   'queue.run',
   'queue.retry_failed',
   'queue.clear_failed',
+  'squad.rename',
+  'squad.transfer',
+  'squad.add_member',
+  'squad.remove_member',
+  'squad.delete',
 ])
 export type AuditAction = z.infer<typeof auditActionSchema>
-export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue'])
+export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue', 'squad'])
 export type AuditTargetType = z.infer<typeof auditTargetTypeSchema>
 
 /** `admin_audit.details`: old → new for settings, a count for bulk actions, `undo` for an Undo re-save. */
@@ -214,10 +220,18 @@ export const adminUserDetailSchema = z.object({
   counts: adminUserCountsSchema,
   /** Their profile bio ('' = none); admins can clear it. */
   bio: z.string(),
+  /** Squads this user owns or is a member of. */
+  squads: z.array(adminUserSquadSchema),
   /** This user's audit rows, newest first (≤ 50). */
   audit: z.array(auditRowSchema),
 })
 export type AdminUserDetail = z.infer<typeof adminUserDetailSchema>
+
+/** `GET /admin/squads/:id`. */
+export const adminSquadDetailSchema = adminSquadDetailBaseSchema.extend({
+  audit: z.array(auditRowSchema),
+})
+export type AdminSquadDetail = z.infer<typeof adminSquadDetailSchema>
 
 // ─── Releases ───
 
