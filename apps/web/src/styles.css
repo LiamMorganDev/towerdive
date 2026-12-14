@@ -1,1 +1,6 @@
 @import "@towerdive/ui/styles.css";
+
+/* Boot screen (ui components/boot.ts) only covers a page whose stylesheet is late; once this loads, it goes. */
+#td-boot {
+  display: none;
+}
