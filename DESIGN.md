@@ -246,7 +246,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 ### Named Rules
 **The Role Order Rule.** Roles always appear in the order Top, Jungle, Mid, Bottom, Support: in filters, scoreboards, role breakdowns and any role list.
 
-**The Centered Column Rule.** Any content column narrower than the 1440px frame (e.g. the Insights tab's 896px column) is centred in the frame (`mx-auto`), never left-aligned, on web and desktop alike. Text measures inside a block (`max-w-[60ch]` on a paragraph) stay left-aligned.
+**The Centered Column Rule.** Any content column narrower than the 1440px frame (e.g. the Insights tab's 1200px bento grid or Encounters' 896px column) is centred in the frame (`mx-auto`), never left-aligned, on web and desktop alike. Text measures inside a block (`max-w-[60ch]` on a paragraph) stay left-aligned.
 
 **The Hero History Rule.** Match history is the largest thing on a profile at every width. Nothing sits above it on a phone except the header, tabs and the rank card.
 

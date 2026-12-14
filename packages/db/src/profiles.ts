@@ -1,11 +1,14 @@
 import {
+  type InsightsQueueSlice,
   isSummonersRiftQueue,
   type MatchDetail,
   type MatchSummary,
   type Platform,
   type Profile,
   type ProfileSuggestion,
+  queueFilterOf,
   type RiotId,
+  type SrQueueSliceKey,
   SUMMONERS_RIFT_QUEUES,
 } from '@towerdive/shared'
 import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
@@ -281,6 +284,7 @@ export function toProfile(
     return g
   })
   const stats = insights(srGames)
+  const byQueue = insightsByQueue(srGames)
   return {
     puuid: account.puuid,
     riotId: { gameName: account.gameName, tagLine: account.tagLine },
@@ -291,6 +295,7 @@ export function toProfile(
     championPool: account.championPool,
     levers: winLevers(srGames),
     insights: stats,
+    ...(byQueue && { insightsByQueue: byQueue }),
     summary: summaryLine(stats, account.championPool),
     season: seasonCard(account.rank ?? null, history, account.lastSeasonRank ?? null),
     encounters: encounters(account.puuid, met),
@@ -299,6 +304,28 @@ export function toProfile(
     asOf: now.toISOString(),
     synthetic: false,
   }
+}
+
+const SR_SLICE_KEYS: SrQueueSliceKey[] = ['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']
+
+/** Per-SR-queue Insights + Levers slices when 2+ SR queue groups have decided games. */
+function insightsByQueue(srGames: LeverGame[]): Partial<Record<SrQueueSliceKey, InsightsQueueSlice>> | undefined {
+  const decided = srGames.filter((g) => g.result !== 'REMAKE')
+  const groups = new Map<SrQueueSliceKey, LeverGame[]>()
+  for (const g of decided) {
+    const key = queueFilterOf(g.queue) as SrQueueSliceKey
+    if (!SR_SLICE_KEYS.includes(key)) continue
+    const list = groups.get(key)
+    if (list) list.push(g)
+    else groups.set(key, [g])
+  }
+  if (groups.size < 2) return undefined
+  const out: Partial<Record<SrQueueSliceKey, InsightsQueueSlice>> = {}
+  for (const key of SR_SLICE_KEYS) {
+    const gs = groups.get(key)
+    if (gs && gs.length > 0) out[key] = { insights: insights(gs), levers: winLevers(gs) }
+  }
+  return out
 }
 
 /** 1-based game number within its session; sessions split on a gap over SESSION_GAP_MS. */

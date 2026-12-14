@@ -41,6 +41,21 @@ describe('insights', () => {
   test('no games (or only remakes) → empty sections', () => {
     const empty = {
       games: 0,
+      summary: {
+        totalDurationSec: 0,
+        avgKills: 0,
+        avgDeaths: 0,
+        avgAssists: 0,
+        kda: 0,
+        kp: 0,
+        dmgShare: null,
+        dpm: 0,
+        csPerMin: 0,
+        gpm: 0,
+        vspm: 0,
+      },
+      recent20: null,
+      pool: { championsPlayed: 0, mainFocusPct: 0, top3FocusPct: 0, top5FocusPct: 0, topChampions: [], classes: [] },
       sides: { blue: { games: 0, wins: 0 }, red: { games: 0, wins: 0 } },
       matchups: { best: [], worst: [] },
       form: { recent: [], streak: null, longestWin: 0, longestLoss: 0, bySessionGame: [] },

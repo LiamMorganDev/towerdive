@@ -35,10 +35,13 @@ export function PlaystyleRadar({
   playstyle,
   games,
   notice,
+  compact = false,
 }: {
   playstyle: Playstyle
   games: number
   notice: ReactNode
+  /** Bento hero mode: radar + traits + interactive detail bar stacked vertically without the side list. */
+  compact?: boolean
 }) {
   const [selected, setSelected] = useState(0)
   const { axes, role, traits } = playstyle
@@ -52,19 +55,29 @@ export function PlaystyleRadar({
   return (
     <Panel
       id="playstyle-h"
-      title="Playstyle"
+      title={compact ? 'Playstyle shape' : 'Playstyle'}
       aside={
         <span className="inline-flex items-center gap-2">
           {low && <LowSampleTag />}
-          <span>
-            Last {fmtGames(games)} · {roleName} scale
-          </span>
+          <span>{compact ? `${roleName} scale · 50 = typical` : `Last ${fmtGames(games)} · ${roleName} scale`}</span>
         </span>
       }
+      className={compact ? 'flex h-full flex-col' : undefined}
     >
       {notice}
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
-        <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-4 max-md:seam-b md:seam-r">
+      <div
+        className={cn(
+          'grid grid-cols-1',
+          !compact && 'md:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]',
+          compact && 'flex-1',
+        )}
+      >
+        <div
+          className={cn(
+            'flex flex-col items-center justify-center gap-2.5 px-4 py-4',
+            !compact && 'max-md:seam-b md:seam-r',
+          )}
+        >
           <RadarSvg axes={axes} activeIndex={activeIndex} onSelect={setSelected} />
 
           <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-12 text-fg-sub">
@@ -109,49 +122,53 @@ export function PlaystyleRadar({
           </div>
         </div>
 
-        <ul className="flex flex-col">
-          {axes.map((ax, i) => {
-            const active = i === activeIndex
-            return (
-              <li key={ax.id} className="seam-t first:border-t-0">
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelected(i)}
-                  onMouseEnter={() => setSelected(i)}
-                  className={cn(
-                    'flex w-full cursor-pointer flex-col gap-1 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-raised-2 focus-visible:bg-raised-2 focus-visible:outline-none',
-                    active && 'bg-raised-2 shadow-[inset_3px_0_0_var(--fc-accent)]',
-                  )}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <div className="min-w-0 truncate">
-                      <span className="font-semibold text-fg">{ax.label}</span>
-                      <span className="text-12 text-fg-sub"> · {ax.raw}</span>
+        {!compact && (
+          <ul className="flex flex-col">
+            {axes.map((ax, i) => {
+              const active = i === activeIndex
+              return (
+                <li key={ax.id} className="seam-t first:border-t-0">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelected(i)}
+                    onMouseEnter={() => setSelected(i)}
+                    className={cn(
+                      'flex w-full cursor-pointer flex-col gap-1 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-raised-2 focus-visible:bg-raised-2 focus-visible:outline-none',
+                      active && 'bg-raised-2 shadow-[inset_3px_0_0_var(--fc-accent)]',
+                    )}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="min-w-0 truncate">
+                        <span className="font-semibold text-fg">{ax.label}</span>
+                        <span className="text-12 text-fg-sub"> · {ax.raw}</span>
+                      </div>
+                      <span
+                        className={cn('font-label text-20 leading-none font-bold', low ? 'text-fg-sub' : 'text-fg')}
+                      >
+                        {ax.score}
+                      </span>
                     </div>
-                    <span className={cn('font-label text-20 leading-none font-bold', low ? 'text-fg-sub' : 'text-fg')}>
-                      {ax.score}
-                    </span>
-                  </div>
-                  <div className="h-[5px] w-full overflow-hidden rounded-[3px] bg-seam">
-                    <div
-                      className="h-full rounded-[3px] bg-accent transition-[width] duration-200 motion-reduce:transition-none"
-                      style={{ width: `${ax.score}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-11 text-fg-faint">
-                    <span className="truncate">{ax.note}</span>
-                    <span className="shrink-0 whitespace-nowrap">
-                      <span className="font-semibold text-win">W {ax.winRaw}</span>
-                      {' · '}
-                      <span className="font-semibold text-loss">L {ax.lossRaw}</span>
-                    </span>
-                  </div>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+                    <div className="h-[5px] w-full overflow-hidden rounded-[3px] bg-seam">
+                      <div
+                        className="h-full rounded-[3px] bg-accent transition-[width] duration-200 motion-reduce:transition-none"
+                        style={{ width: `${ax.score}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-11 text-fg-faint">
+                      <span className="truncate">{ax.note}</span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        <span className="font-semibold text-win">W {ax.winRaw}</span>
+                        {' · '}
+                        <span className="font-semibold text-loss">L {ax.lossRaw}</span>
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
     </Panel>
   )

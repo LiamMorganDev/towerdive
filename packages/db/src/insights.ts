@@ -1,4 +1,6 @@
 import {
+  computeInsightsPool,
+  computeInsightsSummary,
   computePlaystyle,
   type GameRecord,
   type Insights,
@@ -28,8 +30,12 @@ export function insights(all: LeverGame[]): Insights {
   const games = all
     .filter((g) => g.result !== 'REMAKE' && isSummonersRiftQueue(g.queue))
     .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
+  const { summary, recent20 } = computeInsightsSummary(games)
   return {
     games: games.length,
+    summary,
+    recent20,
+    pool: computeInsightsPool(games),
     sides: { blue: record(games.filter((g) => g.side === 'BLUE')), red: record(games.filter((g) => g.side === 'RED')) },
     matchups: matchups(games),
     form: form(games),

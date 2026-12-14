@@ -1,4 +1,13 @@
-import type { Playstyle, PlaystyleAxis, PlaystyleAxisId, Role } from './profile.ts'
+import { type ChampionClass, championClass } from './champion-class.ts'
+import type {
+  InsightsPool,
+  InsightsRecent,
+  InsightsSummary,
+  Playstyle,
+  PlaystyleAxis,
+  PlaystyleAxisId,
+  Role,
+} from './profile.ts'
 
 export type PlaystyleGame = {
   result: 'WIN' | 'LOSS' | 'REMAKE'
@@ -283,4 +292,109 @@ export function computePlaystyle(all: PlaystyleGame[]): Playstyle {
       : []
 
   return { role, traits, axes }
+}
+
+const EMPTY_SUMMARY: InsightsSummary = {
+  totalDurationSec: 0,
+  avgKills: 0,
+  avgDeaths: 0,
+  avgAssists: 0,
+  kda: 0,
+  kp: 0,
+  dmgShare: null,
+  dpm: 0,
+  csPerMin: 0,
+  gpm: 0,
+  vspm: 0,
+}
+
+/**
+ * Overall style KPIs + 7 performance metrics + most-recent-20 comparison block (newest first).
+ * Pure; remakes are excluded.
+ */
+export function computeInsightsSummary(all: PlaystyleGame[]): {
+  summary: InsightsSummary
+  recent20: InsightsRecent | null
+} {
+  const games = all.filter((g) => g.result !== 'REMAKE')
+  const overall = statsFor(games)
+  if (!overall) return { summary: EMPTY_SUMMARY, recent20: null }
+  const totalDurationSec = sum(games, (g) => g.durationSec)
+  const summary: InsightsSummary = {
+    totalDurationSec,
+    avgKills: overall.avgKills,
+    avgDeaths: overall.avgDeaths,
+    avgAssists: overall.avgAssists,
+    kda: overall.kda,
+    kp: Math.round(overall.kp),
+    dmgShare: overall.dmgShare !== null ? Math.round(overall.dmgShare * 10) / 10 : null,
+    dpm: Math.round(overall.dpm),
+    csPerMin: Math.round(overall.csPerMin * 10) / 10,
+    gpm: Math.round(overall.gpm),
+    vspm: Math.round(overall.visPerMin * 100) / 100,
+  }
+  const rGames = games.slice(0, 20)
+  const rStats = statsFor(rGames)
+  const recent20: InsightsRecent | null = rStats
+    ? {
+        games: rGames.length,
+        wins: rGames.filter((g) => g.result === 'WIN').length,
+        kda: rStats.kda,
+        kp: Math.round(rStats.kp),
+        avgDurationSec: Math.round(sum(rGames, (g) => g.durationSec) / rGames.length),
+      }
+    : null
+  return { summary, recent20 }
+}
+
+export type PoolGame = PlaystyleGame & { id: string; championId: string; championName: string }
+
+/** Flat top-champions list, pool focus percentages (main / top-3 / top-5), and preferred Data Dragon classes. */
+export function computeInsightsPool(all: PoolGame[]): InsightsPool {
+  const games = all.filter((g) => g.result !== 'REMAKE')
+  const n = games.length
+  if (n === 0) {
+    return { championsPlayed: 0, mainFocusPct: 0, top3FocusPct: 0, top5FocusPct: 0, topChampions: [], classes: [] }
+  }
+  const topChampions = [...Map.groupBy(games, (g) => g.championId)]
+    .map(([championId, cs]) => {
+      const k = sum(cs, (g) => g.kills)
+      const d = sum(cs, (g) => g.deaths)
+      const a = sum(cs, (g) => g.assists)
+      return {
+        championId,
+        championName: cs[0]?.championName ?? championId,
+        role: mainRole(cs),
+        games: cs.length,
+        wins: cs.filter((g) => g.result === 'WIN').length,
+        kda: (k + a) / Math.max(d, 1),
+        matchIds: cs.map((g) => g.id),
+      }
+    })
+    .sort((a, b) => b.games - a.games || b.wins - a.wins || a.championName.localeCompare(b.championName))
+
+  const focus = (k: number) => Math.round((topChampions.slice(0, k).reduce((acc, c) => acc + c.games, 0) / n) * 100)
+
+  const classCounts = new Map<ChampionClass, number>()
+  for (const g of games) {
+    const cls = championClass(g.championId)
+    if (cls) classCounts.set(cls, (classCounts.get(cls) ?? 0) + 1)
+  }
+  const classified = [...classCounts.values()].reduce((a, b) => a + b, 0)
+  const classes = [...classCounts.entries()]
+    .map(([name, count]) => ({
+      name,
+      games: count,
+      pct: classified ? Math.round((count / classified) * 100) : 0,
+    }))
+    .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name))
+
+  return {
+    championsPlayed: topChampions.length,
+    mainFocusPct: focus(1),
+    top3FocusPct: focus(3),
+    top5FocusPct: focus(5),
+    topChampions,
+    classes,
+  }
 }
