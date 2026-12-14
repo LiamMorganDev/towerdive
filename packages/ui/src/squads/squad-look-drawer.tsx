@@ -2,6 +2,7 @@
 // picks, League icon). Same shell as the profile's Customise drawer: 400px under the navbar, phone bottom sheet; the
 // page behind previews the draft live (the page repaints with the draft theme).
 import {
+  type ProfileCustomisation,
   type QueueFilter,
   type SearchIndexEntry,
   SQUAD_SIGNATURE_MAX,
@@ -49,7 +50,7 @@ import {
 export type SquadLook = {
   icon: SquadIconValue | null
   theme: string | null
-  splash: { championId: string; skinNum: number } | null
+  splash: ProfileCustomisation['splash']
   tag: string
   signatureChampions: string[]
   defaultQueue: QueueFilter | null
@@ -60,7 +61,13 @@ export const lookOf = (s: Squad): SquadLook => ({
   icon: s.icon,
   theme: s.theme,
   splash:
-    s.splashChampion != null && s.splashSkin != null ? { championId: s.splashChampion, skinNum: s.splashSkin } : null,
+    s.splashChampion != null && s.splashSkin != null
+      ? {
+          championId: s.splashChampion,
+          skinNum: s.splashSkin,
+          ...(s.splashFocusY != null && { focusY: s.splashFocusY }),
+        }
+      : null,
   tag: s.tag,
   signatureChampions: s.signatureChampions,
   defaultQueue: s.defaultQueue,
@@ -72,6 +79,7 @@ export const lookPatch = (l: SquadLook): SquadPatch => ({
   theme: squadThemeSchema.safeParse(l.theme).data ?? null,
   splashChampion: l.splash?.championId ?? null,
   splashSkin: l.splash?.skinNum ?? null,
+  splashFocusY: l.splash?.focusY ?? null,
   tag: l.tag,
   signatureChampions: l.signatureChampions,
   defaultQueue: l.defaultQueue,
@@ -198,7 +206,7 @@ export function SquadLookDrawer({
           className="fixed z-40 flex flex-col bg-raised-2 outline-none max-md:inset-x-0 max-md:bottom-0 max-md:h-[72dvh] max-md:rounded-t-xl max-md:seam-t max-md:motion-safe:animate-[fc-sheet-up_200ms_ease-out] md:top-(--drawer-top) md:right-0 md:bottom-0 md:w-[400px] md:border-l md:border-seam md:motion-safe:animate-[fc-fade-in_150ms_ease-out]"
         >
           <div className="flex items-center justify-between gap-3 px-[18px] pt-4 pb-3">
-            <Dialog.Title className="font-label text-24 leading-tight font-bold">Edit squad look</Dialog.Title>
+            <Dialog.Title className="font-label text-24 leading-tight font-bold">Customise squad</Dialog.Title>
             <button
               type="button"
               aria-label="Close"
@@ -209,16 +217,14 @@ export function SquadLookDrawer({
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px] pb-4">
-            <ThemeField title="Squad colour theme" value={draft.theme} onChange={(theme) => change({ theme })} />
             <BackgroundField
-              title="Header background"
               defaultLabel="None (default)"
               quickLabel="Squad's most played"
-              crop={false}
               value={draft.splash}
               onChange={(splash) => change({ splash })}
               mostPlayed={mostPlayed}
             />
+            <ThemeField title="Squad theme" value={draft.theme} onChange={(theme) => change({ theme })} />
             <TagAndFilters draft={draft} change={change} error={tagError} />
             <FavField
               title="Signature champions"

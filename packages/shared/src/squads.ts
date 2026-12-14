@@ -89,6 +89,9 @@ const signatureChampionsSchema = z
   .max(SQUAD_SIGNATURE_MAX)
   .refine((a) => new Set(a).size === a.length, 'duplicate champion')
 
+/** Header splash vertical position (CSS object-position y %). */
+const splashFocusYSchema = z.number().int().min(0).max(100)
+
 const validSplashPair = (champ: string | null | undefined, skin: number | null | undefined) => {
   if (champ === undefined && skin === undefined) return true
   if (champ === undefined || skin === undefined) return false
@@ -130,6 +133,7 @@ export const squadInputSchema = z
     theme: squadThemeSchema.nullable().optional().default(null),
     splashChampion: squadChampionIdSchema.nullable().optional().default(null),
     splashSkin: z.number().int().min(0).max(999).nullable().optional().default(null),
+    splashFocusY: splashFocusYSchema.nullable().optional().default(null),
     signatureChampions: signatureChampionsSchema.optional().default([]),
     defaultQueue: queueFilterSchema.nullable().optional().default(null),
     defaultSeason: squadSeasonDefaultSchema.nullable().optional().default(null),
@@ -153,6 +157,7 @@ export const squadPatchSchema = z
     theme: squadThemeSchema.nullable().optional(),
     splashChampion: squadChampionIdSchema.nullable().optional(),
     splashSkin: z.number().int().min(0).max(999).nullable().optional(),
+    splashFocusY: splashFocusYSchema.nullable().optional(),
     signatureChampions: signatureChampionsSchema.optional(),
     defaultQueue: queueFilterSchema.nullable().optional(),
     defaultSeason: squadSeasonDefaultSchema.nullable().optional(),
@@ -173,6 +178,7 @@ export const squadPatchSchema = z
       p.theme !== undefined ||
       p.splashChampion !== undefined ||
       p.splashSkin !== undefined ||
+      p.splashFocusY !== undefined ||
       p.signatureChampions !== undefined ||
       p.defaultQueue !== undefined ||
       p.defaultSeason !== undefined ||
@@ -214,6 +220,8 @@ export const squadSchema = z.object({
   theme: squadThemeSchema.nullable(),
   splashChampion: squadChampionIdSchema.nullable(),
   splashSkin: z.number().int().min(0).max(999).nullable(),
+  /** Splash vertical position, 0 top to 100 bottom; null = the header default. */
+  splashFocusY: splashFocusYSchema.nullable(),
   signatureChampions: signatureChampionsSchema,
   defaultQueue: queueFilterSchema.nullable(),
   defaultSeason: squadSeasonDefaultSchema.nullable(),

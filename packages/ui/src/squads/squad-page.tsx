@@ -34,7 +34,7 @@ import { CountUp } from '../components/count-up.tsx'
 import { AppDialog } from '../components/dialog.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
-import { ChampionIcon, SplashBand } from '../components/riot-art.tsx'
+import { ChampionIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, duration, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, record, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -274,6 +274,7 @@ export function SquadPage({
               <section
                 aria-label={displayName}
                 data-enter=""
+                data-splash-header=""
                 className={cn(
                   'relative isolate min-w-0 px-4 py-5 seam-b md:px-10 md:py-8',
                   isOwner && onUpdate && 'max-md:pb-14',
@@ -285,7 +286,7 @@ export function SquadPage({
                   <SplashBand
                     championId={look.splash.championId}
                     skinNum={look.splash.skinNum}
-                    position="50% 24%"
+                    position={`50% ${look.splash.focusY ?? SPLASH_FOCUS_Y}%`}
                     duotone
                   />
                 )}
