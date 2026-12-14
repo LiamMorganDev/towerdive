@@ -1,7 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { type ChampionPageData, type Client, ddStatic } from '@towerdive/client'
-import { type MergedBuild, type Role, resolveBuildVariants } from '@towerdive/shared'
+import { type MergedBuild, type Role, resolveBuildVariants, type SkillOrder } from '@towerdive/shared'
 import {
   type ChampionStatic,
   type ChampPick,
@@ -21,6 +21,7 @@ import {
   toLcuBuild,
 } from '@towerdive/ui'
 import { type ReactNode, use, useEffect, useRef, useState } from 'react'
+import { useSkillOverlay, variantOrder } from './overlay.tsx'
 
 /** `LcuError` from the Rust commands (docs/ARCHITECTURE.md "Desktop LCU"). */
 type LcuError =
@@ -114,9 +115,21 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     picked && pickedBuild ? resolveBuildVariants(pickedBuild.build, picked.data).standard.slice(0, 3) : []
 
   const [importedVariantId, setImportedVariantId] = useState<string | null>(null)
+  // The imported variant's skill order (its build may be another role's, from the build page).
+  const [importedOrder, setImportedOrder] = useState<SkillOrder | null>(null)
   useEffect(() => {
-    if (!cs?.locked || !key) setImportedVariantId(null)
+    if (!cs?.locked || !key) {
+      setImportedVariantId(null)
+      setImportedOrder(null)
+    }
   }, [cs?.locked, key])
+  // In-game skill overlay: the order resolved at lock-in (imported variant, else the role's top build).
+  useSkillOverlay(
+    api,
+    cs?.locked && champ && picked && pickedBuild
+      ? { champion: champ.id, order: importedOrder ?? variantOrder(pickedBuild.build, picked.data, null) }
+      : null,
+  )
 
   const pick: ChampPick | null =
     cs && champ
@@ -189,6 +202,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     const lcu = toLcuBuild(build, data, undefined, variantId)
     const resolvedId = variantId ?? resolveBuildVariants(build, data).standard[0]?.id ?? null
     setImportedVariantId(resolvedId)
+    setImportedOrder(variantOrder(build, data, resolvedId))
     target.current = {
       lcu,
       data,

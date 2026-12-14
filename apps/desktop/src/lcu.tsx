@@ -112,6 +112,7 @@ export function useLcu(): DesktopNav {
   const [autoRequeue, setAutoRequeueState] = useState(() => flag(LOCAL_KEYS.autoRequeue))
   const [autoHover, setAutoHoverState] = useState(() => flag(LOCAL_KEYS.autoHover))
   const [quiet, setQuietState] = useState(() => localStorage.getItem(LOCAL_KEYS.quietInGame) !== '0')
+  const [skillOverlay, setSkillOverlayState] = useState(() => localStorage.getItem(LOCAL_KEYS.skillOverlay) !== '0')
   const [hoverLists, setHoverListsState] = useState(() => parseHoverLists(localStorage.getItem(LOCAL_KEYS.hoverLists)))
   const updater = useDesktopUpdater(lcu.state === 'connected' && lcu.phase === 'InProgress')
   const [champions, setChampions] = useState<HoverChampion[] | null>(null)
@@ -259,6 +260,8 @@ export function useLcu(): DesktopNav {
     setAutoHover: local(LOCAL_KEYS.autoHover, setAutoHoverState),
     quiet,
     setQuiet: local(LOCAL_KEYS.quietInGame, setQuietState),
+    skillOverlay,
+    setSkillOverlay: local(LOCAL_KEYS.skillOverlay, setSkillOverlayState),
     hoverLists,
     setHoverLists: (l: HoverLists) => {
       localStorage.setItem(LOCAL_KEYS.hoverLists, JSON.stringify(l))

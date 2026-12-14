@@ -832,6 +832,91 @@
     opacity: 0.55;
   }
 }
+/* In-game skill overlay (client/skill-overlay.tsx), sized to the monitor: --u = tile / 3.2 (the mock's cqw). Like the
+   share card it scales with the screen, so it is exempt from the Type Scale Rule.
+   Reduced motion: the rule below zeroes every duration, so it appears and leaves at once with a static ring. */
+.fc-skill {
+  --u: calc(clamp(40px, 5.4vh, 80px) / 3.2);
+  position: fixed;
+  inset-inline: 0;
+  bottom: 18.1vh;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  color: var(--color-fg);
+}
+.fc-skill-badge {
+  animation: fc-skill-in 240ms ease-out both;
+}
+.fc-skill-badge.fc-skill-out {
+  animation: fc-skill-out 160ms ease-in both;
+}
+.fc-skill-box {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.7);
+  padding: calc(var(--u) * 0.45) calc(var(--u) * 0.7);
+  border: var(--seam) solid var(--color-seam-strong);
+  border-radius: calc(var(--u) * 0.6);
+  background: var(--color-raised);
+  outline: calc(var(--u) * 0.15) solid var(--color-accent);
+  animation: fc-skill-breathe 2.4s ease-in-out infinite;
+}
+.fc-skill-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--u) * 3.2);
+  height: calc(var(--u) * 3.2);
+  border-radius: calc(var(--u) * 0.45);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font: 700 calc(var(--u) * 2) / 1 var(--font-label);
+}
+/* DESIGN.md One Job Rule exception: yellow marks the ultimate here. */
+.fc-skill-tile.fc-skill-ult {
+  background: var(--color-warn);
+}
+.fc-skill-txt {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.1);
+  white-space: nowrap;
+}
+.fc-skill-t1 {
+  font: 700 calc(var(--u) * 1.25) / 1.1 var(--font-label);
+  letter-spacing: 0.02em;
+}
+.fc-skill-t2 {
+  font-size: calc(var(--u) * 0.95);
+  color: var(--color-fg-sub);
+}
+.fc-skill-mark {
+  align-self: flex-start;
+  width: auto;
+  height: calc(var(--u) * 0.6);
+  color: var(--color-fg-faint);
+  opacity: 0.8;
+}
+@keyframes fc-skill-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--u) * 3);
+  }
+}
+@keyframes fc-skill-out {
+  to {
+    opacity: 0;
+    translate: 0 calc(var(--u) * 3);
+  }
+}
+@keyframes fc-skill-breathe {
+  50% {
+    outline-color: transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
