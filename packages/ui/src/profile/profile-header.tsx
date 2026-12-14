@@ -119,7 +119,13 @@ function SummaryLine({ summary }: { summary: Summary }) {
           const [a, b] = p.roles.map((r) => roleLabel[r])
           return (
             <span key={p.kind} className="whitespace-nowrap">
+              {p.style === 'only' && (
+                <>
+                  <Key>{a}</Key> or nothing
+                </>
+              )}
               {p.style === 'main' && <Key>{a} main</Key>}
+              {p.style === 'fluid' && <Key>Role fluid</Key>}
               {p.style === 'mostly' && (
                 <>
                   Mostly <Key>{a}</Key>
@@ -160,28 +166,54 @@ function SummaryLine({ summary }: { summary: Summary }) {
             </span>
           )
         }
+        if (p.kind === 'pool')
+          return (
+            <span key={p.kind}>
+              {sep}
+              <span className="whitespace-nowrap">
+                <Key>{p.champions}-champion</Key> pool
+              </span>
+            </span>
+          )
+        const champs = [
+          <Champ key={p.championId} id={p.championId} name={p.championName} />,
+          p.partner && <Champ key={p.partner.championId} id={p.partner.championId} name={p.partner.championName} />,
+        ]
         return (
           <span key={p.kind}>
             {sep}
             <span className="whitespace-nowrap">
-              best on{' '}
-              <IconLink
-                href={champHref(p.championId)}
-                name={p.championName}
-                size={18}
-                tabIndex={-1}
-                className="mr-1 align-[-4px]"
-              >
-                <ChampionIcon championId={p.championId} name={p.championName} size={18} className="rounded-[3px]" />
-              </IconLink>
-              <AppLink href={champHref(p.championId)} className="font-semibold text-fg hover:underline">
-                {p.championName}
-              </AppLink>
+              {p.style === 'otp' && (
+                <>
+                  {champs[0]} <Key>OTP</Key>
+                </>
+              )}
+              {p.style === 'duo' && (
+                <>
+                  {champs[0]} & {champs[1]} <Key>two-trick</Key>
+                </>
+              )}
+              {p.style === 'new' && <>picked up {champs[0]} this patch</>}
+              {p.style === 'best' && <>best on {champs[0]}</>}
             </span>
           </span>
         )
       })}
     </span>
+  )
+}
+
+/** Champion icon + linked name inside a summary clause. */
+function Champ({ id, name }: { id: string; name: string }) {
+  return (
+    <>
+      <IconLink href={champHref(id)} name={name} size={18} tabIndex={-1} className="mr-1 align-[-4px]">
+        <ChampionIcon championId={id} name={name} size={18} className="rounded-[3px]" />
+      </IconLink>
+      <AppLink href={champHref(id)} className="font-semibold text-fg hover:underline">
+        {name}
+      </AppLink>
+    </>
   )
 }
 
