@@ -9,6 +9,7 @@ export type Health = z.infer<typeof healthSchema>
 export * from './account.ts'
 export * from './admin.ts'
 export * from './builds.ts'
+export * from './champion-class.ts'
 export * from './lcu.ts'
 export * from './live.ts'
 export { type MockProfileVariant, mockAccount, mockMatchDetail, mockProfile } from './mock/profile.ts'

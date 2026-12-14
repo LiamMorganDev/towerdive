@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CHAMPION_CLASSES } from './champion-class.ts'
 
 export const platformSchema = z.enum(['EUW1', 'EUN1', 'NA1', 'KR', 'BR1', 'LA1', 'LA2', 'OC1', 'TR1', 'RU', 'JP1'])
 export type Platform = z.infer<typeof platformSchema>
@@ -150,6 +151,12 @@ const QUEUE_FILTER_BY_QUEUE: Record<Queue, Exclude<QueueFilter, 'ALL'>> = {
 }
 export const queueFilterOf = (queue: Queue): Exclude<QueueFilter, 'ALL'> => QUEUE_FILTER_BY_QUEUE[queue]
 
+/** Summoner's Rift queue filter values for the Insights tab. */
+export const SR_QUEUE_FILTERS = ['ALL', 'RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH'] as const
+export const srQueueFilterSchema = z.enum(SR_QUEUE_FILTERS)
+export type SrQueueFilter = z.infer<typeof srQueueFilterSchema>
+export type SrQueueSliceKey = Exclude<SrQueueFilter, 'ALL'>
+
 /** Data Dragon champion id, e.g. "Ahri", "MonkeyKing". */
 const championIdSchema = z.string().min(1)
 
@@ -300,6 +307,60 @@ export const playstyleSchema = z.object({
 })
 export type Playstyle = z.infer<typeof playstyleSchema>
 
+export const championClassSchema = z.enum(CHAMPION_CLASSES)
+
+export const insightsSummarySchema = z.object({
+  totalDurationSec: z.number().int().min(0),
+  avgKills: z.number().min(0),
+  avgDeaths: z.number().min(0),
+  avgAssists: z.number().min(0),
+  kda: z.number().min(0),
+  /** 0–100 average kill participation. */
+  kp: z.number().min(0).max(100),
+  /** 0–100 average team damage share, null when team damage totals aren't available. */
+  dmgShare: z.number().min(0).max(100).nullable(),
+  dpm: z.number().min(0),
+  csPerMin: z.number().min(0),
+  gpm: z.number().min(0),
+  vspm: z.number().min(0),
+})
+export type InsightsSummary = z.infer<typeof insightsSummarySchema>
+
+export const insightsRecentSchema = z.object({
+  games: z.number().int().min(1),
+  wins: z.number().int().min(0),
+  kda: z.number().min(0),
+  kp: z.number().min(0).max(100),
+  avgDurationSec: z.number().int().min(0),
+})
+export type InsightsRecent = z.infer<typeof insightsRecentSchema>
+
+export const topChampionSchema = recordSchema.extend({
+  championId: championIdSchema,
+  championName: z.string(),
+  role: roleSchema.nullable(),
+  kda: z.number().min(0),
+  matchIds: z.array(z.string()),
+})
+export type TopChampion = z.infer<typeof topChampionSchema>
+
+export const classShareSchema = z.object({
+  name: championClassSchema,
+  games: z.number().int().min(1),
+  pct: z.number().int().min(0).max(100),
+})
+export type ClassShare = z.infer<typeof classShareSchema>
+
+export const insightsPoolSchema = z.object({
+  championsPlayed: z.number().int().min(0),
+  mainFocusPct: z.number().int().min(0).max(100),
+  top3FocusPct: z.number().int().min(0).max(100),
+  top5FocusPct: z.number().int().min(0).max(100),
+  topChampions: z.array(topChampionSchema),
+  classes: z.array(classShareSchema),
+})
+export type InsightsPool = z.infer<typeof insightsPoolSchema>
+
 /**
  * Insights sections beyond win levers (SPEC §3.1), from the player's own post-game rows (remakes excluded).
  * Structured facts, not prose; the header summary line (summaryLine in @towerdive/db) is built from them.
@@ -307,6 +368,10 @@ export type Playstyle = z.infer<typeof playstyleSchema>
 export const insightsSchema = z.object({
   /** Games the insights read. */
   games: z.number().int().min(0),
+  summary: insightsSummarySchema,
+  /** Most recent up-to-20 SR games for Recent vs Overall deltas; null when games === 0. */
+  recent20: insightsRecentSchema.nullable(),
+  pool: insightsPoolSchema,
   sides: z.object({ blue: recordSchema, red: recordSchema }),
   /** Lane opponents faced 3+ times; best = highest win rate first, worst = lowest first. Never overlapping. */
   matchups: z.object({ best: z.array(matchupSchema), worst: z.array(matchupSchema) }),
@@ -336,6 +401,12 @@ export const insightsSchema = z.object({
   patches: z.array(recordSchema.extend({ patch: z.string(), kda: z.number().min(0), matchIds: z.array(z.string()) })),
 })
 export type Insights = z.infer<typeof insightsSchema>
+
+export const insightsQueueSliceSchema = z.object({
+  insights: insightsSchema,
+  levers: z.array(winLeverSchema),
+})
+export type InsightsQueueSlice = z.infer<typeof insightsQueueSliceSchema>
 
 /** One clause of the summary line; `text` is the clause as it reads in the line. */
 export const summaryPartSchema = z.discriminatedUnion('kind', [
@@ -435,6 +506,10 @@ export const profileSchema = z.object({
   championPool: z.array(championPoolEntrySchema),
   levers: z.array(winLeverSchema),
   insights: insightsSchema,
+  /** Per-SR-queue Insights + Levers slices, populated when 2+ SR queue groups are present. */
+  insightsByQueue: z
+    .partialRecord(z.enum(['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']), insightsQueueSliceSchema)
+    .optional(),
   summary: summarySchema,
   season: seasonCardSchema,
   encounters: encountersSchema,

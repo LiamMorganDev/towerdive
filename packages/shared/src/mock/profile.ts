@@ -1,12 +1,13 @@
 // SYNTHETIC demo data for UI work. Not real players or real games.
 import type { Account, Favourite, LinkedAccount } from '../account.ts'
-import { computePlaystyle } from '../playstyle.ts'
+import { computeInsightsPool, computeInsightsSummary, computePlaystyle } from '../playstyle.ts'
 import type {
   ChampionPoolEntry,
   Encounter,
   Encounters,
   GameRecord,
   Insights,
+  InsightsQueueSlice,
   MatchDetail,
   MatchParticipant,
   MatchSummary,
@@ -17,13 +18,14 @@ import type {
   RankSnapshot,
   Role,
   SeasonCard,
+  SrQueueSliceKey,
   StatLine,
   Summary,
   SummaryPart,
   Team,
   WinLever,
 } from '../profile.ts'
-import { isSummonersRiftQueue, tierSchema } from '../profile.ts'
+import { isSummonersRiftQueue, queueFilterOf, tierSchema } from '../profile.ts'
 
 export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
 
@@ -319,8 +321,12 @@ function buildInsights(matches: MatchSummary[]): Insights {
   })
   const first = results[0]
   const len = first ? results.findIndex((r) => r !== first) : 0
+  const { summary, recent20 } = computeInsightsSummary(matches)
   return {
     games: matches.length,
+    summary,
+    recent20,
+    pool: computeInsightsPool(matches),
     sides: {
       blue: tally(matches.filter((m) => sideOf(m) === 'BLUE')),
       red: tally(matches.filter((m) => sideOf(m) === 'RED')),
@@ -604,6 +610,28 @@ function buildEncounters(games: number): Encounters {
   return { games, total: players.length, players }
 }
 
+function buildInsightsByQueue(
+  matches: MatchSummary[],
+): Partial<Record<SrQueueSliceKey, InsightsQueueSlice>> | undefined {
+  const keys: SrQueueSliceKey[] = ['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']
+  const groups = new Map<SrQueueSliceKey, MatchSummary[]>()
+  for (const m of matches) {
+    if (m.result === 'REMAKE' || !isSummonersRiftQueue(m.queue)) continue
+    const k = queueFilterOf(m.queue) as SrQueueSliceKey
+    if (!keys.includes(k)) continue
+    const list = groups.get(k)
+    if (list) list.push(m)
+    else groups.set(k, [m])
+  }
+  if (groups.size < 2) return undefined
+  const out: Partial<Record<SrQueueSliceKey, InsightsQueueSlice>> = {}
+  for (const k of keys) {
+    const gs = groups.get(k)
+    if (gs && gs.length > 0) out[k] = { insights: buildInsights(gs), levers: buildLevers(gs) }
+  }
+  return out
+}
+
 export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const base = {
     puuid: `synthetic-${variant}`,
@@ -647,6 +675,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     const championPool = [...pool.values()].sort((a, b) => b.games - a.games)
     const srMatches = matches.filter((m) => isSummonersRiftQueue(m.queue))
     const insights = buildInsights(srMatches)
+    const insightsByQueue = buildInsightsByQueue(srMatches)
     // Placements just done: one snapshot, so the season card has no peak or movement yet.
     const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'SILVER', division: 'I', lp: 12, wins: 4, losses: 3 }
     return {
@@ -658,6 +687,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       championPool,
       levers: buildLevers(srMatches),
       insights,
+      ...(insightsByQueue && { insightsByQueue }),
       summary: buildSummary(insights, championPool),
       season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
       // Placement games only: nobody met twice yet.
@@ -668,6 +698,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
   const matches = buildMatches(80, 412, true)
   const srMatches = matches.filter((m) => isSummonersRiftQueue(m.queue))
   const insights = buildInsights(srMatches)
+  const insightsByQueue = buildInsightsByQueue(srMatches)
   const rank: Rank = { queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'II', lp: 64, wins: 142, losses: 121 }
   return {
     ...base,
@@ -681,6 +712,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     championPool: POOL,
     levers: buildLevers(srMatches),
     insights,
+    ...(insightsByQueue && { insightsByQueue }),
     summary: buildSummary(insights, POOL),
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
     encounters: buildEncounters(matches.length),
