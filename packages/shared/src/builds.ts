@@ -62,6 +62,39 @@ export const skillOrderSchema = z.object({
 })
 export type SkillOrder = z.infer<typeof skillOrderSchema>
 
+/** Top one-trick player metadata attached to an OTP build variant (Blitz `is_otp=true`). */
+export const otpPlayerSchema = z.object({
+  name: z.string(),
+  tag: z.string(),
+  region: z.string(),
+  rankTier: z.string(),
+  rankDivision: z.string().default(''),
+  lp: count.default(0),
+  games: count,
+  wins: count,
+})
+export type OtpPlayer = z.infer<typeof otpPlayerSchema>
+
+/** One cohesive named build variant (archetype like "Tank" / "Bruiser" / "Lethality" or an OTP build) for a role. */
+export const buildVariantSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(['standard', 'otp']).default('standard'),
+  games: count,
+  wins: count,
+  pickRate: z.number().min(0).max(1).default(0),
+  runes: runePageSchema.nullable().default(null),
+  spells: z.array(riotIdNum).length(2).nullable().default(null),
+  starterItems: z.array(riotIdNum).default([]),
+  /** Core build path (may include boots; client normalises boots out for display). */
+  coreItems: z.array(riotIdNum).default([]),
+  boots: z.array(riotIdNum).default([]),
+  situationalItems: z.array(riotIdNum).default([]),
+  skillOrder: skillOrderSchema.nullable().default(null),
+  otpPlayer: otpPlayerSchema.optional(),
+})
+export type BuildVariant = z.infer<typeof buildVariantSchema>
+
 /**
  * What one source says about one champion in one role on one patch.
  * Option lists are most-played first. A source with no data for a block leaves it empty.
@@ -90,6 +123,8 @@ export const buildCandidateSchema = z.object({
   /** Win rate per single rune and shard, independent of the page it was in (lolalytics, Blitz). */
   runeStats: z.array(sampled(runeStatSchema)).default([]),
   history: historySchema.default(emptyHistory),
+  /** Cohesive named builds (e.g. Blitz standard archetypes + OTP builds). */
+  variants: z.array(buildVariantSchema).default([]),
 })
 export type BuildCandidate = z.infer<typeof buildCandidateSchema>
 
@@ -134,9 +169,100 @@ export const mergedBuildSchema = z.object({
   runeStats: z.array(merged(runeStatSchema)).default([]),
   /** Single source (lolalytics), carried through unmerged. */
   history: historySchema.default(emptyHistory),
+  /** Cohesive named builds (top standard archetypes + OTP builds). Empty on rows saved before this existed. */
+  variants: z.array(buildVariantSchema).default([]),
   updatedAt: z.iso.datetime(),
 })
 export type MergedBuild = z.infer<typeof mergedBuildSchema>
+
+const MIN_STANDARD_VARIANTS = 3
+
+/**
+ * Resolve a role's cohesive build variants (`standard` + `otp`).
+ * Uses `build.variants` first (Blitz named builds + OTPs), and pads `standard` up to 3 builds
+ * from the merged `coreItems` + top runes/spells/skills when fewer than 3 standard variants exist
+ * (covers old cached DB rows, thin-sample champions, or when Blitz is unavailable).
+ */
+export function resolveBuildVariants(
+  build: MergedBuild,
+  itemNames: Record<number, string> = {},
+): { standard: BuildVariant[]; otp: BuildVariant[]; all: BuildVariant[] } {
+  const standard: BuildVariant[] = []
+  const otp: BuildVariant[] = []
+  for (const v of build.variants) {
+    if (v.kind === 'otp') otp.push(v)
+    else standard.push(v)
+  }
+
+  if (standard.length < MIN_STANDARD_VARIANTS) {
+    const seenCores = new Set(standard.map((v) => v.coreItems.join(',')))
+    const usedNames = new Set(standard.map((v) => v.name.toLowerCase()))
+    const bootSet = new Set(build.boots.map((o) => o.value))
+    const fallbackRunes = build.runes[0]?.value ?? null
+    const fallbackSpells = build.spells[0]?.value ?? null
+    const fallbackStarter = build.starterItems[0]?.value ?? []
+    const fallbackBoots = build.boots.slice(0, 3).map((o) => o.value)
+    const fallbackSit = build.situationalItems.slice(0, 8).map((o) => o.value)
+    const fallbackSkill = build.skillOrder[0]?.value ?? null
+
+    for (let i = 0; i < build.coreItems.length && standard.length < MIN_STANDARD_VARIANTS; i++) {
+      const core = build.coreItems[i]
+      if (!core) continue
+      const coreKey = core.value.join(',')
+      if (seenCores.has(coreKey)) continue
+      seenCores.add(coreKey)
+
+      const keyName = core.value
+        .filter((id) => !bootSet.has(id))
+        .map((id) => itemNames[id])
+        .find((n): n is string => !!n && !usedNames.has(n.toLowerCase()))
+      const name = keyName ?? `Build #${standard.length + 1}`
+      usedNames.add(name.toLowerCase())
+
+      const runes = build.runes[i]?.value ?? fallbackRunes
+      const spells = build.spells[i]?.value ?? fallbackSpells
+      const starterItems = build.starterItems[i]?.value ?? fallbackStarter
+      const skillOrder = build.skillOrder[i]?.value ?? fallbackSkill
+
+      standard.push({
+        id: `core-${standard.length + 1}`,
+        name,
+        kind: 'standard',
+        games: core.games || build.games,
+        wins: core.games ? core.wins : build.wins,
+        pickRate: core.score,
+        runes,
+        spells,
+        starterItems,
+        coreItems: core.value,
+        boots: fallbackBoots,
+        situationalItems: fallbackSit,
+        skillOrder,
+      })
+    }
+
+    // Last resort when a role has runes/spells/skills but no core paths yet.
+    if (standard.length === 0 && (fallbackRunes || fallbackSpells || fallbackSkill)) {
+      standard.push({
+        id: 'default',
+        name: 'Standard',
+        kind: 'standard',
+        games: build.games,
+        wins: build.wins,
+        pickRate: 1,
+        runes: fallbackRunes,
+        spells: fallbackSpells,
+        starterItems: fallbackStarter,
+        coreItems: [],
+        boots: fallbackBoots,
+        situationalItems: fallbackSit,
+        skillOrder: fallbackSkill,
+      })
+    }
+  }
+
+  return { standard, otp, all: [...standard, ...otp] }
+}
 
 /** One champion + role's games on one patch (`merged_builds` keeps the newest KEEP_PATCHES). */
 export type PatchStat = { role: Role; patch: string; games: number; wins: number }

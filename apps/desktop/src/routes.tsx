@@ -363,7 +363,10 @@ const homeRoute = createRoute({
 const championRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/champions/$champion',
-  validateSearch: roleSearch,
+  validateSearch: (search: Record<string, unknown>): { role?: Role | undefined; build?: string | undefined } => ({
+    ...roleSearch(search),
+    build: typeof search.build === 'string' && search.build.trim() ? search.build.trim() : undefined,
+  }),
   loaderDeps: ({ search }) => ({ role: search.role }),
   loader: async ({ params, deps }) => {
     const page = await api.getChampionPage(params.champion)
@@ -378,6 +381,7 @@ const championRoute = createRoute({
 
 function ChampionRoute() {
   const { data, builds, role, matchups, patches, patchStarts } = championRoute.useLoaderData()
+  const { build } = championRoute.useSearch()
   const navigate = useNavigate({ from: championRoute.fullPath })
   const key = data.champion.key
   const you = useYou<YouMatchup[] | null>(
@@ -392,6 +396,7 @@ function ChampionRoute() {
       patches={patches}
       patchStarts={patchStarts}
       role={role}
+      initialBuild={build}
       onRole={(r) => navigate({ search: { role: r }, replace: true })}
       onNavigate={onNavigate}
       matchups={

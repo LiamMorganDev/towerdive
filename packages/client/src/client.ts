@@ -153,7 +153,17 @@ export function createClient({ apiUrl }: ClientConfig) {
         const slotItems = (slot: number) =>
           build.itemSlots.filter((r) => r.value.slot === slot).map((r) => r.value.item)
         const anyItems = build.items.map((o) => o.value)
-        return { ...build, coreItems: coreReplacingBoots(build.coreItems, { isBoots, slotItems, anyItems }) }
+        const variants = build.variants.map((v) => {
+          const coreBoots = v.coreItems.filter(isBoots)
+          const nonBoots = v.coreItems.filter((id) => !isBoots(id))
+          const boots = v.boots.length ? v.boots : coreBoots
+          return { ...v, coreItems: nonBoots.length ? nonBoots : v.coreItems, boots }
+        })
+        return {
+          ...build,
+          coreItems: coreReplacingBoots(build.coreItems, { isBoots, slotItems, anyItems }),
+          variants,
+        }
       })
       const patches = res.patches ?? []
       const patchStarts = [...new Set(patches.flatMap((p) => patchesBack(p.patch)))].flatMap((patch) => {
@@ -170,6 +180,7 @@ export function createClient({ apiUrl }: ClientConfig) {
           ...b.situationalItems.map((o) => o.value),
           ...b.itemSlots.map((o) => o.value.item),
           ...b.items.map((o) => o.value),
+          ...b.variants.flatMap((v) => [...v.starterItems, ...v.coreItems, ...v.boots, ...v.situationalItems]),
         ]),
       )
       const runes: ChampionStatic['runes'] = {}

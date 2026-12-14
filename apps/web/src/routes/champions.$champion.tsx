@@ -6,10 +6,11 @@ import { getChampionPage } from '../server/champion.ts'
 import { getMatchups } from '../server/tiers.ts'
 
 export const Route = createFileRoute('/champions/$champion')({
-  // ?role=TOP picks the role; without it the page shows the role with the most games.
-  validateSearch: (search: Record<string, unknown>): { role?: Role | undefined } => {
+  // ?role=TOP picks the role; ?build=<id> picks a build variant.
+  validateSearch: (search: Record<string, unknown>): { role?: Role | undefined; build?: string | undefined } => {
     const r = roleSchema.safeParse(String(search.role ?? '').toUpperCase())
-    return { role: r.success ? r.data : undefined }
+    const build = typeof search.build === 'string' && search.build.trim() ? search.build.trim() : undefined
+    return { role: r.success ? r.data : undefined, build }
   },
   loaderDeps: ({ search }) => ({ role: search.role }),
   loader: async ({ params, deps }) => {
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/champions/$champion')({
 
 function ChampionRoute() {
   const { data, builds, role, matchups, patches, patchStarts } = Route.useLoaderData()
+  const { build } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const [you, setYou] = useState<YouMatchup[] | null>(null)
@@ -53,6 +55,7 @@ function ChampionRoute() {
       patches={patches}
       patchStarts={patchStarts}
       role={role}
+      initialBuild={build}
       onRole={(r) => navigate({ search: { role: r }, replace: true })}
       onNavigate={(href) => navigate({ href })}
       matchups={

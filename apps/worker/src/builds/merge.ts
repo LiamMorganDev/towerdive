@@ -1,9 +1,11 @@
-import { type BuildCandidate, type MergedBuild, mergedBuildSchema } from '@towerdive/shared'
+import { type BuildCandidate, type BuildVariant, type MergedBuild, mergedBuildSchema } from '@towerdive/shared'
 
 /** Data from an older patch than the newest source still counts, at this fraction. */
 const STALE_PATCH_WEIGHT = 0.5
 /** Options kept per block; the champion page shows up to 6 item options. */
 const TOP_N = 6
+/** Max standard and OTP build variants kept per role. */
+const MAX_VARIANTS = 5
 
 type Block =
   | 'runes'
@@ -98,6 +100,17 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     return [...out.values()].sort((a, b) => b.score - a.score).slice(0, KEEP_ALL.includes(block) ? undefined : TOP_N)
   }
 
+  const mergedBoots = mergeBlock('boots') as MergedBuild['boots']
+  const fallbackBoots = mergedBoots.slice(0, 3).map((o) => o.value)
+  // Carry cohesive build variants from the first weighted source that provides them (Blitz today, Riot crawler later).
+  const variantSource = weighted.find(({ c }) => (c.variants?.length ?? 0) > 0)?.c
+  const pickVariants = (kind: BuildVariant['kind']) =>
+    (variantSource?.variants ?? [])
+      .filter((v) => v.kind === kind)
+      .sort((a, b) => b.games - a.games)
+      .slice(0, MAX_VARIANTS)
+      .map((v) => (v.boots.length ? v : { ...v, boots: fallbackBoots }))
+
   return mergedBuildSchema.parse({
     championKey: first.championKey,
     role: first.role,
@@ -112,7 +125,7 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     spells: mergeBlock('spells'),
     starterItems: mergeBlock('starterItems'),
     coreItems: mergeBlock('coreItems'),
-    boots: mergeBlock('boots'),
+    boots: mergedBoots,
     situationalItems: mergeBlock('situationalItems'),
     skillOrder: mergeBlock('skillOrder'),
     itemSlots: mergeBlock('itemSlots'),
@@ -120,6 +133,7 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     runeStats: mergeBlock('runeStats'),
     // One source (lolalytics) has it: take the first candidate that does.
     history: candidates.find((c) => c.history.all.length > 0)?.history,
+    variants: [...pickVariants('standard'), ...pickVariants('otp')],
     updatedAt: now.toISOString(),
   })
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   type BlitzBuilds,
   blitzItemsUrl,
+  blitzOtpUrl,
   blitzUrl,
   createBlitz as create,
   parseBlitzBuilds,
@@ -32,20 +33,23 @@ test('sums the tags and builds the most-picked rune page from per-rune stats', (
 
 const items = (url: string) => (url.includes('item_slot=2') ? itemFixture.slot2 : itemFixture.all)
 
-test('asks every position, keeps only roles with data, then fetches items for those roles only', async () => {
+test('asks every position, keeps only roles with data, then fetches items and OTP builds for those roles only', async () => {
   const calls: string[] = []
   const source = createBlitz(async (url) => {
     calls.push(url)
     if (url.includes('champion_item_stats')) return items(url)
+    if (url.includes('is_otp=true')) return { data: [] }
     return url.endsWith('=TOP') ? fixture : { data: [] }
   })
   const builds = await source.fetchChampion(266)
   expect(builds.map((b) => b.role)).toEqual(['TOP'])
-  // 5 positions + (overall + 5 slots) for the one kept role
-  expect(calls).toHaveLength(5 + 6)
+  // 5 positions + (overall + 5 slots + 1 otp) for the one kept role
+  expect(calls).toHaveLength(5 + 6 + 1)
   expect(calls[0]).toBe(blitzUrl(266, 'TOP'))
-  expect(calls.slice(5)).toEqual([undefined, 1, 2, 3, 4, 5].map((slot) => blitzItemsUrl(266, 'TOP', slot)))
+  expect(calls.slice(5, 11)).toEqual([undefined, 1, 2, 3, 4, 5].map((slot) => blitzItemsUrl(266, 'TOP', slot)))
+  expect(calls[11]).toBe(blitzOtpUrl(266, 'TOP'))
   expect(builds[0]?.items).toHaveLength(3)
+  expect(builds[0]?.variants.length).toBeGreaterThan(0)
   // the same fixture answers every slot request that is not slot 2, so slots 1,3,4,5 get the "ALL" rows too
   expect(builds[0]?.itemSlots.filter((s) => s.value.slot === 2).map((s) => s.value.item)).toEqual([6697, 6631, 6699])
 })

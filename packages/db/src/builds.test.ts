@@ -43,6 +43,7 @@ describe.skipIf(!url)('merged_builds retention', () => {
     items: [],
     runeStats: [],
     history: { all: [], emerald_plus: [] },
+    variants: [],
     updatedAt: new Date().toISOString(),
   })
 

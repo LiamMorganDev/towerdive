@@ -1,4 +1,4 @@
-import type { MergedBuild, Role } from '@towerdive/shared'
+import { type BuildVariant, type MergedBuild, type Role, resolveBuildVariants } from '@towerdive/shared'
 import type { ChampionStatic } from '../champion/champion-page.tsx'
 import { roleLabel } from '../lib/format.ts'
 
@@ -6,8 +6,10 @@ import { roleLabel } from '../lib/format.ts'
 export type LcuBuild = {
   /** `towerdive · Ahri Mid` (D6): the rune page name, and the prefix of every item set title. */
   name: string
+  /** Selected variant name when importing a named build (e.g. "Tank", "Bruiser"). */
+  variantName?: string
   runePage: { name: string; primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] } | null
-  /** One set per top core path (up to `SET_COUNT`), best first; empty when the build has no items. */
+  /** One set per top build variant (up to `SET_COUNT`), best first; empty when the build has no items. */
   itemSets: LcuItemSet[]
   /** The build's top spell pair, in build order (see `orderSpells` for the keys). */
   spells: [number, number] | null
@@ -54,13 +56,58 @@ function counted(ids: number[]) {
   return out
 }
 
+function variantToItemSet(
+  b: MergedBuild,
+  d: Pick<ChampionStatic, 'champion' | 'items'>,
+  name: string,
+  v: BuildVariant,
+  index: number,
+  bootIds: Set<number>,
+  newUid: () => string,
+): LcuItemSet | null {
+  const starter = counted(v.starterItems.length ? v.starterItems : (b.starterItems[0]?.value ?? []))
+  const final = fullBuild(b, v.coreItems, bootIds)
+  const bootsList = v.boots.length ? v.boots.slice(0, 3) : b.boots.slice(0, 3).map((o) => o.value)
+  const sitRaw = v.situationalItems.length ? v.situationalItems : b.situationalItems.map((o) => o.value)
+  const blocks = [
+    { type: 'Starting Items', items: starter },
+    { type: 'Core Final Build', items: counted(final) },
+    { type: 'Boots', items: counted(bootsList) },
+    {
+      type: 'Situational items that are also good',
+      items: counted(sitRaw.filter((id) => !final.includes(id)).slice(0, 8)),
+    },
+  ].filter((x) => x.items.length > 0)
+  if (!blocks.length) return null
+  const wr = v.games ? ` (${Math.round((v.wins / v.games) * 100)}% WR)` : ''
+  const title = `${name} #${index + 1} ${v.name}${wr}`
+  return {
+    title,
+    type: 'custom',
+    map: 'any',
+    mode: 'any',
+    priority: false,
+    sortrank: index,
+    startedFrom: 'blank',
+    associatedChampions: [d.champion.key],
+    associatedMaps: MAPS,
+    preferredItemSlots: [],
+    uid: newUid(),
+    blocks,
+  }
+}
+
 export function toLcuBuild(
   b: MergedBuild,
   d: Pick<ChampionStatic, 'champion' | 'trees' | 'items'>,
   newUid: () => string = () => crypto.randomUUID(),
+  variantId?: string,
 ): LcuBuild {
   const name = importName(d.champion.name, b.role)
-  const r = b.runes[0]?.value
+  const hasNamedVariants = b.variants.length > 0
+  const resolved = resolveBuildVariants(b, d.items)
+  const active = (variantId ? resolved.all.find((v) => v.id === variantId) : undefined) ?? resolved.standard[0]
+  const r = active?.runes ?? b.runes[0]?.value
   let runePage: LcuBuild['runePage'] = null
   if (r) {
     const primary = slotOrder(
@@ -78,57 +125,77 @@ export function toLcuBuild(
       selectedPerkIds: [...primary, ...secondary, ...r.shards],
     }
   }
-  const starter = counted(b.starterItems[0]?.value ?? [])
   const bootIds = new Set(b.boots.map((o) => o.value))
-  // No core path at all still gives one set from starter / boots / situational.
-  const paths = b.coreItems.length ? b.coreItems.slice(0, SET_COUNT) : [null]
-  const used: string[] = []
-  const itemSets = paths.flatMap((path, i): LcuItemSet[] => {
-    const core = path?.value ?? []
-    const final = fullBuild(b, core, bootIds)
-    // Blitz-style blocks: what to start with, the full 6 items, boot options, then what else is good.
-    const blocks = [
-      { type: 'Starting Items', items: starter },
-      { type: 'Core Final Build', items: counted(final) },
-      { type: 'Boots', items: counted(b.boots.slice(0, 3).map((o) => o.value)) },
-      {
-        type: 'Situational items that are also good',
-        items: counted(
-          b.situationalItems
-            .map((o) => o.value)
-            .filter((id) => !final.includes(id))
-            .slice(0, 8),
-        ),
-      },
-    ].filter((x) => x.items.length > 0)
-    if (!blocks.length) return []
-    // Named after the path's first item no better path is already named after: "#2 Rabadon's Deathcap (54% WR)".
-    const key = core
-      .filter((id) => !bootIds.has(id))
-      .map((id) => d.items[id])
-      .find((n) => n && !used.includes(n))
-    if (key) used.push(key)
-    const wr = path?.games ? ` (${Math.round((path.wins / path.games) * 100)}% WR)` : ''
-    const title = path ? `${name} #${i + 1}${key ? ` ${key}` : ''}${wr}` : name
-    return [
-      {
-        title,
-        type: 'custom',
-        map: 'any',
-        mode: 'any',
-        priority: false,
-        sortrank: i,
-        startedFrom: 'blank',
-        associatedChampions: [d.champion.key],
-        associatedMaps: MAPS,
-        preferredItemSlots: [],
-        uid: newUid(),
-        blocks,
-      },
-    ]
-  })
-  const s = b.spells[0]?.value
-  return { name, runePage, itemSets, spells: s ? [s[0] as number, s[1] as number] : null }
+
+  let itemSets: LcuItemSet[]
+  if (hasNamedVariants) {
+    // Top 3 standard builds as LCU item sets; if an OTP or #4+ variant is active, put it first.
+    const topStd = resolved.standard.slice(0, SET_COUNT)
+    const setVariants =
+      active && !topStd.some((v) => v.id === active.id) ? [active, ...topStd.slice(0, SET_COUNT - 1)] : topStd
+    itemSets = setVariants.flatMap((v, i) => {
+      const set = variantToItemSet(b, d, name, v, i, bootIds, newUid)
+      return set ? [set] : []
+    })
+  } else {
+    const starter = counted(b.starterItems[0]?.value ?? [])
+    // No core path at all still gives one set from starter / boots / situational.
+    const paths = b.coreItems.length ? b.coreItems.slice(0, SET_COUNT) : [null]
+    const used: string[] = []
+    itemSets = paths.flatMap((path, i): LcuItemSet[] => {
+      const core = path?.value ?? []
+      const final = fullBuild(b, core, bootIds)
+      // Blitz-style blocks: what to start with, the full 6 items, boot options, then what else is good.
+      const blocks = [
+        { type: 'Starting Items', items: starter },
+        { type: 'Core Final Build', items: counted(final) },
+        { type: 'Boots', items: counted(b.boots.slice(0, 3).map((o) => o.value)) },
+        {
+          type: 'Situational items that are also good',
+          items: counted(
+            b.situationalItems
+              .map((o) => o.value)
+              .filter((id) => !final.includes(id))
+              .slice(0, 8),
+          ),
+        },
+      ].filter((x) => x.items.length > 0)
+      if (!blocks.length) return []
+      // Named after the path's first item no better path is already named after: "#2 Rabadon's Deathcap (54% WR)".
+      const key = core
+        .filter((id) => !bootIds.has(id))
+        .map((id) => d.items[id])
+        .find((n) => n && !used.includes(n))
+      if (key) used.push(key)
+      const wr = path?.games ? ` (${Math.round((path.wins / path.games) * 100)}% WR)` : ''
+      const title = path ? `${name} #${i + 1}${key ? ` ${key}` : ''}${wr}` : name
+      return [
+        {
+          title,
+          type: 'custom',
+          map: 'any',
+          mode: 'any',
+          priority: false,
+          sortrank: i,
+          startedFrom: 'blank',
+          associatedChampions: [d.champion.key],
+          associatedMaps: MAPS,
+          preferredItemSlots: [],
+          uid: newUid(),
+          blocks,
+        },
+      ]
+    })
+  }
+
+  const s = active?.spells ?? b.spells[0]?.value
+  return {
+    name,
+    ...(hasNamedVariants && active ? { variantName: active.name } : {}),
+    runePage,
+    itemSets,
+    spells: s ? [s[0] as number, s[1] as number] : null,
+  }
 }
 
 /**

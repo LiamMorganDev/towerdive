@@ -3,7 +3,9 @@
 import {
   type BuildCandidate,
   type BuildSource,
+  type BuildVariant,
   buildCandidateSchema,
+  type OtpPlayer,
   type Role,
   type ShardSlot,
 } from '@towerdive/shared'
@@ -15,9 +17,25 @@ const POSITIONS: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 const SKILLS = ['Q', 'W', 'E', 'R'] as const
 
 type Sample = { games: number; wins: number }
+export type BlitzOtpPlayer = {
+  name: string
+  tag: string
+  region: string
+  rank_tier?: string
+  rank_division?: string
+  lp?: number
+  overall_games?: number
+  overall_wr?: number
+  games?: number
+  wins?: number
+  score?: number
+}
 /** One named build tag ("Bruiser", ...); a position returns a few, each a disjoint slice of the games. */
 export type BlitzTag = Sample & {
   patch: string
+  name_tags?: string[]
+  pick_rate?: number
+  otp_players?: BlitzOtpPlayer[]
   keystone: (Sample & { keystone_id: number; treeId: number })[]
   /** Single rune stats: `index` 0-2 = rows of the primary tree, 3-4 = rows of the secondary tree. */
   runes: (Sample & { runeId: number; treeId: number; index: number })[]
@@ -113,18 +131,149 @@ function tally<T>(rows: (Sample & { value: T })[], key: (v: T) => string) {
   return [...out.values()].sort((a, b) => b.games - a.games)
 }
 
-export function parseBlitzBuilds(championKey: number, role: Role, res: BlitzBuilds): BuildCandidate | null {
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'build'
+
+const REGION_SHORT: Record<string, string> = {
+  KR: 'KR',
+  EUW1: 'EUW',
+  EUN1: 'EUNE',
+  NA1: 'NA',
+  BR1: 'BR',
+  LA1: 'LAN',
+  LA2: 'LAS',
+  OC1: 'OCE',
+  JP1: 'JP',
+  TR1: 'TR',
+  RU: 'RU',
+  VN2: 'VN',
+  SG2: 'SG',
+  TW2: 'TW',
+  ME1: 'ME',
+}
+
+function topOtpPlayer(t: BlitzTag): OtpPlayer | undefined {
+  const players = t.otp_players
+  if (!players?.length) return undefined
+  const best = [...players].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
+  if (!best?.name) return undefined
+  const games = best.overall_games ?? best.games ?? t.games
+  const wins =
+    best.overall_wr != null && best.overall_games != null
+      ? Math.round(best.overall_wr * best.overall_games)
+      : (best.wins ?? Math.round((t.wins / Math.max(1, t.games)) * games))
+  return {
+    name: best.name,
+    tag: best.tag ?? '',
+    region: REGION_SHORT[best.region] ?? best.region,
+    rankTier: best.rank_tier ?? '',
+    rankDivision: best.rank_division ?? '',
+    lp: Math.max(0, Math.round(best.lp ?? 0)),
+    games,
+    wins: Math.min(games, Math.max(0, wins)),
+  }
+}
+
+/** Convert one Blitz tag slice into a cohesive BuildVariant; returns null if the tag has no usable build data. */
+export function parseBlitzVariant(
+  t: BlitzTag,
+  kind: 'standard' | 'otp',
+  idx: number,
+  totalGames: number,
+): BuildVariant | null {
+  let runes: BuildVariant['runes'] = null
+  try {
+    runes = runePage(t).value
+  } catch {
+    runes = null
+  }
+  const topSpell = t.summonerSpells.length ? most(t.summonerSpells).summonerSpellIds : null
+  const spells = topSpell && topSpell.length === 2 ? topSpell : null
+  const starterItems = t.startingItems.length ? most(t.startingItems).itemIds.map(Number) : []
+  const coreItems = t.coreItems.length ? most(t.coreItems).itemIds.split(',').map(Number).filter(Boolean) : []
+  const situationalItems = [...t.situationalItems]
+    .sort((a, b) => b.games - a.games)
+    .map((o) => o.itemId)
+    .slice(0, 8)
+  const topSkill = t.skillOrders.length ? most(t.skillOrders).skillOrder : null
+  const skillOrder = topSkill?.length
+    ? {
+        levels: topSkill.map((s) => SKILLS[s - 1]).filter((x): x is 'Q' | 'W' | 'E' | 'R' => !!x),
+        maxOrder: maxOrder(topSkill),
+      }
+    : null
+  if (!runes && !coreItems.length && !spells) return null
+
+  const tagName = t.name_tags?.filter(Boolean).join(' / ')
+  const otpPlayer = kind === 'otp' ? topOtpPlayer(t) : undefined
+  const name =
+    kind === 'otp'
+      ? otpPlayer
+        ? `${otpPlayer.name}${otpPlayer.tag ? ` #${otpPlayer.tag}` : ''}`
+        : tagName
+          ? `${tagName} OTP`
+          : `OTP #${idx + 1}`
+      : tagName || `Build #${idx + 1}`
+  const id = kind === 'otp' ? `otp-${idx + 1}-${slug(name)}` : `${slug(name)}${idx > 0 ? `-${idx + 1}` : ''}`
+  const pickRate =
+    t.pick_rate != null ? Math.min(1, Math.max(0, t.pick_rate)) : totalGames > 0 ? Math.min(1, t.games / totalGames) : 0
+
+  return {
+    id,
+    name,
+    kind,
+    games: t.games,
+    wins: Math.min(t.games, t.wins),
+    pickRate,
+    runes,
+    spells,
+    starterItems,
+    coreItems,
+    boots: [],
+    situationalItems,
+    skillOrder,
+    ...(otpPlayer ? { otpPlayer } : {}),
+  }
+}
+
+export function parseBlitzOtpVariants(res: BlitzBuilds, patch?: string): BuildVariant[] {
+  const tags = (res.data ?? []).filter((t) => (!patch || t.patch === patch) && t.games > 0)
+  const sorted = [...tags].sort((a, b) => b.games - a.games)
+  const total = sorted.reduce((s, t) => s + t.games, 0)
+  return sorted.flatMap((t, i) => {
+    const v = parseBlitzVariant(t, 'otp', i, total)
+    return v ? [v] : []
+  })
+}
+
+export function parseBlitzBuilds(
+  championKey: number,
+  role: Role,
+  res: BlitzBuilds,
+  otpRes?: BlitzBuilds | null,
+): BuildCandidate | null {
   const tags = res.data
   const [first] = tags
   if (!first) return null
   const flat = <T>(f: (t: BlitzTag) => (Sample & { value: T })[]) => tags.flatMap(f)
   const ids = (a: string[]) => a.map(Number)
+  const totalGames = tags.reduce((s, t) => s + t.games, 0)
+  const stdVariants = [...tags]
+    .sort((a, b) => b.games - a.games)
+    .flatMap((t, i) => {
+      const v = parseBlitzVariant(t, 'standard', i, totalGames)
+      return v ? [v] : []
+    })
+  const otpVariants = otpRes ? parseBlitzOtpVariants(otpRes, first.patch) : []
   return buildCandidateSchema.parse({
     source: 'blitz',
     championKey,
     role,
     patch: first.patch,
-    games: tags.reduce((s, t) => s + t.games, 0),
+    games: totalGames,
     wins: tags.reduce((s, t) => s + t.wins, 0),
     runes: tally(tags.map(runePage), (v) => `${v.primaryStyle}/${v.subStyle}/${v.perks}/${v.shards}`),
     spells: tally(
@@ -155,6 +304,7 @@ export function parseBlitzBuilds(championKey: number, role: Role, res: BlitzBuil
       ),
       (v) => v.maxOrder.join(''),
     ),
+    variants: [...stdVariants, ...otpVariants],
   })
 }
 
@@ -176,6 +326,8 @@ export const blitzItemsUrl = (championKey: number, position: Role, slot?: number
 export const blitzUrl = (championKey: number, position: Role) =>
   `https://data.v2.iesdev.com/api/v1/query_objects/prod/lol/champion_builds_tags?champion_id=${championKey}&queue_id=RANKED_SOLO_5X5&individual_position=${position}`
 
+export const blitzOtpUrl = (championKey: number, position: Role) => `${blitzUrl(championKey, position)}&is_otp=true`
+
 /** Pause between item requests, so a champion's burst of 6 per role stays polite (the queue limiter counts jobs, not requests). */
 const ITEM_PAUSE_MS = 250
 
@@ -183,8 +335,9 @@ export function createBlitz(
   fetchJson: (url: string) => Promise<unknown> = getJson,
   pauseMs = ITEM_PAUSE_MS,
 ): BuildSource {
-  /** Adds item win rates; a failed item request leaves the build as is (the rest of the role is still good). */
-  const withItems = async (c: BuildCandidate): Promise<BuildCandidate> => {
+  /** Adds item win rates + OTP build variants; failures here leave the core role build intact. */
+  const withExtras = async (c: BuildCandidate): Promise<BuildCandidate> => {
+    let next = c
     try {
       const overall = (await fetchJson(blitzItemsUrl(c.championKey, c.role))) as BlitzItems
       const slots: BlitzItems[] = []
@@ -192,11 +345,21 @@ export function createBlitz(
         await sleep(pauseMs)
         slots.push((await fetchJson(blitzItemsUrl(c.championKey, c.role, slot))) as BlitzItems)
       }
-      return buildCandidateSchema.parse({ ...c, ...parseBlitzItems(c.patch, overall, slots) })
+      next = buildCandidateSchema.parse({ ...next, ...parseBlitzItems(c.patch, overall, slots) })
     } catch (e) {
       console.warn(`blitz ${c.championKey} ${c.role} items skipped: ${String(e)}`)
-      return c
     }
+    try {
+      await sleep(pauseMs)
+      const otpRes = (await fetchJson(blitzOtpUrl(c.championKey, c.role))) as BlitzBuilds
+      const otpVariants = parseBlitzOtpVariants(otpRes, c.patch)
+      if (otpVariants.length) {
+        next = buildCandidateSchema.parse({ ...next, variants: [...next.variants, ...otpVariants] })
+      }
+    } catch (e) {
+      console.warn(`blitz ${c.championKey} ${c.role} otp skipped: ${String(e)}`)
+    }
+    return next
   }
   return {
     id: 'blitz',
@@ -217,9 +380,9 @@ export function createBlitz(
         .map((c) => c.patch)
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
         .at(-1)
-      // 6 extra requests per kept role (overall + 5 slots), one at a time across roles too; only main roles, not all five positions.
+      // Extra requests per kept role (items + OTP builds), one at a time across roles too; only main roles, not all five positions.
       const kept: BuildCandidate[] = []
-      for (const c of mainRoles(out.filter((c) => c.patch === newest))) kept.push(await withItems(c))
+      for (const c of mainRoles(out.filter((c) => c.patch === newest))) kept.push(await withExtras(c))
       return kept
     },
   }
