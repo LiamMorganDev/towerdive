@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { type LcuChampSelectDetail, type LcuStatus, lcuChampSelectDetailSchema } from '@towerdive/shared'
 import {
   ChampionIcon,
+  type ChampSelectLive,
   canRequeue,
   champIdSet,
   chooseHover,
@@ -73,13 +74,70 @@ function fakeDetail(k: string, lists: HoverLists, setLists: (l: HoverLists) => v
         championId: null,
         pickIntentChampionId: ban ? (mid.bans[0] ?? null) : null,
         assignedPosition: 'top',
+        locked: false,
       },
-      { cellId: 2, championId: null, pickIntentChampionId: null, assignedPosition: 'middle' },
+      { cellId: 2, championId: null, pickIntentChampionId: null, assignedPosition: 'middle', locked: false },
     ],
     enemies: [{ cellId: 6, championId: null }],
     bans: k === 'hover-banned' && mid.picks[0] ? [mid.picks[0]] : [],
     pickAction: { id: 10, championId: 0, isInProgress: false, completed: false },
     banAction: { id: 4, championId: 0, isInProgress: ban, completed: false },
+  }
+}
+
+/** `?lcu=cs-plan|cs-ban|cs-pick|cs-locked|cs-final|cs-aram`: the champ select companion mock's states (Ahri Mid). */
+const FAKE_CS = ['cs-plan', 'cs-ban', 'cs-pick', 'cs-locked', 'cs-final', 'cs-aram'] as const
+export const isFakeCompanion = (k: string | null) => FAKE_CS.includes(k as (typeof FAKE_CS)[number])
+
+/** The mock's draft: Ornn, Vi, you on Ahri, Yasuo (off-role), Lulu vs Darius, Lee Sin, Syndra, Kai'Sa, Nautilus. */
+function fakeCompanion(k: string): LcuChampSelectDetail {
+  const ph = k.slice(3)
+  const aram = ph === 'aram'
+  const revealed = { plan: 0, ban: 0, pick: 2, locked: 4, final: 5, aram: 5 }[ph] ?? 0
+  const allyKeys = [516, 254, 103, 157, 117]
+  const pos = ['top', 'jungle', 'middle', 'bottom', 'utility']
+  const bans = [777, 238, 99, 901, 233, 910, 799, 67, 221, 119]
+  // Per ally: locked / hovering / intent, as in the mock's phase switcher.
+  const state = (i: number) =>
+    ph === 'plan' || ph === 'ban'
+      ? 'intent'
+      : ph === 'pick'
+        ? i < 2
+          ? 'locked'
+          : i === 2
+            ? 'hover'
+            : 'intent'
+        : ph === 'locked' && i === 4
+          ? 'hover'
+          : 'locked'
+  const mine = state(2)
+  return {
+    localPlayerCellId: 2,
+    assignedPosition: aram ? null : 'middle',
+    pickIntentChampionId: mine === 'locked' ? null : 103,
+    championId: mine === 'locked' ? 103 : null,
+    locked: mine === 'locked',
+    timerPhase: ph === 'plan' ? 'PLANNING' : ph === 'final' ? 'FINALIZATION' : 'BAN_PICK',
+    spell1Id: 4,
+    spell2Id: 14,
+    selectedSkinId: null,
+    queueId: aram ? 450 : 420,
+    isCustomGame: false,
+    allies: allyKeys.map((c, i) => ({
+      cellId: i,
+      championId: aram || state(i) !== 'intent' ? c : null,
+      pickIntentChampionId: !aram && state(i) === 'intent' ? c : null,
+      assignedPosition: aram ? null : (pos[i] ?? null),
+      locked: aram || state(i) === 'locked',
+    })),
+    enemies: [122, 64, 134, 145, 111].map((c, i) => ({ cellId: 5 + i, championId: i < revealed ? c : null })),
+    bans: aram || ph === 'plan' ? [] : ph === 'ban' ? bans.slice(0, 3) : bans,
+    pickAction: aram
+      ? null
+      : { id: 10, championId: mine === 'intent' ? 0 : 103, isInProgress: ph === 'pick', completed: mine === 'locked' },
+    banAction: aram
+      ? null
+      : { id: 4, championId: 0, isInProgress: ph === 'ban', completed: ph !== 'plan' && ph !== 'ban' },
   }
 }
 
@@ -93,7 +151,7 @@ const TOAST: Record<Kind, string> = { accept: 'auto-accept', requeue: 'auto-requ
  * again after a game (5 s with Not now, party leader only), auto-hover picks and bans (toast on every hover). Rust
  * owns the writes; a countdown closes without sending anything once the phase moves on or the client goes.
  */
-export function useAutomations(nav: DesktopNav) {
+export function useAutomations(nav: DesktopNav, cs: ChampSelectLive | null) {
   const { lcu } = nav
   const phase = lcu.state === 'connected' ? (lcu.phase ?? null) : null
   const lcuRef = useRef<LcuStatus>(lcu)
@@ -230,9 +288,54 @@ export function useAutomations(nav: DesktopNav) {
       })
   }, [ended])
 
-  // ─── Auto-hover: the detailed champ select session ───
-  const [detail, setDetail] = useState<LcuChampSelectDetail | null>(null)
+  // ─── Auto-hover: the shared champ select session (`useChampSelect`) ───
+  const detail = cs?.detail ?? null
+  const ready = !!cs?.ready
+  const pickable = cs?.pickable ?? null
+  const bannable = cs?.bannable ?? null
   const inChamp = phase === 'ChampSelect'
+  const done = useRef(new Set<number>())
+  useEffect(() => {
+    if (!inChamp) done.current.clear()
+  }, [inChamp])
+  useEffect(() => {
+    if (!nav.autoHover || !detail || !ready || !inChamp) return
+    const h = chooseHover(detail, nav.hoverLists, {
+      pickable,
+      bannable,
+      owned: nav.owned,
+      done: done.current,
+      allowCustom: import.meta.env.DEV, // test hovers in a custom game; release builds skip customs (SPEC §3.2)
+    })
+    if (!h) return
+    done.current.add(h.actionId)
+    const byKey = new Map(nav.champions?.map((c) => [c.key, c]))
+    const name = (k: number) => byKey.get(k)?.name ?? `Champion ${k}`
+    call('lcu_hover', { actionId: h.actionId, championId: h.championId, replace: false }).then(
+      () => {
+        const c = byKey.get(h.championId)
+        showToast({
+          id: 'auto-hover',
+          ...hoverToastText(h, name),
+          leading: c && <ChampionIcon championId={c.id} name={c.name} size={36} />,
+        })
+      },
+      (e) => console.warn('hover', e),
+    )
+  }, [detail, ready, pickable, bannable, inChamp, nav.autoHover, nav.hoverLists, nav.champions, nav.owned])
+}
+
+/**
+ * The detailed champ select session (`lcu_champ_select` + `lcu://champ-select`), one subscription shared by auto-hover
+ * and the champ select companion page, plus pickable / bannable re-read when your ban or pick turn starts (outside your
+ * turn the client answers `[-1]`). Null outside champ select.
+ */
+export function useChampSelect(nav: DesktopNav): ChampSelectLive | null {
+  const { lcu } = nav
+  const inChamp = lcu.state === 'connected' && lcu.phase === 'ChampSelect'
+  const [detail, setDetail] = useState<LcuChampSelectDetail | null>(null)
+  const navRef = useRef(nav)
+  navRef.current = nav
   useEffect(() => {
     if (!inChamp) return setDetail(null)
     if (!isTauri()) {
@@ -240,6 +343,8 @@ export function useAutomations(nav: DesktopNav) {
       if (k && isFakeHover(k)) {
         const n = navRef.current
         setDetail(fakeDetail(k, parseHoverLists(localStorage.getItem(LOCAL_KEYS.hoverLists)), n.setHoverLists))
+      } else if (k && isFakeCompanion(k)) {
+        setDetail(fakeCompanion(k))
       }
       return
     }
@@ -260,8 +365,6 @@ export function useAutomations(nav: DesktopNav) {
     }
   }, [inChamp])
 
-  // Pickable / bannable, re-read when your ban or pick turn starts (the hover waits for them): outside your turn
-  // the client answers `[-1]`, which would skip every champion.
   const champKeys = nav.champions?.map((c) => c.key)
   const [avail, setAvail] = useState<{ pickable: Set<number> | null; bannable: Set<number> | null } | null>(null)
   const haveChamps = !!champKeys
@@ -283,32 +386,13 @@ export function useAutomations(nav: DesktopNav) {
     }
   }, [inChamp, haveChamps, turn])
 
-  const done = useRef(new Set<number>())
-  useEffect(() => {
-    if (!inChamp) done.current.clear()
-  }, [inChamp])
-  useEffect(() => {
-    if (!nav.autoHover || !detail || !avail || !inChamp) return
-    const h = chooseHover(detail, nav.hoverLists, {
-      ...avail,
-      owned: nav.owned,
-      done: done.current,
-      allowCustom: import.meta.env.DEV, // test hovers in a custom game; release builds skip customs (SPEC §3.2)
-    })
-    if (!h) return
-    done.current.add(h.actionId)
-    const byKey = new Map(nav.champions?.map((c) => [c.key, c]))
-    const name = (k: number) => byKey.get(k)?.name ?? `Champion ${k}`
-    call('lcu_hover', { actionId: h.actionId, championId: h.championId }).then(
-      () => {
-        const c = byKey.get(h.championId)
-        showToast({
-          id: 'auto-hover',
-          ...hoverToastText(h, name),
-          leading: c && <ChampionIcon championId={c.id} name={c.name} size={36} />,
-        })
-      },
-      (e) => console.warn('hover', e),
-    )
-  }, [detail, avail, inChamp, nav.autoHover, nav.hoverLists, nav.champions, nav.owned])
+  if (!detail || !inChamp) return null
+  return {
+    detail,
+    pickable: avail?.pickable ?? null,
+    bannable: avail?.bannable ?? null,
+    ready: !!avail,
+    // A click in the companion: your own action only, may replace your own hover, never locks (Rust re-checks).
+    hover: (actionId, championId) => call<void>('lcu_hover', { actionId, championId, replace: true }),
+  }
 }

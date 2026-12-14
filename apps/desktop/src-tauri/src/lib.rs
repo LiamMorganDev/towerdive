@@ -70,8 +70,21 @@ async fn lcu_ready_check(lcu: State<'_, Lcu>, accept: bool) -> Result<(), LcuErr
 }
 
 #[tauri::command]
-async fn lcu_hover(lcu: State<'_, Lcu>, action_id: i64, champion_id: i64) -> Result<(), LcuError> {
-    lcu::automate::hover(&lcu.http()?, lcu.phase().as_deref(), action_id, champion_id).await
+async fn lcu_hover(
+    lcu: State<'_, Lcu>,
+    action_id: i64,
+    champion_id: i64,
+    replace: Option<bool>,
+) -> Result<(), LcuError> {
+    let replace = replace.unwrap_or(false);
+    lcu::automate::hover(
+        &lcu.http()?,
+        lcu.phase().as_deref(),
+        action_id,
+        champion_id,
+        replace,
+    )
+    .await
 }
 
 #[tauri::command]

@@ -18,7 +18,7 @@ import {
   useTheme,
 } from '@towerdive/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { fetchOwned, isFakeHover, useAutomations } from './automate.tsx'
+import { fetchOwned, isFakeCompanion, isFakeHover, useAutomations, useChampSelect } from './automate.tsx'
 import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
 import { router } from './routes.tsx'
 import { useDesktopUpdater } from './updater.ts'
@@ -28,6 +28,8 @@ const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
 const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 /** On by default, like auto-open live game. */
 const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
+/** On by default, like auto-open live game. */
+const AUTO_OPEN_CS_KEY = LOCAL_KEYS.autoOpenChampSelect
 /** Off by default: only an explicit '1' turns it on. */
 const AUTO_THEME_KEY = LOCAL_KEYS.autoMatchTheme
 
@@ -39,6 +41,8 @@ const flag = (k: string) => localStorage.getItem(k) === '1'
  * Automations (turn each on in the League menu first): `ready` (ready check), `requeue` (a ranked win ended, you lead
  * the lobby), `hover-pick` / `hover-banned` (Mid pick in planning, first pick free / banned), `hover-ban` (Mid ban turn,
  * an ally hovers your first ban), `quiet` (in game with two toasts held, the game ends after 6 s).
+ * Champ select companion (`/champ-select`): `cs-plan` `cs-ban` `cs-pick` `cs-locked` `cs-final` `cs-aram`, with
+ * `&data=loading|nobuild|down|none` (your games still loading, no towerdive build, stats api down, no stored games).
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
  * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
  * add `&debrief=pending|failed` to hold the debrief in that state.
@@ -59,7 +63,7 @@ function fakeStatus(): { lcu: LcuStatus; last: LcuAccount | null } {
   if (k === 'ingame' || k === 'quiet')
     return { lcu: { state: 'connected', account: fakeAccount, phase: 'InProgress' }, last: null }
   if (k === 'ready') return { lcu: { state: 'connected', account: fakeAccount, phase: 'ReadyCheck' }, last: null }
-  if (isFakeHover(k)) {
+  if (isFakeHover(k) || isFakeCompanion(k)) {
     const champSelect = {
       championId: 0,
       assignedPosition: 'middle',
@@ -105,6 +109,7 @@ export function useLcu(): DesktopNav {
   const [autoImport, setAuto] = useState(() => localStorage.getItem(AUTO_IMPORT_KEY) === '1')
   const [autoOpenLive, setAutoOpen] = useState(() => localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
   const [autoOpenSummary, setAutoSummary] = useState(() => localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
+  const [autoOpenChampSelect, setAutoCs] = useState(() => localStorage.getItem(AUTO_OPEN_CS_KEY) !== '0')
   const game = useGameSummary()
   const [autoTheme, setAutoThemeState] = useState(() => localStorage.getItem(AUTO_THEME_KEY) === '1')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -151,6 +156,7 @@ export function useLcu(): DesktopNav {
       setAuto(localStorage.getItem(AUTO_IMPORT_KEY) === '1')
       setAutoOpen(localStorage.getItem(AUTO_OPEN_LIVE_KEY) !== '0')
       setAutoSummary(localStorage.getItem(AUTO_OPEN_SUMMARY_KEY) !== '0')
+      setAutoCs(localStorage.getItem(AUTO_OPEN_CS_KEY) !== '0')
       setAutoThemeState(localStorage.getItem(AUTO_THEME_KEY) === '1')
     }
     window.addEventListener(SETTINGS_EVENT, on)
@@ -241,6 +247,12 @@ export function useLcu(): DesktopNav {
       setAutoSummary(on)
       pushSetting({ autoOpenGameSummary: on })
     },
+    autoOpenChampSelect,
+    setAutoOpenChampSelect: (on) => {
+      localStorage.setItem(AUTO_OPEN_CS_KEY, on ? '1' : '0')
+      setAutoCs(on)
+      pushSetting({ autoOpenChampSelect: on })
+    },
     lastGame: game.record && {
       label: lastGameLabel(game.record, game.art?.name ?? null),
       open: () => void router.navigate({ to: '/game/summary' }),
@@ -279,8 +291,9 @@ export function useLcu(): DesktopNav {
 export function LcuProvider({ children }: { children: ReactNode }) {
   const nav = useLcu()
   useAutoTheme(nav)
-  useAutomations(nav)
-  return <DesktopNavContext value={nav}>{children}</DesktopNavContext>
+  const champSelect = useChampSelect(nav)
+  useAutomations(nav, champSelect)
+  return <DesktopNavContext value={{ ...nav, champSelect }}>{children}</DesktopNavContext>
 }
 
 /** Champion auto-match (setting off by default): champ select pick → its region theme, held until the game ends. */

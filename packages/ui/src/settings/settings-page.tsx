@@ -174,6 +174,14 @@ export function useDesktopSettingsGroups(): SettingsGroupDef[] {
           ),
         },
         {
+          id: 'auto-open-champ-select',
+          label: 'Open champ select companion',
+          description:
+            'Opens your teams, scout, picks and build when champ select starts; back where you were if it ends early. Skips Arena and custom games. On by default.',
+          checked: nav.autoOpenChampSelect,
+          onChange: nav.setAutoOpenChampSelect,
+        },
+        {
           id: 'auto-import',
           label: 'Auto-import on lock-in',
           description: 'Imports runes, items and spells for your assigned role when you lock in. Off by default.',

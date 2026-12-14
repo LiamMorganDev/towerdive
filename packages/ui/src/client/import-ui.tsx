@@ -52,6 +52,11 @@ export type DesktopImport = {
   run: ImportRun | null
   /** Switch & auto-import a build variant on the locked champion (no-op unless auto-import is enabled & champ is locked). */
   importVariant: (build: MergedBuild, data: ChampionStatic, variantId: string) => void
+  /** The champ select companion's Import: runes, item sets and spells for that build variant now (manual). */
+  importNow: (build: MergedBuild, data: ChampionStatic, variantId: string | undefined) => void
+  /** The champ select companion page is on screen (the banner hides there). */
+  onChampSelect: boolean
+  openChampSelect: () => void
   /** Banner pill click: instant-imports when auto-import is enabled, else opens that build on the Champions page. */
   selectBannerVariant: (variantId: string) => void
   retry: (part: ImportPart) => void
@@ -76,7 +81,7 @@ const onPage = (ctx: DesktopImport, id: string) => ctx.viewing === id.toLowerCas
 /** The champ select banner only shows while you're off the locked champion's build page (and it has a build). */
 function bannerUp(ctx: DesktopImport, inChampSelect: boolean) {
   const p = ctx.pick
-  return inChampSelect && !!p?.locked && !!p.role && !onPage(ctx, p.id)
+  return inChampSelect && !!p?.locked && !!p.role && !onPage(ctx, p.id) && !ctx.onChampSelect
 }
 
 /**
@@ -191,6 +196,11 @@ export function ChampSelectBanner() {
         </fieldset>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-2">
+        {!desktop.nav.autoOpenChampSelect && (
+          <Button variant="ghost" className={xs} onClick={ctx.openChampSelect}>
+            Open champ select
+          </Button>
+        )}
         <Button variant="ghost" className={xs} onClick={() => ctx.openBuild(p.id, p.role, p.importedVariantId)}>
           Open build
           <ArrowRight aria-hidden="true" />

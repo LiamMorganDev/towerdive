@@ -41,8 +41,8 @@ const cs = (patch: Partial<LcuChampSelectDetail> = {}): LcuChampSelectDetail => 
   queueId: 420,
   isCustomGame: false,
   allies: [
-    { cellId: 1, championId: null, pickIntentChampionId: null, assignedPosition: 'top' },
-    { cellId: 2, championId: null, pickIntentChampionId: null, assignedPosition: 'middle' },
+    { cellId: 1, championId: null, pickIntentChampionId: null, assignedPosition: 'top', locked: false },
+    { cellId: 2, championId: null, pickIntentChampionId: null, assignedPosition: 'middle', locked: false },
   ],
   enemies: [{ cellId: 6, championId: null }],
   bans: [],
@@ -76,7 +76,9 @@ describe('chooseHover picks', () => {
   })
 
   test('taken by an ally or an enemy', () => {
-    const ally = cs({ allies: [{ cellId: 1, championId: 103, pickIntentChampionId: null, assignedPosition: 'top' }] })
+    const ally = cs({
+      allies: [{ cellId: 1, championId: 103, pickIntentChampionId: null, assignedPosition: 'top', locked: false }],
+    })
     expect(text(ally)?.meta).toBe('Mid pick 2 · Ahri is taken')
     const enemy = cs({ enemies: [{ cellId: 6, championId: 103 }] })
     expect(text(enemy)?.meta).toBe('Mid pick 2 · Ahri is taken')
@@ -145,7 +147,7 @@ describe('chooseHover bans', () => {
 
   test('ally hovering, already banned, not bannable', () => {
     const ally = banTurn({
-      allies: [{ cellId: 1, championId: null, pickIntentChampionId: 238, assignedPosition: 'top' }],
+      allies: [{ cellId: 1, championId: null, pickIntentChampionId: 238, assignedPosition: 'top', locked: false }],
     })
     expect(text(ally)).toEqual({
       title: 'Hovering ban: Yasuo',
@@ -157,7 +159,7 @@ describe('chooseHover bans', () => {
 
   test("your own hover isn't an ally's", () => {
     const me = banTurn({
-      allies: [{ cellId: 2, championId: null, pickIntentChampionId: 238, assignedPosition: 'middle' }],
+      allies: [{ cellId: 2, championId: null, pickIntentChampionId: 238, assignedPosition: 'middle', locked: false }],
     })
     expect(chooseHover(me, lists(), ctx())?.championId).toBe(238)
   })

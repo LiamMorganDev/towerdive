@@ -204,6 +204,8 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 
 **The One Job Rule.** Each pastel means one thing. Mauve is action and focus, blue is win, pink-red is loss, yellow is MVP or caution. Never use win blue for a link or mauve for a result.
 
+*Approved exception (2026-12-14): champ select companion team sides.* The desktop `/champ-select` page tints **Your team** with win blue and **Enemy team** with loss pink (header at 14%, a 3px inset edge at 40%), Blitz-style, because side is read at a glance mid-draft. The tint is never alone: headers carry ◆ / ● and the words "Your team" / "Enemy team". No other page uses side tints.
+
 **The Shape-First Rule.** Win/loss is never colour alone. A win is a round 8px mark, a loss a 7px square rotated 45° (a diamond), a remake a 2px dash, and the word ("Win", "Loss") is always present, visibly or as screen-reader text.
 
 ## Typography
@@ -406,6 +408,16 @@ Shared shell: the entity header (icon, name condensed 700 30px phone / 40px md+,
 - **Entrance:** splash wipes in (700ms), the result word stamps (450ms at 250ms), the band fades in (400ms at 400ms); under reduced motion it simply appears. The export strips the animation.
 - **Debrief:** a 24px Barlow lead line in a duo partner's voice plus a sub-line, then lg+ two columns: **Win levers** (This game ✓/✗ | Lever | You win % with bar + W–L) beside **Vs your games** (five big-figure cells: CS/min, Deaths, KDA, Damage, Vision, each "▲ usual 6.8" vs your games in that role, or all games when the role has under 10) over **Met before**; the **Scoreboard** full width below. One column on a phone. Sections crossfade in 140ms apart once match data lands.
 - **States:** waiting = a card-sized skeleton (1080/900 aspect ratio) with the Copy image split button hidden until stats land, plus skeleton debrief panels, `aria-busy`, and a polite "Match data loaded" when it lands; failed = the card and Copy image button appear with one Win levers panel "Couldn't get the full match" + Try again; non-Rift modes = card + Copy image and one panel saying the mode has no debrief; no game yet = an empty-state panel.
+
+### Champ select companion (desktop, signature)
+`/champ-select`, built to the approved mock (2026-12-14), components in `packages/ui/src/client/champ-select/` (`parts.tsx`: `Rec`, `PhaseStepper`, `Slot`, `TeamPanel`, `RoleSelect`, `CompRadar`).
+- **Frame:** phase stepper (three equal raised cells, current one solid mauve with accent ink, done ones "✓"), then the **duel hero** (raised panel: 24px icon rails at both edges, 88px champion tiles, names 30px Barlow Condensed, "VS" in faint), the Lane panel, then three columns 270px | fluid | 290px. Under 1000px the columns stack (action zone first, then teams, then scout) and the hero drops its rails.
+- **Team sides:** `TeamPanel` header tinted win blue (yours, ◆) or loss pink (enemy, ●) at 14% with a 3px inset edge at 40%: the One Job Rule exception above. Your own row carries a 10% mauve tint and the "You" tag.
+- **Rows:** 32px icon, champion 600, a 12px faint meta line, the figure right. Unlocked champions use a dashed, 60% `Slot`; an empty slot is a dashed "?" tile. Figures (records, win rates, gold/CS) are Barlow Condensed bold 17px tabular (`NUM`).
+- **Bans row:** 24px icons, greyscale at 55% with a loss-pink slash, a seam divider after the fifth, "Bans n/10".
+- **Comp radar:** 200-unit SVG pentagon (AD, AP, Frontline, CC, Engage), you as a 20% mauve fill with a solid stroke, the enemy as a dashed fg-sub outline; legend "— You (solid) / - - Enemy (dashed)", never a win prediction.
+- **Motion:** a champion locking in slides its row 24px in from its side over 300ms (Motion, ease-out); rows already there on open don't move; off under reduced motion.
+- **States:** skeletons where your own games will land, "Stats are napping. Your client is untouched." + Retry when the api fails, the duo-partner empty lines for no lane opponent / no build, and a centred "Not in champ select" (or the client error) outside champ select.
 
 ### Error screen
 `ErrorScreen` / `RootErrorScreen` (`packages/ui/src/components/error-screen.tsx`), built to the approved mock (2026-12-12). The router default for errors, unknown URLs and offline on web and desktop; per-page error panels (`StatsMessage`) stay for in-shell failures. Both build on `CenteredMessage` (`packages/ui/src/components/centered-message.tsx`): mark, condensed headline, 46ch fg-sub body, then actions as direct children; `size="md"` (20px heading) for the in-shell `StatsMessage` panel, `size="lg"` (24px headline) for the error screen.

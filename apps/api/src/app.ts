@@ -1,5 +1,6 @@
 import {
   type AuditInput,
+  type EnemyRow,
   type HydratedSquad,
   type OAuthProfile,
   type SquadMatchRow,
@@ -9,6 +10,7 @@ import {
   youChampions,
   youMatchups,
   youVs,
+  youVsChampions,
 } from '@towerdive/db'
 import {
   type Account,
@@ -100,7 +102,9 @@ import {
   tierQuerySchema,
   type UserSettings,
   userSettingsPatchSchema,
+  type VsChampionsResponse,
   type VsResponse,
+  vsChampionsQuerySchema,
   vsQuerySchema,
 } from '@towerdive/shared'
 import { type Context, Hono, type MiddlewareHandler } from 'hono'
@@ -297,6 +301,8 @@ export type TierDeps = {
   ): Promise<{ patch: string | null; roles: Role[]; role: Role | null; matchup: MatchupRow | null }>
   /** The player's ranked games this season; null when that profile isn't stored (no refresh is queued). */
   youRows(platform: Platform, riotId: RiotId, season: number): Promise<YouRow[] | null>
+  /** Enemy champions in the player's ranked games this season (newest tier patch); null when not stored. */
+  enemyRows(platform: Platform, riotId: RiotId): Promise<EnemyRow[] | null>
 }
 
 /** A stored profile older than this refreshes on view. */
@@ -1030,6 +1036,13 @@ export function createApp(deps: AppDeps) {
       }
       await deps.profiles.enqueue(who.platform, who.riotId, true)
       return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
+    })
+    .get('/profiles/:platform/:riotId/vs-champions', async (c) => {
+      const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
+      const q = vsChampionsQuerySchema.safeParse(c.req.query())
+      if (!who || !q.success) return c.json({ error: 'bad platform, Riot ID or role' }, 400)
+      const rows = await deps.tiers.enemyRows(who.platform, who.riotId)
+      return c.json({ rows: rows ? youVsChampions(rows, q.data.role) : [] } satisfies VsChampionsResponse)
     })
     .get('/live/:platform/:riotId', async (c) => {
       const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

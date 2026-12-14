@@ -18,6 +18,7 @@ import {
   deleteSquad,
   deleteUser,
   deleteUserSessions,
+  enemyRows,
   findOAuthUser,
   findPuuid,
   getAccount,
@@ -56,9 +57,11 @@ import {
   runeStats,
   saveCustomisation,
   searchProfiles,
+  seasonOf,
   setLinkVisibility,
   setPrimaryLink,
   signupsPerDay,
+  tierPatches,
   unlinkRiotAccount,
   updateSquad,
   upsertOAuthUser,
@@ -116,6 +119,10 @@ const app = createApp({
     youRows: async (platform, riotId, season) => {
       const puuid = await findPuuid(db, platform, riotId)
       return puuid ? youRows(db, puuid, season) : null
+    },
+    enemyRows: async (platform, riotId) => {
+      const [puuid, patches] = await Promise.all([findPuuid(db, platform, riotId), tierPatches(db)])
+      return puuid && patches[0] ? enemyRows(db, puuid, seasonOf(patches[0])) : null
     },
   },
   accounts: {

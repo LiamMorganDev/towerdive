@@ -61,6 +61,8 @@ export const lcuChampSelectDetailSchema = z.object({
       championId: z.number().nullable(),
       pickIntentChampionId: z.number().nullable(),
       assignedPosition: z.string().nullable(),
+      /** Their pick is locked in (else `championId` is a hover on their turn). */
+      locked: z.boolean(),
     }),
   ),
   enemies: z.array(z.object({ cellId: z.number(), championId: z.number().nullable() })),

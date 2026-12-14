@@ -18,6 +18,7 @@ import {
   squadPageSchema,
   type TierRow,
   tiersResponseSchema,
+  vsChampionsResponseSchema,
   vsResponseSchema,
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
@@ -135,6 +136,13 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
       youRows: async (platform, id) =>
         platform === 'EUW1' && id.gameName === 'Myself'
           ? [myGame({}), myGame({ matchId: 'EUW1_2', win: false }), myGame({ matchId: 'EUW1_3', opponentId: 'Garen' })]
+          : null,
+      enemyRows: async (platform, id) =>
+        platform === 'EUW1' && id.gameName === 'Myself'
+          ? [
+              { matchId: 'EUW1_1', role: 'MIDDLE', win: true, opponentId: 'Syndra', opponentRole: 'MIDDLE' },
+              { matchId: 'EUW1_2', role: 'MIDDLE', win: false, opponentId: 'Syndra', opponentRole: 'BOTTOM' },
+            ]
           : null,
     },
     latestMergedBuilds: async (key) => (key === 266 ? [build] : []),
@@ -339,6 +347,20 @@ test('GET /matchups/:key: rows for the role + own record per opponent', async ()
   ])
   expect((await app.request('/matchups/266')).status).toBe(400) // role is required
   expect((await app.request('/matchups/aatrox?role=TOP')).status).toBe(400)
+})
+
+test('GET /profiles/:p/:id/vs-champions: own record per enemy champion, lane record in the role', async () => {
+  const { app, enqueued } = setup()
+  const body = vsChampionsResponseSchema.parse(
+    await (await app.request('/profiles/euw/Myself-EUW/vs-champions?role=MIDDLE')).json(),
+  )
+  expect(body.rows).toEqual([{ opponentId: 'Syndra', games: 2, wins: 1, laneGames: 1, laneWins: 1 }])
+  // Not stored: empty, never a refresh.
+  const none = await app.request('/profiles/euw/Nobody-EUW/vs-champions?role=TOP')
+  expect(vsChampionsResponseSchema.parse(await none.json()).rows).toEqual([])
+  expect(enqueued).toEqual([])
+  expect((await app.request('/profiles/euw/Myself-EUW/vs-champions')).status).toBe(400)
+  expect((await app.request('/profiles/mars/Myself-EUW/vs-champions?role=TOP')).status).toBe(400)
 })
 
 test('GET /matchups/:a/:b: the pair, its roles and own games vs them', async () => {
