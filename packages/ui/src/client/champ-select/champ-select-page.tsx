@@ -776,7 +776,7 @@ function Companion({
   )
 
   return (
-    <main className="mx-auto grid w-full max-w-[1440px] gap-3.5 p-4">
+    <main className="mx-auto grid w-full max-w-[1440px] gap-3.5 px-4 py-4 md:px-10">
       <h1 className="sr-only">Champ select</h1>
       <PhaseStepper stage={stage} />
       {hero}

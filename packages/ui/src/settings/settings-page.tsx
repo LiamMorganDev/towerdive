@@ -439,7 +439,7 @@ export function SettingsPage({
   return (
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
-      <main className="mx-auto max-w-[1200px] px-4 pt-4 pb-6 md:px-10 md:pt-6">
+      <main className="mx-auto max-w-[1440px] px-4 pt-4 pb-6 md:px-10 md:pt-6">
         <h1 data-enter="" className="mb-4 font-label text-30 leading-[1.1] font-bold">
           Settings
         </h1>
