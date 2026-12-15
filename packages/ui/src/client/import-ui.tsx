@@ -52,8 +52,6 @@ export type DesktopImport = {
   run: ImportRun | null
   /** Switch & auto-import a build variant on the locked champion (no-op unless auto-import is enabled & champ is locked). */
   importVariant: (build: MergedBuild, data: ChampionStatic, variantId: string) => void
-  /** The champ select companion's Import: runes, item sets and spells for that build variant now (manual). */
-  importNow: (build: MergedBuild, data: ChampionStatic, variantId: string | undefined) => void
   /** The champ select companion page is on screen (the banner hides there). */
   onChampSelect: boolean
   openChampSelect: () => void

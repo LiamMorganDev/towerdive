@@ -273,7 +273,6 @@ export function ImportProvider({ api, children }: { api: Client; children: React
         openBuild(champ.id, pickedBuild.build.role, variantId)
       }
     },
-    importNow: (build, data, variantId) => start(build, data, 'manual', false, variantId),
     onChampSelect: pathname === '/champ-select',
     openChampSelect: () => void navigate({ to: '/champ-select' }),
     retry: (part) => {

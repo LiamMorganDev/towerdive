@@ -158,71 +158,81 @@ export function RoleSelect({ name, role, onRole }: { name: string; role: Role; o
   )
 }
 
-const pt = (v: number, i: number, r = 80) => {
-  const a = -Math.PI / 2 + (i * 2 * Math.PI) / COMP_AXES.length
-  return `${(100 + Math.cos(a) * r * v).toFixed(1)},${(100 + Math.sin(a) * r * v).toFixed(1)}`
-}
-const pct = (v: number) => `${Math.round(v * 100)}`
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const level = (v: number) => (v >= 0.6 ? 'High' : v >= 0.35 ? 'Mid' : 'Low')
 
-/** Decision 11: one pentagon, your team solid accent fill, the enemy a dashed outline. No win prediction. */
-export function CompRadar({ you, enemy }: { you: number[]; enemy: number[] | null }) {
+/** Five-step signal meter for one comp axis (0–1). */
+function Meter({ v, tone }: { v: number | null; tone: 'ally' | 'enemy' }) {
+  const on = v == null ? 0 : Math.round(v * 5)
+  return (
+    <span aria-hidden="true" className="flex gap-0.5">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <i
+          key={i}
+          className={cn('size-2.5 rounded-[2px] bg-raised', i < on && (tone === 'ally' ? 'bg-accent' : 'bg-loss'))}
+        />
+      ))}
+    </span>
+  )
+}
+
+type CompTeam = { id: string; name: string }[]
+
+/** Team comp scoreboard (approved mock J): each team's icons, then AD · AP · Frontline · CC · Engage meters. No win prediction. */
+export function CompBand({
+  ally,
+  enemy,
+  you,
+  them,
+}: {
+  ally: CompTeam
+  enemy: CompTeam
+  you: number[]
+  them: number[] | null
+}) {
+  const team = (cs: CompTeam) => (
+    <span className="flex gap-0.5">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Slot key={cs[i]?.id ?? `empty-${i}`} champ={cs[i]} size={24} />
+      ))}
+    </span>
+  )
   const label = [
     `Your team: ${COMP_AXES.map((a, i) => `${a} ${pct(you[i] ?? 0)}`).join(', ')}.`,
-    enemy ? `Enemy: ${COMP_AXES.map((a, i) => `${a} ${pct(enemy[i] ?? 0)}`).join(', ')}.` : '',
+    them
+      ? `Enemy: ${COMP_AXES.map((a, i) => `${a} ${pct(them[i] ?? 0)}`).join(', ')}.`
+      : 'Enemy read starts at their first pick.',
   ].join(' ')
   return (
-    <figure className="m-0">
-      <svg
-        viewBox="0 0 200 200"
-        role="img"
-        aria-label={label}
-        className="mx-auto block w-full max-w-[220px] overflow-visible"
-      >
-        {[1, 0.5].map((s) => (
-          <polygon
-            key={s}
-            points={COMP_AXES.map((_, i) => pt(s, i)).join(' ')}
-            fill="none"
-            stroke="var(--color-seam-strong)"
-            strokeOpacity={s === 1 ? 1 : 0.5}
-          />
-        ))}
-        {COMP_AXES.map((a, i) => {
-          const [x, y] = pt(1.2, i).split(',')
-          return (
-            <text
-              key={a}
-              x={x}
-              y={y}
-              fill="var(--color-fg-faint)"
-              fontSize="10"
-              textAnchor="middle"
-              dominantBaseline="middle"
+    <section
+      aria-label={`Team comp. ${label}`}
+      className="grid grid-cols-[170px_repeat(5,minmax(0,1fr))] overflow-hidden rounded-fc bg-raised-2 seam max-[999px]:grid-cols-3"
+    >
+      <div className="grid content-center gap-1.5 px-3.5 py-2.5 max-[999px]:col-span-3 max-[999px]:seam-b">
+        <span className="label-caps text-11 text-fg-faint">Team comp</span>
+        {team(ally)}
+        {team(enemy)}
+      </div>
+      {COMP_AXES.map((a, i) => {
+        const y = you[i] ?? 0
+        const e = them ? (them[i] ?? 0) : null
+        return (
+          <div key={a} aria-hidden="true" className="grid content-center gap-1.5 px-3.5 py-2.5 min-[1000px]:seam-l">
+            <span className="label-caps text-11 text-fg-faint">{a}</span>
+            <span className="flex h-6 items-center gap-1.5 text-12" title={`Your team ${pct(y)}`}>
+              <Meter v={y} tone="ally" />
+              {level(y)}
+            </span>
+            <span
+              className="flex h-6 items-center gap-1.5 text-12 text-fg-faint"
+              title={e == null ? 'No enemy picks yet' : `Enemy ${pct(e)}`}
             >
-              {a}
-            </text>
-          )
-        })}
-        <polygon
-          points={you.map((v, i) => pt(v, i)).join(' ')}
-          fill="color-mix(in oklab, var(--color-accent) 20%, transparent)"
-          stroke="var(--color-accent)"
-          strokeWidth="1.5"
-        />
-        {enemy && (
-          <polygon
-            points={enemy.map((v, i) => pt(v, i)).join(' ')}
-            fill="none"
-            stroke="var(--color-fg-sub)"
-            strokeWidth="1.5"
-            strokeDasharray="4 3"
-          />
-        )}
-      </svg>
-      <figcaption className="mt-1 flex flex-wrap justify-center gap-x-3 text-12 text-fg-sub">
-        <span>— You (solid)</span>
-        {enemy && <span>- - Enemy (dashed)</span>}
-      </figcaption>
-    </figure>
+              <Meter v={e} tone="enemy" />
+              {e == null ? '–' : level(e)}
+            </span>
+          </div>
+        )
+      })}
+    </section>
   )
 }
