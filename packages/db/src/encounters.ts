@@ -1,4 +1,4 @@
-import type { Encounter, Encounters, PastRank, Team } from '@towerdive/shared'
+import type { Encounter, Encounters, PastRank, Queue, Team } from '@towerdive/shared'
 import type { matchParticipants } from './schema.ts'
 
 type ParticipantRow = typeof matchParticipants.$inferSelect
@@ -7,6 +7,7 @@ type ParticipantRow = typeof matchParticipants.$inferSelect
 export type EncounterRow = {
   matchId: string
   startedAt: Date
+  queue: Queue
   remake: boolean
   ownerTeam: Team
   ownerWin: boolean
@@ -19,7 +20,7 @@ export type EncounterRow = {
 const MIN_GAMES = 2
 const CAP = 50
 
-const nameKey = (p: EncounterRow['p']) => `${p.gameName}#${p.tagLine}`.toLowerCase()
+export const nameKey = (p: EncounterRow['p']) => `${p.gameName}#${p.tagLine}`.toLowerCase()
 const byGamesThenRecent = (a: Encounter, b: Encounter) => b.games - a.games || b.lastSeen.localeCompare(a.lastSeen)
 
 /**

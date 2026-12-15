@@ -14,6 +14,7 @@ import {
 } from '@towerdive/shared'
 import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { duoPartners } from './duos.ts'
 import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
 import { insights } from './insights.ts'
@@ -197,6 +198,7 @@ export async function getProfile(
     .select({
       matchId: matches.id,
       startedAt: matches.startedAt,
+      queue: matches.queue,
       remake: matches.remake,
       ownerTeam: matchParticipants.team,
       ownerWin: matchParticipants.win,
@@ -310,6 +312,7 @@ export function toProfile(
       account.lastSeasonFlexRank ?? null,
     ),
     encounters: encounters(account.puuid, met),
+    duos: duoPartners(account.puuid, met),
     matches: summaries,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),

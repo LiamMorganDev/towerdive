@@ -689,6 +689,7 @@ export async function getSquadSuggestions(
     .select({
       matchId: matches.id,
       startedAt: matches.startedAt,
+      queue: matches.queue,
       remake: matches.remake,
       ownerTeam: matchParticipants.team,
       ownerWin: matchParticipants.win,
@@ -722,6 +723,7 @@ export async function getSquadSuggestions(
     encounterRows.push({
       matchId: g.matchId,
       startedAt: g.startedAt,
+      queue: g.queue,
       remake: g.remake,
       ownerTeam: g.ownerTeam,
       ownerWin: g.ownerWin,
