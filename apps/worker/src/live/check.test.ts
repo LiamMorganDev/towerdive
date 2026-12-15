@@ -56,7 +56,10 @@ function deps(over: Partial<RiotClient> = {}, calls: string[] = []): LiveDeps {
     // puuid-4 has no towerdive profile; puuid-6 has one but no games on Darius.
     records: async (ps) =>
       new Map(
-        ps.map((p) => [p.puuid, p.puuid === 'puuid-4' ? null : { games: p.puuid === 'puuid-6' ? 0 : 20, wins: 12 }]),
+        ps.map((p) => [
+          p.puuid,
+          p.puuid === 'puuid-4' ? null : { games: p.puuid === 'puuid-6' ? 0 : 20, wins: 12, roles: {} },
+        ]),
       ),
     roleGames: async (keys) => new Map(keys.map((k) => [k, { [ROLE_GAMES[k] ?? 'TOP']: 100 }])),
     now: () => new Date('2026-12-11T20:00:00Z'),
@@ -143,4 +146,45 @@ test("spectator uses our key's puuid; records are looked up by each player's sto
   expect(asked).not.toContain('puuid-me')
   expect(asked.filter((a) => a.startsWith('puuid-'))).toEqual(['puuid-opgg'])
   expect(s.inGame && s.game?.participants.find((p) => p.subject)?.record).toEqual({ games: 20, wins: 12 })
+})
+
+test('ranked history on the current champion resolves flex picks without exposing history', async () => {
+  const d = deps()
+  d.records = async () =>
+    new Map([
+      ['puuid-me', { games: 20, wins: 12, roles: { TOP: 20 } }],
+      ['puuid-1', { games: 20, wins: 12, roles: { MIDDLE: 20 } }],
+    ])
+  const s = await checkLive(job, d)
+  if (!s.inGame || !s.game) throw new Error('expected a game')
+  const me = s.game.participants.find((p) => p.subject)
+  expect(me?.role).toBe('TOP')
+  expect(me?.record).toEqual({ games: 20, wins: 12 })
+})
+
+test('no role data leaves tied lanes unknown while keeping a unique Smite', () => {
+  const team = [1, 2, 3, 4, 5].map((championKey) => ({
+    championKey,
+    spells: [4, championKey === 5 ? 11 : 14] as [number, number],
+  }))
+  expect(guessRoles(team, new Map())).toEqual([null, null, null, null, 'JUNGLE'])
+})
+
+test('missing lane data keeps both junglers in the same row', async () => {
+  const d = deps()
+  d.roleGames = async () => new Map()
+  const s = await checkLive(job, d)
+  if (!s.inGame || !s.game) throw new Error('expected a game')
+  expect(s.game.participants.map((p) => p.role)).toEqual([
+    null,
+    'JUNGLE',
+    null,
+    null,
+    null,
+    null,
+    'JUNGLE',
+    null,
+    null,
+    null,
+  ])
 })
