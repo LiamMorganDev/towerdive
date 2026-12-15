@@ -28,6 +28,7 @@ import { type AppDeps, createApp } from './app.ts'
 import { signSession } from './auth.ts'
 import { fakeAccounts, fakeAdmin, fakeProfile, testAuth } from './fake-accounts.ts'
 import { fakeSquads } from './fake-squads.ts'
+import { memoryPresence } from './presence.ts'
 
 const build: MergedBuild = {
   championKey: 266,
@@ -111,6 +112,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const sq = fakeSquads(acc)
   const app = createApp({
     accounts: acc.store,
+    presence: memoryPresence().store,
     squads: sq.store,
     admin: fakeAdmin(acc).deps,
     auth: testAuth(),

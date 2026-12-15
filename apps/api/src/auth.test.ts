@@ -3,13 +3,20 @@ import { expect, test } from 'vitest'
 import { type AppDeps, createApp } from './app.ts'
 import { safeReturn, signSession, verifySession, withFlag } from './auth.ts'
 import { fakeAccounts, fakeAdmin, testAuth } from './fake-accounts.ts'
+import { memoryPresence } from './presence.ts'
 
 function setup(adminIds: string[] = []) {
   const accounts = fakeAccounts()
   const admin = fakeAdmin(accounts, adminIds)
   const auth = testAuth()
-  const app = createApp({ accounts: accounts.store, admin: admin.deps, auth } as unknown as AppDeps)
-  return { app, accounts, auth, admin }
+  const presence = memoryPresence()
+  const app = createApp({
+    accounts: accounts.store,
+    admin: admin.deps,
+    auth,
+    presence: presence.store,
+  } as unknown as AppDeps)
+  return { app, accounts, auth, admin, presence }
 }
 
 /** Runs start → callback; returns the callback response. */
@@ -269,4 +276,73 @@ test('disconnect: 409 on the last sign-in, 404 when not connected', async () => 
   expect((await del('discord')).status).toBe(409)
   expect((await del('google')).status).toBe(404)
   expect((await del('github')).status).toBe(404)
+})
+
+test('favourites order: exactly the current set, else 400; new favourites go to the bottom', async () => {
+  const { app } = setup()
+  const h = { Authorization: `Bearer ${tokenFrom(await signIn(app))}`, 'Content-Type': 'application/json' }
+  const send = (method: string, path: string, body?: unknown) =>
+    app.request(path, { method, headers: h, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  const fav = (n: number) => ({ platform: 'EUW1', riotId: { gameName: `Player ${n}`, tagLine: 'EUW' } })
+  for (let i = 0; i < 3; i++) await send('POST', '/me/favourites', fav(i))
+  const names = async (r: Response) =>
+    ((await r.json()) as { riotId: { gameName: string } }[]).map((f) => f.riotId.gameName)
+  expect((await send('PUT', '/me/favourites/order', [fav(2), fav(0)])).status).toBe(400)
+  expect((await send('PUT', '/me/favourites/order', [fav(2), fav(0), fav(0)])).status).toBe(400)
+  expect((await send('PUT', '/me/favourites/order', [fav(2), fav(0), fav(9)])).status).toBe(400)
+  expect((await send('PUT', '/me/favourites/order', { nope: 1 })).status).toBe(400)
+  const ok = await send('PUT', '/me/favourites/order', [fav(2), fav(0), fav(1)])
+  expect(await names(ok)).toEqual(['Player 2', 'Player 0', 'Player 1'])
+  expect(await names(await send('POST', '/me/favourites', fav(3)))).toEqual([
+    'Player 2',
+    'Player 0',
+    'Player 1',
+    'Player 3',
+  ])
+})
+
+test('presence: heartbeat only for own linked puuid, Status off deletes, favouriters read a key → presence map', async () => {
+  const { app, presence } = setup()
+  // B: signed in on the desktop app with a linked account.
+  const hb = {
+    Authorization: `Bearer ${tokenFrom(await signIn(app, 'client=web', 'other'))}`,
+    'Content-Type': 'application/json',
+  }
+  // A: favourites B and a stranger.
+  const ha = { Authorization: `Bearer ${tokenFrom(await signIn(app))}`, 'Content-Type': 'application/json' }
+  const as = (h: Record<string, string>) => (method: string, path: string, body?: unknown) =>
+    app.request(path, { method, headers: h, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  const a = as(ha)
+  const b = as(hb)
+  const bLink = { puuid: 'pb', platform: 'EUW1', riotId: { gameName: 'Bee', tagLine: 'EUW' } }
+  await b('POST', '/me/links', bLink)
+  await a('POST', '/me/favourites', { platform: 'EUW1', riotId: { gameName: 'bee', tagLine: 'euw' } })
+  await a('POST', '/me/favourites', { platform: 'EUW1', riotId: { gameName: 'Stranger', tagLine: 'EUW' } })
+  const favs = (await (await a('GET', '/me')).json()) as { favourites: { towerdive: boolean }[] }
+  expect(favs.favourites.map((f) => f.towerdive)).toEqual([true, false])
+
+  const beat = { puuid: 'pb', state: 'inGame', since: '2026-12-15T10:00:00.000Z' }
+  expect((await b('PUT', '/me/presence', { ...beat, puuid: 'not-mine' })).status).toBe(403)
+  expect((await b('PUT', '/me/presence', { ...beat, state: 'dancing' })).status).toBe(400)
+  expect((await app.request('/me/presence', { method: 'PUT', body: JSON.stringify(beat) })).status).toBe(401)
+  expect((await b('PUT', '/me/presence', beat)).status).toBe(204)
+  expect(await (await a('GET', '/me/favourites/presence')).json()).toEqual({
+    'euw1:bee#euw': { state: 'inGame', since: beat.since },
+    'euw1:stranger#euw': null,
+  })
+
+  // Status off: the key goes at once and heartbeats stop writing (204).
+  expect((await b('PATCH', '/me/links/pb/visibility', { shareStatus: false })).status).toBe(200)
+  expect(presence.map.has('pb')).toBe(false)
+  expect((await b('PUT', '/me/presence', beat)).status).toBe(204)
+  expect(presence.map.has('pb')).toBe(false)
+  const off = (await (await a('GET', '/me/favourites/presence')).json()) as Record<string, unknown>
+  expect(off['euw1:bee#euw']).toBeNull()
+
+  // Back on, then sign-out / quit: DELETE clears every linked key.
+  await b('PATCH', '/me/links/pb/visibility', { shareStatus: true })
+  await b('PUT', '/me/presence', { ...beat, state: 'online' })
+  expect(presence.map.get('pb')?.state).toBe('online')
+  expect((await b('DELETE', '/me/presence')).status).toBe(204)
+  expect(presence.map.has('pb')).toBe(false)
 })

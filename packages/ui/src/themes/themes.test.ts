@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { TIER_COLOUR } from '../lib/tier-colour.ts'
 import { parseThemeId, THEMES } from './registry.ts'
 
 // Every [data-theme] block in styles.css, as { id: { --fc-var: value } }.
@@ -60,6 +61,7 @@ const COLOURS = [
   '--fc-warn',
   '--fc-win',
   '--fc-loss',
+  '--fc-live',
   '--fc-accent',
   '--fc-accent-ink',
 ]
@@ -112,6 +114,17 @@ describe('themes', () => {
       expect(hueGap(c('--fc-accent'), c('--fc-win'))).toBeGreaterThanOrEqual(30)
       expect(hueGap(c('--fc-accent'), c('--fc-loss'))).toBeGreaterThanOrEqual(30)
       expect(hueGap(c('--fc-win'), c('--fc-loss'))).toBeGreaterThanOrEqual(30)
+    })
+
+    it('presence green reads ≥4.5:1 on panels and stays ≥30° from accent, win and loss', () => {
+      expect(contrast(c('--fc-live'), c('--fc-raised'))).toBeGreaterThanOrEqual(4.5)
+      for (const k of ['--fc-accent', '--fc-win', '--fc-loss'])
+        expect(hueGap(c('--fc-live'), c(k)), k).toBeGreaterThanOrEqual(30)
+    })
+
+    it('tier rank colours read ≥4.5:1 on panels', () => {
+      for (const [tier, col] of Object.entries(TIER_COLOUR))
+        expect(contrast(col, c('--fc-raised')), tier).toBeGreaterThanOrEqual(4.5)
     })
   })
 })

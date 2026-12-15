@@ -5,6 +5,8 @@ import {
   authProvidersSchema,
   type Favourite,
   type FavouriteInput,
+  type FavouritePresence,
+  favouritePresenceSchema,
   favouriteSchema,
   type LinkInput,
   type LinkResult,
@@ -15,6 +17,7 @@ import {
   type MyCustomisation,
   mergePreviewSchema,
   myCustomisationSchema,
+  type PresenceInput,
   type ProfileCustomisationPatch,
   type SessionClient,
   sessionTokenSchema,
@@ -104,13 +107,27 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
       (await call(token, 'GET', '/me/settings', (x) => userSettingsPatchSchema.parse(x))).data,
     patchSettings: async (token: string, patch: UserSettings): Promise<UserSettings> =>
       (await call(token, 'PATCH', '/me/settings', (x) => userSettingsPatchSchema.parse(x), patch)).data,
-    /** The new list (newest first), or "full" at the cap. */
+    /** The new list (manual order, the new one last), or "full" at the cap. */
     addFavourite: async (token: string, input: FavouriteInput): Promise<Favourite[] | 'full'> => {
       const r = await call(token, 'POST', '/me/favourites', favs, input)
       return r.status === 409 ? 'full' : r.data
     },
     removeFavourite: async (token: string, input: FavouriteInput): Promise<Favourite[]> =>
       (await call(token, 'DELETE', '/me/favourites', favs, input)).data,
+    /** Every favourite in the new order (exactly the current set, else `AccountError('order mismatch')`). */
+    setFavouriteOrder: async (token: string, order: FavouriteInput[]): Promise<Favourite[]> =>
+      (await call(token, 'PUT', '/me/favourites/order', favs, order)).data,
+    /** Favourite key → presence (null = offline). */
+    getFavouritePresence: async (token: string): Promise<FavouritePresence> =>
+      (await call(token, 'GET', '/me/favourites/presence', (x) => favouritePresenceSchema.parse(x))).data,
+    /** Desktop heartbeat. Throws `AccountError('not linked')` (403) for a puuid that isn't the caller's. */
+    putPresence: async (token: string, p: PresenceInput) => {
+      await call(token, 'PUT', '/me/presence', none, p)
+    },
+    /** Desktop sign-out / quit: clears the caller's presence. */
+    deletePresence: async (token: string) => {
+      await call(token, 'DELETE', '/me/presence', none)
+    },
     link: async (token: string, input: LinkInput): Promise<LinkResult> =>
       (await call(token, 'POST', '/me/links', (x) => linkResultSchema.parse(x), input)).data,
     unlink: async (token: string, puuid: string): Promise<Account> =>

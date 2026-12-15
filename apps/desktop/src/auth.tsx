@@ -18,6 +18,7 @@ import {
   useAccount,
 } from '@towerdive/ui'
 import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PresenceBeat } from './presence.tsx'
 import { router } from './routes.tsx'
 
 // Desktop sign-in (SPEC §3.2): system browser → api OAuth → towerdive://auth?code= → exchange → Credential Manager.
@@ -231,12 +232,15 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
       initial: state,
       signIn,
       signOut: async () => {
+        await authed((t) => accounts.deletePresence(t)).catch(() => {})
         await authed((t) => accounts.signOut(t)).catch(() => {})
         tok.current = null
         await token.clear().catch(() => {})
       },
       addFavourite: (i) => authed((t) => accounts.addFavourite(t, i)),
       removeFavourite: (i) => authed((t) => accounts.removeFavourite(t, i)),
+      setFavouriteOrder: (o) => authed((t) => accounts.setFavouriteOrder(t, o)),
+      favouritePresence: () => authed((t) => accounts.getFavouritePresence(t)),
       setPrimary: (p) => authed((t) => accounts.setPrimary(t, p)),
       unlink: (p) => authed((t) => accounts.unlink(t, p)),
       deleteAccount: async () => {
@@ -284,6 +288,10 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
   return (
     <AccountProvider backend={backend}>
       <AutoLink link={(i) => authed((t) => accounts.link(t, i))} refresh={() => tok.current && load(tok.current)} />
+      <PresenceBeat
+        put={(p) => authed((t) => accounts.putPresence(t, p))}
+        remove={() => authed((t) => accounts.deletePresence(t))}
+      />
       {children}
     </AccountProvider>
   )

@@ -7,7 +7,7 @@ import {
   type MergePreview,
 } from '@towerdive/shared'
 import { Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { showToast } from '../components/toast.tsx'
@@ -17,6 +17,8 @@ import { LinkSwitches } from '../profile/customise-form.tsx'
 import { favouriteKey, useAccount } from './account-context.tsx'
 import { AccountAvatar, PlayerIcon, regionOf } from './avatar.tsx'
 import { DeleteAccountDialog } from './delete-dialog.tsx'
+import { GripIcon } from './favourites-list.tsx'
+import { ROW_KEY, useFavouriteReorder, useRowGlide } from './favourites-reorder.ts'
 import { MergeDialog } from './merge-dialog.tsx'
 import { PROVIDER_NAME, ProviderMark } from './provider-marks.tsx'
 
@@ -245,15 +247,30 @@ function useConnectReturn() {
   }
 }
 
+/** Settings → Favourites: the manual order (no presence sort); ⋮⋮ grip at the row end drags, Alt+↑/↓ on it moves. */
 function Favourites({ account }: { account: Account }) {
-  const { removeFavourite } = useAccount()
+  const { removeFavourite, reorderFavourites } = useAccount()
   const [all, setAll] = useState(false)
-  const favs = account.favourites
+  const list = useRef<HTMLDivElement>(null)
+  const keys = account.favourites.map(favouriteKey)
+  const byKey = new Map(account.favourites.map((f) => [favouriteKey(f), f]))
+  const reorder = useFavouriteReorder({
+    keys,
+    list,
+    save: (k) => void reorderFavourites(k),
+    nameOf: (k) => byKey.get(k)?.riotId.gameName ?? '',
+  })
+  useRowGlide(list)
+  const favs = reorder.order.flatMap((k) => byKey.get(k) ?? [])
   if (favs.length === 0) return <p className={cn(row, 'text-13 text-fg-sub')}>Star a profile to pin it here.</p>
   return (
-    <div>
-      {(all ? favs : favs.slice(0, SHOWN)).map((f) => (
-        <div key={favouriteKey(f)} className={row}>
+    <div ref={list}>
+      {(all ? favs : favs.slice(0, SHOWN)).map((f, i) => (
+        <div
+          key={favouriteKey(f)}
+          {...{ [ROW_KEY]: favouriteKey(f) }}
+          className={cn(row, 'relative bg-raised', reorder.draggingKey === favouriteKey(f) && 'z-10 bg-seam')}
+        >
           <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={28} />
           <span className="min-w-[140px] flex-1">
             <span className="block truncate text-14">
@@ -274,10 +291,22 @@ function Favourites({ account }: { account: Account }) {
             <X aria-hidden="true" />
             Remove
           </Button>
+          <button
+            type="button"
+            aria-label={`Reorder ${f.riotId.gameName}#${f.riotId.tagLine}, ${i + 1} of ${favs.length}. Alt+Up or Alt+Down to move`}
+            title="Drag, or Alt+↑/↓"
+            className="-ml-1 grid h-8 w-6 shrink-0 cursor-grab max-md:h-11 place-items-center rounded-[3px] text-fg-faint outline-none hover:text-fg-sub focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing"
+            {...reorder.gripProps(favouriteKey(f))}
+          >
+            <GripIcon />
+          </button>
         </div>
       ))}
+      <span className="sr-only" aria-live="polite">
+        {reorder.said}
+      </span>
       <p className={cn(row, meta, 'min-h-0')}>
-        {favs.length} of {FAVOURITES_CAP} · newest first
+        {favs.length} of {FAVOURITES_CAP}
         {favs.length > SHOWN && (
           <>
             {' · '}

@@ -3,6 +3,7 @@ import type {
   AuthProvider,
   Favourite,
   FavouriteInput,
+  FavouritePresence,
   LinkVisibility,
   MergePreview,
   MyCustomisation,
@@ -11,7 +12,7 @@ import type {
   RiotId,
   UserSettings,
 } from '@towerdive/shared'
-import { FAVOURITES_CAP } from '@towerdive/shared'
+import { FAVOURITES_CAP, favouriteKey } from '@towerdive/shared'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '../components/toast.tsx'
 import type { LoadLiveStatus } from '../live/in-game-button.tsx'
@@ -46,6 +47,10 @@ export type AccountBackend = {
   signOut: () => Promise<void>
   addFavourite: (input: FavouriteInput) => Promise<Favourite[] | 'full'>
   removeFavourite: (input: FavouriteInput) => Promise<Favourite[]>
+  /** Every favourite in the new order; returns the saved list. */
+  setFavouriteOrder: (order: FavouriteInput[]) => Promise<Favourite[]>
+  /** Favourite key → desktop presence (null = offline). */
+  favouritePresence: () => Promise<FavouritePresence>
   setPrimary: (puuid: string) => Promise<Account>
   unlink: (puuid: string) => Promise<Account>
   deleteAccount: () => Promise<void>
@@ -85,6 +90,9 @@ type Ctx = {
   /** Star/unstar; signed out opens the named sign-in dialog, at the cap the pick-one-to-swap dialog. */
   toggleFavourite: (input: FavouriteInput) => Promise<void>
   removeFavourite: (input: FavouriteInput) => Promise<void>
+  /** Saves a new manual order (`favouriteKey`s, exactly the current set): optimistic, reverted with a toast on failure. */
+  reorderFavourites: (keys: string[]) => Promise<void>
+  favouritePresence: () => Promise<FavouritePresence>
   setPrimary: (puuid: string) => Promise<void>
   unlink: (puuid: string) => Promise<void>
   deleteAccount: () => Promise<void>
@@ -117,6 +125,8 @@ const FALLBACK: Ctx = {
   isFavourite: () => false,
   toggleFavourite: noop,
   removeFavourite: noop,
+  reorderFavourites: noop,
+  favouritePresence: async () => ({}),
   setPrimary: noop,
   unlink: noop,
   deleteAccount: noop,
@@ -135,8 +145,9 @@ export function useAccount(): Ctx {
   return use(AccountContext) ?? FALLBACK
 }
 
-const keyOf = (platform: Platform, id: RiotId) => `${platform}:${id.gameName}#${id.tagLine}`.toLowerCase()
-export const favouriteKey = (f: { platform: Platform; riotId: RiotId }) => keyOf(f.platform, f.riotId)
+const keyOf = (platform: Platform, riotId: RiotId) => favouriteKey({ platform, riotId })
+
+export { favouriteKey }
 
 function readPending(): FavouriteInput | null {
   try {
@@ -197,6 +208,23 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       }
     },
     [setFavs],
+  )
+  const reorderFavourites = useCallback(
+    async (keys: string[]) => {
+      const before = account?.favourites
+      if (!before) return
+      const byKey = new Map(before.map((f) => [favouriteKey(f), f]))
+      const next = keys.flatMap((k) => byKey.get(k) ?? [])
+      if (next.length !== before.length) return
+      setFavs(next)
+      try {
+        setFavs(await b.current.setFavouriteOrder(next.map((f) => ({ platform: f.platform, riotId: f.riotId }))))
+      } catch {
+        setFavs(before)
+        showToast({ id: 'fav', tone: 'error', title: "Couldn't save the new order", meta: 'Try again in a moment' })
+      }
+    },
+    [account, setFavs],
   )
   const toggleFavourite = useCallback(
     async (input: FavouriteInput) => {
@@ -268,6 +296,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       isFavourite,
       toggleFavourite,
       removeFavourite,
+      reorderFavourites,
+      favouritePresence: () => b.current.favouritePresence(),
       setPrimary: async (puuid) => {
         const a = await b.current.setPrimary(puuid)
         setState({ status: 'in', account: a })
@@ -314,6 +344,7 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       isFavourite,
       toggleFavourite,
       removeFavourite,
+      reorderFavourites,
     ],
   )
 
@@ -346,6 +377,33 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       )}
     </AccountContext>
   )
+}
+
+/**
+ * The menu's favourite presence: fetched when `open` turns on, then every 20 s while open; nothing while closed. null
+ * until the first answer (rows show rank only); a failed fetch keeps the last values.
+ */
+export function useFavouritePresence(open: boolean): FavouritePresence | null {
+  const { favouritePresence } = useAccount()
+  const [presence, setPresence] = useState<FavouritePresence | null>(null)
+  const load = useRef(favouritePresence)
+  load.current = favouritePresence
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    const get = () =>
+      void load.current().then(
+        (p) => live && setPresence(p),
+        () => {},
+      )
+    get()
+    const t = setInterval(get, 20_000)
+    return () => {
+      live = false
+      clearInterval(t)
+    }
+  }, [open])
+  return presence
 }
 
 /** "Signed in as <name> · via Discord" (provider avatar). */

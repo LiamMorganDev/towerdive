@@ -459,12 +459,15 @@ function BioField({ value, onChange, error }: { value: string; onChange: (v: str
   )
 }
 
-/** Decision 13 C: per linked account, Look + List as alt (primary: Look only). Saves at once; same state as Settings. */
+/**
+ * Decision 13 C: per linked account, Look + List as alt (primary: Look only) + Status (favourites presence, approved
+ * mock 2026-12-15). Saves at once; same state as Settings.
+ */
 export function LinkSwitches({ link }: { link: LinkedAccount }) {
   const { setLinkVisibility } = useAccount()
   const [busy, setBusy] = useState(false)
   const name = `${link.riotId.gameName}#${link.riotId.tagLine}`
-  const set = async (v: { showLook?: boolean; listAsAlt?: boolean }) => {
+  const set = async (v: { showLook?: boolean; listAsAlt?: boolean; shareStatus?: boolean }) => {
     setBusy(true)
     try {
       await setLinkVisibility(link.puuid, v)
@@ -500,6 +503,20 @@ export function LinkSwitches({ link }: { link: LinkedAccount }) {
           </span>
         </span>
       )}
+      <span
+        className="flex items-center gap-1.5"
+        title="Show people who favourited you when you're on the towerdive app"
+      >
+        <Switch
+          checked={link.shareStatus}
+          disabled={busy}
+          label={`Share status of ${name} with people who favourited you`}
+          onChange={(on) => void set({ shareStatus: on })}
+        />
+        <span aria-hidden="true" className="text-12 text-fg-sub">
+          Status
+        </span>
+      </span>
     </span>
   )
 }

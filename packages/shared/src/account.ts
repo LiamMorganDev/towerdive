@@ -35,14 +35,16 @@ export const linkedAccountSchema = z.object({
   showLook: z.boolean(),
   /** Listed in the user's other profiles' "N other accounts" menu (default on). */
   listAsAlt: z.boolean(),
+  /** Shares the desktop app's presence with people who favourited this account (default on). */
+  shareStatus: z.boolean(),
 })
 export type LinkedAccount = z.infer<typeof linkedAccountSchema>
 
-/** `PATCH /me/links/:puuid/visibility` body: the per-account Look / List as alt switches. */
+/** `PATCH /me/links/:puuid/visibility` body: the per-account Look / List as alt / Status switches. */
 export const linkVisibilitySchema = z
-  .object({ showLook: z.boolean(), listAsAlt: z.boolean() })
+  .object({ showLook: z.boolean(), listAsAlt: z.boolean(), shareStatus: z.boolean() })
   .partial()
-  .refine((v) => v.showLook !== undefined || v.listAsAlt !== undefined, 'nothing to change')
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'nothing to change')
 export type LinkVisibility = z.infer<typeof linkVisibilitySchema>
 
 /** One sign-in identity on the account (Settings → Sign-in methods). */
@@ -123,8 +125,88 @@ export const favouriteSchema = z.object({
   rank: accountRankSchema.nullable(),
   streak: streakSchema.nullable(),
   addedAt: z.iso.datetime(),
+  /** The player's Riot account is linked to a towerdive account (the menu's towerdive badge). */
+  towerdive: z.boolean(),
 })
 export type Favourite = z.infer<typeof favouriteSchema>
+
+/** A favourite's map key: `platform:gamename#tagline`, lower case (presence map, React keys). */
+export const favouriteKey = (f: { platform: string; riotId: { gameName: string; tagLine: string } }) =>
+  `${f.platform}:${f.riotId.gameName}#${f.riotId.tagLine}`.toLowerCase()
+
+/** `PUT /me/favourites/order` body: every favourite, in the new order (exactly the current set). */
+export const favouriteOrderSchema = z
+  .array(z.object({ platform: platformSchema, riotId: riotIdSchema }))
+  .max(FAVOURITES_CAP)
+export type FavouriteOrder = z.infer<typeof favouriteOrderSchema>
+
+// ─── Presence (SPEC §3.1): the towerdive desktop app's League client phase, shared with favouriters ───
+
+/**
+ * `online` = desktop app open, League client closed; the rest follow the LCU gameflow phase (`presenceOfPhase`).
+ * Ordered by activity (the menu sorts online favourites by this).
+ */
+export const presenceStateSchema = z.enum(['inGame', 'champSelect', 'queue', 'lobby', 'idle', 'postGame', 'online'])
+export type PresenceState = z.infer<typeof presenceStateSchema>
+/** Stored in Redis (`td:presence:<puuid>`, 90 s TTL); `since` = when the state last changed. */
+export const presenceSchema = z.object({ state: presenceStateSchema, since: z.iso.datetime() })
+export type Presence = z.infer<typeof presenceSchema>
+/** `PUT /me/presence` body (desktop heartbeat): one of the caller's linked accounts. */
+export const presenceInputSchema = presenceSchema.extend({ puuid: z.string().min(1).max(100) })
+export type PresenceInput = z.infer<typeof presenceInputSchema>
+/** `GET /me/favourites/presence`: favourite key (`favouriteKey`) → presence, null = offline. */
+export const favouritePresenceSchema = z.record(z.string(), presenceSchema.nullable())
+export type FavouritePresence = z.infer<typeof favouritePresenceSchema>
+
+/** What the menu says per state. */
+export const PRESENCE_LABEL: Record<PresenceState, string> = {
+  online: 'Online',
+  idle: 'Idle',
+  lobby: 'In lobby',
+  queue: 'In queue',
+  champSelect: 'Champ select',
+  inGame: 'In game',
+  postGame: 'Post-game',
+}
+
+/**
+ * Which linked account the presence is for: the League client's account when it's open (once linked), else the last
+ * client account if linked, else the primary. null = nothing to send (not linked, or its Status is off).
+ */
+export function presencePuuid(
+  clientPuuid: string | null,
+  lastPuuid: string | null,
+  linked: { puuid: string; primary: boolean; shareStatus: boolean }[],
+): string | null {
+  const pick = clientPuuid
+    ? linked.find((l) => l.puuid === clientPuuid)
+    : (linked.find((l) => l.puuid === lastPuuid) ?? linked.find((l) => l.primary))
+  return pick?.shareStatus ? pick.puuid : null
+}
+
+/** League client closed (null) → online; LCU gameflow phase → state. Unknown / None → idle. */
+export function presenceOfPhase(phase: string | null | undefined, clientOpen: boolean): PresenceState {
+  if (!clientOpen) return 'online'
+  switch (phase) {
+    case 'Lobby':
+      return 'lobby'
+    case 'Matchmaking':
+    case 'ReadyCheck':
+      return 'queue'
+    case 'ChampSelect':
+      return 'champSelect'
+    case 'GameStart':
+    case 'InProgress':
+    case 'Reconnect':
+      return 'inGame'
+    case 'WaitingForStats':
+    case 'PreEndOfGame':
+    case 'EndOfGame':
+      return 'postGame'
+    default:
+      return 'idle'
+  }
+}
 
 /** `GET /me`: the signed-in towerdive account (Discord/Google OAuth; never a Riot sign-in). */
 export const accountSchema = z.object({
@@ -142,7 +224,7 @@ export const accountSchema = z.object({
   linked: z.array(linkedAccountSchema),
   /** The primary linked account ("me"), null when nothing is linked. */
   primary: linkedAccountSchema.nullable(),
-  /** Newest first, at most FAVOURITES_CAP. */
+  /** The user's manual order (new ones at the bottom), at most FAVOURITES_CAP. */
   favourites: z.array(favouriteSchema).max(FAVOURITES_CAP),
   /** In `ADMIN_USER_IDS`: the web shows the Admin menu item and skips the maintenance screen. */
   isAdmin: z.boolean(),

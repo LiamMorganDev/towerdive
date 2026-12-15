@@ -19,6 +19,7 @@ import {
   deleteUser,
   deleteUserSessions,
   enemyRows,
+  favouritePuuids,
   findOAuthUser,
   findPuuid,
   getAccount,
@@ -41,6 +42,7 @@ import {
   latestMergedBuilds,
   leaveSquad,
   linkRiotAccount,
+  linkShareStatus,
   listAdminSquads,
   listAdminUsers,
   listAudit,
@@ -58,6 +60,7 @@ import {
   saveCustomisation,
   searchProfiles,
   seasonOf,
+  setFavouriteOrder,
   setLinkVisibility,
   setPrimaryLink,
   signupsPerDay,
@@ -77,6 +80,7 @@ import { appVersion, startedAt } from './admin/version.ts'
 import { createApp } from './app.ts'
 import { oauthClients } from './auth.ts'
 import { createLiveQueue } from './live-queue.ts'
+import { createPresence } from './presence.ts'
 import { createProfileQueue } from './profile-queue.ts'
 
 const dbUrl = process.env.DATABASE_URL
@@ -137,6 +141,9 @@ const app = createApp({
     patchSettings: (userId, patch) => patchSettings(db, userId, patch),
     addFavourite: (userId, input) => addFavourite(db, userId, input),
     removeFavourite: (userId, input) => removeFavourite(db, userId, input),
+    setFavouriteOrder: (userId, order) => setFavouriteOrder(db, userId, order),
+    favouritePuuids: (userId) => favouritePuuids(db, userId),
+    linkShareStatus: (userId, puuid) => linkShareStatus(db, userId, puuid),
     linkRiotAccount: (userId, input) => linkRiotAccount(db, userId, input),
     unlinkRiotAccount: (userId, puuid) => unlinkRiotAccount(db, userId, puuid),
     setPrimaryLink: (userId, puuid) => setPrimaryLink(db, userId, puuid),
@@ -150,6 +157,7 @@ const app = createApp({
     ownerForPuuid: (puuid, who) => ownerForPuuid(db, puuid, who),
     clearBio: (userId) => clearBio(db, userId),
   },
+  presence: createPresence(redis),
   squads: {
     getBySlug: (slug) => getSquadBySlug(db, slug),
     getMatches: (platform, members) => getSquadMatches(db, platform, members),

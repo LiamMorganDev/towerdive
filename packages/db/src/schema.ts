@@ -306,6 +306,8 @@ export const userRiotLinks = pgTable(
     showLook: boolean('show_look').notNull().default(true),
     /** Listed in the user's other profiles' alts menu. */
     listAsAlt: boolean('list_as_alt').notNull().default(true),
+    /** Writes desktop presence (`td:presence:<puuid>`) for people who favourited it. */
+    shareStatus: boolean('share_status').notNull().default(true),
   },
   (t) => [index('user_riot_links_user').on(t.userId)],
 )
@@ -342,7 +344,10 @@ export const userRiotLinkHistory = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
 )
 
-/** A saved player (= followed). Keyed by platform + lower-case Riot ID so an unstored profile still saves. Cap 20. */
+/**
+ * A saved player (= followed). Keyed by platform + lower-case Riot ID so an unstored profile still saves. Cap 20.
+ * `position` = the user's manual order (0 = top; new favourites go to the bottom).
+ */
 export const favourites = pgTable(
   'favourites',
   {
@@ -357,6 +362,7 @@ export const favourites = pgTable(
     /** Filled when the profile was stored at save time. */
     puuid: text('puuid'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    position: integer('position').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.platform, t.riotIdKey] })],
 )
