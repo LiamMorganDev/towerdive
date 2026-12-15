@@ -58,38 +58,33 @@ export function MemberBadge() {
 }
 
 /**
- * Decision 3 D: three 32px icons overlapping, outer two tilted, then the names in faint text. Each opens its page.
- * The squad hero's Signature picks reuse it without the names (`labels={false}`).
+ * The owner's favourite champions: a plain row of 32px icons (each opens its page), then the names in faint text.
  */
 export function FavStack({
   ids,
   names,
   onNavigate,
-  labels = true,
 }: {
   ids: string[]
   names: string[]
   onNavigate?: Navigate | undefined
-  labels?: boolean | undefined
 }) {
   if (ids.length === 0) return null
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex pl-2.5">
+      <span className="inline-flex gap-1.5">
         {ids.map((id, i) => (
-          <span
+          <ChampionIcon
             key={id}
-            className={cn(
-              '-ml-2.5 inline-flex rounded-[6px] border-2 border-ground',
-              ids.length > 1 && i === 0 && '-rotate-9',
-              ids.length > 2 && i === 2 && 'rotate-9',
-            )}
-          >
-            <ChampionIcon championId={id} name={names[i] ?? id} size={32} link={{ href: champHref(id), onNavigate }} />
-          </span>
+            championId={id}
+            name={names[i] ?? id}
+            size={32}
+            className="rounded-fc"
+            link={{ href: champHref(id), onNavigate }}
+          />
         ))}
       </span>
-      {labels && <span className="text-12 text-fg-faint">{names.join(', ')}</span>}
+      <span className="text-12 text-fg-faint">{names.join(', ')}</span>
     </div>
   )
 }

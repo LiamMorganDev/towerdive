@@ -1,5 +1,5 @@
 // SYNTHETIC demo data for UI work. Not real players or real games.
-import type { Account, Favourite, LinkedAccount } from '../account.ts'
+import { type Account, EMPTY_CUSTOMISATION, type Favourite, type LinkedAccount } from '../account.ts'
 import { computeInsightsPool, computeInsightsSummary, computePlaystyle } from '../playstyle.ts'
 import type {
   ChampionPoolEntry,
@@ -882,6 +882,8 @@ export function mockAccount(): Account {
     lastSeenAt: '2026-12-11T09:00:00.000Z',
     showLook: true,
     listAsAlt: true,
+    streak: { result: 'WIN', count: 3 },
+    lastGame: { championId: 'Ahri', result: 'WIN', endedAt: '2026-12-11T08:48:00.000Z' },
   }
   const fav = (gameName: string, tagLine: string, profileIconId: number, i: number): Favourite => ({
     riotId: { gameName, tagLine },
@@ -896,7 +898,7 @@ export function mockAccount(): Account {
     avatarUrl: null,
     providers: ['discord'],
     signIns: [{ provider: 'discord', handle: 'nightlane@example.com', connectedAt: '2026-11-02T18:00:00.000Z' }],
-    customisation: { splash: null, theme: null, favChampions: [], bio: '', savedAt: null },
+    customisation: { ...EMPTY_CUSTOMISATION, savedAt: null },
     linked: [me],
     primary: me,
     favourites: [

@@ -450,6 +450,9 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
       .where(eq(userRiotLinks.userId, userId))
       .orderBy(desc(userRiotLinks.lastSeenAt)),
   )
+  // Stored games are keyed by the stored account's puuid (LCU puuids can differ).
+  const puuids = rows.flatMap((r) => (r.account ? [r.account.puuid] : []))
+  const [streaks, lasts] = await Promise.all([currentStreaks(db, puuids), lastGames(db, puuids)])
   return rows.map(({ link: l, account: a }) => ({
     puuid: l.puuid,
     riotId: { gameName: l.gameName, tagLine: l.tagLine },
@@ -461,7 +464,36 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
     lastSeenAt: l.lastSeenAt.toISOString(),
     showLook: l.showLook,
     listAsAlt: l.listAsAlt,
+    streak: (a && streaks.get(a.puuid)) ?? null,
+    lastGame: (a && lasts.get(a.puuid)) ?? null,
   }))
+}
+
+/** Newest stored non-remake game per puuid, any queue. */
+async function lastGames(db: Db, puuids: string[]): Promise<Map<string, NonNullable<LinkedAccount['lastGame']>>> {
+  const out = new Map<string, NonNullable<LinkedAccount['lastGame']>>()
+  if (puuids.length === 0) return out
+  const rows = await db
+    .selectDistinctOn([matchParticipants.puuid], {
+      puuid: matchParticipants.puuid,
+      championId: matchParticipants.championId,
+      win: matchParticipants.win,
+      startedAt: matches.startedAt,
+      durationSec: matches.durationSec,
+    })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(and(inArray(matchParticipants.puuid, puuids), eq(matches.remake, false)))
+    .orderBy(matchParticipants.puuid, desc(matches.startedAt))
+  for (const r of rows) {
+    if (!r.puuid) continue
+    out.set(r.puuid, {
+      championId: r.championId,
+      result: r.win ? 'WIN' : 'LOSS',
+      endedAt: new Date(r.startedAt.getTime() + r.durationSec * 1000).toISOString(),
+    })
+  }
+  return out
 }
 
 /** `GET /me`; null when the user is gone. `isAdmin` comes from `ADMIN_USER_IDS` (the api knows it, the db doesn't). */
@@ -671,6 +703,7 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
         theme: lInto?.theme ?? lFrom.theme,
         favChampions: lInto?.favChampions.length ? lInto.favChampions : lFrom.favChampions,
         bio: lInto?.bio || lFrom.bio,
+        textureStrength: lInto?.textureStrength ?? lFrom.textureStrength,
         updatedAt: now,
       }
       await tx
@@ -710,6 +743,7 @@ const toLook = (r: LookRow | undefined): ProfileCustomisation =>
         theme: r.theme,
         favChampions: r.favChampions,
         bio: r.bio,
+        textureStrength: r.textureStrength,
       }
     : { ...EMPTY_CUSTOMISATION }
 
@@ -734,6 +768,7 @@ export async function saveCustomisation(
     theme: next.theme,
     favChampions: next.favChampions,
     bio: next.bio,
+    textureStrength: next.textureStrength,
     updatedAt: now,
   }
   await db

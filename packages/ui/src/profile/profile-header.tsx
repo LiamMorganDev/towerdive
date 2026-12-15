@@ -1,9 +1,9 @@
-import type { Profile, ProfileOwner, Summary } from '@towerdive/shared'
+import { DEFAULT_TEXTURE_STRENGTH, type Profile, type ProfileOwner, type Summary } from '@towerdive/shared'
 import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { IconLink } from '../components/icon-link.tsx'
-import { ChampionIcon, ProfileIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
+import { ChampionIcon, MotifLayer, ProfileIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, platformLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -14,10 +14,9 @@ import { AltsMenu, championName, EditLookChip, FavStack, MemberBadge, ThemeChip,
 import { FavouriteButton } from './nav.tsx'
 
 const shell = 'flex gap-4 px-4 py-5 seam-b md:gap-6 md:px-10 md:py-8'
-// Region themes paint the header backdrop: their gradient plus a faint accent motif (styles.css --fc-texture).
-const shellStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
-// The splash covers that backdrop, so the motif alone goes back on top of the art.
-const motifStyle = { backgroundImage: 'var(--fc-motif)', backgroundSize: 'var(--fc-motif-size)' }
+// Region themes paint the header backdrop with their gradient (styles.css --fc-header-ground); the motif is its own
+// layer at the owner's texture strength, faded at the edges (SplashBand / MotifLayer).
+const shellStyle = { backgroundImage: 'var(--fc-header-ground)', backgroundSize: 'cover' }
 
 export function ProfileHeader({
   profile,
@@ -51,6 +50,7 @@ export function ProfileHeader({
   const champions = useChampions()
   const splash: ProfileOwner['splash'] = owner?.splash ?? (top ? { championId: top.championId, skinNum: 0 } : null)
   const favIds = owner?.favChampions ?? []
+  const motif = (owner?.textureStrength ?? DEFAULT_TEXTURE_STRENGTH) / 100
   // Phone: the theme chip sits above the name instead of over it.
   const chip = themeChip && isThemeId(owner?.theme ?? null)
   return (
@@ -61,15 +61,15 @@ export function ProfileHeader({
       className={cn(shell, 'relative isolate', editLook && 'max-md:pb-14', chip && 'max-md:pt-11')}
       style={shellStyle}
     >
-      {splash && (
-        <>
-          <SplashBand
-            championId={splash.championId}
-            skinNum={splash.skinNum}
-            position={`50% ${splash.focusY ?? SPLASH_FOCUS_Y}%`}
-          />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={motifStyle} />
-        </>
+      {splash ? (
+        <SplashBand
+          championId={splash.championId}
+          skinNum={splash.skinNum}
+          position={`50% ${splash.focusY ?? SPLASH_FOCUS_Y}%`}
+          motif={motif}
+        />
+      ) : (
+        <MotifLayer strength={motif} />
       )}
       {themeChip && owner && <ThemeChip theme={owner.theme} />}
       {editLook && <EditLookChip {...editLook} />}
@@ -231,7 +231,7 @@ function Champ({ id, name }: { id: string; name: string }) {
 
 export function ProfileHeaderSkeleton() {
   return (
-    <section aria-label="Player" aria-busy="true" className={shell}>
+    <section aria-label="Player" aria-busy="true" className={shell} style={shellStyle}>
       <Skeleton className="size-16 shrink-0 md:size-22" />
       <div className="flex flex-col gap-3">
         <Skeleton className="h-8 w-56 md:h-10 md:w-72" />
@@ -244,7 +244,7 @@ export function ProfileHeaderSkeleton() {
 
 export function ProfileHeaderBlank({ name, tag }: { name?: string | undefined; tag?: string | undefined }) {
   return (
-    <section aria-label="Player" className={shell}>
+    <section aria-label="Player" className={shell} style={shellStyle}>
       <span className="size-16 shrink-0 rounded-fc bg-raised seam md:size-22" />
       {name && (
         <h1 className="min-w-0 self-center font-label text-30 leading-[0.95] font-bold [overflow-wrap:anywhere] md:text-40">

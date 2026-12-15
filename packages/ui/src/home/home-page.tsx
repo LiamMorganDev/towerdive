@@ -1,6 +1,6 @@
-import type { Favourite, SearchIndexEntry, SignInsMode } from '@towerdive/shared'
-import { Download, Star, User, X } from 'lucide-react'
-import { Fragment, useRef, useState, useSyncExternalStore } from 'react'
+import type { SearchIndexEntry, SignInsMode, Streak } from '@towerdive/shared'
+import { Link2, Star, User } from 'lucide-react'
+import { Fragment, type ReactNode, useRef, useState } from 'react'
 import { type AccountState, favouriteKey, signInUnavailable, useAccount } from '../account/account-context.tsx'
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL, DownloadAppButton } from '../account/download-app.tsx'
@@ -9,9 +9,10 @@ import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
 import { TowerMark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { SiteBannerSlot, useSiteConfig } from '../components/site-banner.tsx'
-import { rankName } from '../lib/format.ts'
+import { ago, rankName } from '../lib/format.ts'
 import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
+import { championName, useChampions } from '../profile/look.tsx'
 import { type AccountPlace, AccountSkeleton, SignedInMenu, SignInMenu, useSectionGroups } from '../profile/nav.tsx'
 import { useSearchEnv } from '../search/env.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
@@ -219,205 +220,197 @@ function HomeAccount({
   return <SignedInMenu account={state.account} desktop={desktop} onNavigate={env.navigate} place={place} />
 }
 
-const GHOSTS_KEY = 'towerdive:homeGhostsDismissed'
-const readDismissed = () => {
-  try {
-    return localStorage.getItem(GHOSTS_KEY) === '1'
-  } catch {
-    return false // no storage: show them
-  }
-}
-const subscribeStorage = (on: () => void) => {
-  window.addEventListener('storage', on)
-  return () => window.removeEventListener('storage', on)
-}
-
-/** The ghost cards' × state, per browser / desktop install (not synced). The server renders them shown. */
-function useGhostsDismissed(): [boolean, () => void] {
-  const stored = useSyncExternalStore(subscribeStorage, readDismissed, () => false)
-  const [local, setLocal] = useState(false)
-  return [
-    stored || local,
-    () => {
-      setLocal(true)
-      try {
-        localStorage.setItem(GHOSTS_KEY, '1')
-      } catch {}
-    },
-  ]
-}
-
 const HOME_FAVOURITES = 3
 
-const sameAccount = (f: Favourite, me: { platform: string; riotId: { gameName: string; tagLine: string } }) =>
+const sameAccount = (
+  f: { platform: string; riotId: { gameName: string; tagLine: string } },
+  me: { platform: string; riotId: { gameName: string; tagLine: string } },
+) =>
   f.platform === me.platform &&
   f.riotId.gameName.toLowerCase() === me.riotId.gameName.toLowerCase() &&
   f.riotId.tagLine.toLowerCase() === me.riotId.tagLine.toLowerCase()
 
+const card =
+  'flex w-full min-w-0 items-center gap-2.5 rounded-fc bg-raised/86 px-3 py-2.5 text-left seam transition-colors duration-150 hover:border-accent'
+const ghostCard =
+  'flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-fc border-(length:--seam) border-dashed border-seam-strong bg-transparent px-3 py-2.5 text-left transition-colors duration-150 hover:border-accent'
+const ghostAvatar =
+  'grid shrink-0 place-items-center rounded-full border-(length:--seam) border-dashed border-seam-strong text-fg-faint'
+const line1 = 'block truncate font-semibold text-fg'
+const line2 = 'block truncate text-12 text-fg-faint'
+const go = 'shrink-0 text-13 whitespace-nowrap text-accent'
+
+/** Sub-line pieces joined by " · "; missing ones are left out. */
+const dotted = (parts: ReactNode[]) =>
+  parts.filter(Boolean).map((p, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: fixed order, never reordered
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      {p}
+    </Fragment>
+  ))
+
 /**
- * Decision 11 B: quick cards under the search. "You" first (when towerdive knows who you are), then favourite cards
- * (icon, Riot ID, rank + current streak). With neither: signed out, the ghost cards (`pitch`, until ×); signed in, the
- * link card; else nothing.
+ * Quick links under the search, all at the 640px search width: My profile as a full-width row (rank, streak, last
+ * game), then up to 3 favourite players in one row (stacked on phones), dashed "Star a player" slots filling it. With
+ * nothing to show: signed out, the pitch rows (`pitch`); signed in, the link row; else nothing.
  */
 function FavouriteCards({ pitch, onYou, onStar }: { pitch: boolean; onYou: () => void; onStar: () => void }) {
   const env = useSearchEnv()
   const { account } = useAccount()
   const me = useMyAccount()
   const desktop = useDesktopNav()
+  const champions = useChampions()
   const favs = (account?.favourites ?? []).filter((f) => !me || !sameAccount(f, me)).slice(0, HOME_FAVOURITES)
   if (!me && favs.length === 0) {
-    if (account) return <LinkCard />
-    return pitch ? <GhostCards onYou={onYou} onStar={onStar} /> : null
+    if (account) return <LinkRow />
+    return pitch ? <PitchRows onYou={onYou} onStar={onStar} /> : null
   }
+  // Stats only for the signed-in primary (the desktop's client account may be signed out or another account).
+  const stats = me && account?.primary && sameAccount(account.primary, me) ? account.primary : null
+  const last = stats?.lastGame
   return (
-    <ul
-      aria-label="Quick links"
-      className="relative left-1/2 mt-4 flex w-[min(720px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap justify-center gap-2"
-    >
+    <ul aria-label="Quick links" className="mt-3 flex flex-col gap-2">
       {me && (
-        <li className="w-[220px] max-sm:w-full">
-          <AppLink
-            href={profileHref(me.platform, me.riotId)}
-            onNavigate={env.navigate}
-            className="flex items-center gap-2.5 rounded-fc bg-raised p-2.5 seam transition-colors duration-150 hover:border-accent"
-          >
+        <li>
+          <AppLink href={profileHref(me.platform, me.riotId)} onNavigate={env.navigate} className={card}>
             <PlayerIcon
               iconId={desktop?.view.account?.profileIconId ?? account?.primary?.profileIconId ?? null}
               name={me.riotId.gameName}
-              size={36}
+              size={40}
             />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold text-fg">
+            <span className="min-w-0 flex-1">
+              <span className={line1}>
                 {me.riotId.gameName}
-                <span className="font-normal text-fg-faint">#{me.riotId.tagLine}</span>
+                <span className="text-12 font-normal text-fg-faint"> #{me.riotId.tagLine}</span>
               </span>
-              <span className="block truncate text-12 text-accent">My profile ›</span>
+              {stats && (
+                <span className={line2}>
+                  {dotted([
+                    stats.rank && rankName(stats.rank),
+                    stats.rank && `${stats.rank.lp} LP`,
+                    stats.streak && <StreakText streak={stats.streak} />,
+                    last &&
+                      `${last.result === 'WIN' ? 'Won' : 'Lost'} as ${championName(champions, last.championId)} · ${ago(last.endedAt, new Date().toISOString())}`,
+                  ])}
+                </span>
+              )}
             </span>
+            <span className={go}>My profile ›</span>
           </AppLink>
         </li>
       )}
-      {favs.map((f) => (
-        <li key={favouriteKey(f)} className="w-[220px] max-sm:w-full">
-          <AppLink
-            href={profileHref(f.platform, f.riotId)}
-            onNavigate={env.navigate}
-            className="flex items-center gap-2.5 rounded-fc bg-raised p-2.5 seam transition-colors duration-150 hover:border-accent"
-          >
-            <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={36} />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold text-fg">
-                {f.riotId.gameName}
-                <span className="font-normal text-fg-faint">#{f.riotId.tagLine}</span>
-              </span>
-              <span className="block truncate text-12 text-fg-faint">
-                {f.rank ? rankName(f.rank) : 'Unranked'}
-                <StreakText f={f} />
-              </span>
-            </span>
-          </AppLink>
+      {account && (
+        <li>
+          <ul aria-label="Favourite players" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {favs.map((f) => (
+              <li key={favouriteKey(f)} className="min-w-0">
+                <AppLink href={profileHref(f.platform, f.riotId)} onNavigate={env.navigate} className={card}>
+                  <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className={line1}>
+                      {f.riotId.gameName}
+                      <span className="sr-only"> #{f.riotId.tagLine}</span>
+                    </span>
+                    <span className={line2}>
+                      {dotted([f.rank ? rankName(f.rank) : 'Unranked', f.streak && <StreakText streak={f.streak} />])}
+                    </span>
+                  </span>
+                </AppLink>
+              </li>
+            ))}
+            {Array.from({ length: HOME_FAVOURITES - favs.length }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: interchangeable empty slots
+              <li key={i} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={onStar}
+                  className={cn(ghostCard, 'h-full justify-center text-13 text-fg-sub sm:min-h-14')}
+                >
+                  <Star aria-hidden="true" className="size-3.5" />
+                  Star a player
+                </button>
+              </li>
+            ))}
+          </ul>
         </li>
-      ))}
+      )}
     </ul>
   )
 }
 
 /** "● 4W" in win blue / "◆ 2L" in loss pink: shape + text, never colour alone. */
-function StreakText({ f }: { f: Favourite }) {
-  if (!f.streak) return null
-  const win = f.streak.result === 'WIN'
+function StreakText({ streak }: { streak: Streak }) {
+  const win = streak.result === 'WIN'
   return (
-    <>
-      {' · '}
-      <span className={cn(win ? 'text-win' : 'text-loss')}>
-        <span aria-hidden="true">{win ? '●' : '◆'}</span> {f.streak.count}
-        {win ? 'W' : 'L'}
-        <span className="sr-only"> streak</span>
-      </span>
-    </>
+    <span className={cn(win ? 'text-win' : 'text-loss')}>
+      <span aria-hidden="true">{win ? '●' : '◆'}</span> {streak.count}
+      {win ? 'W' : 'L'}
+      <span className="sr-only"> streak</span>
+    </span>
   )
 }
-
-const ghostCard =
-  'flex w-full cursor-pointer items-center gap-2.5 rounded-fc border-(length:--seam) border-dashed border-seam-strong bg-transparent p-2.5 text-left transition-colors duration-150 hover:border-accent'
-const ghostAvatar =
-  'grid size-9 shrink-0 place-items-center rounded-full border-(length:--seam) border-dashed border-seam-strong bg-raised-2 text-fg-faint'
 
 /**
- * Signed-out pitch (decision 4 D): dashed placeholders where your You card and favourites will go. "You" opens the
- * Sign in menu, "Star a player" goes to the search; × hides them in this browser.
+ * Signed-out pitch (decision 11 C): a dashed You row (opens the Sign in menu) and one dashed "Star up to 3 players"
+ * row (goes to the search), shaped like the signed-in rows. Always shown while signed out with sign-ups open.
  */
-function GhostCards({ onYou, onStar }: { onYou: () => void; onStar: () => void }) {
-  const [dismissed, dismiss] = useGhostsDismissed()
-  if (dismissed) return null
+function PitchRows({ onYou, onStar }: { onYou: () => void; onStar: () => void }) {
   return (
-    <div>
-      <ul
-        aria-label="After you sign in"
-        className="relative left-1/2 mt-4 flex w-[min(720px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap justify-center gap-2"
-      >
-        <li className="w-[220px] max-sm:w-full">
-          <button type="button" aria-haspopup="menu" onClick={onYou} className={ghostCard}>
-            <span aria-hidden="true" className={ghostAvatar}>
-              <User className="size-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold text-fg">You</span>
-              <span className="block truncate text-12 text-accent">Sign in to see yourself here</span>
-            </span>
-          </button>
-        </li>
-        {[0, 1].map((i) => (
-          <li key={i} className="w-[220px] max-sm:w-full">
-            <button type="button" onClick={onStar} className={ghostCard}>
-              <span aria-hidden="true" className={ghostAvatar}>
-                <Star className="size-4" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-semibold text-fg-sub">Star a player</span>
-                <span className="block truncate text-12 text-fg-faint">Pinned here after sign in</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="-mt-1 flex justify-center">
-        <button
-          type="button"
-          aria-label="Hide these cards"
-          onClick={dismiss}
-          className="grid size-7 cursor-pointer place-items-center rounded-[4px] text-fg-faint transition-colors duration-150 hover:text-fg max-md:size-11"
-        >
-          <X aria-hidden="true" className="size-3.5" />
+    <ul aria-label="After you sign in" className="mt-3 flex flex-col gap-2">
+      <li>
+        <button type="button" aria-haspopup="menu" onClick={onYou} className={ghostCard}>
+          <span aria-hidden="true" className={cn(ghostAvatar, 'size-10')}>
+            <User className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className={line1}>You</span>
+            <span className={line2}>Sign in to pin your profile here</span>
+          </span>
+          <span className={go}>Sign in ›</span>
         </button>
-      </div>
-    </div>
+      </li>
+      <li>
+        <button type="button" onClick={onStar} className={ghostCard}>
+          <span aria-hidden="true" className={cn(ghostAvatar, 'size-8')}>
+            <Star className="size-3.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className={line1}>Star up to 3 players</span>
+            <span className={line2}>They show here with rank and streak</span>
+          </span>
+          <span className={go}>Search ›</span>
+        </button>
+      </li>
+    </ul>
   )
 }
 
-/** Signed in with no League account linked and nothing starred (decision 11 B): how to link, and the way there. */
-function LinkCard() {
+/** Signed in with no League account linked and nothing starred (decision 13 B): the My profile row's shape, linking up. */
+function LinkRow() {
   const { surface, openLeague } = useAccount()
+  const body = (
+    <>
+      <span aria-hidden="true" className={cn(ghostAvatar, 'size-10')}>
+        <Link2 className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={line1}>Link your League account</span>
+        <span className={line2}>Open the app with League running</span>
+      </span>
+      <span className={go}>How ›</span>
+    </>
+  )
   return (
-    <div className="mt-4 flex items-center gap-4 rounded-fc bg-raised px-4 py-3.5 seam max-sm:flex-col max-sm:items-stretch">
-      <div className="min-w-0 flex-1">
-        <h2 className="font-label text-[18px] leading-[1.15] font-bold tracking-[0.01em] text-fg">
-          Link your League account
-        </h2>
-        <p className="mt-1 text-13 text-fg-sub">
-          Sign in on the towerdive app with League open. Your profile, live game and record show up here.
-        </p>
-      </div>
+    <div className="mt-3">
       {surface === 'desktop' ? (
-        <Button variant="outline" size="sm" className="shrink-0 max-md:h-11" onClick={() => openLeague?.()}>
-          Open League
-        </Button>
+        <button type="button" onClick={() => openLeague?.()} className={card}>
+          {body}
+        </button>
       ) : (
-        <Button asChild variant="outline" size="sm" className="shrink-0 max-md:h-11">
-          <a href={DOWNLOAD_URL}>
-            <Download aria-hidden="true" />
-            Get the app
-          </a>
-        </Button>
+        <a href={DOWNLOAD_URL} className={card}>
+          {body}
+        </a>
       )}
     </div>
   )

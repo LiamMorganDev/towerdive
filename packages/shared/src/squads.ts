@@ -91,6 +91,7 @@ const signatureChampionsSchema = z
 
 /** Header splash vertical position (CSS object-position y %). */
 const splashFocusYSchema = z.number().int().min(0).max(100)
+const textureStrengthSchema = z.number().int().min(0).max(100)
 
 const validSplashPair = (champ: string | null | undefined, skin: number | null | undefined) => {
   if (champ === undefined && skin === undefined) return true
@@ -158,6 +159,7 @@ export const squadPatchSchema = z
     splashChampion: squadChampionIdSchema.nullable().optional(),
     splashSkin: z.number().int().min(0).max(999).nullable().optional(),
     splashFocusY: splashFocusYSchema.nullable().optional(),
+    textureStrength: textureStrengthSchema.optional(),
     signatureChampions: signatureChampionsSchema.optional(),
     defaultQueue: queueFilterSchema.nullable().optional(),
     defaultSeason: squadSeasonDefaultSchema.nullable().optional(),
@@ -179,6 +181,7 @@ export const squadPatchSchema = z
       p.splashChampion !== undefined ||
       p.splashSkin !== undefined ||
       p.splashFocusY !== undefined ||
+      p.textureStrength !== undefined ||
       p.signatureChampions !== undefined ||
       p.defaultQueue !== undefined ||
       p.defaultSeason !== undefined ||
@@ -222,6 +225,8 @@ export const squadSchema = z.object({
   splashSkin: z.number().int().min(0).max(999).nullable(),
   /** Splash vertical position, 0 top to 100 bottom; null = the header default. */
   splashFocusY: splashFocusYSchema.nullable(),
+  /** Theme motif strength over the hero, 0-100 % (default 60). */
+  textureStrength: textureStrengthSchema,
   signatureChampions: signatureChampionsSchema,
   defaultQueue: queueFilterSchema.nullable(),
   defaultSeason: squadSeasonDefaultSchema.nullable(),

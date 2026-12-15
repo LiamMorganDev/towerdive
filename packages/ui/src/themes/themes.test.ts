@@ -68,6 +68,7 @@ const ALL = [
   '--fc-band',
   '--fc-motif',
   '--fc-motif-size',
+  '--fc-header-ground',
   '--fc-texture',
   '--fc-texture-size',
   '--fc-radius',
@@ -106,6 +107,14 @@ describe('themes', () => {
       for (const k of ['--fc-fg', '--fc-fg-sub', '--fc-fg-faint', '--fc-win', '--fc-loss'])
         for (const bg of panels) expect(contrast(c(k), bg), `${k} on ${bg}`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(c('--fc-accent-ink'), c('--fc-accent')), 'button text').toBeGreaterThanOrEqual(4.5)
+    })
+
+    it('sub and faint text read at ≥4.5:1 on every header backdrop colour stop', () => {
+      // Opaque stops only (#rrggbb); translucent glows (#rrggbbaa) sit over these.
+      const stops = [...c('--fc-header-ground').matchAll(/#[0-9a-f]{6}(?![0-9a-f])/g)].map((m) => m[0])
+      expect(stops.length).toBeGreaterThan(0)
+      for (const k of ['--fc-fg-sub', '--fc-fg-faint'])
+        for (const bg of stops) expect(contrast(c(k), bg), `${k} on ${bg}`).toBeGreaterThanOrEqual(4.5)
     })
 
     it('keeps accent, win and loss ≥30° apart in hue (one job each)', () => {

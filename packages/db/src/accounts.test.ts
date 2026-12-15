@@ -183,7 +183,8 @@ describe.skipIf(!url)('accounts store', () => {
       refreshedAt: T0,
     })
     const games: [string, boolean, boolean, Queue][] = [
-      ['ACCT_TEST_0', false, false, 'ARAM'], // non-SR loss: ignored
+      ['ACCT_TEST_R', true, true, 'RANKED_SOLO'], // newest is a remake: skipped by streak and last game
+      ['ACCT_TEST_0', false, false, 'ARAM'], // non-SR loss: ignored by streak, still the last game
       ['ACCT_TEST_1', true, false, 'RANKED_SOLO'],
       ['ACCT_TEST_2', false, true, 'RANKED_SOLO'], // remake
       ['ACCT_TEST_3', true, false, 'NORMAL_DRAFT'],
@@ -238,6 +239,11 @@ describe.skipIf(!url)('accounts store', () => {
       riotId: { gameName: 'Fav Player 20', tagLine: 'EUW' },
     })
     expect((await listFavourites(db, u)).some((f) => f.riotId.gameName === 'Fav Player 20')).toBe(false)
+    // The linked account carries the same streak and its newest non-remake game (any queue).
+    expect((await getAccount(db, u))?.primary).toMatchObject({
+      streak: { result: 'WIN', count: 2 },
+      lastGame: { championId: 'Ahri', result: 'LOSS', endedAt: at(-3_600_000 + 1_800_000).toISOString() },
+    })
     expect(await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'fav player 20', tagLine: 'euw' } })).toBe(
       'self',
     )
@@ -341,15 +347,17 @@ describe.skipIf(!url)('accounts store', () => {
       theme: 'shadow-isles',
       favChampions: [],
       bio: 'hi',
+      textureStrength: 60,
       savedAt: T0.toISOString(),
     })
+    expect((await saveCustomisation(db, u, { textureStrength: 35 }, T0)).textureStrength).toBe(35)
     await linkRiotAccount(db, u, link('oa', 'Main').input, at(0))
     await linkRiotAccount(db, u, link('ob', 'Alt Shown').input, at(1000))
     await linkRiotAccount(db, u, link('oc', 'Alt Hidden').input, at(2000))
     expect(await setLinkVisibility(db, u, 'acct-test-oc', { listAsAlt: false })).toBe(true)
     expect(await setLinkVisibility(db, u, 'acct-test-nope', { listAsAlt: false })).toBe(false)
     const owner = await ownerForPuuid(db, 'acct-test-oa')
-    expect(owner?.theme).toBe('shadow-isles')
+    expect(owner).toMatchObject({ theme: 'shadow-isles', textureStrength: 35 })
     expect(owner?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt Shown'])
     expect(JSON.stringify(owner)).not.toContain(u)
     // Scraped/API puuids never equal the LCU puuid on user_riot_links: platform + Riot ID still finds the owner and excludes self from alts.

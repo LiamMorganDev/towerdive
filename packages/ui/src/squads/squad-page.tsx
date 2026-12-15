@@ -34,16 +34,16 @@ import { CountUp } from '../components/count-up.tsx'
 import { AppDialog } from '../components/dialog.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
-import { ChampionIcon, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
+import { ChampionIcon, MotifLayer, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, duration, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, record, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { championName, EditLookChip, FavStack, ThemeChip, useChampions } from '../profile/look.tsx'
+import { championName, EditLookChip, ThemeChip, useChampions } from '../profile/look.tsx'
 import { MatchDetailView } from '../profile/match-detail.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
-import { AppLink, FilterSelect, type Navigate, NavigateContext, Segmented } from '../tiers/parts.tsx'
+import { AppLink, champHref, FilterSelect, type Navigate, NavigateContext, Segmented } from '../tiers/parts.tsx'
 import { squadHeroLine } from './hero-line.ts'
 import { LineupFilter } from './lineup-filter.tsx'
 import { SquadEditor, type SquadEditorDraft, type SquadSaveResult } from './squad-editor.tsx'
@@ -82,8 +82,9 @@ const SEASON_OPTIONS: { value: SquadSeasonFilter; label: string }[] = [
 
 const PAGE_SIZE = 20
 
-// Region themes paint the hero band: their gradient plus a faint accent motif (styles.css --fc-texture).
-const heroStyle = { backgroundImage: 'var(--fc-texture)', backgroundSize: 'var(--fc-texture-size)' }
+// Region themes paint the hero band with their gradient (styles.css --fc-header-ground); the motif is its own layer at
+// the squad's texture strength, faded at the edges (SplashBand / MotifLayer).
+const heroStyle = { backgroundImage: 'var(--fc-header-ground)', backgroundSize: 'cover' }
 
 /** Win rate + optional 44×6 bar + W–L. Dims under 10 games, never shows a "Low sample" tag. */
 function SquadWinRate({
@@ -282,13 +283,16 @@ export function SquadPage({
                 )}
                 style={heroStyle}
               >
-                {look.splash && (
+                {look.splash ? (
                   <SplashBand
                     championId={look.splash.championId}
                     skinNum={look.splash.skinNum}
                     position={`50% ${look.splash.focusY ?? SPLASH_FOCUS_Y}%`}
                     duotone
+                    motif={look.textureStrength / 100}
                   />
+                ) : (
+                  <MotifLayer strength={look.textureStrength / 100} />
                 )}
                 {themeChip && <ThemeChip theme={look.theme} />}
                 {isOwner && onUpdate && <EditLookChip onClick={() => setEditingLook(true)} dot={!hasLook(squad)} />}
@@ -436,14 +440,23 @@ export function SquadPage({
                   {signature.length > 0 && (
                     <div>
                       <div className="label-caps text-11 text-fg-faint">Signature picks</div>
-                      <div className="mt-1.5">
-                        <FavStack
-                          ids={signature}
-                          names={signature.map((id) => championName(champions, id))}
-                          labels={false}
-                          onNavigate={onNavigate}
-                        />
-                      </div>
+                      <ul className="mt-1.5 flex flex-col gap-1">
+                        {signature.map((id) => {
+                          const name = championName(champions, id)
+                          return (
+                            <li key={id}>
+                              <AppLink
+                                href={champHref(id)}
+                                onNavigate={onNavigate}
+                                className="flex min-w-0 items-center gap-1.5 text-12 text-fg hover:underline max-md:min-h-11"
+                              >
+                                <ChampionIcon championId={id} name={name} size={20} className="rounded-fc" />
+                                <span className="truncate">{name}</span>
+                              </AppLink>
+                            </li>
+                          )
+                        })}
+                      </ul>
                     </div>
                   )}
                 </div>

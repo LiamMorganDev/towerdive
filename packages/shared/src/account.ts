@@ -35,6 +35,10 @@ export const linkedAccountSchema = z.object({
   showLook: z.boolean(),
   /** Listed in the user's other profiles' "N other accounts" menu (default on). */
   listAsAlt: z.boolean(),
+  /** Current run from stored games (remakes skipped); null = no stored games. */
+  streak: streakSchema.nullable(),
+  /** Newest stored non-remake game, any queue; null = none stored. */
+  lastGame: z.object({ championId: z.string(), result: z.enum(['WIN', 'LOSS']), endedAt: z.iso.datetime() }).nullable(),
 })
 export type LinkedAccount = z.infer<typeof linkedAccountSchema>
 
@@ -83,12 +87,22 @@ export const profileCustomisationSchema = z.object({
     .max(FAV_CHAMPIONS_MAX)
     .refine((a) => new Set(a).size === a.length, 'duplicate champion'),
   bio: z.string().trim().max(BIO_MAX),
+  /** Theme motif strength over the header, 0-100 % (100 = full motif, 0 = none). */
+  textureStrength: z.number().int().min(0).max(100),
 })
 export type ProfileCustomisation = z.infer<typeof profileCustomisationSchema>
 /** `PUT /me/customisation` body: any subset of the fields (each replaces). */
 export const profileCustomisationPatchSchema = profileCustomisationSchema.partial()
 export type ProfileCustomisationPatch = z.infer<typeof profileCustomisationPatchSchema>
-export const EMPTY_CUSTOMISATION: ProfileCustomisation = { splash: null, theme: null, favChampions: [], bio: '' }
+/** Default motif strength for every profile and squad (SPEC §3.1). */
+export const DEFAULT_TEXTURE_STRENGTH = 60
+export const EMPTY_CUSTOMISATION: ProfileCustomisation = {
+  splash: null,
+  theme: null,
+  favChampions: [],
+  bio: '',
+  textureStrength: DEFAULT_TEXTURE_STRENGTH,
+}
 /** `GET /me/customisation`; `savedAt` null until the first save (the owner's "Edit look" dot). */
 export const myCustomisationSchema = profileCustomisationSchema.extend({ savedAt: z.iso.datetime().nullable() })
 export type MyCustomisation = z.infer<typeof myCustomisationSchema>
