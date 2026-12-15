@@ -47,7 +47,7 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
   return (
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
-      <main className="mx-auto flex max-w-[896px] min-w-0 flex-col gap-4 px-4 pt-4 pb-6 md:px-10 md:pt-6">
+      <main className="mx-auto flex max-w-[1440px] min-w-0 flex-col gap-4 px-4 pt-4 pb-6 md:px-10 md:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AppLink
             href={`${champHref(a.id, role ?? undefined)}`}

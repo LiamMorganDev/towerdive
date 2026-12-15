@@ -240,14 +240,14 @@ export function ProfilePage({
               {state.status === 'ready' && <ChampionsTab pool={state.profile.championPool} />}
             </Tabs.Content>
             <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
-              <div className="mx-auto flex max-w-[1200px] flex-col gap-4 lg:gap-5">
+              <div className="flex flex-col gap-4 lg:gap-5">
                 {state.status === 'loading' && <PanelSkeleton title="Play style" rows={4} />}
                 {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
                 {state.status === 'ready' && <InsightsTab profile={state.profile} />}
               </div>
             </Tabs.Content>
             <Tabs.Content value="encounters" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
-              <div className="mx-auto flex max-w-4xl flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 {state.status === 'loading' && <PanelSkeleton title="Encounters" rows={8} />}
                 {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
                 {state.status === 'ready' && (

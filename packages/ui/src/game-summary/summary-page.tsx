@@ -46,7 +46,7 @@ export function GameSummaryPage({
   return (
     <div className="min-h-dvh">
       <TopNav onNavigate={onNavigate} />
-      <main className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pt-4 pb-8 md:px-10 md:pt-5">
+      <main className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 pt-4 pb-8 md:px-10 md:pt-5">
         <h1 className="sr-only">Game summary</h1>
         {record ? (
           <>

@@ -102,7 +102,7 @@ export function AdminShell({
                 </select>
               </label>
             </div>
-            <div className={bleed ? 'flex flex-1 flex-col' : 'max-w-[1240px]'}>{children}</div>
+            <div className={bleed ? 'flex flex-1 flex-col' : undefined}>{children}</div>
           </main>
         </div>
       </div>
