@@ -90,7 +90,7 @@ const SAMPLE: SkillOrder = {
   levels: ['Q', 'E', 'W', 'Q', 'Q', 'R', 'Q', 'E', 'Q', 'E', 'R', 'E', 'E', 'W', 'W', 'R', 'W', 'W'],
   maxOrder: ['Q', 'E', 'W'],
 }
-/** `?overlay=` outside Tauri: up (level 4, Q), ult (level 6, R), lvl3 (level 3, W + max order), off (spent after 1.5s). */
+/** `?overlay=` outside Tauri: up (level 4, Q), ult (level 6, R), lvl3 (level 3, W), off (spent after 1.5s). */
 const FAKES: Record<string, [number, Abilities]> = {
   up: [4, { Q: 1, W: 1, E: 1, R: 0 }],
   off: [4, { Q: 1, W: 1, E: 1, R: 0 }],
@@ -106,6 +106,8 @@ const fakeBadge = () => {
 export function OverlayApp() {
   const [badge, setBadge] = useState<SkillBadgeData | null>(() => (isTauri() ? null : fakeBadge()))
   useEffect(() => {
+    // The boot screen (towerdive wordmark) would otherwise sit in the middle of the game.
+    document.documentElement.dataset.booted = ''
     if (!isTauri()) {
       if (new URLSearchParams(window.location.search).get('overlay') !== 'off') return
       const t = setTimeout(() => setBadge(null), 1500)

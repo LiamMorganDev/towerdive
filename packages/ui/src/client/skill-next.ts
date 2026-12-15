@@ -4,7 +4,7 @@ export type SkillKey = 'Q' | 'W' | 'E' | 'R'
 /** Current ability levels (Live Client Data `activeplayer.abilities.{Q,W,E,R}.abilityLevel`). */
 export type Abilities = Record<SkillKey, number>
 /** What the in-game overlay shows; `null` hides it. */
-export type SkillBadgeData = { key: SkillKey; level: number; maxOrder: SkillKey[]; showMax: boolean }
+export type SkillBadgeData = { key: SkillKey; level: number }
 
 export const unspentPoints = (level: number, a: Abilities) => level - (a.Q + a.W + a.E + a.R)
 
@@ -29,8 +29,8 @@ export function nextSkill(order: SkillOrder, level: number, a: Abilities): Skill
   return [...order.maxOrder, 'R' as const].find((k) => canLevel(k, level, a)) ?? null
 }
 
-/** The overlay payload: next key plus the max order, shown only until level 3. */
+/** The overlay payload: the next key to level. */
 export function skillBadge(order: SkillOrder | null, level: number, a: Abilities): SkillBadgeData | null {
   const key = order && nextSkill(order, level, a)
-  return order && key ? { key, level, maxOrder: [...order.maxOrder], showMax: level <= 3 } : null
+  return key ? { key, level } : null
 }

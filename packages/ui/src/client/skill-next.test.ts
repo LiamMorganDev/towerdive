@@ -64,14 +64,8 @@ describe('nextSkill', () => {
 })
 
 describe('skillBadge', () => {
-  test('max line only until level 3', () => {
-    expect(skillBadge(order, 2, ab(1, 0, 0, 0))).toEqual({
-      key: 'E',
-      level: 2,
-      maxOrder: ['Q', 'E', 'W'],
-      showMax: true,
-    })
-    expect(skillBadge(order, 4, ab(1, 1, 1, 0))?.showMax).toBe(false)
+  test('next key, else null', () => {
+    expect(skillBadge(order, 2, ab(1, 0, 0, 0))).toEqual({ key: 'E', level: 2 })
     expect(skillBadge(order, 4, ab(2, 1, 1, 0))).toBeNull()
     expect(skillBadge(null, 4, ab(1, 1, 1, 0))).toBeNull()
   })

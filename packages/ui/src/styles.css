@@ -854,19 +854,22 @@
     opacity: 0.55;
   }
 }
-/* In-game skill overlay (client/skill-overlay.tsx), sized to the monitor: --u = tile / 3.2 (the mock's cqw). Like the
-   share card it scales with the screen, so it is exempt from the Type Scale Rule.
-   Reduced motion: the rule below zeroes every duration, so it appears and leaves at once with a static ring. */
+/* In-game skill overlay (client/skill-overlay.tsx): a 44px key at 1080p, above the ability's own slot. League's HUD
+   scales with screen height and stays centred, so slots are placed in vh from the centre line; --u = tile / 3.2.
+   shortcut: slot geometry estimated for the default HUD scale; a non-default HUD Scale drifts, retune or read
+   game.cfg GlobalScale if players report it. Scales with the screen, so exempt from the Type Scale Rule.
+   Reduced motion: the rule below zeroes every duration, so it appears and leaves at once, no pulse. */
 .fc-skill {
-  --u: calc(clamp(40px, 5.4vh, 80px) / 3.2);
+  --u: calc(clamp(30px, 4.07vh, 66px) / 3.2);
+  --slot-q: -14.6vh;
+  --slot-pitch: 5.5vh;
   position: fixed;
-  inset-inline: 0;
-  bottom: 18.1vh;
-  display: flex;
-  justify-content: center;
+  left: calc(50% + var(--slot-q) + var(--slot) * var(--slot-pitch));
+  bottom: 12.5vh;
+  translate: -50% 0;
   pointer-events: none;
   user-select: none;
-  color: var(--color-fg);
+  --c: var(--color-accent);
 }
 .fc-skill-badge {
   animation: fc-skill-in 240ms ease-out both;
@@ -874,16 +877,20 @@
 .fc-skill-badge.fc-skill-out {
   animation: fc-skill-out 160ms ease-in both;
 }
+/* DESIGN.md One Job Rule exception: yellow marks the ultimate here. */
+.fc-skill-badge.fc-skill-ult {
+  --c: var(--color-warn);
+}
 .fc-skill-box {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 0.7);
-  padding: calc(var(--u) * 0.45) calc(var(--u) * 0.7);
+  gap: calc(var(--u) * 0.35);
+  padding: calc(var(--u) * 0.3);
   border: var(--seam) solid var(--color-seam-strong);
   border-radius: calc(var(--u) * 0.6);
   background: var(--color-raised);
-  outline: calc(var(--u) * 0.15) solid var(--color-accent);
-  animation: fc-skill-breathe 2.4s ease-in-out infinite;
+  outline: calc(var(--u) * 0.15) solid var(--c);
+  animation: fc-skill-pulse 0.9s ease-out 240ms 2;
 }
 .fc-skill-tile {
   display: grid;
@@ -892,50 +899,33 @@
   width: calc(var(--u) * 3.2);
   height: calc(var(--u) * 3.2);
   border-radius: calc(var(--u) * 0.45);
-  background: var(--color-accent);
+  background: var(--c);
   color: var(--color-accent-ink);
   font: 700 calc(var(--u) * 2) / 1 var(--font-label);
 }
-/* DESIGN.md One Job Rule exception: yellow marks the ultimate here. */
-.fc-skill-tile.fc-skill-ult {
-  background: var(--color-warn);
-}
-.fc-skill-txt {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 0.1);
-  white-space: nowrap;
-}
-.fc-skill-t1 {
-  font: 700 calc(var(--u) * 1.25) / 1.1 var(--font-label);
-  letter-spacing: 0.02em;
-}
-.fc-skill-t2 {
-  font-size: calc(var(--u) * 0.95);
-  color: var(--color-fg-sub);
-}
-.fc-skill-mark {
-  align-self: flex-start;
-  width: auto;
-  height: calc(var(--u) * 0.6);
-  color: var(--color-fg-faint);
-  opacity: 0.8;
+.fc-skill-arrow {
+  width: calc(var(--u) * 1.3);
+  height: calc(var(--u) * 1.3);
+  color: var(--c);
 }
 @keyframes fc-skill-in {
   from {
     opacity: 0;
-    translate: 0 calc(var(--u) * 3);
+    translate: 0 calc(var(--u) * 2);
   }
 }
 @keyframes fc-skill-out {
   to {
     opacity: 0;
-    translate: 0 calc(var(--u) * 3);
+    translate: 0 calc(var(--u) * 2);
   }
 }
-@keyframes fc-skill-breathe {
-  50% {
-    outline-color: transparent;
+@keyframes fc-skill-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--c) 80%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 calc(var(--u) * 1.4) transparent;
   }
 }
 
