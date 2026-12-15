@@ -94,7 +94,7 @@ const DOT: Record<LcuDotKind, string> = {
   conn: 'size-2.5 rounded-full border-[1.5px] border-dashed border-fg-sub animate-spin [animation-duration:1.6s] motion-reduce:animate-none',
   on: 'size-2.5 rounded-full bg-fg-sub',
   cs: 'size-2.5 rounded-full bg-accent outline-2 outline-offset-1 outline-accent/35',
-  live: 'size-2.5 rounded-full bg-[#3fd17a]',
+  live: 'size-2.5 rounded-full bg-live',
   err: 'size-[9px] rotate-45 rounded-[1px] bg-loss',
 }
 
@@ -223,7 +223,7 @@ export function AccountLcuBadge({ view }: { view: LcuView }) {
 
 const PILL: Partial<Record<LcuDotKind, string>> = {
   cs: 'border-accent/45 bg-accent/10 text-accent',
-  live: 'border-[#3fd17a]/45 text-[#3fd17a]',
+  live: 'border-live/45 text-live',
   err: 'border-loss/45 text-loss',
 }
 

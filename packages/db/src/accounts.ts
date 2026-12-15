@@ -8,6 +8,7 @@ import {
   FAVOURITES_CAP,
   type Favourite,
   type FavouriteInput,
+  favouriteKey,
   type LinkedAccount,
   type LinkInput,
   type LinkResult,
@@ -258,7 +259,7 @@ export async function setPrimaryLink(db: Db, userId: string, puuid: string): Pro
 
 // ─── Favourites ───
 
-/** Adds a favourite (newest first). "self" for own linked accounts; "full" at the cap; an existing one only stays. */
+/** Adds a favourite at the bottom of the order. "self" for own linked accounts; "full" at the cap; an existing one only stays. */
 export async function addFavourite(
   db: Db,
   userId: string,
@@ -289,7 +290,7 @@ export async function addFavourite(
     )
       return 'self'
     const rows = await tx
-      .select({ platform: favourites.platform, key: favourites.riotIdKey })
+      .select({ platform: favourites.platform, key: favourites.riotIdKey, position: favourites.position })
       .from(favourites)
       .where(eq(favourites.userId, userId))
     if (rows.some((r) => r.platform === input.platform && r.key === key)) return 'exists'
@@ -302,6 +303,7 @@ export async function addFavourite(
       tagLine: input.riotId.tagLine,
       puuid: stored?.puuid ?? null,
       createdAt: now,
+      position: rows.reduce((m, r) => Math.max(m, r.position + 1), 0),
     })
     return 'added'
   })
@@ -350,45 +352,105 @@ export async function currentStreaks(db: Db, puuids: string[]): Promise<Map<stri
 const toRank = (r: Rank | null | undefined): AccountRank | null =>
   r ? { tier: r.tier, division: r.division, lp: r.lp } : null
 
-export async function listFavourites(db: Db, userId: string): Promise<Favourite[]> {
+/**
+ * The user's favourites in manual order, each with its display row and the towerdive link it matches (by puuid, or by
+ * platform + Riot ID since LCU puuids differ from scraped/API ones), if any. `streaks` false skips the streak query.
+ */
+async function favouriteRows(db: Db, userId: string, streaks = true) {
   const favs = await db
     .select()
     .from(favourites)
     .where(eq(favourites.userId, userId))
-    .orderBy(desc(favourites.createdAt), asc(favourites.riotIdKey))
+    .orderBy(asc(favourites.position), asc(favourites.riotIdKey))
   if (favs.length === 0) return []
   // Stored profile by puuid (survives a Riot ID change) or by platform + Riot ID (stored after the favourite).
   const puuids = favs.flatMap((f) => (f.puuid ? [f.puuid] : []))
-  const accounts = await db
-    .select()
-    .from(riotAccounts)
-    .where(
-      or(
-        puuids.length ? inArray(riotAccounts.puuid, puuids) : sql`false`,
-        inArray(
-          riotAccounts.riotIdKey,
-          favs.map((f) => f.riotIdKey),
-        ),
+  const keys = favs.map((f) => f.riotIdKey)
+  const [accounts, links] = await Promise.all([
+    db
+      .select()
+      .from(riotAccounts)
+      .where(
+        or(puuids.length ? inArray(riotAccounts.puuid, puuids) : sql`false`, inArray(riotAccounts.riotIdKey, keys)),
       ),
-    )
+    db
+      .select({
+        puuid: userRiotLinks.puuid,
+        platform: userRiotLinks.platform,
+        key: linkRiotIdKey,
+        shareStatus: userRiotLinks.shareStatus,
+      })
+      .from(userRiotLinks)
+      .where(or(puuids.length ? inArray(userRiotLinks.puuid, puuids) : sql`false`, inArray(linkRiotIdKey, keys))),
+  ])
   const byPuuid = new Map(accounts.map((a) => [a.puuid, a]))
   const byKey = new Map(accounts.map((a) => [`${a.platform}:${a.riotIdKey}`, a]))
   const matched = favs.map((f) => (f.puuid && byPuuid.get(f.puuid)) || byKey.get(`${f.platform}:${f.riotIdKey}`))
-  const streaks = await currentStreaks(
-    db,
-    matched.flatMap((a) => (a ? [a.puuid] : [])),
-  )
+  const linkOf = (f: (typeof favs)[number], a: (typeof matched)[number]) =>
+    links.find((l) => (f.puuid != null && l.puuid === f.puuid) || (a && l.puuid === a.puuid)) ??
+    links.find((l) => l.platform === f.platform && l.key === (a ? a.riotIdKey : f.riotIdKey))
+  const runs = streaks
+    ? await currentStreaks(
+        db,
+        matched.flatMap((a) => (a ? [a.puuid] : [])),
+      )
+    : new Map<string, Streak>()
   return favs.map((f, i) => {
     const a = matched[i]
-    return {
+    const link = linkOf(f, a)
+    const fav: Favourite = {
       riotId: a ? { gameName: a.gameName, tagLine: a.tagLine } : { gameName: f.gameName, tagLine: f.tagLine },
       platform: f.platform,
       profileIconId: a?.profileIconId ?? null,
       rank: toRank(a?.rank),
-      streak: (a && streaks.get(a.puuid)) ?? null,
+      streak: (a && runs.get(a.puuid)) ?? null,
       addedAt: f.createdAt.toISOString(),
+      towerdive: !!link,
+    }
+    return { fav, rowKey: f.riotIdKey, link: link ?? null }
+  })
+}
+
+export async function listFavourites(db: Db, userId: string): Promise<Favourite[]> {
+  return (await favouriteRows(db, userId)).map((r) => r.fav)
+}
+
+/**
+ * Presence lookup (`GET /me/favourites/presence`): favourite key (`favouriteKey`) → the linked puuid whose presence to
+ * read, or null (not a towerdive user, or Status off).
+ */
+export async function favouritePuuids(db: Db, userId: string): Promise<Map<string, string | null>> {
+  const rows = await favouriteRows(db, userId, false)
+  return new Map(rows.map((r) => [favouriteKey(r.fav), r.link?.shareStatus ? r.link.puuid : null]))
+}
+
+/**
+ * `PUT /me/favourites/order`: `order` (keys as `favouriteKey` gives them) must be exactly the current set, else
+ * "mismatch" and nothing changes.
+ */
+export async function setFavouriteOrder(db: Db, userId: string, order: FavouriteInput[]): Promise<'ok' | 'mismatch'> {
+  const rows = await favouriteRows(db, userId, false)
+  const want = order.map(favouriteKey)
+  const byKey = new Map(rows.map((r) => [favouriteKey(r.fav), r]))
+  if (want.length !== rows.length || new Set(want).size !== want.length || want.some((k) => !byKey.has(k)))
+    return 'mismatch'
+  await db.transaction(async (tx) => {
+    for (const [i, k] of want.entries()) {
+      const r = byKey.get(k)
+      if (!r) continue
+      await tx
+        .update(favourites)
+        .set({ position: i })
+        .where(
+          and(
+            eq(favourites.userId, userId),
+            eq(favourites.platform, r.fav.platform),
+            eq(favourites.riotIdKey, r.rowKey),
+          ),
+        )
     }
   })
+  return 'ok'
 }
 
 // ─── Settings ───
@@ -466,6 +528,7 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
     listAsAlt: l.listAsAlt,
     streak: (a && streaks.get(a.puuid)) ?? null,
     lastGame: (a && lasts.get(a.puuid)) ?? null,
+    shareStatus: l.shareStatus,
   }))
 }
 
@@ -606,8 +669,8 @@ export async function mergeSide(db: Db, userId: string): Promise<MergeSide | nul
 }
 
 /**
- * Merges `fromId` into `intoId` in one transaction: identities, Riot links (+ history) and favourites move (deduped,
- * newest first, capped); `intoId`'s settings keys and customisation fields win, `fromId`'s fill gaps; `intoId`'s
+ * Merges `fromId` into `intoId` in one transaction: identities, Riot links (+ history) and favourites move (`intoId`'s
+ * order, then `fromId`'s appended, deduped, capped); `intoId`'s settings keys and customisation fields win, `fromId`'s fill gaps; `intoId`'s
  * primary link stays (else `fromId`'s). Then `fromId` is deleted (its sessions with it) and the merge is audit-logged
  * with `intoId` as actor. False when either user is gone or they're the same.
  */
@@ -642,7 +705,7 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
         .values(history.map((h) => ({ userId: intoId, puuid: h.puuid })))
         .onConflictDoNothing()
 
-    // Favourites: union by platform + Riot ID (newest save wins), dropping own linked accounts, newest first, cap 20.
+    // Favourites: into's in order, then from's appended (deduped by platform + Riot ID), dropping own linked accounts, cap 20.
     const ownLinks = await tx
       .select({
         platform: userRiotLinks.platform,
@@ -661,17 +724,20 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
       .from(favourites)
       .where(inArray(favourites.userId, [intoId, fromId]))
     const byKey = new Map<string, (typeof favs)[number]>()
-    for (const f of favs) {
+    const ordered = favs.sort(
+      (a, b) =>
+        Number(a.userId === fromId) - Number(b.userId === fromId) ||
+        a.position - b.position ||
+        a.riotIdKey.localeCompare(b.riotIdKey),
+    )
+    for (const f of ordered) {
       const k = `${f.platform}:${f.riotIdKey}`
-      if (ownKeys.has(k) || (f.puuid != null && ownPuuids.has(f.puuid))) continue
-      const had = byKey.get(k)
-      if (!had || f.createdAt > had.createdAt) byKey.set(k, f)
+      if (ownKeys.has(k) || (f.puuid != null && ownPuuids.has(f.puuid)) || byKey.has(k)) continue
+      byKey.set(k, f)
     }
-    const kept = [...byKey.values()]
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.riotIdKey.localeCompare(b.riotIdKey))
-      .slice(0, FAVOURITES_CAP)
+    const kept = [...byKey.values()].slice(0, FAVOURITES_CAP)
     await tx.delete(favourites).where(inArray(favourites.userId, [intoId, fromId]))
-    if (kept.length) await tx.insert(favourites).values(kept.map((f) => ({ ...f, userId: intoId })))
+    if (kept.length) await tx.insert(favourites).values(kept.map((f, position) => ({ ...f, userId: intoId, position })))
 
     // Settings: into's keys win (jsonb `||` keeps the right side).
     const settings = await tx
@@ -788,7 +854,16 @@ export async function clearBio(db: Db, userId: string, now = new Date()): Promis
   return r.length > 0
 }
 
-/** The Look / List as alt switches on one of the user's links. False = not theirs. */
+/** `PUT /me/presence`: the link's Status switch, or null when the puuid isn't linked to this user. */
+export async function linkShareStatus(db: Db, userId: string, puuid: string): Promise<boolean | null> {
+  const [l] = await db
+    .select({ share: userRiotLinks.shareStatus })
+    .from(userRiotLinks)
+    .where(and(eq(userRiotLinks.userId, userId), eq(userRiotLinks.puuid, puuid)))
+  return l ? l.share : null
+}
+
+/** The Look / List as alt / Status switches on one of the user's links. False = not theirs. */
 export async function setLinkVisibility(db: Db, userId: string, puuid: string, v: LinkVisibility): Promise<boolean> {
   const r = await db
     .update(userRiotLinks)

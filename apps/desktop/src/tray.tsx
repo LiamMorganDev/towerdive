@@ -1,6 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { emitTo, listen } from '@tauri-apps/api/event'
 import { check, type DownloadEvent, type Update } from '@tauri-apps/plugin-updater'
 import type { createClient } from '@towerdive/client'
 import {
@@ -19,6 +19,7 @@ import {
   writeStoredUpdate,
 } from '@towerdive/ui'
 import { useEffect, useRef, useState } from 'react'
+import { QUIT_EVENT } from './presence.tsx'
 
 /**
  * System tray menu (src-tauri/src/tray.rs). The `tray` window runs no LCU/account providers (they publish games and
@@ -249,7 +250,12 @@ export function TrayApp() {
         onProfile={() => act('profile')}
         onCheck={onCheck}
         onInstall={onInstall}
-        onQuit={() => act('quit')}
+        onQuit={() => {
+          // Let the main window clear presence first (best effort), then exit.
+          void act('close')
+          void emitTo('main', QUIT_EVENT).catch(() => {})
+          setTimeout(() => void act('quit'), 1200)
+        }}
         onClose={() => act('close')}
       />
     </div>

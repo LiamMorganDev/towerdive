@@ -8,6 +8,7 @@ import {
   createSession,
   deleteSession,
   deleteUser,
+  favouritePuuids,
   getAccount,
   getCustomisation,
   getSettings,
@@ -21,6 +22,7 @@ import {
   removeOAuthIdentity,
   SESSION_TTL_MS,
   saveCustomisation,
+  setFavouriteOrder,
   setLinkVisibility,
   setPrimaryLink,
   unlinkRiotAccount,
@@ -149,7 +151,7 @@ describe.skipIf(!url)('accounts store', () => {
     expect(await unlinkRiotAccount(db, u, 'acct-test-p3')).toBe(false)
   })
 
-  test('favourites: newest first, cap 20, dedupe, stored profile gives icon, rank and current streak', async () => {
+  test('favourites: manual order (new at the bottom), cap 20, dedupe, stored profile gives icon, rank and current streak', async () => {
     const u = await sign('discord', 'f1', null)
     const fav = (n: number) => ({ platform: 'EUW1' as const, riotId: { gameName: `Fav Player ${n}`, tagLine: 'EUW' } })
     for (let i = 0; i < 20; i++) expect(await addFavourite(db, u, fav(i), at(i * 1000))).toBe('added')
@@ -159,12 +161,22 @@ describe.skipIf(!url)('accounts store', () => {
     )
     let list = await listFavourites(db, u)
     expect(list).toHaveLength(20)
-    expect(list[0]?.riotId.gameName).toBe('Fav Player 19')
+    expect(list[0]?.riotId.gameName).toBe('Fav Player 0')
+    expect(list.at(-1)?.riotId.gameName).toBe('Fav Player 19')
     await removeFavourite(db, u, fav(19))
     expect(await addFavourite(db, u, fav(20), at(99_000))).toBe('added')
     list = await listFavourites(db, u)
-    expect(list[0]?.riotId.gameName).toBe('Fav Player 20')
-    expect(list[0]).toMatchObject({ profileIconId: null, rank: null, streak: null })
+    expect(list.at(-1)?.riotId.gameName).toBe('Fav Player 20')
+    expect(list.at(-1)).toMatchObject({ profileIconId: null, rank: null, streak: null, towerdive: false })
+    // Reorder: exactly the current set, else nothing changes.
+    const reversed = [...list].reverse().map((f) => ({ platform: f.platform, riotId: f.riotId }))
+    expect(await setFavouriteOrder(db, u, reversed.slice(1))).toBe('mismatch')
+    expect(await setFavouriteOrder(db, u, [...reversed.slice(1), reversed[1] as (typeof reversed)[number]])).toBe(
+      'mismatch',
+    )
+    expect(await setFavouriteOrder(db, u, reversed)).toBe('ok')
+    expect((await listFavourites(db, u)).map((f) => f.riotId.gameName)).toEqual(reversed.map((f) => f.riotId.gameName))
+    expect(await setFavouriteOrder(db, u, [...reversed].reverse())).toBe('ok')
 
     // A stored profile (saved after the favourite) fills icon, rank and SR-only streak:
     // ARAM loss (newest) ignored; then W, remake (skipped), W, L → 2W.
@@ -226,7 +238,7 @@ describe.skipIf(!url)('accounts store', () => {
         placement: 1,
       })
     }
-    expect((await listFavourites(db, u))[0]).toMatchObject({
+    expect((await listFavourites(db, u)).at(-1)).toMatchObject({
       profileIconId: 29,
       rank: { tier: 'GOLD', division: 'I', lp: 40 },
       streak: { result: 'WIN', count: 2 },
@@ -247,6 +259,27 @@ describe.skipIf(!url)('accounts store', () => {
     expect(await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'fav player 20', tagLine: 'euw' } })).toBe(
       'self',
     )
+  })
+
+  test('favourites: towerdive badge + presence puuid follow the link (by Riot ID too) and its Status switch', async () => {
+    const u = await sign('discord', 'tp1', null)
+    const w = await sign('google', 'tp2', null)
+    await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'Pres Friend', tagLine: 'EUW' } })
+    await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'Pres Stranger', tagLine: 'EUW' } })
+    expect((await listFavourites(db, u)).map((f) => f.towerdive)).toEqual([false, false])
+    // The friend links on the desktop app (LCU puuid, matched by platform + Riot ID).
+    await linkRiotAccount(db, w, link('tp', 'Pres Friend').input)
+    expect((await listFavourites(db, u)).map((f) => f.towerdive)).toEqual([true, false])
+    expect(await favouritePuuids(db, u)).toEqual(
+      new Map([
+        ['euw1:pres friend#euw', 'acct-test-tp'],
+        ['euw1:pres stranger#euw', null],
+      ]),
+    )
+    expect(await setLinkVisibility(db, w, 'acct-test-tp', { shareStatus: false })).toBe(true)
+    expect((await getAccount(db, w))?.linked[0]?.shareStatus).toBe(false)
+    expect((await favouritePuuids(db, u)).get('euw1:pres friend#euw')).toBeNull()
+    expect((await listFavourites(db, u))[0]?.towerdive).toBe(true) // badge stays with Status off
   })
 
   test('settings merge per key; delete removes the user and everything hanging off it', async () => {
@@ -294,7 +327,7 @@ describe.skipIf(!url)('accounts store', () => {
     expect((await getAccount(db, u))?.providers).toEqual(['discord'])
   })
 
-  test('merge: identities, links, favourites (deduped, newest first, cap 20) move; current user wins the rest', async () => {
+  test('merge: identities, links, favourites (yours, then theirs appended, deduped, cap 20) move; current user wins the rest', async () => {
     const u = await sign('discord', 'm1', null)
     const v = await sign('google', 'm2', null)
     await linkRiotAccount(db, u, link('mu', 'Mine').input, at(0))
@@ -303,7 +336,7 @@ describe.skipIf(!url)('accounts store', () => {
     const fav = (n: number) => ({ platform: 'EUW1' as const, riotId: { gameName: `Merge Fav ${n}`, tagLine: 'EUW' } })
     for (let i = 0; i < 12; i++) await addFavourite(db, u, fav(i), at(i * 1000))
     for (let i = 8; i < 20; i++) await addFavourite(db, v, fav(i + 2), at(i * 1000 + 500))
-    await addFavourite(db, v, fav(5), at(50_000)) // shared: the newer save wins
+    await addFavourite(db, v, fav(5), at(50_000)) // shared: stays in your spot
     await patchSettings(db, u, { theme: 'noxus' })
     await patchSettings(db, v, { theme: 'ionia', searchRegion: 'kr' })
     await saveCustomisation(db, u, { theme: 'zaun', bio: '' })
@@ -317,9 +350,11 @@ describe.skipIf(!url)('accounts store', () => {
     expect(acc?.linked.map((l) => l.riotId.gameName).sort()).toEqual(['Mine', 'Theirs', 'Theirs Two'])
     expect(acc?.primary?.riotId.gameName).toBe('Mine')
     expect(acc?.favourites).toHaveLength(20)
-    expect(acc?.favourites[0]?.riotId.gameName).toBe('Merge Fav 5')
+    expect(acc?.favourites[0]?.riotId.gameName).toBe('Merge Fav 0')
+    expect(acc?.favourites[5]?.riotId.gameName).toBe('Merge Fav 5')
     expect(acc?.favourites.filter((f) => f.riotId.gameName === 'Merge Fav 5')).toHaveLength(1)
-    expect(acc?.favourites.at(-1)?.riotId.gameName).toBe('Merge Fav 2') // 22 unique: the 2 oldest dropped
+    expect(acc?.favourites[12]?.riotId.gameName).toBe('Merge Fav 12') // theirs start after your 12
+    expect(acc?.favourites.at(-1)?.riotId.gameName).toBe('Merge Fav 19') // 22 unique: their last 2 dropped
     expect(await getSettings(db, u)).toEqual({ theme: 'noxus', searchRegion: 'kr' })
     expect(acc?.customisation).toMatchObject({ theme: 'zaun', bio: 'their bio', favChampions: ['Thresh'] })
     expect(await db.select().from(users).where(eq(users.id, v))).toEqual([])

@@ -151,6 +151,7 @@
   /* Win/loss (and blue/red side). Always paired with a round / diamond mark. */
   --fc-win: #89b4fa;
   --fc-loss: #f38ba8;
+  --fc-live: #3fd17a; /* presence only: the towerdive desktop app / League client is open (≥4.5:1, ≥30° from accent/win/loss) */
   --fc-accent: #cba6f7; /* nav, selection, focus, primary action */
   --fc-accent-ink: #100f1c;
   --fc-band: linear-gradient(120deg, #2a1f45 0%, #100f1c 55%, #16213d 100%);
@@ -178,6 +179,7 @@
   --fc-warn: #ffd27a;
   --fc-win: #8ec5ff;
   --fc-loss: #ff8fb8;
+  --fc-live: #3fd17a;
   --fc-accent: #bfe543;
   --fc-accent-ink: #110a15;
   --fc-band: linear-gradient(125deg, #2b1429 0%, #110a15 55%, #232a12 100%);
@@ -202,6 +204,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #7cc7e8;
   --fc-loss: #ff8fa3;
+  --fc-live: #3fd17a;
   --fc-accent: #e8894a;
   --fc-accent-ink: #0a1014;
   --fc-band: linear-gradient(125deg, #2d1912 0%, #0a1014 58%, #10242c 100%);
@@ -226,6 +229,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #8cc8ff;
   --fc-loss: #f59ab0;
+  --fc-live: #a8d94a; /* presence dot (favourites); green clashed with this theme's accent/win, so lime */
   --fc-accent: #9fe8d4;
   --fc-accent-ink: #0b1416;
   --fc-band: linear-gradient(125deg, #0b1416 50%, #1d3a38 100%);
@@ -250,6 +254,7 @@
   --fc-warn: #f5e7a1;
   --fc-win: #7fd6a8;
   --fc-loss: #f08f8f;
+  --fc-live: #a8d94a; /* presence dot (favourites); green clashed with this theme's accent/win, so lime */
   --fc-accent: #d4b25a;
   --fc-accent-ink: #0a0c0a;
   --fc-band: linear-gradient(125deg, #1c1a0e 0%, #0a0c0a 60%, #0f2219 100%);
@@ -274,6 +279,7 @@
   --fc-warn: #f5e7a1;
   --fc-win: #86b2ff;
   --fc-loss: #f2939c;
+  --fc-live: #3fd17a;
   --fc-accent: #e3c477;
   --fc-accent-ink: #090d1b;
   --fc-band: linear-gradient(125deg, #282419 0%, #0d162c 60%, #15294c 100%);
@@ -298,6 +304,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #9be0b0;
   --fc-loss: #f7a08a;
+  --fc-live: #a8d94a; /* presence dot (favourites); green clashed with this theme's accent/win, so lime */
   --fc-accent: #68d2f8;
   --fc-accent-ink: #09111a;
   --fc-band: linear-gradient(180deg, #143248 0%, #09111a 100%);
@@ -322,6 +329,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #8fc4ff;
   --fc-loss: #ffa45c;
+  --fc-live: #3fd17a;
   --fc-accent: #f88cb3;
   --fc-accent-ink: #180b17;
   --fc-band: linear-gradient(125deg, #180b17 55%, #3d1c35 100%);
@@ -346,6 +354,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #8cc4ff;
   --fc-loss: #ff9b8f;
+  --fc-live: #a8d94a; /* presence dot (favourites); green clashed with this theme's accent/win, so lime */
   --fc-accent: #38dc84;
   --fc-accent-ink: #07120d;
   --fc-band: linear-gradient(125deg, #07120d 45%, #123624 100%);
@@ -370,6 +379,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #93c0ff;
   --fc-loss: #e3a3ff;
+  --fc-live: #3fd17a;
   --fc-accent: #ee574f;
   --fc-accent-ink: #0f0b0a;
   --fc-band: linear-gradient(125deg, #2d1211 0%, #0f0b0a 72%);
@@ -394,6 +404,7 @@
   --fc-warn: #f5e7a1;
   --fc-win: #7fc0ff;
   --fc-loss: #ff8f9a;
+  --fc-live: #3fd17a;
   --fc-accent: #d5aa4d;
   --fc-accent-ink: #030c16;
   --fc-band: linear-gradient(125deg, #061b26 0%, #030c16 62%, #292011 100%);
@@ -418,6 +429,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #7fd3e6;
   --fc-loss: #f597b4;
+  --fc-live: #3fd17a;
   --fc-accent: #8787f7;
   --fc-accent-ink: #0b0d14;
   --fc-band: linear-gradient(180deg, #1b1e3d 0%, #0b0d14 100%);
@@ -442,6 +454,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #8fb6ff;
   --fc-loss: #f59ab8;
+  --fc-live: #a8d94a; /* presence dot (favourites); green clashed with this theme's accent/win, so lime */
   --fc-accent: #28e2c6;
   --fc-accent-ink: #080f12;
   --fc-band: linear-gradient(180deg, #080f12 45%, #123331 100%);
@@ -466,6 +479,7 @@
   --fc-warn: #ffe6a8;
   --fc-win: #86c0ff;
   --fc-loss: #ff9480;
+  --fc-live: #3fd17a;
   --fc-accent: #f7d13b;
   --fc-accent-ink: #120c07;
   --fc-band: linear-gradient(125deg, #36280f 0%, #120c07 70%);
@@ -490,6 +504,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #93b8ff;
   --fc-loss: #f597c8;
+  --fc-live: #3fd17a;
   --fc-accent: #fba441;
   --fc-accent-ink: #0b0916;
   --fc-band: linear-gradient(125deg, #331f10 0%, #14122b 62%, #221536 100%);
@@ -514,6 +529,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #7fd0ff;
   --fc-loss: #ff9f7a;
+  --fc-live: #3fd17a;
   --fc-accent: #e36af6;
   --fc-accent-ink: #000000;
   --fc-band: linear-gradient(125deg, #000000 68%, #281034 100%);
@@ -538,6 +554,7 @@
   --fc-warn: #f3d98b;
   --fc-win: #7fc8ff;
   --fc-loss: #ff8fb0;
+  --fc-live: #3fd17a;
   --fc-accent: #60ea3e;
   --fc-accent-ink: #0a0f0e;
   --fc-band: linear-gradient(125deg, #122714 0%, #0a0f0e 65%, #1e1326 100%);
@@ -586,6 +603,7 @@
   --color-warn: var(--fc-warn);
   --color-win: var(--fc-win);
   --color-loss: var(--fc-loss);
+  --color-live: var(--fc-live);
   --color-accent: var(--fc-accent);
   --color-accent-ink: var(--fc-accent-ink);
   --radius-fc: var(--fc-radius);
@@ -725,6 +743,17 @@
   }
 }
 
+/* Favourites menu: one ring when a favourite enters a game (decision 10 D). */
+@keyframes fc-ping {
+  from {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
 @keyframes fc-fade-in {
   from {
     opacity: 0.25;

@@ -6,6 +6,7 @@ import {
   type AuthProvider,
   authProviderSchema,
   favouriteInputSchema,
+  favouriteOrderSchema,
   linkVisibilitySchema,
   profileCustomisationPatchSchema,
   type UserSettings,
@@ -88,6 +89,15 @@ export const addFavourite = createServerFn({ method: 'POST' })
 export const removeFavourite = createServerFn({ method: 'POST' })
   .validator((d: unknown) => favouriteInputSchema.parse(d))
   .handler(({ data }) => withToken((t) => accounts().removeFavourite(t, data)))
+
+export const setFavouriteOrder = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => favouriteOrderSchema.parse(d))
+  .handler(({ data }) => withToken((t) => accounts().setFavouriteOrder(t, data)))
+
+/** Presence of the menu's favourites (the web never sends presence; only the desktop app does). */
+export const getFavouritePresence = createServerFn({ method: 'GET' }).handler(() =>
+  withToken((t) => accounts().getFavouritePresence(t)),
+)
 
 const puuid = (d: unknown) => {
   const v = (d as { puuid?: unknown } | null)?.puuid

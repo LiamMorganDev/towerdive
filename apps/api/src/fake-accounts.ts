@@ -7,6 +7,7 @@ import {
   EMPTY_CUSTOMISATION,
   FAVOURITES_CAP,
   type Favourite,
+  favouriteKey,
   type LinkedAccount,
   type MyCustomisation,
   SITE_SETTINGS_DEFAULTS,
@@ -94,8 +95,15 @@ export function fakeAccounts() {
         return 'exists'
       if (list.length >= FAVOURITES_CAP) return 'full'
       favs.set(userId, [
-        { ...input, profileIconId: null, rank: null, streak: null, addedAt: new Date().toISOString() },
         ...list,
+        {
+          ...input,
+          profileIconId: null,
+          rank: null,
+          streak: null,
+          addedAt: new Date().toISOString(),
+          towerdive: [...links.values()].some((ls) => ls.some((l) => favouriteKey(l) === k)),
+        },
       ])
       return 'added'
     },
@@ -108,6 +116,28 @@ export function fakeAccounts() {
         ),
       )
     },
+    setFavouriteOrder: async (userId, order) => {
+      const list = favs.get(userId) ?? []
+      const want = order.map(favouriteKey)
+      const byKey = new Map(list.map((f) => [favouriteKey(f), f]))
+      if (want.length !== list.length || new Set(want).size !== want.length || want.some((k) => !byKey.has(k)))
+        return 'mismatch'
+      favs.set(
+        userId,
+        want.map((k) => byKey.get(k) as Favourite),
+      )
+      return 'ok'
+    },
+    favouritePuuids: async (userId) => {
+      const all = [...links.values()].flat()
+      return new Map(
+        (favs.get(userId) ?? []).map((f) => {
+          const l = all.find((x) => favouriteKey(x) === favouriteKey(f))
+          return [favouriteKey(f), l?.shareStatus ? l.puuid : null]
+        }),
+      )
+    },
+    linkShareStatus: async (userId, puuid) => links.get(userId)?.find((l) => l.puuid === puuid)?.shareStatus ?? null,
     linkRiotAccount: async (userId, input) => {
       const k = `${input.platform}:${input.riotId.gameName}#${input.riotId.tagLine}`.toLowerCase()
       favs.set(
@@ -134,6 +164,7 @@ export function fakeAccounts() {
           listAsAlt: true,
           streak: null,
           lastGame: null,
+          shareStatus: true,
         },
       ])
       return { firstTime: true, primary }

@@ -1,4 +1,4 @@
-import { type Account, type AuthProvider, FAVOURITES_CAP, type Favourite } from '@towerdive/shared'
+import type { Account, AuthProvider } from '@towerdive/shared'
 import {
   ChevronDown,
   ChevronRight,
@@ -15,9 +15,10 @@ import {
 } from 'lucide-react'
 import { DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, type RefObject, useEffect, useRef, useState } from 'react'
-import { APP_URL, favouriteKey, useAccount } from '../account/account-context.tsx'
+import { APP_URL, useAccount, useFavouritePresence } from '../account/account-context.tsx'
 import { AccountAvatar, PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
+import { MenuFavourites } from '../account/favourites-list.tsx'
 import { markHomeSignIn } from '../account/home-sign-in.ts'
 import { PROVIDER_NAME, ProviderMark } from '../account/provider-marks.tsx'
 import { accountName, TriggerAvatar, useMyRank } from '../account/rank-badge.tsx'
@@ -422,8 +423,6 @@ export function AccountSkeleton({ compact }: { compact?: boolean | undefined }) 
 /** Where an account control sits: the navbar, Home's top-right corner, or the desktop Home title bar (compact). */
 export type AccountPlace = 'nav' | 'home' | 'titlebar'
 
-const MENU_FAVOURITES = 6
-
 /** A pick in the signed-in account menu: a `DropdownMenu.Item`, so arrow keys reach every row, link and avatar. */
 function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActProps) {
   return (
@@ -449,7 +448,8 @@ function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActPr
 }
 
 /**
- * Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites strip → [version line] → Settings | Sign out.
+ * Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites → [version line] → Settings | Sign out.
+ * Favourites (approved mock 2026-12-15): up to 5 rows with rank and the desktop app's live presence, fetched while open.
  * The trigger: ringed avatar (Home sign-in mock 2026-12-13), then the name; the title bar shows the avatar only.
  */
 export function SignedInMenu({
@@ -469,7 +469,9 @@ export function SignedInMenu({
   const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
   // "You" = the League client's account on desktop (linked or not), else the primary linked account.
   const me = useMyAccount()
-  const favs = account.favourites
+  const [webOpen, setWebOpen] = useState(false)
+  const open = desktop ? desktop.nav.menuOpen : webOpen
+  const presence = useFavouritePresence(open)
   const updater = desktop?.nav.updater
   const profile = me && {
     open: () => go(profileHref(me.platform, me.riotId)),
@@ -480,7 +482,7 @@ export function SignedInMenu({
   // Primary League name (no #tag) beats the sign-in provider's name.
   const navName = account.primary?.riotId.gameName ?? account.displayName
   return (
-    <DropdownMenu.Root {...(desktop && { open: desktop.nav.menuOpen, onOpenChange: desktop.nav.setMenuOpen })}>
+    <DropdownMenu.Root open={open} onOpenChange={desktop ? desktop.nav.setMenuOpen : setWebOpen}>
       <DropdownMenu.Trigger
         aria-label={`${accountName(account, rank)}${desktop ? `. League client: ${desktop.view.phaseText}${updateSuffix(desktop.nav)}` : ''}`}
         className={cn(
@@ -549,35 +551,7 @@ export function SignedInMenu({
             </>
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
-          <DropdownMenu.Label className={cn(menuLabel, 'flex justify-between')}>
-            <span>Favourites</span>
-            <span>
-              {favs.length}/{FAVOURITES_CAP}
-            </span>
-          </DropdownMenu.Label>
-          {favs.length === 0 ? (
-            <p className="px-3 pb-2 text-12 text-fg-faint">Star a profile to pin it here.</p>
-          ) : (
-            <div className="flex items-center gap-2 px-3 pt-0.5 pb-2">
-              {favs.slice(0, MENU_FAVOURITES).map((f) => (
-                <MenuAct
-                  key={favouriteKey(f)}
-                  label={`${f.riotId.gameName}#${f.riotId.tagLine}`}
-                  onSelect={() => go(profileHref(f.platform, f.riotId))}
-                  className="grid shrink-0 cursor-pointer place-items-center rounded-full outline-none data-[highlighted]:outline-2 data-[highlighted]:outline-offset-2 data-[highlighted]:outline-accent"
-                >
-                  <PlayerIcon iconId={f.profileIconId} name={f.riotId.gameName} size={32} />
-                </MenuAct>
-              ))}
-              <MenuAct
-                onSelect={() => go('/settings#settings-account')}
-                label={`All favourites (${favs.length})`}
-                className="ml-auto cursor-pointer rounded-[3px] px-1 text-13 text-accent outline-none hover:underline data-[highlighted]:underline"
-              >
-                All ›
-              </MenuAct>
-            </div>
-          )}
+          <MenuFavourites favourites={account.favourites} presence={presence} go={go} />
           {updater && <UpdateFooterLine updater={updater} Act={MenuAct} />}
           {surface === 'web' && (
             <>

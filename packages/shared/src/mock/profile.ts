@@ -884,6 +884,7 @@ export function mockAccount(): Account {
     listAsAlt: true,
     streak: { result: 'WIN', count: 3 },
     lastGame: { championId: 'Ahri', result: 'WIN', endedAt: '2026-12-11T08:48:00.000Z' },
+    shareStatus: true,
   }
   const fav = (gameName: string, tagLine: string, profileIconId: number, i: number): Favourite => ({
     riotId: { gameName, tagLine },
@@ -892,6 +893,7 @@ export function mockAccount(): Account {
     rank: { tier: 'DIAMOND', division: 'IV', lp: 12 },
     streak: { result: i % 2 ? 'LOSS' : 'WIN', count: 2 + i },
     addedAt: new Date(Date.parse('2026-12-10T12:00:00.000Z') - i * 7 * 86_400_000).toISOString(),
+    towerdive: i === 0,
   })
   return {
     displayName: 'Nightlane',
