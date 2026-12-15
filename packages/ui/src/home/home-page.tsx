@@ -7,7 +7,6 @@ import { DOWNLOAD_URL, DownloadAppButton } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
 import { TowerMark } from '../components/brand.tsx'
-import { Button } from '../components/button.tsx'
 import { SiteBannerSlot, useSiteConfig } from '../components/site-banner.tsx'
 import { ago, rankName } from '../lib/format.ts'
 import { useMyAccount } from '../lib/my-account.ts'
@@ -39,7 +38,7 @@ export function HomePage({
   const env = useSearchEnv()
   const desktopWin = useDesktopWindow()
   const groups = useSectionGroups()
-  const { state, account } = useAccount()
+  const { state, account, surface } = useAccount()
   const entry = homeEntry(state, useSiteConfig()?.signIns)
   // The ghost "You" card opens the same Sign in menu as the corner / title-bar button.
   const [signInOpen, setSignInOpen] = useState(false)
@@ -165,6 +164,19 @@ export function HomePage({
       )}
       <footer className="px-4 py-4 text-center text-[11px] leading-snug text-fg-faint seam-t md:px-10 md:pb-5">
         <p className="mx-auto max-w-[90ch]">{DISCLAIMER}</p>
+        {surface === 'web' && (
+          <a
+            className="mx-auto flex size-11 items-center justify-center rounded-fc hover:text-fg focus-visible:outline-accent [&_svg]:size-[21px]"
+            href="https://github.com/LiamMorganDev/towerdive"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="sr-only">towerdive on GitHub</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" />
+            </svg>
+          </a>
+        )}
       </footer>
       {overlay && (
         <SearchOverlay

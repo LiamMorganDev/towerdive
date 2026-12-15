@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { platformSchema, platformSlugSchema, rankSchema, riotIdSchema } from './profile.ts'
+import { platformSchema, platformSlugSchema, queueSchema, rankSchema, riotIdSchema } from './profile.ts'
 
 // towerdive accounts (SPEC §4, docs/ARCHITECTURE.md core tables). Lockstep with packages/db/src/schema.ts.
 
@@ -38,7 +38,16 @@ export const linkedAccountSchema = z.object({
   /** Current run from stored games (remakes skipped); null = no stored games. */
   streak: streakSchema.nullable(),
   /** Newest stored non-remake game, any queue; null = none stored. */
-  lastGame: z.object({ championId: z.string(), result: z.enum(['WIN', 'LOSS']), endedAt: z.iso.datetime() }).nullable(),
+  lastGame: z
+    .object({
+      matchId: z.string(),
+      queue: queueSchema,
+      championName: z.string(),
+      championId: z.string(),
+      result: z.enum(['WIN', 'LOSS']),
+      endedAt: z.iso.datetime(),
+    })
+    .nullable(),
   /** Shares the desktop app's presence with people who favourited this account (default on). */
   shareStatus: z.boolean(),
 })

@@ -254,7 +254,14 @@ describe.skipIf(!url)('accounts store', () => {
     // The linked account carries the same streak and its newest non-remake game (any queue).
     expect((await getAccount(db, u))?.primary).toMatchObject({
       streak: { result: 'WIN', count: 2 },
-      lastGame: { championId: 'Ahri', result: 'LOSS', endedAt: at(-3_600_000 + 1_800_000).toISOString() },
+      lastGame: {
+        matchId: 'ACCT_TEST_0',
+        queue: 'ARAM',
+        championName: 'Ahri',
+        championId: 'Ahri',
+        result: 'LOSS',
+        endedAt: at(-3_600_000 + 1_800_000).toISOString(),
+      },
     })
     expect(await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'fav player 20', tagLine: 'euw' } })).toBe(
       'self',

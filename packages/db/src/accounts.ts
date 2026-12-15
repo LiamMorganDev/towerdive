@@ -539,6 +539,9 @@ async function lastGames(db: Db, puuids: string[]): Promise<Map<string, NonNulla
   const rows = await db
     .selectDistinctOn([matchParticipants.puuid], {
       puuid: matchParticipants.puuid,
+      matchId: matches.id,
+      queue: matches.queue,
+      championName: matchParticipants.championName,
       championId: matchParticipants.championId,
       win: matchParticipants.win,
       startedAt: matches.startedAt,
@@ -551,6 +554,9 @@ async function lastGames(db: Db, puuids: string[]): Promise<Map<string, NonNulla
   for (const r of rows) {
     if (!r.puuid) continue
     out.set(r.puuid, {
+      matchId: r.matchId,
+      queue: r.queue,
+      championName: r.championName,
       championId: r.championId,
       result: r.win ? 'WIN' : 'LOSS',
       endedAt: new Date(r.startedAt.getTime() + r.durationSec * 1000).toISOString(),

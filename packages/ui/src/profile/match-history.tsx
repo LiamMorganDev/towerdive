@@ -1,6 +1,6 @@
 import { type MatchDetail, type MatchSummary, type QueueFilter, queueFilterOf } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { Placement } from '../components/placement.tsx'
@@ -55,12 +55,14 @@ export function rowMetaText(m: Pick<MatchSummary, 'queue' | 'role'>): { desktop:
 
 export function MatchHistory({
   matches,
+  targetMatch,
   asOf,
   loadDetail,
   onOpenProfile,
   onNavigate,
 }: {
   matches: MatchSummary[]
+  targetMatch?: string | undefined
   asOf: string
   loadDetail?: LoadMatchDetail | undefined
   onOpenProfile?: OpenProfile | undefined
@@ -82,7 +84,9 @@ export function MatchHistory({
   }, [hasFilter])
 
   const filtered = filterMatchesByQueue(matches, activeFilter)
-  const shown = filtered.slice(0, count)
+  const limit =
+    activeFilter === 'ALL' && targetMatch ? Math.max(count, filtered.findIndex((m) => m.id === targetMatch) + 1) : count
+  const shown = filtered.slice(0, limit)
   const showFilter = options.length > 0
   const summary = recordSummary(filtered)
 
@@ -152,6 +156,7 @@ export function MatchHistory({
               {shown.map((m) => (
                 <Row
                   key={m.id}
+                  targeted={targetMatch === m.id}
                   m={m}
                   asOf={asOf}
                   window={matches}
@@ -162,9 +167,9 @@ export function MatchHistory({
               ))}
             </tbody>
           </table>
-          {count < filtered.length && (
-            <Button variant="ghost" className="w-full rounded-none seam-t" onClick={() => setCount(count + PAGE)}>
-              Show {Math.min(PAGE, filtered.length - count)} more
+          {limit < filtered.length && (
+            <Button variant="ghost" className="w-full rounded-none seam-t" onClick={() => setCount(limit + PAGE)}>
+              Show {Math.min(PAGE, filtered.length - limit)} more
             </Button>
           )}
         </>
@@ -174,6 +179,7 @@ export function MatchHistory({
 }
 
 function Row({
+  targeted,
   m,
   asOf,
   window,
@@ -181,6 +187,7 @@ function Row({
   onOpenProfile,
   onNavigate,
 }: {
+  targeted: boolean
   m: MatchSummary
   asOf: string
   window: MatchSummary[]
@@ -199,6 +206,14 @@ function Row({
       loadDetail(m).then(setDetail, () => setFailed(true))
     }
   }
+  const row = useRef<HTMLTableRowElement>(null)
+  const reveal = useEffectEvent(() => {
+    if (!open) toggle()
+    row.current?.scrollIntoView({ block: 'start' })
+  })
+  useEffect(() => {
+    if (targeted) reveal()
+  }, [targeted])
   const min = m.durationSec / 60
   const detailId = `match-${m.id}`
   const ratio = m.deaths === 0 ? 'Perfect' : `${((m.kills + m.assists) / m.deaths).toFixed(1)} KDA`
@@ -206,9 +221,10 @@ function Row({
   return (
     <>
       <tr
+        ref={row}
         onClick={toggle}
         className={cn(
-          'transition-colors duration-150',
+          'scroll-mt-20 transition-colors duration-150',
           loadDetail && 'cursor-pointer',
           m.result === 'WIN' && 'bg-win/6 hover:bg-win/10',
           m.result === 'LOSS' && 'bg-loss/6 hover:bg-loss/10',

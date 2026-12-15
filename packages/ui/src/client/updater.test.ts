@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
   type AppUpdateState,
@@ -15,6 +17,7 @@ import {
   updateLabel,
   writeStoredUpdate,
 } from './updater.ts'
+import { UpdateCard } from './updater-ui.tsx'
 
 const baseState = (over: Partial<AppUpdateState> = {}): AppUpdateState => ({
   currentVersion: '0.3.0',
@@ -225,5 +228,33 @@ describe('update chip + label', () => {
       'Update v0.7.0 held while in game',
     )
     expect(updateLabel(baseState({ status: 'latest' }), false)).toBe('towerdive v0.3.0')
+  })
+})
+
+describe('account menu update card', () => {
+  it.each([
+    ['latest', false, 'Check', false],
+    ['checking', false, 'Checking', true],
+    ['available', false, 'Update', false],
+    ['available', true, 'Held', true],
+    ['downloading', false, '50%', true],
+    ['error', false, 'Retry', false],
+  ] as const)('renders %s in game=%s', (status, inGame, text, disabled) => {
+    const updater = {
+      state: baseState({ status, downloadedBytes: 1, totalBytes: 2 }),
+      inGame,
+      autoCheck: true,
+      setAutoCheck: () => {},
+      check: () => {},
+      install: () => {},
+    }
+    const html = renderToStaticMarkup(
+      createElement(UpdateCard, {
+        updater,
+        Act: (props) => createElement('button', { type: 'button', disabled: props.disabled }, props.children),
+      }),
+    )
+    expect(html).toContain(`>${text}</span>`)
+    expect(html.includes('disabled')).toBe(disabled)
   })
 })

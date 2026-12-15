@@ -42,7 +42,12 @@ const loadDemoLive: LoadLiveStatus = async () => ({ state: 'ready', live: demoLi
 export const Route = createFileRoute('/profile/$platform/$riotId')({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { state?: DemoState | undefined; tab?: Exclude<ProfileTab, 'overview'> | undefined } => ({
+  ): {
+    match?: string | undefined
+    state?: DemoState | undefined
+    tab?: Exclude<ProfileTab, 'overview'> | undefined
+  } => ({
+    match: typeof search.match === 'string' && /^[\w:-]{1,80}$/.test(search.match) ? search.match : undefined,
     state: demoStates.find((s) => s === search.state),
     // Overview is the default, so it never shows in the URL.
     tab: isProfileTab(search.tab) && search.tab !== 'overview' ? search.tab : undefined,
@@ -77,12 +82,16 @@ function ProfileRoute() {
 
 /** The profile tab lives in `?tab=` (deep links, Back); each switch is a history entry. */
 function useTab() {
-  const { tab } = Route.useSearch()
+  const { tab, match } = Route.useSearch()
   const navigate = Route.useNavigate()
   return {
     tab: tab ?? 'overview',
+    targetMatch: match,
     onTabChange: (t: ProfileTab) =>
-      navigate({ search: (prev) => ({ ...prev, tab: t === 'overview' ? undefined : t }), resetScroll: false }),
+      navigate({
+        search: (prev) => ({ ...prev, match: undefined, tab: t === 'overview' ? undefined : t }),
+        resetScroll: false,
+      }),
   } as const
 }
 

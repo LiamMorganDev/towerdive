@@ -45,6 +45,7 @@ export type ProfilePageProps = {
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
   onRetry?: (() => void) | undefined
+  targetMatch?: string | undefined
   loadDetail?: LoadMatchDetail | undefined
   onNavigate?: Navigate | undefined
   /** Is this player in a game? Checked once per view through the api (cached); omit to hide the Live game button. */
@@ -78,6 +79,7 @@ export function ProfilePage({
   updating,
   onRetry,
   loadDetail,
+  targetMatch,
   onNavigate,
   loadLiveStatus,
   owner,
@@ -222,6 +224,8 @@ export function ProfilePage({
                   duos={<DuoPartnersPanel duos={state.profile.duos} onOpenProfile={onSearch} />}
                   main={
                     <MatchHistory
+                      key={targetMatch}
+                      targetMatch={targetMatch}
                       matches={state.profile.matches}
                       asOf={state.profile.asOf}
                       loadDetail={loadDetail}

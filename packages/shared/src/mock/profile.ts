@@ -883,7 +883,14 @@ export function mockAccount(): Account {
     showLook: true,
     listAsAlt: true,
     streak: { result: 'WIN', count: 3 },
-    lastGame: { championId: 'Ahri', result: 'WIN', endedAt: '2026-12-11T08:48:00.000Z' },
+    lastGame: {
+      matchId: 'EUW1_7412000000',
+      queue: 'RANKED_SOLO',
+      championName: 'Orianna',
+      championId: 'Orianna',
+      result: 'WIN',
+      endedAt: '2026-12-11T08:48:00.000Z',
+    },
     shareStatus: true,
   }
   const fav = (gameName: string, tagLine: string, profileIconId: number, i: number): Favourite => ({

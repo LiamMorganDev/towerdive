@@ -25,7 +25,7 @@ import { accountName, TriggerAvatar, useMyRank } from '../account/rank-badge.tsx
 import { ChampSelectBanner } from '../client/import-ui.tsx'
 import {
   type ActProps,
-  AutomationsRow,
+  LastGameRow,
   LcuClientSection,
   LcuStatusButton,
   NameOverPhase,
@@ -34,12 +34,13 @@ import {
   useDesktopNav,
 } from '../client/lcu-status.tsx'
 import { LiveGameBanner } from '../client/live-banner.tsx'
-import { UpdateBanner, UpdateChip, UpdateFooterLine } from '../client/updater-ui.tsx'
+import { menuCard, UpdateCard } from '../client/updater-ui.tsx'
 import { HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { SiteBannerSlot } from '../components/site-banner.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
+import { queueLabel } from '../lib/format.ts'
 import { liveHref, useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { useAmIInGame } from '../live/in-game-button.tsx'
@@ -300,29 +301,6 @@ export function TopNav({
   )
 }
 
-const GITHUB_URL = 'https://github.com/LiamMorganDev/towerdive'
-
-/** GitHub's mark for the menu rows (lucide has none). */
-function GithubMark() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" />
-    </svg>
-  )
-}
-
-/** The source repo as a menu row; web only (the app links it from its own settings). */
-function GithubItem() {
-  return (
-    <DropdownMenu.Item asChild className={menuItem}>
-      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-        <GithubMark />
-        GitHub
-      </a>
-    </DropdownMenu.Item>
-  )
-}
-
 /** Web CTA: a popover that says what the Windows app adds before the download. The app itself renders nothing. */
 function GetAppPopover() {
   const { surface } = useAccount()
@@ -424,10 +402,10 @@ export function AccountSkeleton({ compact }: { compact?: boolean | undefined }) 
 export type AccountPlace = 'nav' | 'home' | 'titlebar'
 
 /** A pick in the signed-in account menu: a `DropdownMenu.Item`, so arrow keys reach every row, link and avatar. */
-function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActProps) {
+function MenuAct({ onSelect, disabled, keepOpen, className, label, children }: ActProps) {
   return (
     <DropdownMenu.Item
-      asChild={!!href}
+      disabled={disabled}
       className={className}
       aria-label={label}
       title={label}
@@ -436,19 +414,13 @@ function MenuAct({ onSelect, href, keepOpen, className, label, children }: ActPr
         onSelect?.()
       }}
     >
-      {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          {children}
-        </a>
-      ) : (
-        children
-      )}
+      {children}
     </DropdownMenu.Item>
   )
 }
 
 /**
- * Account menu (approved mock 2026-12-13): [update banner] → League header → Last game → Automations → favourites → [version line] → Settings | Sign out.
+ * Account menu: profile, last game, favourites, admin when applicable, then action cards.
  * Favourites (approved mock 2026-12-15): up to 5 rows with rank and the desktop app's live presence, fetched while open.
  * The trigger: ringed avatar (Home sign-in mock 2026-12-13), then the name; the title bar shows the avatar only.
  */
@@ -473,6 +445,7 @@ export function SignedInMenu({
   const open = desktop ? desktop.nav.menuOpen : webOpen
   const presence = useFavouritePresence(open)
   const updater = desktop?.nav.updater
+  const last = !desktop && account.primary?.lastGame
   const profile = me && {
     open: () => go(profileHref(me.platform, me.riotId)),
     iconId: desktop?.view.account?.profileIconId ?? account.primary?.profileIconId ?? null,
@@ -504,7 +477,6 @@ export function SignedInMenu({
         ) : (
           <span className="ml-1 max-w-32 truncate text-13 max-xl:hidden">{navName}</span>
         )}
-        {updater && <UpdateChip updater={updater} />}
         {!titlebar && <ChevronDown className="size-4 max-md:hidden" aria-hidden="true" />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -517,13 +489,8 @@ export function SignedInMenu({
             'w-[360px] max-w-[calc(100vw-16px)] overflow-y-auto max-h-(--radix-dropdown-menu-content-available-height)',
           )}
         >
-          {updater && <UpdateBanner updater={updater} Act={MenuAct} />}
           {desktop ? (
-            <>
-              <LcuClientSection {...desktop} Act={MenuAct} profile={profile} />
-              <DropdownMenu.Separator className="my-1 seam-t" />
-              <AutomationsRow nav={desktop.nav} Act={MenuAct} go={go} />
-            </>
+            <LcuClientSection {...desktop} Act={MenuAct} profile={profile} />
           ) : (
             profile && (
               <MenuAct onSelect={profile.open} className={popRow}>
@@ -537,6 +504,16 @@ export function SignedInMenu({
                 <ChevronRight className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
               </MenuAct>
             )
+          )}
+          {last && <DropdownMenu.Separator className="my-1 seam-t" />}
+          {last && me && (
+            <LastGameRow
+              Act={MenuAct}
+              game={{
+                label: `${last.result === 'WIN' ? 'Win' : 'Loss'} · ${last.championName} · ${last.queue === 'RANKED_SOLO' ? 'Ranked Solo/Duo' : queueLabel[last.queue]}`,
+                open: () => go(`${profileHref(me.platform, me.riotId)}?match=${encodeURIComponent(last.matchId)}`),
+              }}
+            />
           )}
           {!account.primary && (
             <>
@@ -552,29 +529,25 @@ export function SignedInMenu({
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
           <MenuFavourites favourites={account.favourites} presence={presence} go={go} />
-          {updater && <UpdateFooterLine updater={updater} Act={MenuAct} />}
-          {surface === 'web' && (
+          {surface === 'web' && account.isAdmin && (
             <>
               <DropdownMenu.Separator className="my-1 seam-t" />
-              <GithubItem />
-              {account.isAdmin && (
-                <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
-                  <ShieldCheck aria-hidden="true" />
-                  Admin
-                </DropdownMenu.Item>
-              )}
+              <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
+                <ShieldCheck aria-hidden="true" />
+                Admin
+              </DropdownMenu.Item>
             </>
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
-          <div className="flex items-center gap-1 p-1">
-            <MenuAct onSelect={() => go('/settings')} className={cn(popRow, 'flex-1')}>
-              <Settings className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
-              <span className="text-13 font-medium">Settings</span>
+          <div className={cn('grid gap-1.5 p-1.5', updater ? 'grid-cols-3' : 'grid-cols-2')}>
+            {updater && <UpdateCard updater={updater} Act={MenuAct} />}
+            <MenuAct onSelect={() => go('/settings')} className={menuCard}>
+              <Settings className="text-fg-faint" aria-hidden="true" />
+              Settings
             </MenuAct>
-            <span aria-hidden="true" className="h-[22px] w-(--seam) shrink-0 bg-seam" />
-            <MenuAct onSelect={() => void signOut()} className={cn(popRow, 'flex-1 text-fg-sub')}>
-              <LogOut className="size-4 shrink-0" aria-hidden="true" />
-              <span className="text-13">Sign out</span>
+            <MenuAct onSelect={() => void signOut()} className={menuCard}>
+              <LogOut className="text-fg-faint" aria-hidden="true" />
+              Sign out
             </MenuAct>
           </div>
         </DropdownMenu.Content>
@@ -605,7 +578,7 @@ export function SignInMenu({
   open?: boolean | undefined
   onOpenChange?: ((open: boolean) => void) | undefined
 }) {
-  const { signIn, surface } = useAccount()
+  const { signIn } = useAccount()
   const go = (href: string) => (onNavigate ? onNavigate(href) : window.location.assign(href))
   const shown = PROVIDERS.filter((p) => providers.includes(p))
   const ctl = open === undefined ? {} : { open, onOpenChange }
@@ -664,7 +637,6 @@ export function SignInMenu({
             <Settings aria-hidden="true" />
             Settings
           </DropdownMenu.Item>
-          {surface === 'web' && <GithubItem />}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
