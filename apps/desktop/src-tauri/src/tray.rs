@@ -12,23 +12,26 @@ pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Where the menu window goes: its bottom edge on the cursor (top edge when the taskbar is at the top),
-/// 85% of it left of the cursor (the menu grows from there), kept inside the monitor horizontally.
-/// shortcut: assumes a top or bottom taskbar; a side taskbar gets the same placement, clamped.
+/// Where the menu window goes: sat on the work area's edge next to the taskbar (bottom edge on its top for a bottom
+/// taskbar, top edge on its bottom for a top one), 85% of it left of the cursor (the menu grows from there), kept inside
+/// the work area. A cursor inside the work area (side taskbar, overflow flyout) puts the bottom edge on the cursor.
 pub fn menu_origin(
     cursor: (f64, f64),
     size: (f64, f64),
-    monitor: Option<((f64, f64), (f64, f64))>,
+    work_area: Option<((f64, f64), (f64, f64))>,
 ) -> (f64, f64) {
     let (cx, cy) = cursor;
     let (w, h) = size;
-    let mut x = cx - w * 0.85;
-    let mut y = cy - h;
-    if let Some(((mx, my), (mw, mh))) = monitor {
-        x = x.clamp(mx, (mx + mw - w).max(mx));
-        if cy < my + mh / 2.0 {
-            y = cy;
-        }
+    let (mut x, mut y) = (cx - w * 0.85, cy - h);
+    if let Some(((ax, ay), (aw, ah))) = work_area {
+        y = if cy >= ay + ah {
+            ay + ah - h
+        } else if cy < ay {
+            ay
+        } else {
+            y.clamp(ay, (ay + ah - h).max(ay))
+        };
+        x = x.clamp(ax, (ax + aw - w).max(ax));
     }
     (x, y)
 }
@@ -38,18 +41,21 @@ fn open_menu<R: Runtime>(app: &AppHandle<R>, cursor: PhysicalPosition<f64>) {
         return;
     };
     let size = w.outer_size().unwrap_or_default();
-    let monitor = app
+    let work_area = app
         .monitor_from_point(cursor.x, cursor.y)
         .ok()
         .flatten()
         .map(|m| {
-            let (p, s) = (m.position(), m.size());
-            ((p.x as f64, p.y as f64), (s.width as f64, s.height as f64))
+            let a = m.work_area();
+            (
+                (a.position.x as f64, a.position.y as f64),
+                (a.size.width as f64, a.size.height as f64),
+            )
         });
     let (x, y) = menu_origin(
         (cursor.x, cursor.y),
         (size.width as f64, size.height as f64),
-        monitor,
+        work_area,
     );
     let _ = w.set_position(PhysicalPosition::new(x, y));
     let _ = w.show();
@@ -122,23 +128,33 @@ pub fn tray_action<R: Runtime>(app: AppHandle<R>, action: String) {
 mod tests {
     use super::menu_origin;
 
-    const MON: Option<((f64, f64), (f64, f64))> = Some(((0.0, 0.0), (1920.0, 1080.0)));
+    // 1920x1080 monitor, 48px bottom taskbar.
+    const AREA: Option<((f64, f64), (f64, f64))> = Some(((0.0, 0.0), (1920.0, 1032.0)));
 
     #[test]
-    fn sits_above_a_bottom_taskbar() {
+    fn sits_on_top_of_a_bottom_taskbar() {
         assert_eq!(
-            menu_origin((1700.0, 1060.0), (200.0, 300.0), MON),
-            (1530.0, 760.0)
+            menu_origin((1700.0, 1060.0), (200.0, 300.0), AREA),
+            (1530.0, 732.0)
         );
     }
 
     #[test]
     fn stays_on_screen_at_the_right_edge() {
-        assert_eq!(menu_origin((1915.0, 1060.0), (400.0, 300.0), MON).0, 1520.0);
+        assert_eq!(
+            menu_origin((1915.0, 1060.0), (400.0, 300.0), AREA).0,
+            1520.0
+        );
     }
 
     #[test]
     fn hangs_below_a_top_taskbar() {
-        assert_eq!(menu_origin((1700.0, 20.0), (200.0, 300.0), MON).1, 20.0);
+        let top = Some(((0.0, 48.0), (1920.0, 1032.0)));
+        assert_eq!(menu_origin((1700.0, 20.0), (200.0, 300.0), top).1, 48.0);
+    }
+
+    #[test]
+    fn follows_the_cursor_inside_the_work_area() {
+        assert_eq!(menu_origin((1700.0, 900.0), (200.0, 300.0), AREA).1, 600.0);
     }
 }
