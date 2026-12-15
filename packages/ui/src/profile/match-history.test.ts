@@ -240,3 +240,15 @@ describe('MatchHistory & MatchDetailView rendering', () => {
     expect(html).not.toContain('every lever here is a guess')
   })
 })
+
+test('a linked game outside the first page is included in match history', () => {
+  const target = profile.matches[21] as MatchSummary
+  const props = {
+    matches: profile.matches,
+    asOf: profile.asOf,
+    loadDetail: async (m: MatchSummary) => mockMatchDetail(m, profile.riotId),
+  }
+  const row = `aria-controls="match-${target.id}"`
+  expect(renderToStaticMarkup(createElement(MatchHistory, props))).not.toContain(row)
+  expect(renderToStaticMarkup(createElement(MatchHistory, { ...props, targetMatch: target.id }))).toContain(row)
+})

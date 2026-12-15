@@ -6,10 +6,10 @@ import { PlayerIcon } from '../account/avatar.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
 import { DISCLAIMER } from '../stats/parts.tsx'
-import { automationSummary, type HoverLists } from './automations.ts'
+import type { HoverLists } from './automations.ts'
 import { type LcuDotKind, type LcuView, lcuView, regionLabel } from './lcu-view.ts'
 import { type DesktopUpdater, updateChip, updateLabel } from './updater.ts'
-import { miniButton, UpdateBanner, UpdateChip, UpdateFooterLine } from './updater-ui.tsx'
+import { menuCard, miniButton, UpdateCard } from './updater-ui.tsx'
 
 /** A champion the hover editor can list (Data Dragon). */
 export type HoverChampion = { key: number; id: string; name: string }
@@ -124,11 +124,11 @@ export const popRow =
 
 /**
  * Something you can pick in the account popover: a `DropdownMenu.Item` in the signed-in menu (arrow keys reach it),
- * a plain button / link in the signed-out League popover. `keepOpen` leaves the popover open (Check, Try again).
+ * a plain button in the signed-out League popover. `keepOpen` leaves the popover open (Check, Try again).
  */
 export type ActProps = {
   onSelect?: (() => void) | undefined
-  href?: string | undefined
+  disabled?: boolean | undefined
   keepOpen?: boolean | undefined
   className?: string | undefined
   label?: string | undefined
@@ -136,27 +136,15 @@ export type ActProps = {
 }
 export type Act = (p: ActProps) => ReactNode
 
-/** The signed-out League popover's Act: a button (or external link) that closes the popover unless `keepOpen`. */
-export function PopoverAct({ onSelect, href, keepOpen, className, label, children }: ActProps) {
+/** The signed-out League popover's Act: a button that closes the popover unless `keepOpen`. */
+export function PopoverAct({ onSelect, disabled, keepOpen, className, label, children }: ActProps) {
   const nav = use(DesktopNavContext)
   const pick = () => {
     if (!keepOpen) nav?.setMenuOpen(false)
     onSelect?.()
   }
-  return href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label}
-      title={label}
-      className={className}
-      onClick={pick}
-    >
-      {children}
-    </a>
-  ) : (
-    <button type="button" aria-label={label} title={label} className={className} onClick={pick}>
+  return (
+    <button type="button" disabled={disabled} aria-label={label} title={label} className={className} onClick={pick}>
       {children}
     </button>
   )
@@ -181,7 +169,6 @@ export function LcuStatusButton({ nav, view, go }: { nav: DesktopNav; view: LcuV
           <LcuDot kind={view.dot} />
         </span>
         <NameOverPhase name={view.account?.gameName ?? 'League'} phase={view.phaseText} />
-        {nav.updater && <UpdateChip updater={nav.updater} />}
         <ChevronDown className="size-4 max-sm:hidden" aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
@@ -192,18 +179,16 @@ export function LcuStatusButton({ nav, view, go }: { nav: DesktopNav; view: LcuV
           aria-label="League client"
           className={navPopover}
         >
-          {nav.updater && <UpdateBanner updater={nav.updater} Act={PopoverAct} />}
           <LcuClientSection nav={nav} view={view} Act={PopoverAct} />
           <div className="my-1 seam-t" />
-          <AutomationsRow nav={nav} Act={PopoverAct} go={go} />
-          {nav.updater && <UpdateFooterLine updater={nav.updater} Act={PopoverAct} />}
           {/* The app's one Riot notice (SPEC §8): this popover is on every desktop page, signed in or not. */}
           <p className="px-3 pt-1 pb-2 text-11 leading-snug text-fg-faint">{DISCLAIMER}</p>
           <div className="my-1 seam-t" />
-          <div className="p-1">
-            <PopoverAct className={popRow} onSelect={() => go('/settings')}>
+          <div className={cn('grid gap-1.5 p-1.5', nav.updater && 'grid-cols-2')}>
+            {nav.updater && <UpdateCard updater={nav.updater} Act={PopoverAct} />}
+            <PopoverAct className={menuCard} onSelect={() => go('/settings')}>
               <Settings className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
-              <span className="text-13 font-medium">Settings</span>
+              Settings
             </PopoverAct>
           </div>
         </Popover.Content>
@@ -328,35 +313,21 @@ export function LcuClientSection({
       ) : (
         <div className="flex items-center gap-2.5 px-3 py-2.5">{identity}</div>
       )}
-      {view.kind === 'offline' && (
-        <p className="px-3 pb-2 text-12 text-fg-sub">towerdive still treats this account as you.</p>
-      )}
-      {profile && nav.lastGame && (
-        <div className="px-1">
-          <Act onSelect={nav.lastGame.open} className={popRow}>
-            <History className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-13 font-semibold">Last game</span>
-              <span className="block truncate text-12 text-fg-faint">{nav.lastGame.label}</span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
-          </Act>
-        </div>
-      )}
+      {profile && nav.lastGame && <LastGameRow game={nav.lastGame} Act={Act} />}
     </>
   )
 }
 
-/** Decision 3E: one row, "n of 7 on · labels…", Edit › opens Settings → Desktop app. */
-export function AutomationsRow({ nav, Act, go }: { nav: DesktopNav; Act: Act; go: (href: string) => void }) {
+export function LastGameRow({ game, Act }: { game: NonNullable<DesktopNav['lastGame']>; Act: Act }) {
   return (
     <div className="px-1">
-      <Act onSelect={() => go('/settings#settings-desktop')} className={popRow}>
+      <Act onSelect={game.open} className={popRow}>
+        <History className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          <span className="block text-13 font-semibold">Automations</span>
-          <span className="block truncate text-12 text-fg-faint">{automationSummary(nav)}</span>
+          <span className="block text-13 font-semibold">Last game</span>
+          <span className="block truncate text-12 text-fg-faint">{game.label}</span>
         </span>
-        <span className="shrink-0 text-12 font-semibold text-accent">Edit ›</span>
+        <ChevronRight className="size-4 shrink-0 text-fg-faint" aria-hidden="true" />
       </Act>
     </div>
   )
