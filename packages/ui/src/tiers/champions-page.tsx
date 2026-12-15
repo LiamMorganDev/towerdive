@@ -5,7 +5,7 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { StatsFooter, StatsMessage } from '../stats/page-shell.tsx'
+import { StatsMessage } from '../stats/page-shell.tsx'
 import {
   AppLink,
   BRACKET_LABEL,
@@ -117,7 +117,6 @@ export function ChampionsPage(props: ChampionsPageProps) {
           <Body {...props} q={q} />
         </div>
       </main>
-      <StatsFooter />
     </div>
   )
 }

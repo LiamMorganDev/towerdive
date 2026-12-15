@@ -702,8 +702,7 @@ export function SquadPage({
                     ? 'this season'
                     : filters.season === 'last'
                       ? 'last season'
-                      : 'this + last season'}{' '}
-                  · towerdive isn't endorsed by Riot Games.
+                      : 'this + last season'}
                 </p>
               </div>
             </>

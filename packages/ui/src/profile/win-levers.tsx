@@ -2,7 +2,6 @@ import { type Insights, isSummonersRiftQueue, type MatchSummary, type WinLever }
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { useState } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
@@ -66,9 +65,7 @@ function LeverRow({ lever, proving, asOf }: { lever: WinLever; proving: MatchSum
           <span className="min-w-0">
             <span className="block font-semibold text-fg">{lever.label}</span>
             {low ? (
-              <span className="flex items-center gap-2 text-13 text-fg-faint">
-                {games(lever.games)} <LowSampleTag />
-              </span>
+              <span className="flex items-center gap-2 text-13 text-fg-faint">{games(lever.games)}</span>
             ) : (
               <span className="block text-13 text-fg-faint">
                 {games(lever.games)} · {lever.note}

@@ -2,7 +2,6 @@ import type { Insights, MatchSummary, StatLine } from '@towerdive/shared'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { duration, games, pct, record, roleLabel } from '../lib/format.ts'
@@ -106,11 +105,11 @@ export function WinConditions({
             </th>
             <th role="columnheader" scope="col" className={cn(HEAD, 'justify-end')}>
               <span aria-hidden="true" className="size-2 rounded-full bg-win" />
-              In wins {lowW && <LowSampleTag short />}
+              In wins
             </th>
             <th role="columnheader" scope="col" className={cn(HEAD, 'justify-end')}>
               <span aria-hidden="true" className="size-[7px] rotate-45 bg-loss" />
-              In losses {lowL && <LowSampleTag short />}
+              In losses
             </th>
             <th role="columnheader" scope="col" className={cn(HEAD, 'justify-end')}>
               Gap
@@ -174,7 +173,6 @@ export function ChampionsRoles({
                     <span className="block font-semibold text-fg">{roleLabel[r.role]}</span>
                     <span className="flex flex-wrap items-center gap-2 text-13 text-fg-faint">
                       {games(r.games)} · {r.champions.length} {r.champions.length === 1 ? 'champion' : 'champions'}
-                      {low && <LowSampleTag />}
                     </span>
                   </span>
                   <span className="text-right leading-tight">
@@ -223,9 +221,7 @@ function RoleChampions({
                   <ChampionIcon championId={c.championId} name={c.championName} size={24} />
                   <span className="min-w-0">
                     <span className="block truncate">{c.championName}</span>
-                    <span className="flex items-center gap-2 text-12 text-fg-faint">
-                      {games(c.games)} {low && <LowSampleTag />}
-                    </span>
+                    <span className="flex items-center gap-2 text-12 text-fg-faint">{games(c.games)}</span>
                   </span>
                   <span className="text-right leading-tight">
                     <span className={cn('block font-label text-16 font-bold', low && 'text-fg-faint')}>
@@ -358,7 +354,6 @@ function PatchRow({ patch, children }: { patch: Insights['patches'][number]; chi
           <span className="block font-semibold text-fg">Patch {patch.patch}</span>
           <span className="flex flex-wrap items-center gap-2 text-13 text-fg-faint">
             {games(patch.games)} · KDA {patch.kda.toFixed(1)}
-            {low && <LowSampleTag />}
           </span>
         </span>
         <span className="text-right leading-tight">

@@ -146,7 +146,7 @@
   --fc-fg: #d6dbf5;
   --fc-fg-sub: #aab0d0;
   --fc-fg-faint: #9599b8; /* ≥4.5:1 on panels and win/loss tints */
-  --fc-warn: #f9e2af; /* low-sample tag */
+  --fc-warn: #f9e2af; /* MVP, thin-data strips */
   /* Win/loss (and blue/red side). Always paired with a round / diamond mark. */
   --fc-win: #89b4fa;
   --fc-loss: #f38ba8;

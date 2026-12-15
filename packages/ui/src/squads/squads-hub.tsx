@@ -15,7 +15,6 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { pct, record } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { DISCLAIMER } from '../stats/parts.tsx'
 import { AppLink, type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { SquadEditor, type SquadSaveResult } from './squad-editor.tsx'
 import { SquadIcon, SquadSplash, SquadTag } from './squad-icon.tsx'
@@ -187,10 +186,6 @@ export function SquadsHub({ state, initialCreate, onRetry, onCreate, loadSuggest
             </div>
           )}
         </main>
-
-        <footer className="mt-4 px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-          <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
-        </footer>
 
         {state.status === 'ready' && (
           <SquadEditor

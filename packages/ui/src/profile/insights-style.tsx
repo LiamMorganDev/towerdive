@@ -14,7 +14,6 @@ import {
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, RankEmblem } from '../components/riot-art.tsx'
 import { duration, games as fmtGames, pct, queueFilterLabel, rankName, record, roleLabel } from '../lib/format.ts'
@@ -203,12 +202,7 @@ function StyleHeroBento({
         <Panel
           id="style-hero-h"
           title="Play style"
-          aside={
-            <span className="inline-flex items-center gap-2">
-              {low && <LowSampleTag />}
-              {seasonChip}
-            </span>
-          }
+          aside={<span className="inline-flex items-center gap-2">{seasonChip}</span>}
         >
           {notice}
           <div className="grid grid-cols-2 sm:grid-cols-4">
@@ -498,7 +492,6 @@ function TopChampionRow({ champ, proving, asOf }: { champ: TopChampion; proving:
             <span className="flex flex-wrap items-center gap-1.5 text-12 text-fg-faint">
               {champ.role && <span>{roleLabel[champ.role]} ·</span>}
               <span>{fmtGames(champ.games)}</span>
-              {low && <LowSampleTag short />}
             </span>
           </span>
           <span className="text-right text-12 text-fg-sub whitespace-nowrap">

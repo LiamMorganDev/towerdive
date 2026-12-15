@@ -2,15 +2,14 @@ import type { Role } from '@towerdive/shared'
 import type { ReactNode } from 'react'
 import { CountUp } from '../components/count-up.tsx'
 import { Icon } from '../components/icon.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { roleLabel } from '../lib/format.ts'
-import { isStatsLow, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { isStatsLow } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { AppLink, champHref, compact, type Navigate } from '../tiers/parts.tsx'
-import { StatsFooter, StatsMessage } from './page-shell.tsx'
+import { StatsMessage } from './page-shell.tsx'
 import { pc } from './parts.tsx'
 
 /** What the api and Data Dragon give an item / rune / shard page (mirrors `PageStat` / `PageChampion` in the web server). */
@@ -30,7 +29,7 @@ export type EntityNav = {
 }
 export type EntitySection = 'items' | 'runes'
 
-/** Page frame: navbar, the padded 1440 column, the Riot disclaimer. */
+/** Page frame: navbar, the padded 1440 column. */
 export function EntityShell({
   current,
   children,
@@ -40,7 +39,6 @@ export function EntityShell({
     <div className="min-h-dvh">
       <TopNav current={current} onNavigate={nav.onNavigate} />
       <main className="mx-auto min-w-0 max-w-[1440px] px-4 pt-4 pb-6 md:px-10 md:pt-6">{children}</main>
-      <StatsFooter />
     </div>
   )
 }
@@ -137,7 +135,6 @@ export function StatStrip({ stat }: { stat: PageStat }) {
         </dt>
         <dd className={cn(figure, 'flex items-center gap-2')}>
           {stat.win != null ? <CountUp value={pc(stat.win)} /> : '–'}
-          {low && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
         </dd>
       </div>
       <div className="flex flex-col-reverse">
@@ -211,7 +208,6 @@ export function SlotChart({ slots }: { slots: SlotStat[] }) {
                 clock(s.minute)
               )}
             </span>
-            {low && s.games > 0 && <LowSampleTag short threshold={STATS_LOW_SAMPLE} className="mt-1" />}
           </li>
         )
       })}
@@ -276,10 +272,7 @@ export function ChampionsPanel({
                   </td>
                   <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">{pc(c.win)}</td>
                   <td className="py-1.5 pr-4 pl-2 text-right whitespace-nowrap">
-                    <span className="inline-flex items-center justify-end gap-1.5">
-                      {low && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
-                      {compact(c.games)}
-                    </span>
+                    <span className="inline-flex items-center justify-end gap-1.5">{compact(c.games)}</span>
                   </td>
                 </tr>
               )

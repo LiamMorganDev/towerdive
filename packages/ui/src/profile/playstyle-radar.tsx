@@ -1,6 +1,5 @@
 import type { Playstyle, PlaystyleAxis } from '@towerdive/shared'
 import { type ReactNode, useState } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { games as fmtGames, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
@@ -58,7 +57,6 @@ export function PlaystyleRadar({
       title={compact ? 'Playstyle shape' : 'Playstyle'}
       aside={
         <span className="inline-flex items-center gap-2">
-          {low && <LowSampleTag />}
           <span>{compact ? `${roleName} scale · 50 = typical` : `Last ${fmtGames(games)} · ${roleName} scale`}</span>
         </span>
       }

@@ -1,7 +1,6 @@
 import type { MatchupRow, Role, YouMatchup } from '@towerdive/shared'
 import { ChevronRight } from 'lucide-react'
 import { type FormEvent, useId } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
@@ -97,7 +96,6 @@ function MatchupItem({ r, ctx }: { r: MatchupRow; ctx: Ctx }) {
           </span>
           <span className="flex flex-wrap items-center gap-x-1.5 text-12 text-fg-faint">
             {compact(r.games)} games
-            {r.games < MATCHUP_LOW_SAMPLE && <LowSampleTag short />}
             {mine && (
               <>
                 <span aria-hidden="true">·</span>
