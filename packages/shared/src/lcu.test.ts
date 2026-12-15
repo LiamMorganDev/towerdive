@@ -57,6 +57,7 @@ test('lcuEndOfGameSchema matches the Rust EndOfGame contract', () => {
     gold: 17256,
     visionScore: 38,
     teamKills: 40,
+    largestMultiKill: 4,
     items: [3068, 8020, 3111, 2502, 3065, 4633, 3364],
     placement: null,
     endedAt: 1765400000000,
@@ -64,6 +65,7 @@ test('lcuEndOfGameSchema matches the Rust EndOfGame contract', () => {
     lpDelta: 21,
   }
   expect(lcuEndOfGameSchema.parse(eog)).toEqual(eog)
+  expect(lcuEndOfGameSchema.parse({ ...eog, largestMultiKill: undefined }).largestMultiKill).toBe(0)
   expect(lcuEndOfGameSchema.safeParse({ ...eog, rank: undefined }).success).toBe(false)
 })
 

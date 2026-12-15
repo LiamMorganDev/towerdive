@@ -139,6 +139,8 @@ export const lcuEndOfGameSchema = z.object({
   gold: z.number(),
   visionScore: z.number(),
   teamKills: z.number(),
+  /** Biggest multikill: 1 = single … 5 = penta, 0 = no kills. Defaults for records saved before it existed. */
+  largestMultiKill: z.number().default(0),
   /** Six slots then the trinket; 0 = empty. */
   items: z.array(z.number()),
   /** Arena placement 1–8; null elsewhere. */

@@ -150,6 +150,8 @@ pub struct EndOfGame {
     pub vision_score: i64,
     /// Kills of the player's team (kill participation).
     pub team_kills: i64,
+    /// Biggest multikill (1 = single … 5 = penta; 0 = no kills).
+    pub largest_multi_kill: i64,
     /// Six slots then the trinket; 0 = empty.
     pub items: Vec<i64>,
     /// Arena placement (1–8); null elsewhere.
@@ -289,6 +291,12 @@ pub fn end_of_game(b: &Value) -> Option<EndOfGame> {
         gold: stat("GOLD_EARNED"),
         vision_score: stat("VISION_SCORE"),
         team_kills,
+        // The counters back up LARGEST_MULTI_KILL in case a client build leaves it out.
+        largest_multi_kill: [("PENTA_KILLS", 5), ("QUADRA_KILLS", 4), ("TRIPLE_KILLS", 3)]
+            .into_iter()
+            .find(|(k, _)| stat(k) > 0)
+            .map_or(0, |(_, n)| n)
+            .max(stat("LARGEST_MULTI_KILL")),
         items,
         placement: num(&me["stats"]["PLAYER_SUBTEAM_PLACEMENT"])
             .or_else(|| num(&me["subteamPlacement"]))
@@ -691,7 +699,7 @@ mod tests {
                 "items": [3068, 8020, 3111, 2502, 3065, 4633, 3364],
                 "stats": { "CHAMPIONS_KILLED": 12, "NUM_DEATHS": 4, "ASSISTS": 14, "MINIONS_KILLED": 200,
                     "NEUTRAL_MINIONS_KILLED": 32, "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 44397, "GOLD_EARNED": 17256,
-                    "VISION_SCORE": 38, "WIN": 1 }
+                    "VISION_SCORE": 38, "WIN": 1, "LARGEST_MULTI_KILL": 3, "QUADRA_KILLS": 1 }
             },
             "teams": [
                 { "isPlayerTeam": true, "isWinningTeam": true, "stats": { "CHAMPIONS_KILLED": 40 },
@@ -721,6 +729,10 @@ mod tests {
         );
         assert_eq!(e.items, vec![3068, 8020, 3111, 2502, 3065, 4633, 3364]);
         assert_eq!((e.position.as_deref(), e.placement), (Some("JUNGLE"), None));
+        assert_eq!(
+            e.largest_multi_kill, 4,
+            "counters beat a stale LARGEST_MULTI_KILL"
+        );
         let out = serde_json::to_string(&e).unwrap();
         for leaked in ["puuid", "Mayzr", "Ally", "Enemy", "summonerName"] {
             assert!(!out.contains(leaked), "{leaked} leaked: {out}");
@@ -743,6 +755,8 @@ mod tests {
             (Some(1700), Some(3), 9)
         );
         assert_eq!(e.items, vec![3068, 0, 0, 0, 0, 0, 0]);
+        b["localPlayer"]["stats"] = json!({ "LARGEST_MULTI_KILL": 2 });
+        assert_eq!(end_of_game(&b).unwrap().largest_multi_kill, 2);
         assert!(end_of_game(&json!({ "gameId": 0, "localPlayer": {} })).is_none());
         assert!(end_of_game(&json!({ "gameId": 5 })).is_none());
     }
