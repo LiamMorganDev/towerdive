@@ -2,7 +2,7 @@
   "id": "/",
   "name": "towerdive",
   "short_name": "towerdive",
-  "description": "Fast, ad-free League of Legends stats, champion builds, tier lists, and live-game scouting.",
+  "description": "towerdive, the League of Legends companion app: fast, ad-free stats, champion builds, tier lists, and live-game scouting.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

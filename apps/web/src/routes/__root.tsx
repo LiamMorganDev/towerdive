@@ -70,6 +70,11 @@ export const Route = createRootRoute({
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).
       { name: 'robots', content: 'noindex, nofollow' },
       { title: 'towerdive' },
+      {
+        name: 'description',
+        content:
+          'towerdive, the League of Legends companion app: fast, ad-free stats, champion builds, tier lists, and live-game scouting.',
+      },
       // The theme's ground colour; theme.tsx updates it on a switch.
       { name: 'theme-color', content: loaderData?.themeColor ?? '#100f1c' },
       // PWA installability & iOS standalone status bar.

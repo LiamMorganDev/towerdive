@@ -1,6 +1,6 @@
 # towerdive — Product Spec (v1 / PoC)
 
-> Codename: **towerdive**. A League of Legends–only stats platform: a Windows desktop app + a website, backed by one self-hosted server.
+> Codename: **towerdive**. The League of Legends companion app: a Windows desktop app + a website, backed by one self-hosted server.
 > Status: spec agreed 2026-12-09 (grilling session). This file is the source of truth; change it in the same commit as any behaviour it describes.
 
 ## 1. Goals

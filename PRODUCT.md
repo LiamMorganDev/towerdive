@@ -43,6 +43,7 @@ The clean one: no ads, no Overwolf, tiny and fast. The reason to stay is persona
 ## Brand Commitments
 
 - Name: towerdive.
+- Descriptor: "the League of Legends companion app". Use it in the README, the site meta description, the PWA manifest and store copy. The product is a companion to the game client, not a replacement for it.
 - Voice: gamer-native and a little cheeky ("you facechecked a 0/5 Darius, 3 games running"), playful in empty states and debriefs, plain and exact in data and errors. Never toxic, never mocks a player's rank or skill.
 - Default colour theme, named **towerdive**, follows the Dracula / Catppuccin family (soft dark ground with a violet cast, pastel accents); region themes are alternatives to it.
 - 16 Runeterra region themes (14 champion regions + Blessed Isles and Camavor) ship, picked in Settings; optional auto-match to the hovered/locked champion (champion regions only) is the next slice. Carried over from BlitzBlock.
