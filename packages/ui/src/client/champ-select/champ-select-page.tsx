@@ -12,9 +12,19 @@ import {
 } from '@towerdive/shared'
 import { MotionConfig, motion } from 'motion/react'
 import { type ReactNode, use, useEffect, useId, useState } from 'react'
-import { type ChampionStatic, projectVariant, useArt } from '../../champion/champion-page.tsx'
+import {
+  type ChampionStatic,
+  ItemOptionCard,
+  itemOptions,
+  itemPath,
+  projectVariant,
+  RunesBody,
+  useArt,
+  Wr,
+} from '../../champion/champion-page.tsx'
 import { Button } from '../../components/button.tsx'
 import { CenteredMessage } from '../../components/centered-message.tsx'
+import { Icon } from '../../components/icon.tsx'
 import { LowSampleTag } from '../../components/low-sample.tsx'
 import { Panel } from '../../components/panel.tsx'
 import { ChampionIcon } from '../../components/riot-art.tsx'
@@ -26,10 +36,10 @@ import { cn } from '../../lib/utils.ts'
 import { TopNav } from '../../profile/nav.tsx'
 import { AppLink, BRACKET_LABEL, champHref, type Navigate, REGION_LABEL, TierChip, vsHref } from '../../tiers/parts.tsx'
 import { POSITION_ROLE, pickBuild, toLcuBuild } from '../import-map.ts'
-import { DesktopImportContext, IMPORT_PARTS } from '../import-ui.tsx'
+import { useRunesImport } from '../import-ui.tsx'
 import { type ChampSelectLive, useDesktopNav } from '../lcu-status.tsx'
 import { type CompChampion, compAxes, stageOf } from './model.ts'
-import { CompRadar, NUM, PhaseStepper, Rec, RoleSelect, Slot, TeamPanel } from './parts.tsx'
+import { CompBand, NUM, PhaseStepper, Rec, RoleSelect, Slot, TeamPanel } from './parts.tsx'
 import { guessRoles, mainRole, OFF_ROLE_SHARE, offRole, roleShares } from './roles.ts'
 import { suggestBans, suggestPicks, topCounters } from './suggest.ts'
 
@@ -108,7 +118,6 @@ const COPY = {
   down: 'Stats are napping. Your client is untouched.',
   noEnemy: 'No enemy picks yet. They show as they lock.',
   noScout: 'Counters show as enemies lock.',
-  noEnemyRead: 'Enemy read starts at their first pick.',
   noLane: (role: Role) => `Their ${roleLabel[role].toLowerCase()} isn't out yet. Counters land when they lock.`,
   lane: (opp: string, r: { games: number; wins: number } | null | undefined) => {
     if (!r?.games) return `${opp}'s your lane. No games into this one yet, so it's all fresh.`
@@ -635,12 +644,12 @@ function Companion({
   const MOD = { ban: banPanel, picks: picksPanel, build: buildPanel }
 
   const comp = (
-    <Panel title="Team comp" aside="No win prediction, by design">
-      <div className="p-3.5">
-        <CompRadar you={compAxes(allyChamps)} enemy={enemyChamps.length ? compAxes(enemyChamps) : null} />
-        {!enemyChamps.length && <p className="m-0 mt-2 text-center text-12 text-fg-faint">{COPY.noEnemyRead}</p>}
-      </div>
-    </Panel>
+    <CompBand
+      ally={allyChamps}
+      enemy={enemyChamps}
+      you={compAxes(allyChamps)}
+      them={enemyChamps.length ? compAxes(enemyChamps) : null}
+    />
   )
 
   const bansRow = draft && d.bans.length > 0 && (
@@ -710,7 +719,7 @@ function Companion({
           </div>
         ) : (
           <div className="min-w-0">
-            <h2 className="font-label text-30 leading-none font-bold text-fg-sub">Not out yet</h2>
+            <h2 className="font-label text-30 leading-none font-bold text-fg-sub">Not picked yet</h2>
             <div className="mt-1 text-12 text-fg-faint">{COPY.noLane(myRole)}</div>
           </div>
         )}
@@ -780,6 +789,7 @@ function Companion({
       <h1 className="sr-only">Champ select</h1>
       <PhaseStepper stage={stage} />
       {hero}
+      {comp}
       {lanePanel}
       <div className="grid items-start gap-3.5 min-[1000px]:grid-cols-[270px_minmax(0,1fr)_290px]">
         <aside className="grid content-start gap-3.5 max-[999px]:order-1" aria-label="Your team">
@@ -788,7 +798,6 @@ function Companion({
         <div className="grid content-start gap-3.5 max-[999px]:order-first">
           {bansRow}
           {modules.map((m) => MOD[m])}
-          {comp}
         </div>
         <aside className="grid content-start gap-3.5 max-[999px]:order-2" aria-label="Enemy team">
           <TeamPanel side="enemy" aside={`${enemyKeys.length} of 5 picked`}>
@@ -881,6 +890,7 @@ function BuildModule({
   )
 }
 
+const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn'
 const positionOf = (r: Role) => Object.entries(POSITION_ROLE).find(([, v]) => v === r)?.[0] ?? null
 
 function BuildBody({
@@ -894,30 +904,40 @@ function BuildBody({
   title: string
   onNavigate: Navigate
 }) {
-  const ctx = use(DesktopImportContext)
   const art = useArt(data, onNavigate)
+  // No Import button: builds land in the client only through auto-import (Settings → Desktop app).
+  const imp = useRunesImport(build, data)
   const variants = resolveBuildVariants(build, data).standard.slice(0, 3)
   const [sel, setSel] = useState(0)
+  const choose = (i: number) => {
+    setSel(i)
+    const id = variants[i]?.id
+    if (id) imp?.importVariant(id)
+  }
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (e.altKey || e.ctrlKey || e.metaKey || t?.closest('input,select,textarea,[contenteditable]')) return
       const i = ['1', '2', '3'].indexOf(e.key)
-      if (i >= 0 && i < variants.length) setSel(i)
+      if (i >= 0 && i < variants.length) choose(i)
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [variants.length])
+  })
   const v = variants[sel]
   const b = projectVariant(build, v)
   const lcu = toLcuBuild(build, data, () => '', v?.id)
-  const keystone = (x: (typeof variants)[number]) => {
-    const k = x.runes?.perks.find((p) => data.trees[x.runes?.primaryStyle ?? 0]?.[0]?.includes(p))
-    return k ? data.runes[k]?.name : undefined
-  }
+  const keystone = (x: (typeof variants)[number]) =>
+    x.runes?.perks.find((p) => data.trees[x.runes?.primaryStyle ?? 0]?.[0]?.includes(p))
   const bootSet = new Set(build.boots.map((o) => o.value))
-  const core = (b.coreItems[0]?.value ?? []).filter((id) => !bootSet.has(id))
-  const busy = !!ctx?.run && IMPORT_PARTS.some((p) => ctx.run?.parts[p].state === 'busy')
+  const path = itemPath(b)
+  const starter = b.starterItems[0]?.value ?? []
+  const core = b.coreItems[0]
+  const arrow = (
+    <span aria-hidden="true" className="text-12 text-fg-faint">
+      ›
+    </span>
+  )
   return (
     <Panel
       title={title}
@@ -934,68 +954,115 @@ function BuildBody({
         </>
       }
     >
-      <div className="p-3.5">
-        {variants.length > 1 && (
-          <fieldset className="m-0 mb-2.5 flex flex-wrap gap-1.5 border-0 p-0">
-            <legend className="sr-only">Build variant (keys 1 to 3)</legend>
-            {variants.map((x, i) => (
+      {variants.length > 1 && (
+        <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 px-3.5 py-2.5 seam-b">
+          <legend className="sr-only">Build variant (keys 1 to 3)</legend>
+          {variants.map((x, i) => {
+            const ks = keystone(x)
+            const xCore = (projectVariant(build, x).coreItems[0]?.value ?? []).filter((id) => !bootSet.has(id))
+            return (
               <button
                 key={x.id}
                 type="button"
                 aria-pressed={i === sel}
-                onClick={() => setSel(i)}
+                onClick={() => choose(i)}
                 className={cn(
-                  'cursor-pointer rounded-fc bg-ground px-2.5 py-1.5 text-left text-12 seam transition-colors duration-150 hover:border-seam-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  i === sel && 'border-accent shadow-[inset_0_-2px_0_var(--color-accent)]',
+                  'flex cursor-pointer items-center gap-2 rounded-fc bg-ground px-2.5 py-1.5 text-left text-12 seam transition-colors duration-150 hover:border-seam-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                  i === sel && 'border-accent bg-[color-mix(in_oklab,var(--color-accent)_12%,var(--color-raised))]',
                 )}
               >
-                <span className="flex items-center gap-1">
-                  <kbd className="rounded-[3px] px-1 font-label text-10 text-fg-faint seam">{i + 1}</kbd>
-                  <b className="font-semibold">{[keystone(x), x.name].filter(Boolean).join(' · ')}</b>
-                </span>
-                <span className="text-12 text-fg-sub tabular-nums">
-                  {pct(wr(x))} · {x.games.toLocaleString('en-GB')} games
+                <kbd className="rounded-[3px] px-1 font-label text-10 text-fg-faint seam">{i + 1}</kbd>
+                {ks != null && data.runes[ks] && (
+                  <Icon src={`${DDRAGON}/img/${data.runes[ks].icon}`} name="" size={30} round decorative />
+                )}
+                <span className="grid gap-1">
+                  <b className="font-semibold">
+                    {[ks != null && data.runes[ks]?.name, x.name].filter(Boolean).join(' · ')}
+                  </b>
+                  <span className="flex flex-wrap items-center gap-1">
+                    {xCore.map((id, j) => (
+                      <span key={id} className="flex items-center gap-1">
+                        {j > 0 && arrow}
+                        <Icon src={`${DDRAGON}/${data.version}/img/item/${id}.png`} name="" size={20} decorative />
+                      </span>
+                    ))}
+                    <span className="ml-1.5 text-fg-sub tabular-nums">
+                      {pct(wr(x))} · {x.games.toLocaleString('en-GB')} games
+                    </span>
+                  </span>
                 </span>
               </button>
+            )
+          })}
+        </fieldset>
+      )}
+      <div className="grid min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <RunesBody b={b} d={data} art={art} pageIdx={0} onPage={() => {}} stats={false} />
+        <div className="grid content-start gap-3.5 p-4 max-[699px]:seam-t min-[700px]:seam-l">
+          <div className="flex flex-wrap justify-between gap-3.5">
+            <Block label="Spells">{(lcu.spells ?? []).map((id) => art.spell(id, 32))}</Block>
+            <Block label="Start">{starter.map((id) => art.item(id, 32))}</Block>
+            <Block label="Boots">
+              {b.boots
+                .slice(0, 3)
+                .flatMap((o, i) => [
+                  i === 1 && <span className="px-0.5 text-11 text-fg-faint">or</span>,
+                  art.item(o.value, i === 0 ? 32 : 24),
+                ])}
+            </Block>
+          </div>
+          {path.length > 0 && (
+            <div className="grid gap-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="label-caps text-11 text-fg-faint">Core path</span>
+                {core && (
+                  <span className="text-12">
+                    <Wr wins={core.wins} games={core.games} />{' '}
+                    <span className="text-fg-faint">· {core.games.toLocaleString('en-GB')} games</span>
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {path.map((id, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids can repeat
+                  <span key={i} className="flex items-center gap-1.5">
+                    {i > 0 && arrow}
+                    <span className="relative">
+                      {art.item(id, 44)}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-1 -bottom-1.5 rounded-[3px] bg-ground px-[3px] font-label text-10 leading-tight font-bold text-fg-sub seam"
+                      >
+                        {i + 1}
+                      </span>
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+            {itemOptions(b, build.itemSlots, path).map(([label, rows]) => (
+              <ItemOptionCard key={label} label={label} rows={rows} art={art} />
             ))}
-          </fieldset>
-        )}
-        <Block label="Runes">{lcu.runePage?.selectedPerkIds.slice(0, 6).map((id) => art.rune(id, 24))}</Block>
-        <Block label="Start">{(b.starterItems[0]?.value ?? []).map((id) => art.item(id, 24))}</Block>
-        <Block label="Core" arrows>
-          {core.map((id) => art.item(id, 24))}
-        </Block>
-        <Block label="Boots">{b.boots.slice(0, 3).map((o) => art.item(o.value, 24))}</Block>
-        <Block label="Situational">{b.situationalItems.slice(0, 4).map((o) => art.item(o.value, 24))}</Block>
-        <Block label="Spells">{(lcu.spells ?? []).map((id) => art.spell(id, 24))}</Block>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-          <Button disabled={!ctx || busy} onClick={() => ctx?.importNow(build, data, v?.id)}>
-            Import
-          </Button>
-          <span className="text-12 text-fg-faint">Writes rune page "{lcu.name}", item sets, spells</span>
+          </div>
         </div>
       </div>
+      {imp?.row && <div className="-mb-px seam-t">{imp.row}</div>}
     </Panel>
   )
 }
 
-function Block({ label, arrows, children }: { label: string; arrows?: boolean; children: ReactNode[] | undefined }) {
+function Block({ label, children }: { label: string; children: ReactNode[] | undefined }) {
   const items = (children ?? []).filter(Boolean)
   if (!items.length) return null
   return (
-    <div className="grid grid-cols-[90px_minmax(0,1fr)] items-center gap-2 py-1.5 not-last:seam-b">
+    <div className="grid content-start gap-1.5">
       <span className="label-caps text-11 text-fg-faint">{label}</span>
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex items-center gap-1">
         {items.map((x, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids can repeat
-          <span key={i} className="flex items-center gap-1">
-            {arrows && i > 0 && (
-              <span aria-hidden="true" className="text-12 text-fg-faint">
-                ›
-              </span>
-            )}
-            {x}
-          </span>
+          <span key={i}>{x}</span>
         ))}
       </div>
     </div>

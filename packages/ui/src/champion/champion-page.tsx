@@ -74,7 +74,7 @@ const winRate = (wins: number, games: number) => (games ? `${((100 * wins) / gam
 /** Win rate at 52%+ reads as strong (blue); below stays neutral. */
 const strong = (wins: number, games: number) => games > 0 && wins / games >= 0.52
 
-function Wr({ wins, games, className }: { wins: number; games: number; className?: string }) {
+export function Wr({ wins, games, className }: { wins: number; games: number; className?: string }) {
   return (
     <span className={cn('font-semibold', strong(wins, games) && 'text-win', className)}>{winRate(wins, games)}</span>
   )
@@ -356,18 +356,21 @@ function RuneStatLines({ r, on }: { r: { wins: number; games: number } | undefin
   )
 }
 
-function RunesBody({
+export function RunesBody({
   b,
   d,
   art,
   pageIdx,
   onPage,
+  stats = true,
 }: {
   b: MergedBuild
   d: ChampionStatic
   art: ArtFns
   pageIdx: number
   onPage: (idx: number) => void
+  /** Per-rune win rate / picks under each icon (off in the champ select companion, client-style). */
+  stats?: boolean
 }) {
   const pages = b.runes.slice(0, 3)
   const activeIdx = pageIdx < pages.length ? pageIdx : 0
@@ -382,7 +385,7 @@ function RunesBody({
   // Standalone stats per rune (any page) and per shard slot (lolalytics, Blitz).
   const single = new Map(b.runeStats.filter((r) => !r.value.shard).map((r) => [r.value.id, r]))
   const shardStat = new Map(b.runeStats.filter((r) => r.value.shard).map((r) => [`${r.value.shard}:${r.value.id}`, r]))
-  const showWr = b.runeStats.length > 0
+  const showWr = stats && b.runeStats.length > 0
 
   const tree = (style: number, rows: number[][], keystones: boolean, extra?: ReactNode) => (
     <div className="min-w-0">
@@ -544,16 +547,18 @@ function SpellsBody({ b, art }: { b: MergedBuild; art: ArtFns }) {
   )
 }
 
-/** Blitz-style build path: starter → core path (top boots as 2nd buy when the path has none), then 4th / 5th / situational options. */
-function ItemsBody({ b, slots, art }: { b: MergedBuild; slots: MergedBuild['itemSlots']; art: ArtFns }) {
-  const core = b.coreItems[0]
-  const starter = b.starterItems[0]?.value ?? []
-  const path = [...(core?.value ?? [])]
+/** Core path with the top boots as the 2nd buy when it has none (same rule as the imported item set, import-map fullBuild). */
+export function itemPath(b: MergedBuild): number[] {
+  const path = [...(b.coreItems[0]?.value ?? [])]
   const boots = b.boots[0]?.value
   const bootIds = new Set(b.boots.map((o) => o.value))
-  // Same rule as the imported item set (import-map fullBuild): boots are the 2nd buy.
   if (boots && !path.some((id) => bootIds.has(id))) path.splice(Math.min(1, path.length), 0, boots)
-  if (!path.length && !starter.length) return <NoData />
+  return path
+}
+
+type ItemOption = { id: number; wins: number; games: number }
+/** 4th / 5th / situational options after the core path (top 3 each). */
+export function itemOptions(b: MergedBuild, slots: MergedBuild['itemSlots'], path: number[]): [string, ItemOption[]][] {
   // itemSlots count non-boots items, so the core path's items fill slots 1-3 and 4th/5th follow.
   const slot = (k: number) =>
     slots
@@ -565,11 +570,37 @@ function ItemsBody({ b, slots, art }: { b: MergedBuild; slots: MergedBuild['item
     .filter((o) => !path.includes(o.value))
     .slice(0, 3)
     .map((o) => ({ id: o.value, wins: o.wins, games: o.games }))
-  const cards: [string, { id: number; wins: number; games: number }[]][] = [
+  return [
     ['4th item', slot(4)],
     ['5th item', slot(5)],
     ['Situational', situational],
   ]
+}
+
+/** One option card (4th / 5th / situational): item, win rate, games. */
+export function ItemOptionCard({ label, rows, art }: { label: string; rows: ItemOption[]; art: ArtFns }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-fc bg-raised-2 p-2.5 seam">
+      <span className="label-caps text-11 text-fg-faint">{label}</span>
+      {rows.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
+      {rows.map((r) => (
+        <div key={r.id} className="flex items-center gap-2 text-13">
+          {art.item(r.id, 24)}
+          <Wr wins={r.wins} games={r.games} className="ml-auto" />
+          <span className="text-12 text-fg-faint">{count(r.games)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Blitz-style build path: starter → core path (top boots as 2nd buy when the path has none), then 4th / 5th / situational options. */
+function ItemsBody({ b, slots, art }: { b: MergedBuild; slots: MergedBuild['itemSlots']; art: ArtFns }) {
+  const core = b.coreItems[0]
+  const starter = b.starterItems[0]?.value ?? []
+  const path = itemPath(b)
+  if (!path.length && !starter.length) return <NoData />
+  const cards = itemOptions(b, slots, path)
   const arrow = (c: string) => (
     <span aria-hidden="true" className="text-12 text-fg-faint">
       {c}
@@ -610,17 +641,7 @@ function ItemsBody({ b, slots, art }: { b: MergedBuild; slots: MergedBuild['item
       </div>
       <div className="grid grid-cols-3 gap-2.5 max-sm:grid-cols-1">
         {cards.map(([label, rows]) => (
-          <div key={label} className="flex flex-col gap-1.5 rounded-fc bg-raised-2 p-2.5 seam">
-            <span className="label-caps text-11 text-fg-faint">{label}</span>
-            {rows.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
-            {rows.map((r) => (
-              <div key={r.id} className="flex items-center gap-2 text-13">
-                {art.item(r.id, 24)}
-                <Wr wins={r.wins} games={r.games} className="ml-auto" />
-                <span className="text-12 text-fg-faint">{count(r.games)}</span>
-              </div>
-            ))}
-          </div>
+          <ItemOptionCard key={label} label={label} rows={rows} art={art} />
         ))}
       </div>
     </div>
