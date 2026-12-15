@@ -1,5 +1,6 @@
 // The profile customisation fields for the profile's Customise drawer (decisions 11-13). The theme row, background
 // picker, champion search and footer are shared with the squad's Edit look drawer (squads/squad-look-drawer.tsx).
+
 import { BIO_MAX, FAV_CHAMPIONS_MAX, type LinkedAccount, type ProfileCustomisation } from '@towerdive/shared'
 import { Search, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
@@ -7,6 +8,7 @@ import { useAccount } from '../account/account-context.tsx'
 import { Switch } from '../admin/parts.tsx'
 import { Button } from '../components/button.tsx'
 import { artSrc, ChampionIcon, SPLASH_FOCUS_Y } from '../components/riot-art.tsx'
+import { TextureSlider } from '../components/texture-slider.tsx'
 import { showToast } from '../components/toast.tsx'
 import { cn } from '../lib/utils.ts'
 import { THEMES } from '../themes/registry.ts'
@@ -543,6 +545,7 @@ export function CustomiseForm({
     <div>
       <BackgroundField value={value.splash} onChange={(splash) => onChange({ splash })} mostPlayed={mostPlayed} />
       <ThemeField value={value.theme} onChange={(theme) => onChange({ theme })} />
+      <TextureSlider value={value.textureStrength} onChange={(textureStrength) => onChange({ textureStrength })} />
       <FavField value={value.favChampions} onChange={(favChampions) => onChange({ favChampions })} />
       <BioField value={value.bio} onChange={(bio) => onChange({ bio })} error={bioError} />
       <ShowOnField links={links} />
@@ -599,6 +602,7 @@ export function FormFooter({
 
 const same = (a: ProfileCustomisation, b: ProfileCustomisation) =>
   a.theme === b.theme &&
+  a.textureStrength === b.textureStrength &&
   a.bio.trim() === b.bio.trim() &&
   a.splash?.championId === b.splash?.championId &&
   a.splash?.skinNum === b.splash?.skinNum &&
@@ -619,8 +623,8 @@ export function useCustomiseDraft(saved: ProfileCustomisation, onSaved?: () => v
     setSaving(true)
     setBioError(null)
     try {
-      const { splash, theme, favChampions, bio } = draft
-      await saveCustomisation({ splash, theme, favChampions, bio: bio.trim() })
+      const { splash, theme, favChampions, bio, textureStrength } = draft
+      await saveCustomisation({ splash, theme, favChampions, bio: bio.trim(), textureStrength })
       showToast({ id: 'customise', title: 'Profile look saved' })
       onSaved?.()
     } catch (e) {

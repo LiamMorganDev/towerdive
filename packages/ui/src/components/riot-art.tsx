@@ -160,9 +160,32 @@ export function ItemIcon({
 /** The profile header splash's default vertical position (%), when the owner hasn't moved it. */
 export const SPLASH_FOCUS_Y = 30
 
+// SplashBand's side + bottom fades as a mask: what's left of a layer drawn under them.
+const FADE_MASK = {
+  maskImage:
+    'linear-gradient(90deg, transparent 8%, rgb(0 0 0 / 0.45) 50%, rgb(0 0 0 / 0.2) 80%, transparent 98%), linear-gradient(0deg, transparent 2%, #000 60%)',
+  maskComposite: 'intersect',
+} as const
+
+/**
+ * The theme motif (`--fc-motif`) at `strength` (0-1) for a header without a splash, faded like SplashBand's art so
+ * it never runs hard into the edges. Decorative; the parent must be `relative isolate`.
+ */
+export function MotifLayer({ strength }: { strength: number }) {
+  if (!strength) return null
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 -z-10 bg-(image:--fc-motif) bg-size-(--fc-motif-size)"
+      style={{ ...FADE_MASK, opacity: strength }}
+    />
+  )
+}
+
 /**
  * A champion's splash behind a page header (champion page, profile), faded into the ground so text on it keeps its
- * contrast. Decorative: hidden from assistive tech; fades in once loaded and disappears if the CDN fails. The parent
+ * contrast. `motif` (0-1) draws the theme motif between the art and the fades, so it fades exactly like the art.
+ * Decorative: hidden from assistive tech; fades in once loaded; if the CDN fails only the motif stays. The parent
  * must be `relative isolate`.
  */
 export function SplashBand({
@@ -170,27 +193,34 @@ export function SplashBand({
   skinNum = 0,
   position = '50% 22%',
   duotone = false,
+  motif = 0,
 }: {
   championId: string
   /** A skin with its own splash (chromas use their parent's); 0 = the default skin. */
   skinNum?: number | undefined
   position?: string
-  /** Squad hero: an accent-tinted wash and the theme texture over the splash instead of the plain ground fade. */
+  /** Squad hero: an accent-tinted wash over the splash instead of the plain ground fade. */
   duotone?: boolean | undefined
+  /** Theme motif strength, 0-1; 0 = none. */
+  motif?: number | undefined
 }) {
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  if (state === 'failed') return null
+  // Load state belongs to one splash: a new champion/skin starts loading (and fading in) again.
+  const art = `${championId}_${skinNum}`
+  const [load, setLoad] = useState({ art, state: 'loading' as 'loading' | 'ready' | 'failed' })
+  const state = load.art === art ? load.state : 'loading'
+  const setState = (next: 'ready' | 'failed') => setLoad({ art, state: next })
+  if (state === 'failed') return <MotifLayer strength={motif} />
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <img
         // Keyed so a new champion starts its fade from zero.
-        key={`${championId}_${skinNum}`}
+        key={art}
         src={artSrc.splash(championId, skinNum)}
         alt=""
         decoding="async"
         // The server-rendered image can finish before hydration, when React would miss its load event.
         ref={(img) => {
-          if (img?.complete && img.naturalWidth) setState('ready')
+          if (img?.complete && img.naturalWidth && state !== 'ready') setState('ready')
         }}
         onLoad={() => setState('ready')}
         onError={() => setState('failed')}
@@ -201,11 +231,11 @@ export function SplashBand({
           state !== 'ready' ? 'opacity-0' : duotone ? 'opacity-[0.58]' : 'opacity-55',
         )}
       />
+      {motif > 0 && (
+        <div className="absolute inset-0 bg-(image:--fc-motif) bg-size-(--fc-motif-size)" style={{ opacity: motif }} />
+      )}
       {duotone ? (
-        <>
-          <div className="absolute inset-0 bg-[linear-gradient(125deg,color-mix(in_oklab,var(--color-accent)_26%,var(--color-ground))_0%,color-mix(in_oklab,var(--color-ground)_58%,transparent)_52%,color-mix(in_oklab,var(--color-accent)_18%,var(--color-ground))_100%),linear-gradient(0deg,var(--color-ground)_4%,transparent_65%)]" />
-          <div className="absolute inset-0 bg-(image:--fc-texture) bg-size-(--fc-texture-size) opacity-55 mix-blend-screen" />
-        </>
+        <div className="absolute inset-0 bg-[linear-gradient(125deg,color-mix(in_oklab,var(--color-accent)_26%,var(--color-ground))_0%,color-mix(in_oklab,var(--color-ground)_58%,transparent)_52%,color-mix(in_oklab,var(--color-accent)_18%,var(--color-ground))_100%),linear-gradient(0deg,var(--color-ground)_4%,transparent_65%)]" />
       ) : (
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_8%,color-mix(in_oklab,var(--color-ground)_55%,transparent)_50%,color-mix(in_oklab,var(--color-ground)_80%,transparent)_80%,var(--color-ground)_98%),linear-gradient(0deg,var(--color-ground)_2%,transparent_60%)]" />
       )}

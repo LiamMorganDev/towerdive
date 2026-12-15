@@ -1,7 +1,9 @@
 // Decisions D4 A + D5 B + D6 A: the owner's Edit look drawer (theme, header splash, clan tag, default filters, signature
 // picks, League icon). Same shell as the profile's Customise drawer: 400px under the navbar, phone bottom sheet; the
 // page behind previews the draft live (the page repaints with the draft theme).
+
 import {
+  DEFAULT_TEXTURE_STRENGTH,
   type ProfileCustomisation,
   type QueueFilter,
   type SearchIndexEntry,
@@ -18,6 +20,7 @@ import { ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Art } from '../components/riot-art.tsx'
+import { TextureSlider } from '../components/texture-slider.tsx'
 import { showToast } from '../components/toast.tsx'
 import { QUEUE_FILTER_ORDER, queueFilterLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
@@ -52,6 +55,7 @@ export type SquadLook = {
   theme: string | null
   splash: ProfileCustomisation['splash']
   tag: string
+  textureStrength: number
   signatureChampions: string[]
   defaultQueue: QueueFilter | null
   defaultSeason: SquadSeasonDefault | null
@@ -69,6 +73,7 @@ export const lookOf = (s: Squad): SquadLook => ({
         }
       : null,
   tag: s.tag,
+  textureStrength: s.textureStrength,
   signatureChampions: s.signatureChampions,
   defaultQueue: s.defaultQueue,
   defaultSeason: s.defaultSeason,
@@ -81,6 +86,7 @@ export const lookPatch = (l: SquadLook): SquadPatch => ({
   splashSkin: l.splash?.skinNum ?? null,
   splashFocusY: l.splash?.focusY ?? null,
   tag: l.tag,
+  textureStrength: l.textureStrength,
   signatureChampions: l.signatureChampions,
   defaultQueue: l.defaultQueue,
   defaultSeason: l.defaultSeason,
@@ -93,6 +99,7 @@ const EMPTY_PATCH = lookPatch({
   theme: null,
   splash: null,
   tag: '',
+  textureStrength: DEFAULT_TEXTURE_STRENGTH,
   signatureChampions: [],
   defaultQueue: null,
   defaultSeason: null,
@@ -225,6 +232,7 @@ export function SquadLookDrawer({
               mostPlayed={mostPlayed}
             />
             <ThemeField title="Squad theme" value={draft.theme} onChange={(theme) => change({ theme })} />
+            <TextureSlider value={draft.textureStrength} onChange={(textureStrength) => change({ textureStrength })} />
             <TagAndFilters draft={draft} change={change} error={tagError} />
             <FavField
               title="Signature champions"

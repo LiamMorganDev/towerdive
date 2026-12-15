@@ -98,6 +98,10 @@ test('squadInputSchema & squadPatchSchema enforce theme, splash pairing, and sig
   expect(squadPatchSchema.safeParse({ splashChampion: 'Ahri', splashSkin: null }).success).toBe(false)
   expect(squadPatchSchema.safeParse({ splashChampion: null, splashSkin: 2 }).success).toBe(false)
   expect(squadPatchSchema.safeParse({ splashChampion: null, splashSkin: null }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ textureStrength: 0 }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ textureStrength: 100 }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ textureStrength: 101 }).success).toBe(false)
+  expect(squadPatchSchema.safeParse({ textureStrength: 12.5 }).success).toBe(false)
   expect(squadPatchSchema.safeParse({ splashChampion: 'Ahri', splashSkin: 0 }).success).toBe(true)
 
   // >3 or duplicate signatureChampions

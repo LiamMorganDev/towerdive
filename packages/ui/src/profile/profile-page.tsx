@@ -1,4 +1,4 @@
-import type { Profile, ProfileOwner, ProfileSquad, RiotId } from '@towerdive/shared'
+import { EMPTY_CUSTOMISATION, type Profile, type ProfileOwner, type ProfileSquad, type RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -108,9 +108,7 @@ export function ProfilePage({
   const ownProfile = !!profile && (!!link || (!!me && favouriteKey(me) === favouriteKey(profile)))
   const saved = account?.customisation
   const [editing, setEditing] = useState(false)
-  const look = useCustomiseDraft(saved ?? { splash: null, theme: null, favChampions: [], bio: '' }, () =>
-    setEditing(false),
-  )
+  const look = useCustomiseDraft(saved ?? EMPTY_CUSTOMISATION, () => setEditing(false))
   // What the header shows: the live draft while editing; the owner's saved look (fresher than the api's copy) when
   // Look is on; otherwise what the api sent.
   const shown: ProfileOwner | null =

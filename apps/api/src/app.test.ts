@@ -661,8 +661,14 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
   expect((await put({ bio: 'x'.repeat(101) })).status).toBe(400)
   expect((await put({ favChampions: ['Thresh', 'Thresh'] })).status).toBe(400)
   expect((await put({ favChampions: ['A', 'B', 'C', 'D'] })).status).toBe(400)
+  expect((await put({ textureStrength: 101 })).status).toBe(400)
+  expect((await put({ textureStrength: -5 })).status).toBe(400)
   const ok = await put({ bio: '  Hook main.  ', theme: 'shadow-isles', splash: { championId: 'Thresh', skinNum: 13 } })
-  expect(await ok.json()).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles' })
+  expect(await ok.json()).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles', textureStrength: 60 })
+  expect(await (await put({ textureStrength: 25 })).json()).toMatchObject({
+    theme: 'shadow-isles',
+    textureStrength: 25,
+  })
 
   for (const [puuid, gameName] of [
     ['p-main', 'Main'],
@@ -678,7 +684,7 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
 
   const view = async () => profileResponseSchema.parse(await (await app.request('/profiles/euw/Main-EUW')).json())
   const r = await view()
-  expect(r.owner?.theme).toBe('shadow-isles')
+  expect(r.owner).toMatchObject({ theme: 'shadow-isles', textureStrength: 25 })
   expect(r.owner?.alts.map((a) => a.riotId.gameName)).toEqual(['Alt'])
   const raw = JSON.stringify(r)
   expect(raw).not.toContain(uid)

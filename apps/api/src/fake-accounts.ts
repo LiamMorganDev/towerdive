@@ -132,6 +132,8 @@ export function fakeAccounts() {
           lastSeenAt: at,
           showLook: true,
           listAsAlt: true,
+          streak: null,
+          lastGame: null,
         },
       ])
       return { firstTime: true, primary }
