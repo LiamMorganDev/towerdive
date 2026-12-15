@@ -244,7 +244,7 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
             {Array.from({ length: Math.max(blue.length, red.length) }, (_, i) => {
               const b = blue[i]
               const r = red[i]
-              const role = b?.role ?? r?.role ?? null
+              const role = b?.role === r?.role ? b?.role : null
               return (
                 <div
                   key={b?.championKey ?? r?.championKey ?? i}
@@ -256,11 +256,6 @@ function Game({ game, art, riotId, onCheck, profileHref, onNavigate }: LivePageP
                 </div>
               )
             })}
-            {game.mapId === 11 && (
-              <p className="px-4 py-2 text-[11px] leading-snug text-fg-faint seam-t">
-                Roles guessed from Smite and each champion's main role.
-              </p>
-            )}
           </section>
 
           {/* Below lg: one panel per team, two-line rows. */}

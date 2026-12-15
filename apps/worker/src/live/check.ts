@@ -17,7 +17,7 @@ export type LiveDeps = {
   now?: () => Date
 }
 
-const ROLE_ORDER: (Role | null)[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY', null]
+const ROLE_ORDER: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
 
 /** "Name#TAG" → parts; the tag is after the last "#". */
@@ -90,7 +90,11 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
     const t = g.participants.filter((x) => x.teamId === id)
     const guessed = rift
       ? guessRoles(
-          t.map((x) => ({ championKey: x.championId, spells: [x.spell1Id, x.spell2Id] as [number, number] })),
+          t.map((x) => ({
+            history: !isHidden(x) && x.puuid ? records.get(dbPuuid(x.puuid))?.roles : undefined,
+            championKey: x.championId,
+            spells: [x.spell1Id, x.spell2Id] as [number, number],
+          })),
           roleGames,
         )
       : t.map(() => null)
@@ -102,6 +106,7 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
   const participants: LiveParticipant[] = g.participants.map((x) => {
     const c = champ(x.championId)
     const hidden = isHidden(x)
+    const record = hidden || !x.puuid ? null : records.get(dbPuuid(x.puuid))
     const m = !hidden && x.puuid ? mastery.get(x.puuid) : null
     return {
       team: team(x.teamId),
@@ -115,12 +120,18 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
       hidden,
       riotId: hidden ? null : parseRiotId(x.riotId),
       rank: hidden || !x.puuid ? null : (rankOf.get(x.puuid) ?? null),
-      record: hidden || !x.puuid ? null : (records.get(dbPuuid(x.puuid)) ?? null),
+      record: record ? { games: record.games, wins: record.wins } : null,
       mastery: m ? { level: m.championLevel, points: m.championPoints } : null,
       subject: x.puuid === puuid,
     }
   })
-  participants.sort((a, b) => a.team.localeCompare(b.team) || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+  // Keep known lanes opposite each other. Fill only the gaps with unassigned players.
+  const ordered = ['BLUE', 'RED'].flatMap((side) => {
+    const players = participants.filter((p) => p.team === side)
+    if (players.length !== ROLE_ORDER.length) return players
+    const unknown = players.filter((p) => !p.role)
+    return ROLE_ORDER.flatMap((role) => players.find((p) => p.role === role) ?? unknown.shift() ?? [])
+  })
   const game: LiveGame = {
     gameId: g.gameId,
     platform,
@@ -131,7 +142,7 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
       .filter((b) => b.championId > 0)
       .sort((a, b) => a.pickTurn - b.pickTurn)
       .map((b) => ({ team: team(b.teamId), championKey: b.championId })),
-    participants,
+    participants: ordered,
   }
   return { ...status, game }
 }

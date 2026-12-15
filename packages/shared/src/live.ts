@@ -29,7 +29,7 @@ export const LIVE_IDLE_CACHE_MS = 30_000
 
 export const liveParticipantSchema = z.object({
   team: teamSchema,
-  /** Guessed: Smite → Jungle, else each champion's main role (spectator has no positions). null outside Summoner's Rift. */
+  /** Inferred from Smite, ranked history and champion shares. Null for ties or outside Summoner's Rift. */
   role: roleSchema.nullable(),
   championKey: z.number().int(),
   /** Data Dragon id, e.g. "Ahri". */

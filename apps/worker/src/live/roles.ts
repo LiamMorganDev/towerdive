@@ -2,6 +2,7 @@ import type { Role } from '@towerdive/shared'
 
 const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 const SMITE = 11
+type Counts = Partial<Record<Role, number>>
 
 function* permutations<T>(xs: T[]): Generator<T[]> {
   if (xs.length <= 1) yield xs
@@ -10,36 +11,31 @@ function* permutations<T>(xs: T[]): Generator<T[]> {
       for (const rest of permutations([...xs.slice(0, i), ...xs.slice(i + 1)])) yield [x, ...rest]
 }
 
-/**
- * Spectator gives no positions: Smite → Jungle, the rest by each champion's role share (Emerald+ tier data),
- * picking the assignment with the highest total share. A team that isn't five players gets no roles. Pure.
- */
+/** Spectator omits lanes. Give global shares five games of weight so one off-role game cannot dominate. */
 export function guessRoles(
-  team: { championKey: number; spells: [number, number] }[],
-  games: Map<number, Partial<Record<Role, number>>>,
+  team: { championKey: number; spells: [number, number]; history?: Counts | undefined }[],
+  games: Map<number, Counts>,
 ): (Role | null)[] {
   if (team.length !== 5) return team.map(() => null)
-  const share = (key: number, role: Role) => {
-    const g = games.get(key) ?? {}
-    const total = Object.values(g).reduce((a, b) => a + (b ?? 0), 0)
-    return total ? (g[role] ?? 0) / total : 0
-  }
-  const jungler = team.findIndex((p) => p.spells.includes(SMITE))
-  const rest = team.map((_, i) => i).filter((i) => i !== jungler)
-  const open = jungler >= 0 ? ROLES.filter((r) => r !== 'JUNGLE') : ROLES
-  let best: Role[] = open
+  const smites = team.filter((p) => p.spells.includes(SMITE))
+  const scores = team.map(({ championKey, history = {} }) => {
+    const global = games.get(championKey) ?? {}
+    const total = Object.values(global).reduce((a, b) => a + b, 0)
+    const prior = total ? 5 : 0
+    const n = Object.values(history).reduce((a, b) => a + b, prior)
+    return (role: Role) => (n ? ((history[role] ?? 0) + (prior * (global[role] ?? 0)) / (total || 1)) / n : 0)
+  })
+  let best: (Role | null)[] = []
   let bestScore = -1
-  for (const perm of permutations(open)) {
-    const score = perm.reduce((a, r, j) => a + share(team[rest[j] as number]?.championKey ?? 0, r), 0)
-    if (score > bestScore) {
+  for (const perm of permutations(ROLES)) {
+    if (smites.length === 1 && team[perm.indexOf('JUNGLE')] !== smites[0]) continue
+    const score = perm.reduce((sum, role, i) => sum + (scores[i]?.(role) ?? 0), 0)
+    if (score > bestScore + 1e-9) {
       best = perm
       bestScore = score
+    } else if (Math.abs(score - bestScore) < 1e-9) {
+      best = best.map((role, i) => (role === perm[i] ? role : null))
     }
   }
-  const out: (Role | null)[] = team.map(() => null)
-  if (jungler >= 0) out[jungler] = 'JUNGLE'
-  rest.forEach((i, j) => {
-    out[i] = best[j] ?? null
-  })
-  return out
+  return best
 }

@@ -5,7 +5,7 @@ import type { Db } from './index.ts'
 import { matches, matchParticipants, riotAccounts, tierStats } from './schema.ts'
 
 const RANKED = ['RANKED_SOLO', 'RANKED_FLEX', 'RANKED_5S'] as const
-export type LiveRecord = { games: number; wins: number }
+export type LiveRecord = { games: number; wins: number; roles: Partial<Record<Role, number>> }
 
 /**
  * Ranked Solo/Duo, Flex + 5s games on the given champion this season (newest stored season, no remakes), per puuid.
@@ -29,6 +29,7 @@ export async function liveRecords(
         .select({
           puuid: matchParticipants.puuid,
           championId: matchParticipants.championId,
+          role: matchParticipants.role,
           games: count(),
           wins: sum(sql<number>`case when ${matchParticipants.win} then 1 else 0 end`),
         })
@@ -45,12 +46,18 @@ export async function liveRecords(
             inArray(matches.queue, [...RANKED]),
           ),
         )
-        .groupBy(matchParticipants.puuid, matchParticipants.championId)
+        .groupBy(matchParticipants.puuid, matchParticipants.championId, matchParticipants.role)
     : []
   for (const k of known) {
     const champ = players.find((p) => p.puuid === k.puuid)?.championId
-    const r = rows.find((x) => x.puuid === k.puuid && x.championId === champ)
-    out.set(k.puuid, { games: r?.games ?? 0, wins: Number(r?.wins ?? 0) })
+    const record: LiveRecord = { games: 0, wins: 0, roles: {} }
+    for (const row of rows) {
+      if (row.puuid !== k.puuid || row.championId !== champ) continue
+      record.games += row.games
+      record.wins += Number(row.wins)
+      if (row.role) record.roles[row.role] = row.games
+    }
+    out.set(k.puuid, record)
   }
   return out
 }
