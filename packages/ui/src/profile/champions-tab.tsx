@@ -228,11 +228,16 @@ function WinLoss({ r }: { r: ChampionView }) {
         aria-label={`${r.wins} wins ${losses} losses`}
         className="flex h-[18px] overflow-hidden rounded-[3px] text-11 leading-[18px] font-semibold text-accent-ink"
       >
-        {/* 18–82% so both counts stay readable at 0 wins or 0 losses. */}
-        <span className="bg-win/70 pl-[5px]" style={{ width: `${Math.min(Math.max(r.wr * 100, 18), 82)}%` }}>
-          {r.wins}W
-        </span>
-        <span className="flex-1 bg-loss/70 pr-[5px] text-right">{losses}L</span>
+        {/* 18–82% keeps both counts readable; a 0 side is dropped so the bar is one colour. */}
+        {r.wins > 0 && (
+          <span
+            className={cn('bg-win/70 pl-[5px]', losses === 0 && 'flex-1')}
+            style={losses > 0 ? { width: `${Math.min(Math.max(r.wr * 100, 18), 82)}%` } : undefined}
+          >
+            {r.wins}W
+          </span>
+        )}
+        {losses > 0 && <span className="flex-1 bg-loss/70 pr-[5px] text-right">{losses}L</span>}
       </span>
       <span className={cn('mt-0.5 block text-12', r.wr < 0.5 && 'text-fg-sub')}>{pct(r.wr)}</span>
     </span>
