@@ -66,7 +66,7 @@ export function TrayMenu({
       role="menu"
       aria-label="towerdive"
       onKeyDown={onKey}
-      className="w-[268px] origin-[85%_100%] animate-[fc-tray-rise_220ms_cubic-bezier(.2,.9,.3,1.2)] rounded-[10px] border border-seam bg-raised p-1 text-14 text-fg shadow-[0_18px_50px_#000a,0_0_0_1px_#0004]"
+      className="w-[268px] origin-[85%_100%] animate-[fc-tray-rise_220ms_cubic-bezier(.2,.9,.3,1.2)] rounded-[10px] border border-seam bg-raised p-1 text-14 text-fg shadow-[0_2px_6px_#0006]"
     >
       <div className="-mx-1 -mt-1 mb-1 flex items-center gap-2.5 rounded-t-[10px] border-b border-seam bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-accent)_8%,transparent),transparent)] px-3.5 py-3">
         {account ? (

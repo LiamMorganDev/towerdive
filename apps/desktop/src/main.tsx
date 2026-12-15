@@ -13,7 +13,8 @@ import { clearStaleLaunchUpdate, runLaunchUpdateCheck } from './updater.ts'
 
 // The tray menu's window (src-tauri/src/tray.rs) and the in-game overlay (src-tauri/src/live.rs) load this same page.
 const label = isTauri() ? getCurrentWindow().label : null
-const isTray = label === 'tray'
+// Outside Tauri, `?tray` previews the tray menu.
+const isTray = label === 'tray' || (!isTauri() && new URLSearchParams(window.location.search).has('tray'))
 // Outside Tauri, `?overlay=up|ult|lvl3|off` previews the badge (overlay.tsx).
 const isOverlay = label === 'overlay' || (!isTauri() && new URLSearchParams(window.location.search).has('overlay'))
 
