@@ -26,7 +26,7 @@ pub struct LivePlayer {
 }
 
 /// Current ability levels, keyed `Q` `W` `E` `R`.
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "UPPERCASE")]
 pub struct Levels {
     pub q: u32,
@@ -86,6 +86,24 @@ fn parse_active(body: &Value) -> Option<(u32, Levels, String)> {
     Some((p.level, levels, p.riot_id))
 }
 
+impl Levels {
+    fn total(&self) -> u32 {
+        self.q + self.w + self.e + self.r
+    }
+}
+
+/// Points spent never go down in a game, but some kits briefly report lower levels (Hwei's spell-set menu swaps
+/// Q/W/E for sub-spells): a reading with a smaller total keeps the last good one, so no phantom unspent point.
+fn steady(held: &mut Option<Levels>, now: Levels) -> Levels {
+    match held {
+        Some(h) if now.total() < h.total() => h.clone(),
+        _ => {
+            *held = Some(now.clone());
+            now
+        }
+    }
+}
+
 /// `playerlist` body → the active player's champion id (`game_character_displayname_MonkeyKing` → `MonkeyKing`).
 fn champion_of(list: &Value, riot_id: &str) -> Option<String> {
     let players = Vec::<ListedPlayer>::deserialize(list).ok()?;
@@ -134,6 +152,7 @@ pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool)
     *poll = Some(tauri::async_runtime::spawn(async move {
         let client = client();
         let mut champion: Option<String> = None;
+        let mut held: Option<Levels> = None;
         // A Riot ID the list never matches would otherwise fetch it every tick: retry every 10 s.
         let mut misses = 0u32;
         // Emitted only when it changes (the main window re-renders on each event).
@@ -156,7 +175,7 @@ pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool)
                     }
                     Some(LivePlayer {
                         level,
-                        abilities,
+                        abilities: steady(&mut held, abilities),
                         champion: champion.clone(),
                     })
                 }
@@ -233,6 +252,19 @@ mod tests {
             "summonerName": "Velvetfang#EUW",
             "teamRelativeColors": true
         })
+    }
+
+    fn lv(q: u32, w: u32, e: u32, r: u32) -> Levels {
+        Levels { q, w, e, r }
+    }
+
+    #[test]
+    fn steady_ignores_a_dropping_total() {
+        let mut held = None;
+        assert_eq!(steady(&mut held, lv(2, 1, 1, 0)), lv(2, 1, 1, 0));
+        // Hwei opens a spell set: the sub-spells report 0.
+        assert_eq!(steady(&mut held, lv(0, 0, 0, 0)), lv(2, 1, 1, 0));
+        assert_eq!(steady(&mut held, lv(2, 1, 2, 0)), lv(2, 1, 2, 0));
     }
 
     #[test]
