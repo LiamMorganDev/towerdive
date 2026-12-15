@@ -1,9 +1,8 @@
 import type { ChampionPoolEntry } from '@towerdive/shared'
-import { LowSampleNotice, LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { games, pct, roleLabel } from '../lib/format.ts'
-import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
+import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref } from '../tiers/parts.tsx'
 import { poolByChampionRole } from './champion-stats.ts'
@@ -15,7 +14,7 @@ export function ChampionPool({ pool, onShowAll }: { pool: ChampionPoolEntry[]; o
   const sorted = poolByChampionRole(pool)
   const shown = sorted.slice(0, PREVIEW)
   const champions = new Set(pool.map((c) => c.championId)).size
-  // Every row under the threshold: one notice instead of a tag on each row.
+  // Every row under the threshold: dimming them all would mark nothing, so none dim.
   const allLow = sorted.length > 0 && sorted.every((c) => isLowSample(c.games))
   return (
     <Panel id="pool-h" title="Champions" aside="Ranked · this season">
@@ -23,11 +22,6 @@ export function ChampionPool({ pool, onShowAll }: { pool: ChampionPoolEntry[]; o
         <p className="p-4 text-fg-sub">No champions played this season yet.</p>
       ) : (
         <>
-          {allLow && (
-            <LowSampleNotice className="seam-b">
-              Every champion here has under {LOW_SAMPLE} games, so treat these as a guess for now.
-            </LowSampleNotice>
-          )}
           <ul>
             {shown.map((c) => {
               const low = !allLow && isLowSample(c.games)
@@ -54,7 +48,6 @@ export function ChampionPool({ pool, onShowAll }: { pool: ChampionPoolEntry[]; o
                   <span className="text-right leading-tight">
                     <span className={cn('block font-semibold', low && 'text-fg-sub')}>{pct(c.wins, c.games)}</span>
                     <span className="flex items-center justify-end gap-1.5 text-12 text-fg-faint">
-                      {low && <LowSampleTag />}
                       {games(c.games)}
                     </span>
                   </span>

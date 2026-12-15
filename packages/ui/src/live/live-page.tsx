@@ -13,15 +13,12 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
 import { IconLink } from '../components/icon-link.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { platformLabel, rankName, roleLabel, shortRole } from '../lib/format.ts'
-import { isLowSample } from '../lib/sample.ts'
 import { runeHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { DISCLAIMER } from '../stats/parts.tsx'
 import { AppLink, champHref, type Navigate } from '../tiers/parts.tsx'
 import { type LiveStatic, masteryText, useGameClock } from './parts.tsx'
 
@@ -74,9 +71,6 @@ export function LivePage(props: LivePageProps) {
         )}
         {state.status === 'game' && <Game {...props} game={state.game} />}
       </main>
-      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-        <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
-      </footer>
     </div>
   )
 }
@@ -497,7 +491,6 @@ function RecordCell({ p }: { p: LiveParticipant }) {
           {rec.wins}–{rec.games - rec.wins}
         </span>
       </span>
-      {isLowSample(rec.games) && <LowSampleTag short className="ml-1.5" />}
     </span>
   )
 }

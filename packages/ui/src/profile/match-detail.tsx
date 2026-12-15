@@ -5,7 +5,6 @@ import {
   type MatchSummary,
   type RiotId,
 } from '@towerdive/shared'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, ItemIcon } from '../components/riot-art.tsx'
@@ -13,7 +12,6 @@ import { Skeleton } from '../components/skeleton.tsx'
 import { queueLabel, ROLE_ORDER, shortRole } from '../lib/format.ts'
 import { useItemNames } from '../lib/item-names.ts'
 import { baseline, baselineLabel, type MatchInsight, matchInsights, type Tone } from '../lib/match-insights.ts'
-import { isLowSample } from '../lib/sample.ts'
 import { itemHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { champHref, type Navigate } from '../tiers/parts.tsx'
@@ -79,7 +77,6 @@ export function MatchDetailView({
         <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 label-caps text-12 text-fg-faint">
           Against your own games
           {base && <span className="text-12 font-normal tracking-normal normal-case">{baselineLabel(base)}</span>}
-          {base && isLowSample(base.games.length) && <LowSampleTag short />}
         </h3>
         {!sr ? (
           <p className="rounded-fc bg-raised px-3 py-2.5 text-13 text-fg-sub seam">

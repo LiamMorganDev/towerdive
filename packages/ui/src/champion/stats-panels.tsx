@@ -12,7 +12,6 @@ export type ItemArt = (id: number, size?: number, decorative?: boolean, tabIndex
 const ORD = ['1st', '2nd', '3rd', '4th', '5th']
 const SLOTS = [1, 2, 3, 4, 5]
 const TOP_ITEMS = 15
-const LOW = <span className="sr-only"> Low sample.</span>
 
 /** Item win rate by buy slot: the top 3 items per slot, each against that slot's average. */
 export function SlotsPanel({ b, item }: { b: MergedBuild; item: ItemArt }) {
@@ -56,7 +55,7 @@ export function SlotsPanel({ b, item }: { b: MergedBuild; item: ItemArt }) {
                     {item(r.item, 32)}
                     <span className="text-13 leading-tight">
                       <WrVs wins={r.wins} games={r.games} avg={avg} />
-                      {isStatsLow(r.games) && LOW}
+
                       <br />
                       <span className="text-12 text-fg-faint">
                         {pc((100 * r.games) / total, 0)} pick · {compact(r.games)}
@@ -154,7 +153,6 @@ export function ItemsPanel({ b, item, name }: { b: MergedBuild; item: ItemArt; n
                 </span>
                 <span className="text-13">
                   <WrVs wins={r.wins} games={r.games} avg={avg} className="w-full" />
-                  {isStatsLow(r.games) && LOW}
                 </span>
                 <span className="text-right text-12 text-fg-faint tabular-nums">{compact(r.games)}</span>
               </li>

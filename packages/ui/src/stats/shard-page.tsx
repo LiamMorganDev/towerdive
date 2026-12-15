@@ -1,7 +1,6 @@
 import type { ShardSlot } from '@towerdive/shared'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
-import { isStatsLow, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { isStatsLow } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { compact } from '../tiers/parts.tsx'
 import {
@@ -109,7 +108,6 @@ export function ShardPage({ data, onNavigate }: ShardPageProps) {
                             </td>
                             <td className={cn('py-2.5 pr-4 pl-2 text-right', low && 'text-fg-faint')}>
                               <span className="inline-flex items-center justify-end gap-1.5">
-                                {low && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
                                 {r.games ? compact(r.games) : '–'}
                               </span>
                             </td>

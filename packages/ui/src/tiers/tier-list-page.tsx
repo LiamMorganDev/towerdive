@@ -2,16 +2,12 @@ import type { TierBracket, TierRegion, TierRoleFilter, TierRow, TiersResponse, Y
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { YouPromo } from '../account/you-promo.tsx'
-import { Button } from '../components/button.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ROLE_ORDER, roleLabel } from '../lib/format.ts'
-import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { StatsMessage } from '../stats/page-shell.tsx'
-import { DISCLAIMER } from '../stats/parts.tsx'
 import type { Me } from './me.ts'
 import {
   AppLink,
@@ -153,9 +149,6 @@ export function TierListPage(props: TierListPageProps) {
           <Body {...props} />
         </div>
       </main>
-      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-        <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
-      </footer>
     </div>
   )
 }
@@ -250,7 +243,7 @@ function YouCell({ r, y }: { r: TierRow; y: YouChampion | undefined }) {
   return (
     <span className="inline-block text-right leading-tight text-fg">
       <span className="inline-flex items-center gap-1.5">
-        {winPct(y.wins, y.games, 0)} · {y.games}g{isLowSample(y.games) && <LowSampleTag short />}
+        {winPct(y.wins, y.games, 0)} · {y.games}g
       </span>
       <span className={cn('block text-11', diff > 0 ? 'text-win' : diff < 0 ? 'text-loss' : 'text-fg-faint')}>
         {diff === 0 ? 'Same as avg' : `${diff > 0 ? '▲ +' : '▼ −'}${Math.abs(diff)} vs avg`}
@@ -358,10 +351,7 @@ function DesktopTable({
                   <td className="px-2 py-1.5 text-right">
                     <WinRate wins={r.wins} games={r.games} />
                   </td>
-                  <td className="px-2 py-1.5 text-right whitespace-nowrap">
-                    {compact(r.games)}
-                    {low(r) && <LowSampleTag short className="ml-1.5" />}
-                  </td>
+                  <td className="px-2 py-1.5 text-right whitespace-nowrap">{compact(r.games)}</td>
                   {ctx.showYou && (
                     <td className="bg-accent/[0.04] px-2 py-1.5 text-right">
                       <YouCell r={r} y={ctx.youOf(r)} />
@@ -441,9 +431,7 @@ function PhoneList({ rows, ...ctx }: Ctx & { rows: TierRow[] }) {
               </span>
               <span>Pick {pctOf(r.pickRate)}</span>
               <span>Ban {pctOf(r.banRate)}</span>
-              <span className="inline-flex items-center gap-1">
-                {compact(r.games)}g{low(r) && <LowSampleTag short />}
-              </span>
+              <span className="inline-flex items-center gap-1">{compact(r.games)}g</span>
               <Delta value={r.rankDelta} />
               {ctx.showYou && y?.games ? (
                 <span>

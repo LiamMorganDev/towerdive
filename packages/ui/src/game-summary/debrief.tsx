@@ -2,13 +2,11 @@ import { isSummonersRiftQueue, type MatchDetail, type Profile } from '@towerdive
 import { Check, RefreshCw, X } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { record } from '../lib/format.ts'
 import { baseline, baselineLabel, vsFigures } from '../lib/match-insights.ts'
-import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { type OpenProfile, Scoreboard, TrendGlyph } from '../profile/match-detail.tsx'
 import { champHref, type Navigate } from '../tiers/parts.tsx'
@@ -95,12 +93,7 @@ export function Debrief({
     </div>
   )
 
-  const vsAside = base ? (
-    <span className="inline-flex items-center gap-1.5">
-      {baselineLabel(base)}
-      {isLowSample(base.games.length) && <LowSampleTag short />}
-    </span>
-  ) : null
+  const vsAside = base ? <span className="inline-flex items-center gap-1.5">{baselineLabel(base)}</span> : null
   const vs = pending ? (
     <Panel title="Vs your games" busy>
       <SkeletonRows n={3} />

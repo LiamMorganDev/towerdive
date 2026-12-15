@@ -5,9 +5,8 @@ import { CenteredMessage } from '../components/centered-message.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
-import { DISCLAIMER } from './parts.tsx'
 
-/** Runes / Items page frame: navbar, title, sticky filter bar with search, the table, the Riot disclaimer. */
+/** Runes / Items page frame: navbar, title, sticky filter bar with search, the table. */
 export function StatsShell({
   title,
   sub,
@@ -55,16 +54,7 @@ export function StatsShell({
         </div>
         <div className="mt-1 mb-6">{children}</div>
       </main>
-      <StatsFooter />
     </div>
-  )
-}
-
-export function StatsFooter() {
-  return (
-    <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-      <p className="mx-auto max-w-[1440px]">{DISCLAIMER}</p>
-    </footer>
   )
 }
 

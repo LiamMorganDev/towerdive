@@ -19,9 +19,6 @@ import {
 
 export const CARD_W = 1080
 export const CARD_H = 900
-export const DISCLAIMER =
-  'towerdive isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends.'
-
 /** The champion's art for the card: Data Dragon id, the splash skin and its name (from `getChampionArt`). */
 export type CardArt = { id: string; name: string; skin: number; skinName: string }
 
@@ -236,7 +233,6 @@ function CardBody({
           ))}
         </ul>
       </div>
-      <p className="mt-auto px-12 pb-[26px] text-[16px] leading-[1.3] text-fg-faint">{DISCLAIMER}</p>
     </>
   )
 }

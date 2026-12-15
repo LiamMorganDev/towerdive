@@ -1,7 +1,6 @@
 import { Icon } from '../components/icon.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
-import { isStatsLow, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { isStatsLow } from '../lib/sample.ts'
 import { runeHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, compact } from '../tiers/parts.tsx'
@@ -96,7 +95,6 @@ function Card({ rune: r, onNavigate }: { rune: RuneSibling; onNavigate?: EntityN
       <Icon round src={perkArt(r.icon)} name={r.name} size={28} decorative title={false} />
       <b className="mt-1.5 flex items-center gap-1.5 font-label text-20 leading-tight font-bold">
         {r.win != null ? pc(r.win) : '–'}
-        {low && r.games > 0 && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
       </b>
       {r.current ? (
         <span className="max-w-full truncate text-12 text-fg-faint">{r.name}</span>

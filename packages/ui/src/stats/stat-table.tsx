@@ -1,7 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
-import { isStatsLow, STATS_LOW_SAMPLE } from '../lib/sample.ts'
+import { isStatsLow } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, compact, FilterSelect, type Navigate } from '../tiers/parts.tsx'
 import { mins, pc, WrVs, wrOf } from './parts.tsx'
@@ -164,7 +163,6 @@ export function StatTable({
                         </small>
                       )}
                     </span>
-                    {low && <LowSampleTag short threshold={STATS_LOW_SAMPLE} />}
                   </span>
                 </td>
                 <td className="px-2 py-1.5 text-right whitespace-nowrap">

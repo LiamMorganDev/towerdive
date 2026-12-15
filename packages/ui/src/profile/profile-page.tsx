@@ -9,7 +9,6 @@ import { useMyAccount } from '../lib/my-account.ts'
 import { cn } from '../lib/utils.ts'
 import { InGameButton, type LoadLiveStatus } from '../live/in-game-button.tsx'
 import { ProfileSquadsPanel } from '../squads/profile-squads-panel.tsx'
-import { DISCLAIMER } from '../stats/parts.tsx'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
@@ -260,10 +259,6 @@ export function ProfilePage({
               </div>
             </Tabs.Content>
           </Tabs.Root>
-
-          <footer className="mt-4 px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-            <p className="max-w-[90ch]">{DISCLAIMER}</p>
-          </footer>
         </main>
         {link && account && (
           <CustomiseDrawer

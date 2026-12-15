@@ -10,7 +10,6 @@ import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { type PwaContextValue, usePwa } from '../pwa/pwa-context.tsx'
-import { StatsFooter } from '../stats/page-shell.tsx'
 import { themeName } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { type Navigate, Segmented } from '../tiers/parts.tsx'
@@ -479,7 +478,6 @@ export function SettingsPage({
           </div>
         </div>
       </main>
-      <StatsFooter />
     </div>
   )
 }

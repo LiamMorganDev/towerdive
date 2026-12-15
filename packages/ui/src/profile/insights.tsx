@@ -2,7 +2,6 @@ import { type Insights, isSummonersRiftQueue, type MatchSummary, type Matchup } 
 import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { type ReactNode, useEffect, useState } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
@@ -109,9 +108,7 @@ function MatchupRow({ m, proving, asOf }: { m: Matchup; proving: MatchSummary[];
           <ChampionIcon championId={m.championId} name={m.championName} size={28} />
           <span className="min-w-0">
             <span className="block truncate font-semibold text-fg">vs {m.championName}</span>
-            <span className="flex items-center gap-2 text-13 text-fg-faint">
-              {games(m.games)} {low && <LowSampleTag />}
-            </span>
+            <span className="flex items-center gap-2 text-13 text-fg-faint">{games(m.games)}</span>
           </span>
           <span className="text-right leading-tight">
             <span className={cn('block font-label text-24 font-bold', low ? 'text-fg-sub' : 'text-fg')}>
@@ -162,7 +159,6 @@ export function SideSplit({ insights, notice }: { insights: Insights; notice: Re
             <span className={cn('font-label text-22 leading-none font-bold', lowB ? 'text-fg-sub' : 'text-win')}>
               {blue.games ? `${blueWr.toFixed(1)}%` : '—'}
             </span>
-            {lowB && <LowSampleTag short />}
           </span>
           {diff !== null && (
             <span
@@ -177,7 +173,6 @@ export function SideSplit({ insights, notice }: { insights: Insights; notice: Re
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
-            {lowR && <LowSampleTag short />}
             <span className={cn('font-label text-22 leading-none font-bold', lowR ? 'text-fg-sub' : 'text-loss')}>
               {red.games ? `${redWr.toFixed(1)}%` : '—'}
             </span>

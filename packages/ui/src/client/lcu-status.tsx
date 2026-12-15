@@ -5,6 +5,7 @@ import { createContext, type ReactNode, use } from 'react'
 import { PlayerIcon } from '../account/avatar.tsx'
 import { ProfileIcon } from '../components/riot-art.tsx'
 import { cn } from '../lib/utils.ts'
+import { DISCLAIMER } from '../stats/parts.tsx'
 import { automationSummary, type HoverLists } from './automations.ts'
 import { type LcuDotKind, type LcuView, lcuView, regionLabel } from './lcu-view.ts'
 import { type DesktopUpdater, updateChip, updateLabel } from './updater.ts'
@@ -196,6 +197,8 @@ export function LcuStatusButton({ nav, view, go }: { nav: DesktopNav; view: LcuV
           <div className="my-1 seam-t" />
           <AutomationsRow nav={nav} Act={PopoverAct} go={go} />
           {nav.updater && <UpdateFooterLine updater={nav.updater} Act={PopoverAct} />}
+          {/* The app's one Riot notice (SPEC §8): this popover is on every desktop page, signed in or not. */}
+          <p className="px-3 pt-1 pb-2 text-11 leading-snug text-fg-faint">{DISCLAIMER}</p>
           <div className="my-1 seam-t" />
           <div className="p-1">
             <PopoverAct className={popRow} onSelect={() => go('/settings')}>

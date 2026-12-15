@@ -1,11 +1,10 @@
 import { type ChampionPoolEntry, RANKED_QUEUES, type RankedQueue, type Role } from '@towerdive/shared'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
-import { LowSampleNotice, LowSampleTag } from '../components/low-sample.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { games, queueLabel, roleLabel } from '../lib/format.ts'
-import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
+import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref, compact, Segmented } from '../tiers/parts.tsx'
 import {
@@ -64,7 +63,7 @@ export function ChampionsTab({ pool }: { pool: ChampionPoolEntry[] }) {
   const all = championRows(pool, queue, role)
   const rows = sortRows(all, sort, dir)
   const top = sortRows(all, 'games', 'desc').slice(0, 3)
-  // Every row under the threshold: one notice instead of a tag and dimming on each row.
+  // Every row under the threshold: dimming them all would mark nothing, so none dim.
   const allLow = all.length > 0 && all.every((r) => isLowSample(r.games))
   const flip = useFlip<HTMLDivElement>(rows.map((r) => r.championId).join())
   const onSort = (k: SortKey) => {
@@ -90,11 +89,6 @@ export function ChampionsTab({ pool }: { pool: ChampionPoolEntry[] }) {
         <EmptyFilter pool={pool} queue={queue} role={role} setQueue={setQueue} setRole={setRole} />
       ) : (
         <div ref={flip}>
-          {allLow && (
-            <LowSampleNotice className="mb-3.5 rounded-fc">
-              Every champion here has under {LOW_SAMPLE} games, so treat these as a guess for now.
-            </LowSampleNotice>
-          )}
           <ul aria-label="Most played" className="mb-3.5 grid gap-3 sm:grid-cols-3">
             {top.map((r) => (
               <HeroTile key={r.championId} r={r} />
@@ -361,10 +355,7 @@ function ChampionTable({
                         <AppLink href={champHref(r.championId, r.role)} className="block font-medium hover:underline">
                           {r.championName}
                         </AppLink>
-                        <span className="flex items-center gap-1.5 text-12 text-fg-faint">
-                          {roleLabel[r.role]}
-                          {low && <LowSampleTag />}
-                        </span>
+                        <span className="flex items-center gap-1.5 text-12 text-fg-faint">{roleLabel[r.role]}</span>
                       </span>
                     </span>
                   </td>
@@ -404,7 +395,6 @@ function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean
   return (
     <ul aria-label="Champion stats" className="grid gap-2 sm:hidden">
       {rows.map((r) => {
-        const low = !allLow && isLowSample(r.games)
         return (
           <li
             key={r.championId}
@@ -423,7 +413,6 @@ function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean
               </AppLink>
               <span className="flex flex-wrap items-center gap-x-1.5 text-12 text-fg-faint">
                 {roleLabel[r.role]} · {games(r.games)}
-                {low && <LowSampleTag />}
               </span>
             </span>
             <span className="text-right">

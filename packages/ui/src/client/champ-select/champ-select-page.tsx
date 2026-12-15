@@ -25,13 +25,11 @@ import {
 import { Button } from '../../components/button.tsx'
 import { CenteredMessage } from '../../components/centered-message.tsx'
 import { Icon } from '../../components/icon.tsx'
-import { LowSampleTag } from '../../components/low-sample.tsx'
 import { Panel } from '../../components/panel.tsx'
 import { ChampionIcon } from '../../components/riot-art.tsx'
 import { Skeleton } from '../../components/skeleton.tsx'
 import { showToast } from '../../components/toast.tsx'
 import { roleLabel } from '../../lib/format.ts'
-import { LOW_SAMPLE } from '../../lib/sample.ts'
 import { cn } from '../../lib/utils.ts'
 import { TopNav } from '../../profile/nav.tsx'
 import { AppLink, BRACKET_LABEL, champHref, type Navigate, REGION_LABEL, TierChip, vsHref } from '../../tiers/parts.tsx'
@@ -505,7 +503,6 @@ function Companion({
                       · {(personalLoading || !!v?.games || vsFailed) && 'You'}{' '}
                       <Rec r={v} loading={personalLoading} failed={vsFailed} />
                     </span>
-                    {!personalLoading && !!v?.games && v.games < LOW_SAMPLE && <LowSampleTag short />}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-12 text-fg-faint">
                     {enemyMu.data === undefined && !enemyMu.error ? (

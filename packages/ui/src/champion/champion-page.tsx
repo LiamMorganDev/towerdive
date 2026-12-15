@@ -14,7 +14,7 @@ import { SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { itemHref, runeHref, shardHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { DISCLAIMER, NoData, pc } from '../stats/parts.tsx'
+import { NoData, pc } from '../stats/parts.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
 import { BuildSwitcher } from './build-switcher.tsx'
 import { ItemsPanel, SlotsPanel } from './stats-panels.tsx'
@@ -907,9 +907,6 @@ export function ChampionPage({
               </div>
             )}
           </div>
-          <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-            <p className="max-w-[90ch]">{DISCLAIMER}</p>
-          </footer>
         </main>
       </div>
     </NavigateContext>

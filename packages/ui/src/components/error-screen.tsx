@@ -2,7 +2,6 @@ import { ArrowLeft, House, RotateCcw, Search } from 'lucide-react'
 import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
 import { TopNav } from '../profile/nav.tsx'
 import { SearchOverlay } from '../search/search-overlay.tsx'
-import { StatsFooter } from '../stats/page-shell.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
 import { TowerMark } from './brand.tsx'
 import { Button } from './button.tsx'
@@ -240,7 +239,7 @@ export type ErrorScreenProps = {
   env: ErrorEnv
 }
 
-/** Full-page error, 404 or offline screen inside the normal frame (navbar + disclaimer footer). */
+/** Full-page error, 404 or offline screen inside the normal frame (navbar). */
 export function ErrorScreen(props: ErrorScreenProps) {
   useLogOnce(props.error)
   return (
@@ -250,9 +249,7 @@ export function ErrorScreen(props: ErrorScreenProps) {
         <main className="mx-auto max-w-[1440px] px-4 pt-10 pb-6 md:px-10 md:pt-[72px] md:pb-10">
           <ErrorBody {...props} />
         </main>
-        <div className="mt-10">
-          <StatsFooter />
-        </div>
+        <div className="mt-10"></div>
       </div>
     </Guard>
   )

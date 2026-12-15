@@ -1,12 +1,11 @@
 import { RotateCcw, Wrench } from 'lucide-react'
 import { TopNav } from '../profile/nav.tsx'
-import { StatsFooter } from '../stats/page-shell.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
 import { Button } from './button.tsx'
 import { CenteredMessage } from './centered-message.tsx'
 import { SiteConfigProvider } from './site-banner.tsx'
 
-/** Shown to everyone but admins while maintenance mode is on: the error screen's layout (navbar, centred message, disclaimer footer). */
+/** Shown to everyone but admins while maintenance mode is on: the error screen's layout (navbar, centred message). */
 export function MaintenanceScreen({
   message,
   onRetry,
@@ -40,9 +39,7 @@ export function MaintenanceScreen({
             </div>
           </CenteredMessage>
         </main>
-        <div className="mt-10">
-          <StatsFooter />
-        </div>
+        <div className="mt-10"></div>
       </div>
     </SiteConfigProvider>
   )

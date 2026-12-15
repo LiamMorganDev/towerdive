@@ -1,25 +1,13 @@
 import type { Role, VsResponse } from '@towerdive/shared'
 import { YouPromo } from '../account/you-promo.tsx'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { ago, roleLabel } from '../lib/format.ts'
-import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
-import { DISCLAIMER } from '../stats/parts.tsx'
 import type { Me } from './me.ts'
-import {
-  AppLink,
-  BRACKET_LABEL,
-  champHref,
-  compact,
-  MATCHUP_LOW_SAMPLE,
-  type Navigate,
-  REGION_LABEL,
-  Segmented,
-} from './parts.tsx'
+import { AppLink, BRACKET_LABEL, champHref, compact, type Navigate, REGION_LABEL, Segmented } from './parts.tsx'
 
 type Side = { id: string; name: string }
 export type VsPageProps = {
@@ -95,7 +83,6 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
               <SplitBar a={a} b={b} wins={m.wins} games={m.games} />
               <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-12 text-fg-faint">
                 {compact(m.games)} games · {roleLabel[m.role]} · {REGION_LABEL[m.region]} · {BRACKET_LABEL[m.bracket]}
-                {m.games < MATCHUP_LOW_SAMPLE && <LowSampleTag short />}
               </p>
             </>
           ) : (
@@ -130,9 +117,6 @@ export function VsPage({ a, b, vs, me, you, onRole, onNavigate }: VsPageProps) {
           <span className="sr-only">Coming later.</span>
         </Panel>
       </main>
-      <footer className="px-4 py-6 text-[11px] leading-snug text-fg-faint seam-t md:px-10">
-        <p className="mx-auto max-w-[896px]">{DISCLAIMER}</p>
-      </footer>
     </div>
   )
 }
@@ -193,7 +177,6 @@ function YourGames({ you, asOf }: { you: VsResponse['you']; asOf: string }) {
         </div>
         <div className="flex items-center gap-1.5 text-12 text-fg-faint">
           {Math.round((100 * you.wins) / you.games)}% · {you.games} {you.games === 1 ? 'game' : 'games'}
-          {isLowSample(you.games) && <LowSampleTag short />}
         </div>
       </div>
       <ul>

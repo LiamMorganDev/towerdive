@@ -3,7 +3,6 @@ import { Panel } from '../components/panel.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import type { OpenProfile } from '../profile/match-detail.tsx'
 import { TopNav } from '../profile/nav.tsx'
-import { StatsFooter } from '../stats/page-shell.tsx'
 import type { Navigate } from '../tiers/parts.tsx'
 import { Debrief, type DebriefState } from './debrief.tsx'
 import { type GameSummaryRecord, matchIdOf } from './model.ts'
@@ -79,7 +78,6 @@ export function GameSummaryPage({
           </Panel>
         )}
       </main>
-      <StatsFooter />
     </div>
   )
 }

@@ -1,6 +1,5 @@
 import type { GameRecord } from '@towerdive/shared'
 import type { ReactNode } from 'react'
-import { LowSampleTag } from '../components/low-sample.tsx'
 import { games, pct } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
@@ -42,7 +41,6 @@ export function Columns({ cols }: { cols: Col[] }) {
               <br />
               {c.sub ? <span className="text-11">{`${c.sub} · ${games(c.games)}`}</span> : games(c.games)}
             </span>
-            {low && <LowSampleTag short />}
           </>
         )
         return (
