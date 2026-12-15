@@ -2,7 +2,7 @@ import { type MatchSummary, mockMatchDetail, mockProfile, type Queue } from '@to
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
-import { MatchDetailView, sortTeamParticipants } from './match-detail.tsx'
+import { MatchDetailView, Scoreboard, sortTeamParticipants } from './match-detail.tsx'
 import { filterMatchesByQueue, MatchHistory, queueFilterOptions, recordSummary, rowMetaText } from './match-history.tsx'
 import { WinLevers } from './win-levers.tsx'
 
@@ -161,6 +161,16 @@ describe('MatchHistory & MatchDetailView rendering', () => {
     expect(html).toContain('2W')
     expect(html).toContain('1L')
     expect(html).toContain('role="status"')
+  })
+
+  test('squad scoreboard keeps the member side first without selecting a player in either layout', () => {
+    const detail = mockMatchDetail(baseMatch, profile.riotId)
+    const member = detail.participants.find((p) => p.isPlayer)
+    expect(member).toBeDefined()
+    const html = renderToStaticMarkup(createElement(Scoreboard, { detail, squad: true, sr: true }))
+    expect(html).toContain(member?.team === 'RED' ? 'Red side · Squad' : 'Blue side · Squad')
+    expect(html).not.toMatch(/\byou(?:r|rs)?\b|bg-accent\/8/i)
+    expect(member?.isPlayer).toBe(true)
   })
 
   test.each<[Queue, boolean]>([

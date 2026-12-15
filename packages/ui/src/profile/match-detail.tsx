@@ -108,20 +108,28 @@ export function MatchDetailView({
  * enemy right, role between). Narrow: stacked team tables with (on SR) the lane opponent tagged.
  */
 export function Scoreboard({
-  detail,
-  sr = detail.participants.every((p) => p.role !== null),
+  detail: source,
+  squad = false,
+  sr = source.participants.every((p) => p.role !== null),
   className,
   onOpenProfile,
   onNavigate,
 }: {
   detail: MatchDetail
+  squad?: boolean
   sr?: boolean | undefined
   className?: string | undefined
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
-  const me = detail.participants.find((p) => p.isPlayer)
-  const mine = me?.team ?? 'BLUE'
+  // Squad detail is fetched via one member. Keep their side first without selecting them.
+  const member = source.participants.find((p) => p.isPlayer)
+  const mine = member?.team ?? 'BLUE'
+  const label = member ? (squad ? 'Squad' : 'you') : null
+  const me = squad ? undefined : member
+  const detail = squad
+    ? { ...source, participants: source.participants.map((p) => (p.isPlayer ? { ...p, isPlayer: false } : p)) }
+    : source
   const opponent =
     sr && me && me.role !== null ? detail.participants.find((p) => p.team !== me.team && p.role === me.role) : undefined
   const theirs: MatchParticipant['team'] = mine === 'BLUE' ? 'RED' : 'BLUE'
@@ -133,7 +141,7 @@ export function Scoreboard({
         sr={sr}
         mine={mine}
         theirs={theirs}
-        own={!!me}
+        label={label}
         onOpenProfile={onOpenProfile}
         onNavigate={onNavigate}
       />
@@ -143,7 +151,7 @@ export function Scoreboard({
             key={team}
             team={team}
             sr={sr}
-            own={!!me && team === mine}
+            label={team === mine ? label : null}
             won={detail.winningTeam === team}
             players={detail.participants}
             opponent={opponent}
@@ -164,7 +172,7 @@ function LanePairs({
   sr,
   mine,
   theirs,
-  own,
+  label,
   onOpenProfile,
   onNavigate,
 }: {
@@ -172,7 +180,7 @@ function LanePairs({
   sr: boolean
   mine: MatchParticipant['team']
   theirs: MatchParticipant['team']
-  own: boolean
+  label: 'Squad' | 'you' | null
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
@@ -185,7 +193,7 @@ function LanePairs({
       <th scope="colgroup" colSpan={5} className={cn('py-2', mirror ? 'pr-3 text-right' : 'pl-3 text-left')}>
         <ResultMark result={detail.winningTeam === team ? 'WIN' : 'LOSS'} withLabel />
         <span className="ml-2 inline-block whitespace-nowrap label-caps text-11 text-fg-faint">
-          {team === 'BLUE' ? 'Blue' : 'Red'} side{own && team === mine ? ' · you' : ''}
+          {team === 'BLUE' ? 'Blue' : 'Red'} side{label && team === mine ? ` · ${label}` : ''}
         </span>
         <span className="ml-2 inline-block whitespace-nowrap text-12 font-normal text-fg-faint">
           {total((p) => p.kills)} kills · {k(total((p) => p.gold))} gold
@@ -209,7 +217,10 @@ function LanePairs({
         <col />
         <col className="w-12" />
       </colgroup>
-      <caption className="sr-only">Scoreboard, lane by lane: your team left, the other team right</caption>
+      <caption className="sr-only">
+        Scoreboard, lane by lane
+        {label ? `: ${label === 'Squad' ? 'squad' : 'your team'} left, the other team right` : ''}
+      </caption>
       <thead className="bg-raised-2">
         <tr>
           {head(mine, false)}
@@ -413,7 +424,7 @@ export function Items({
 function Team({
   team,
   sr,
-  own,
+  label,
   won,
   players,
   opponent,
@@ -422,7 +433,7 @@ function Team({
 }: {
   team: 'BLUE' | 'RED'
   sr: boolean
-  own: boolean
+  label: 'Squad' | 'you' | null
   won: boolean
   players: MatchParticipant[]
   opponent?: MatchParticipant | undefined
@@ -443,14 +454,14 @@ function Team({
         <col className="w-[10.5rem] max-sm:w-0 max-sm:[visibility:collapse]" />
       </colgroup>
       <caption className="sr-only">
-        {side} team{own ? ' (yours)' : ''}, {won ? 'victory' : 'defeat'}
+        {side} team{label === 'you' ? ' (yours)' : label ? ' (squad)' : ''}, {won ? 'victory' : 'defeat'}
       </caption>
       <thead>
         <tr className="bg-raised-2">
           <th scope="col" colSpan={2} className="py-2 pl-3 text-left">
             <ResultMark result={won ? 'WIN' : 'LOSS'} withLabel />
             <span className="ml-2 inline-block whitespace-nowrap label-caps text-11 text-fg-faint">
-              {side} side{own ? ' · you' : ''}
+              {side} side{label ? ` · ${label}` : ''}
             </span>
             <span className="ml-2 inline-block whitespace-nowrap text-12 font-normal text-fg-faint">
               {total((p) => p.kills)} kills · {k(total((p) => p.gold))} gold

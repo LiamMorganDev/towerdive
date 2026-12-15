@@ -1,6 +1,6 @@
 import {
+  isSummonersRiftQueue,
   type MatchDetail,
-  type MatchSummary,
   type Platform,
   type QueueFilter,
   type RiotId,
@@ -35,11 +35,12 @@ import { AppDialog } from '../components/dialog.tsx'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, MotifLayer, SPLASH_FOCUS_Y, SplashBand } from '../components/riot-art.tsx'
+import { RoleIcon } from '../components/role-icon.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { ago, duration, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, record, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { championName, EditLookChip, ThemeChip, useChampions } from '../profile/look.tsx'
-import { MatchDetailView } from '../profile/match-detail.tsx'
+import { Scoreboard } from '../profile/match-detail.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
@@ -988,6 +989,14 @@ function MembersTable({
   )
 }
 
+const laneColumn: Record<Role, string> = {
+  TOP: '@2xl:col-start-1',
+  JUNGLE: '@2xl:col-start-2',
+  MIDDLE: '@2xl:col-start-3',
+  BOTTOM: '@2xl:col-start-4',
+  UTILITY: '@2xl:col-start-5',
+}
+
 function RecentGamesPanel({
   platform,
   games,
@@ -1031,36 +1040,14 @@ function RecentGamesPanel({
         <p className="p-4 text-13 text-fg-faint">No recent games together.</p>
       ) : (
         <>
-          <ul>
+          <ul className="@container">
             {visible.map((g, i) => {
               const isOpen = openId === g.matchId
               const resultKind = g.remake ? 'REMAKE' : g.win ? 'WIN' : 'LOSS'
               const detail = details[g.matchId]
-              const first = g.members[0]
-              const syntheticSummary: MatchSummary | null = first
-                ? {
-                    id: g.matchId,
-                    queue: g.queue,
-                    championId: first.championId,
-                    championName: first.championName,
-                    role: first.role,
-                    result: resultKind,
-                    kills: first.kills,
-                    deaths: first.deaths,
-                    assists: first.assists,
-                    cs: 0,
-                    damage: 0,
-                    visionScore: 0,
-                    durationSec: g.durationSec,
-                    playedAt: g.startedAt,
-                    laneOpponentId: null,
-                    laneOpponentName: '',
-                    teamFirstDragon: null,
-                    items: [0, 0, 0, 0, 0, 0, 0],
-                    placement: 1,
-                    sessionGame: 1,
-                  }
-                : null
+              const lanes = g.members.map((m) => m.role)
+              const alignLanes = !lanes.includes(null) && new Set(lanes).size === lanes.length
+              const ranked = g.queue === 'RANKED_SOLO' || g.queue === 'RANKED_FLEX'
 
               return (
                 <li key={g.matchId} className={cn(i > 0 && 'seam-t')}>
@@ -1069,7 +1056,7 @@ function RecentGamesPanel({
                     aria-expanded={loadMatchDetail ? isOpen : undefined}
                     onClick={() => loadMatchDetail && toggle(g)}
                     className={cn(
-                      'flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-left transition-colors duration-150',
+                      'flex w-full flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 text-left transition-colors duration-150',
                       loadMatchDetail && 'cursor-pointer',
                       resultKind === 'WIN' && 'bg-win/6 hover:bg-win/10',
                       resultKind === 'LOSS' && 'bg-loss/6 hover:bg-loss/10',
@@ -1078,7 +1065,7 @@ function RecentGamesPanel({
                   >
                     <div className="flex shrink-0 items-center gap-2">
                       <ResultMark result={resultKind} />
-                      <div className="w-12 leading-tight">
+                      <div className="min-w-28 leading-tight">
                         <div
                           className={cn(
                             'label-caps text-12 font-bold',
@@ -1089,18 +1076,32 @@ function RecentGamesPanel({
                         >
                           {g.remake ? 'Remake' : g.win ? 'Win' : 'Loss'}
                         </div>
-                        <div className="truncate label-caps text-11 text-fg-faint">{queueLabel[g.queue]}</div>
+                        <div className="whitespace-nowrap label-caps text-11 text-fg-sub">
+                          {ranked && 'Ranked '}
+                          {queueLabel[g.queue]}
+                        </div>
                       </div>
                     </div>
 
-                    {/* Member icons + champ/KDA cluster */}
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <div className="order-last grid min-w-0 basis-full grid-cols-2 gap-x-2 gap-y-3 @md:grid-cols-3 @2xl:grid-cols-5 @4xl:order-none @4xl:flex-1">
                       {g.members.map((m) => (
-                        <span key={m.riotIdKey} className="inline-flex items-center gap-1.5" title={m.gameName}>
-                          <PlayerIcon iconId={m.profileIconId} name={m.gameName} size={20} />
-                          <ChampionIcon championId={m.championId} name={m.championName} size={24} />
-                          <span className="text-12 font-semibold text-fg">
-                            {m.kills}/{m.deaths}/{m.assists}
+                        <span
+                          key={m.riotIdKey}
+                          className={cn('flex min-w-0 items-center gap-2', alignLanes && m.role && laneColumn[m.role])}
+                          title={m.gameName}
+                        >
+                          <ChampionIcon championId={m.championId} name={m.championName} size={32} />
+                          <span className="grid min-w-0 gap-0.5 leading-tight">
+                            {m.role && (
+                              <span className="flex items-center gap-1 label-caps text-11 text-fg-sub">
+                                <RoleIcon role={m.role} />
+                                {m.role === 'BOTTOM' ? 'Bot' : roleLabel[m.role]}
+                              </span>
+                            )}
+                            <span className="truncate text-14 font-semibold text-fg">{m.gameName}</span>
+                            <span className="text-13 text-fg-sub">
+                              {m.kills}/{m.deaths}/{m.assists}
+                            </span>
                           </span>
                         </span>
                       ))}
@@ -1119,17 +1120,18 @@ function RecentGamesPanel({
                     </div>
                   </button>
 
-                  {isOpen && loadMatchDetail && syntheticSummary && (
+                  {isOpen && loadMatchDetail && (
                     <div className="bg-raised-2 seam-t">
                       {detail === 'loading' || detail === undefined ? (
-                        <MatchDetailView match={syntheticSummary} detail={null} window={[]} onNavigate={onNavigate} />
+                        <Skeleton className="m-4 h-80" />
                       ) : detail === null ? (
                         <p className="p-4 text-13 text-fg-faint">Match scoreboard isn't stored for this game.</p>
                       ) : (
-                        <MatchDetailView
-                          match={syntheticSummary}
+                        <Scoreboard
+                          squad
+                          className="p-4"
+                          sr={isSummonersRiftQueue(g.queue)}
                           detail={detail}
-                          window={[]}
                           onNavigate={onNavigate}
                           onOpenProfile={(id) => onNavigate?.(profileHref(platform, id))}
                         />
