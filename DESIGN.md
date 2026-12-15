@@ -222,7 +222,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Body** (Barlow 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
 - **Body small** (Barlow 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
 - **Label** (Barlow Condensed 600, 11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Low sample" and "Soon" tags. Never below 11px for text that carries meaning.
-- **Wordmark** (Barlow Condensed 700, 52px phone / 72px md+, line-height 0.95, mauve): "towerdive" on Home only.
+- **Wordmark** (Barlow Condensed 700, 52px phone / 72px md+, line-height 0.95, "tower" fg + "dive" mauve, after the tower mark): "towerdive" on Home only.
 - **Home search text** (Barlow 400, 17px): the Home search box only; the navbar palette uses 14px, the phone full-screen search 16px.
 
 ### Named Rules
@@ -307,7 +307,7 @@ On the champion page (behind the header and role cards) and the profile header (
 
 ### Home (landing)
 - **Layout:** a centred stack, vertically centred in the viewport: wordmark, the Try line, the search box, the section links. The Riot disclaimer is the footer (faint 12px, seam top). Gutters 16px phone, 40px md+.
-- **Wordmark:** "towerdive" in condensed 700, mauve, 72px (52px phone), line-height 0.95.
+- **Wordmark (approved mock 2026-12-14):** the tower mark (82px tall, 60px phone) left of "tower" in fg + "dive" in mauve, condensed 700, 72px (52px phone), line-height 0.95, 14px apart (10px phone). **On load** the mark dives in like the error screen's (from 40px above with a 20° tilt, one 4px overshoot, 700ms), the name fades up 6px (420ms ease-out-expo at 380ms), then the Try line (440ms) and the search block (500ms). Static under reduced motion.
 - **Try line:** "Try" in fg-sub 13px, then chips (Ahri · Infinity Edge · Name#EUW): seam border, 4px corner, fg text; a hover turns the border mauve. Each chip fills the box and runs that search (on phone it opens the full-screen search with it).
 - **Section links:** under the search, in the navbar's groups: condensed caps 13px fg-sub, "Soon" tags, a seam separator between groups from sm up.
 - **Splash (the one exception to "no texture", approved 2026-12-11, Home only):** a random champion's splash in a random skin (Data Dragon skins without `parentSkin`, so no chromas; falls back to the default splash if the skin image fails), picked per visit on the server (`getHomeSplash` in the route loader), `object-cover object-top` across the page, behind a gradient from the ground colour at 70% opacity at the top to solid ground at 78%. No splash on any other page.
@@ -426,7 +426,7 @@ A badge drawn over League in a transparent, click-through, full-monitor window, 
 ### Error screen
 `ErrorScreen` / `RootErrorScreen` (`packages/ui/src/components/error-screen.tsx`), built to the approved mock (2026-12-12). The router default for errors, unknown URLs and offline on web and desktop; per-page error panels (`StatsMessage`) stay for in-shell failures. Both build on `CenteredMessage` (`packages/ui/src/components/centered-message.tsx`): mark, condensed headline, 46ch fg-sub body, then actions as direct children; `size="md"` (20px heading) for the in-shell `StatsMessage` panel, `size="lg"` (24px headline) for the error screen.
 - **Layout:** navbar, then a centred 480px column (72px from the navbar from md, 40px on phone), the disclaimer footer 40px below. Text centred.
-- **Mark:** the tower mark at 44px, mauve, drops in from 40px above with a 20° tilt, overshoots 4px and settles (700ms, once; static under reduced motion). The overshoot is the one approved bounce in the app.
+- **Mark:** the tower mark at 44px, mauve, drops in from 40px above with a 20° tilt, overshoots 4px and settles (700ms, once; static under reduced motion). The overshoot is the one approved bounce in the app (Home's wordmark mark reuses it).
 - **Type:** headline condensed 700 24px, mixed case, cheeky ("You facechecked a bug", "Nothing in this brush", "Lost connection", "Stuck on the loading screen"); body Barlow 14px fg-sub, 46ch, plain and exact.
 - **Actions:** one centred row: Try again (primary, rotate icon), Go home and Go back (outline). Below sm they stack full width at 44px. 404: Go home primary, no Try again. Offline: the primary reads Try now. Go back only with in-app history.
 - **404 search:** a 44px field (raised, seam, 16px text, search icon, max 420px) above the actions; focus or click opens the universal search palette.

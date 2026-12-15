@@ -6,6 +6,7 @@ import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL, DownloadAppButton } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
+import { TowerMark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { SiteBannerSlot, useSiteConfig } from '../components/site-banner.tsx'
 import { rankName } from '../lib/format.ts'
@@ -81,10 +82,18 @@ export function HomePage({
         className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_70%,transparent),var(--color-ground)_78%)]"
       />
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 md:px-10">
-        <h1 className="font-label text-52 leading-[0.95] font-bold tracking-[-0.01em] text-accent md:text-72">
-          towerdive
+        {/* On load the mark dives in (the error screen's fc-dive), then the name and the rest fade up (approved mock 2026-12-14). */}
+        <h1 className="flex items-center gap-2.5 font-label text-52 leading-[0.95] font-bold tracking-[-0.01em] text-fg md:gap-3.5 md:text-72">
+          <TowerMark className="h-[60px] w-[43px] animate-[fc-dive_700ms_cubic-bezier(.3,1.4,.5,1)_both] md:h-[82px] md:w-[58px]" />
+          <span className="animate-[fc-up_420ms_var(--ease-out-expo)_380ms_backwards]">
+            tower<span className="text-accent">dive</span>
+          </span>
         </h1>
-        <div ref={anchor} tabIndex={-1} className="order-2 mt-5.5 w-full max-w-[640px] outline-none">
+        <div
+          ref={anchor}
+          tabIndex={-1}
+          className="order-2 mt-5.5 w-full max-w-[640px] animate-[fc-up_420ms_var(--ease-out-expo)_500ms_backwards] outline-none"
+        >
           <UniversalSearch
             ref={search}
             variant="home"
@@ -132,7 +141,7 @@ export function HomePage({
           </nav>
         </div>
         {/* After the search in the source (Tab reaches the search first, decision 12), shown above it. */}
-        <p className="order-1 mt-3 flex flex-wrap items-center justify-center gap-1.5 text-13 text-fg-sub">
+        <p className="order-1 mt-3 flex animate-[fc-up_420ms_var(--ease-out-expo)_440ms_backwards] flex-wrap items-center justify-center gap-1.5 text-13 text-fg-sub">
           Try
           {TRY.map((t) => (
             <button
