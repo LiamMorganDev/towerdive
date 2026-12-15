@@ -1,7 +1,17 @@
 import { type LcuEndOfGame, type MatchSummary, mockProfile, type Profile } from '@towerdive/shared'
 import { describe, expect, test } from 'vitest'
 import { EOG_FIXTURES } from './fixtures.ts'
-import { type LeverRow, leadLine, leverRows, lpText, matchIdOf, metBefore, queueName, summaryKind } from './model.ts'
+import {
+  type LeverRow,
+  leadLine,
+  leverRows,
+  lpText,
+  matchIdOf,
+  metBefore,
+  multiKillName,
+  queueName,
+  summaryKind,
+} from './model.ts'
 
 const eog = (o: Partial<LcuEndOfGame> = {}): LcuEndOfGame => ({ ...EOG_FIXTURES['eog-win'].eog, ...o })
 
@@ -26,6 +36,14 @@ describe('summaryKind', () => {
 })
 
 test('labels', () => {
+  expect([undefined, 0, 2, 3, 4, 5].map(multiKillName)).toEqual([
+    null,
+    null,
+    null,
+    'Triple kill',
+    'Quadra kill',
+    'Pentakill',
+  ])
   expect(queueName(eog())).toBe('Ranked Solo/Duo')
   expect(queueName(eog({ queueId: null, gameMode: 'CHERRY' }))).toBe('Arena')
   expect(queueName(eog({ queueId: 9999, gameMode: 'NEXUSBLITZ' }))).toBe('Nexusblitz')

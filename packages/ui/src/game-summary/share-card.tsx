@@ -5,7 +5,17 @@ import { artSrc } from '../components/riot-art.tsx'
 import { championRegion } from '../lib/champion-region.ts'
 import { duration, ordinal, platformLabel, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { cardDate, compact, type GameSummaryRecord, isArena, kdaRatio, killPart, lpText, queueName } from './model.ts'
+import {
+  cardDate,
+  compact,
+  type GameSummaryRecord,
+  isArena,
+  kdaRatio,
+  killPart,
+  lpText,
+  multiKillName,
+  queueName,
+} from './model.ts'
 
 export const CARD_W = 1080
 export const CARD_H = 900
@@ -47,6 +57,7 @@ export function ShareCard({
   }, [])
   const { eog, account } = record
   const region = championRegion(eog.championId) ?? 'runeterra'
+  const multi = multiKillName(eog.largestMultiKill)
   return (
     <div
       ref={box}
@@ -70,7 +81,8 @@ export function ShareCard({
       </div>
       <span className="sr-only">
         Share card: {eog.win ? 'Victory' : 'Defeat'} on {art?.name ?? 'your champion'}, {eog.kills}/{eog.deaths}/
-        {eog.assists}, {queueName(eog)}, {duration(eog.durationSec)}. {account.gameName}#{account.tagLine}.
+        {eog.assists}
+        {multi && `, ${multi}`}, {queueName(eog)}, {duration(eog.durationSec)}. {account.gameName}#{account.tagLine}.
       </span>
     </div>
   )
@@ -90,6 +102,7 @@ function CardBody({
   const win = arena ? (eog.placement ?? 9) <= 4 : eog.win
   const tone = win ? 'text-win' : 'text-loss'
   const lp = lpText(eog.lpDelta)
+  const multi = multiKillName(eog.largestMultiKill)
   const min = eog.durationSec / 60
   const cells: [string, string, string?][] = arena
     ? [
@@ -111,7 +124,8 @@ function CardBody({
         <Splash art={art} />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ground)_2%,transparent_55%),linear-gradient(180deg,color-mix(in_oklab,var(--color-ground)_70%,transparent),transparent_25%)]"
+          // --fc-ground, not --color-ground: @theme inline resolves the latter at :root, so it misses the region theme.
+          className="absolute inset-0 bg-[linear-gradient(0deg,var(--fc-ground)_2%,transparent_55%),linear-gradient(180deg,color-mix(in_oklab,var(--fc-ground)_70%,transparent),transparent_25%)]"
         />
         <div className="absolute top-9 right-12 left-12 z-10 flex items-center justify-between">
           <span className="flex items-center gap-3">
@@ -125,7 +139,7 @@ function CardBody({
         <div className="absolute right-12 bottom-2 left-12 z-10">
           <div
             className={cn(
-              'flex items-center gap-[22px] font-label text-[150px] leading-[0.9] font-bold group-data-reveal/card:animate-[fc-stamp_450ms_250ms_var(--ease-out-expo)_backwards]',
+              'flex items-center gap-[22px] font-label text-[150px] leading-none font-bold group-data-reveal/card:animate-[fc-stamp_450ms_250ms_var(--ease-out-expo)_backwards]',
               tone,
             )}
           >
@@ -136,8 +150,13 @@ function CardBody({
               />
             )}
             {arena ? ordinal(eog.placement ?? 0) : win ? 'Victory' : 'Defeat'}
+            {multi && (
+              <span className="ml-auto shrink-0 self-end rounded-[8px] bg-warn/16 px-4 py-1 text-[34px] leading-none tracking-[0.08em] text-warn uppercase">
+                {multi}
+              </span>
+            )}
           </div>
-          <div className="mt-2.5 truncate text-[28px] text-fg-sub">
+          <div className="mt-5 truncate text-[28px] text-fg-sub">
             <b className="font-semibold text-fg">{queueName(eog)}</b> · {duration(eog.durationSec)}
             {art && ` · ${art.skinName}`}
           </div>

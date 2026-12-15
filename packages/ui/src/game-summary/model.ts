@@ -76,6 +76,10 @@ export const kdaRatio = (e: Pick<LcuEndOfGame, 'kills' | 'deaths' | 'assists'>) 
 export const killPart = (e: LcuEndOfGame) =>
   e.teamKills ? `${Math.round(((e.kills + e.assists) / e.teamKills) * 100)}%` : '–'
 
+/** The card's multikill chip: triple and up only; null for records saved before the field existed. */
+export const multiKillName = (n: number | undefined) =>
+  n === undefined || n < 3 ? null : n === 3 ? 'Triple kill' : n === 4 ? 'Quadra kill' : 'Pentakill'
+
 export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
 
 /** "10 Dec 2026" in the viewer's own zone (it's their game, on their machine). */
