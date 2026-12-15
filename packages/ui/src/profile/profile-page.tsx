@@ -1,7 +1,7 @@
 import type { Profile, ProfileOwner, ProfileSquad, RiotId } from '@towerdive/shared'
 import { CloudOff } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { favouriteKey, useAccount } from '../account/account-context.tsx'
 import { Button } from '../components/button.tsx'
 import { Indicator, useIndicator } from '../components/indicator.tsx'
@@ -17,6 +17,7 @@ import { championRows } from './champion-stats.ts'
 import { ChampionsTab, ChampionsTabSkeleton } from './champions-tab.tsx'
 import { CustomiseDrawer } from './customise-drawer.tsx'
 import { useCustomiseDraft } from './customise-form.tsx'
+import { DuoPartnersPanel } from './duo-partners-panel.tsx'
 import { Encounters } from './encounters.tsx'
 import { InsightsTab } from './insights-style.tsx'
 import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
@@ -220,6 +221,7 @@ export function ProfilePage({
                       <ProfileSquadsPanel squads={squads} onNavigate={onNavigate} />
                     ) : undefined
                   }
+                  duos={<DuoPartnersPanel duos={state.profile.duos} onOpenProfile={onSearch} />}
                   main={
                     <MatchHistory
                       matches={state.profile.matches}
@@ -289,15 +291,43 @@ function Tab({ value, className, children }: { value: string; className?: string
 }
 
 /**
- * Sidebar (rank, champions) beside the match history, op.gg-style. Below lg the page reads rank, then history;
- * the full list is the Champions tab.
+ * Sidebar (rank, squads, duo partners, champions) beside the match history, op.gg-style; sticky only when it fits. Below lg the page reads rank,
+ * squads, duo partners, then history; the full champion list is the Champions tab.
  */
-function Body({ rank, squads, main, pool }: { rank: ReactNode; squads?: ReactNode; main: ReactNode; pool: ReactNode }) {
+function Body({
+  rank,
+  squads,
+  duos,
+  main,
+  pool,
+}: {
+  rank: ReactNode
+  squads?: ReactNode
+  duos?: ReactNode
+  main: ReactNode
+  pool: ReactNode
+}) {
+  // Sticky only while the sidebar fits under the navbar; taller, it scrolls with the page so every panel stays reachable.
+  const side = useRef<HTMLDivElement>(null)
+  const [fits, setFits] = useState(true)
+  useEffect(() => {
+    const el = side.current
+    if (!el) return
+    const check = () => setFits(el.offsetHeight + (parseFloat(getComputedStyle(el).top) || 0) <= window.innerHeight)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    window.addEventListener('resize', check)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', check)
+    }
+  }, [])
   return (
     <div className="grid items-start gap-4 px-4 py-4 md:px-10 md:py-6 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] lg:gap-5">
-      <div className="flex flex-col gap-4 lg:sticky lg:top-[4.5rem] lg:gap-5">
+      <div ref={side} className={cn('flex flex-col gap-4 lg:top-[4.5rem] lg:gap-5', fits && 'lg:sticky')}>
         {rank}
         {squads}
+        {duos}
         <div className="max-lg:hidden">{pool}</div>
       </div>
       <div className="min-w-0">{main}</div>

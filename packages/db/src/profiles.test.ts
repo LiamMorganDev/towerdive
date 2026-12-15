@@ -109,6 +109,7 @@ function toRows(ms: ProfileWrite['matches']) {
       met.push({
         matchId: m.id,
         startedAt: m.startedAt,
+        queue: m.queue,
         remake: m.remake,
         ownerTeam: me.team,
         ownerWin: me.win,

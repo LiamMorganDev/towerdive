@@ -16,6 +16,7 @@ function meet(
   return {
     matchId,
     startedAt: new Date(opts.at ?? `2026-12-01T${String(n % 24).padStart(2, '0')}:00:00Z`),
+    queue: 'RANKED_SOLO',
     remake: result === 'R',
     ownerTeam,
     ownerWin: result === 'W',

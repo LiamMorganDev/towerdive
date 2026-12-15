@@ -3,6 +3,7 @@ import type { Account, Favourite, LinkedAccount } from '../account.ts'
 import { computeInsightsPool, computeInsightsSummary, computePlaystyle } from '../playstyle.ts'
 import type {
   ChampionPoolEntry,
+  DuoPartner,
   Encounter,
   Encounters,
   GameRecord,
@@ -579,6 +580,55 @@ const MET_RANKS: (PastRank | null)[] = [
 /** Data Dragon 14.24 profile icon ids, one per MET row. */
 const MET_ICONS = [5367, 4655, 3478, 6498, 4020, 3505, 29, 3381, 23, 0, 588, 6622, 1, 4884, 18]
 
+/** Demo duo partners: one under 10 games together (dimmed), one without a stored rank (no badge). */
+const DUOS: DuoPartner[] = [
+  {
+    puuid: 'synthetic-met-2',
+    riotId: { gameName: 'lil pengu', tagLine: 'EUW' },
+    profileIconId: 3478,
+    rank: { tier: 'PLATINUM', division: 'I', lp: 75 },
+    games: 23,
+    remakes: 1,
+    wins: 12,
+    losses: 10,
+    champions: [
+      { championId: 'Lulu', championName: 'Lulu', games: 10 },
+      { championId: 'Nami', championName: 'Nami', games: 8 },
+      { championId: 'Janna', championName: 'Janna', games: 3 },
+      { championId: 'Karma', championName: 'Karma', games: 2 },
+    ],
+  },
+  {
+    puuid: 'synthetic-met-0',
+    riotId: { gameName: 'Kaelith', tagLine: 'EUW' },
+    profileIconId: 5367,
+    rank: { tier: 'EMERALD', division: 'III', lp: 22 },
+    games: 14,
+    remakes: 0,
+    wins: 9,
+    losses: 5,
+    champions: [
+      { championId: 'Thresh', championName: 'Thresh', games: 7 },
+      { championId: 'Nautilus', championName: 'Nautilus', games: 4 },
+      { championId: 'Rakan', championName: 'Rakan', games: 3 },
+    ],
+  },
+  {
+    puuid: 'synthetic-met-7',
+    riotId: { gameName: 'Night Owl', tagLine: '0300' },
+    profileIconId: 3381,
+    rank: null,
+    games: 6,
+    remakes: 0,
+    wins: 2,
+    losses: 4,
+    champions: [
+      { championId: 'Sona', championName: 'Sona', games: 4 },
+      { championId: 'Seraphine', championName: 'Seraphine', games: 2 },
+    ],
+  },
+]
+
 function buildEncounters(games: number): Encounters {
   const players = MET.map(([gameName, tagLine, seq, days, champs], i): Encounter => {
     const e: Encounter = {
@@ -662,6 +712,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       season: NO_SEASON,
       flexSeason: NO_SEASON,
       encounters: { games: 0, total: 0, players: [] },
+      duos: [],
       matches: [],
     }
   }
@@ -715,6 +766,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       flexSeason: NO_SEASON,
       // Placement games only: nobody met twice yet.
       encounters: { games: matches.length, total: 0, players: [] },
+      duos: [],
       matches,
     }
   }
@@ -742,6 +794,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
     flexSeason: buildSeason(flexRank, FLEX_SNAPSHOTS, { tier: 'GOLD', division: 'I', lp: 12 }),
     encounters: buildEncounters(matches.length),
+    duos: DUOS,
     matches,
   }
 }

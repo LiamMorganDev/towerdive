@@ -542,6 +542,30 @@ export const encountersSchema = z.object({
 })
 export type Encounters = z.infer<typeof encountersSchema>
 
+/**
+ * Overview "Duo partners" (SPEC §3.1): a player on the owner's team in 5+ of the owner's newest 20 ranked games
+ * (remakes excluded from the window). Figures cover every stored game together, from the owner's view.
+ */
+export const duoPartnerSchema = z.object({
+  /** null when only u.gg had the games (no puuid); then the lowercased Riot ID is the identity. */
+  puuid: z.string().nullable(),
+  riotId: z.object({ gameName: z.string(), tagLine: z.string() }),
+  profileIconId: z.number().int().min(0).nullable(),
+  /** Solo/Duo rank from their own stored towerdive profile; null without one. */
+  rank: pastRankSchema.nullable(),
+  /** Games on the owner's team, remakes included. */
+  games: z.number().int().min(1),
+  remakes: z.number().int().min(0),
+  /** Owner's record with them; remakes excluded. */
+  wins: z.number().int().min(0),
+  losses: z.number().int().min(0),
+  /** Champions they played in these games, most games first. */
+  champions: z.array(
+    z.object({ championId: championIdSchema, championName: z.string(), games: z.number().int().min(1) }),
+  ),
+})
+export type DuoPartner = z.infer<typeof duoPartnerSchema>
+
 /** A Riot account reference: enough to link to and show a profile. */
 export const accountRefSchema = z.object({
   riotId: riotIdSchema,
@@ -574,6 +598,8 @@ export const profileSchema = z.object({
   /** Flex season card (same shape, Flex snapshots and last season's Flex rank). */
   flexSeason: seasonCardSchema.default({ snapshots: 0, start: null, peak: null, lpChange: null, lastSeason: null }),
   encounters: encountersSchema,
+  /** Duo partners, games together desc then win rate desc; older servers don't send it. */
+  duos: z.array(duoPartnerSchema).default([]),
   matches: z.array(matchSummarySchema),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),
