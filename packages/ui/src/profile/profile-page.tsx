@@ -12,19 +12,18 @@ import { ProfileSquadsPanel } from '../squads/profile-squads-panel.tsx'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { type Navigate, NavigateContext } from '../tiers/parts.tsx'
-import { ChampionPool } from './champion-pool.tsx'
+import { ChampionPool, ChampionPoolSkeleton } from './champion-pool.tsx'
 import { championRows } from './champion-stats.ts'
 import { ChampionsTab, ChampionsTabSkeleton } from './champions-tab.tsx'
 import { CustomiseDrawer } from './customise-drawer.tsx'
 import { useCustomiseDraft } from './customise-form.tsx'
-import { DuoPartnersPanel } from './duo-partners-panel.tsx'
-import { Encounters } from './encounters.tsx'
-import { InsightsTab } from './insights-style.tsx'
-import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
+import { DuoPartnersPanel, DuoPartnersSkeleton } from './duo-partners-panel.tsx'
+import { Encounters, EncountersSkeleton } from './encounters.tsx'
+import { InsightsSkeleton, InsightsTab } from './insights-style.tsx'
+import { type LoadMatchDetail, MatchHistory, MatchHistorySkeleton } from './match-history.tsx'
 import { TopNav } from './nav.tsx'
 import { ProfileHeader, ProfileHeaderBlank, ProfileHeaderSkeleton } from './profile-header.tsx'
-import { RankCard } from './rank-card.tsx'
-import { PanelSkeleton } from './win-levers.tsx'
+import { RankCard, RankCardSkeleton } from './rank-card.tsx'
 
 export type ProfileState =
   | { status: 'loading' }
@@ -211,9 +210,10 @@ export function ProfilePage({
             <Tabs.Content value="overview" className="focus-visible:outline-none">
               {state.status === 'loading' && (
                 <Body
-                  rank={<PanelSkeleton title="Ranked" rows={1} />}
-                  main={<PanelSkeleton title="Match history" rows={8} />}
-                  pool={<PanelSkeleton title="Champions" rows={5} />}
+                  rank={<RankCardSkeleton />}
+                  duos={<DuoPartnersSkeleton />}
+                  main={<MatchHistorySkeleton />}
+                  pool={<ChampionPoolSkeleton />}
                 />
               )}
               {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
@@ -248,14 +248,14 @@ export function ProfilePage({
             </Tabs.Content>
             <Tabs.Content value="insights" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
               <div className="flex flex-col gap-4 lg:gap-5">
-                {state.status === 'loading' && <PanelSkeleton title="Play style" rows={4} />}
+                {state.status === 'loading' && <InsightsSkeleton />}
                 {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
                 {state.status === 'ready' && <InsightsTab profile={state.profile} />}
               </div>
             </Tabs.Content>
             <Tabs.Content value="encounters" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
               <div className="flex flex-col gap-4">
-                {state.status === 'loading' && <PanelSkeleton title="Encounters" rows={8} />}
+                {state.status === 'loading' && <EncountersSkeleton />}
                 {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
                 {state.status === 'ready' && (
                   <Encounters

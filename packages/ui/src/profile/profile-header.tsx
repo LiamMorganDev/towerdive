@@ -241,11 +241,17 @@ function Champ({ id, name }: { id: string; name: string }) {
 export function ProfileHeaderSkeleton() {
   return (
     <section aria-label="Player" aria-busy="true" className={shell} style={shellStyle}>
-      <Skeleton className="size-16 shrink-0 md:size-22" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-8 w-56 md:h-10 md:w-72" />
-        <Skeleton className="h-3 w-32" />
-        <Skeleton className="h-8 w-24" />
+      <Skeleton className="size-16 shrink-0 rounded-fc md:size-22" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div>
+          <Skeleton className="h-[29px] w-48 md:h-[38px] md:w-72" />
+          <Skeleton className="mt-2.5 h-3 w-56 max-w-full" />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Skeleton className="h-8 w-[100px] rounded-fc" />
+          <Skeleton className="h-8 w-24 rounded-fc" />
+          <Skeleton className="h-3 w-24" />
+        </div>
       </div>
     </section>
   )

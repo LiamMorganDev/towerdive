@@ -285,26 +285,40 @@ function SquadCard({
   )
 }
 
+/** Loading: the ready hub's heading row, "Your squads" label and squad cards (icon, name, member faces, record). */
 function HubSkeleton() {
   return (
-    <div className="grid gap-5">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-9 w-28" />
+    <div aria-busy="true" className="grid gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Skeleton className="h-[29px] w-44 md:h-[38px] md:w-56" />
+        <Skeleton className="h-9 w-32 rounded-fc" />
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="grid gap-3 rounded-fc bg-raised p-3.5 seam">
-            <div className="flex items-center gap-2.5">
-              <Skeleton className="size-10 rounded-fc" />
-              <div className="grid flex-1 gap-1.5">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-3 w-1/2" />
+      <div className="grid gap-3">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-2.5 w-20" />
+          <Skeleton className="h-2.5 w-6" />
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex min-h-[118px] flex-col justify-between gap-3 rounded-fc bg-raised p-3.5 seam">
+              <div className="flex items-center gap-2.5">
+                <Skeleton className="size-10 shrink-0 rounded-fc" />
+                <div className="grid flex-1 gap-1.5">
+                  <Skeleton className="h-[18px] w-3/5" />
+                  <Skeleton className="h-3 w-2/5" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex">
+                  {[0, 1, 2, 3].map((n) => (
+                    <Skeleton key={n} className={cn('size-6 rounded-full ring-2 ring-raised', n > 0 && '-ml-1.5')} />
+                  ))}
+                </span>
+                <Skeleton className="h-3.5 w-20" />
               </div>
             </div>
-            <Skeleton className="h-6 w-full" />
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   )

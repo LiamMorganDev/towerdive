@@ -251,11 +251,7 @@ export function SquadPage({
       <div className="flex min-h-dvh flex-col">
         <TopNav current="squads" onNavigate={onNavigate} />
         <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1">
-          {state.status === 'loading' && (
-            <div className="px-4 py-4 md:px-10 md:py-6">
-              <SquadPageSkeleton />
-            </div>
-          )}
+          {state.status === 'loading' && <SquadPageSkeleton />}
 
           {state.status === 'error' && (
             <div role="alert" className="flex flex-col items-start gap-3 px-4 py-10 md:px-10">
@@ -1161,28 +1157,72 @@ function RecentGamesPanel({
   )
 }
 
+/** A panel of `rows` avatar + text rows: the loading stand-in for the squad's list panels. */
+function RowsPanel({ title, rows }: { title: string; rows: number }) {
+  return (
+    <Panel title={title} busy>
+      <ul>
+        {Array.from({ length: rows }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+          <li key={i} className="flex items-center gap-2.5 px-4 py-2.5 not-first:seam-t">
+            <Skeleton className="size-7 shrink-0 rounded-fc" />
+            <span className="flex flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-2/5" />
+              <Skeleton className="h-2.5 w-1/4" />
+            </span>
+            <Skeleton className="h-3.5 w-16" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+/** Loading: the hero band (icon, name, lead line, the four figures, filters) and the roster + panels grid. */
 function SquadPageSkeleton() {
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-3">
-        <div className="flex items-center gap-3.5">
-          <Skeleton className="size-14 rounded-fc" />
-          <div className="grid gap-2">
-            <Skeleton className="h-8 w-56" />
-            <Skeleton className="h-4 w-72" />
+    <div aria-busy="true">
+      <section aria-hidden="true" className="px-4 py-5 seam-b md:px-10 md:py-8">
+        <div className="flex items-start gap-3.5">
+          <Skeleton className="size-16 shrink-0 rounded-fc" />
+          <div className="flex-1">
+            <Skeleton className="h-[29px] w-56 md:h-[38px] md:w-72" />
+            <Skeleton className="mt-2 h-3 w-64 max-w-full" />
           </div>
         </div>
-        <Skeleton className="h-5 w-3/5" />
-      </div>
-      {[0, 1, 2].map((i) => (
-        <Panel key={i} title="Loading">
-          <div className="grid gap-3 p-4">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="mt-3.5 h-4 w-96 max-w-full" />
+        <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {['Games', 'Record', 'Win rate', 'Best pair'].map((l) => (
+            <div key={l}>
+              <div className="label-caps text-11 text-fg-faint">{l}</div>
+              <Skeleton className="mt-1 h-7 w-20" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3.5 flex flex-wrap items-center gap-2.5 pt-3 seam-t">
+          <Skeleton className="h-8 w-36 rounded-fc" />
+          <Skeleton className="h-8 w-64 rounded-fc" />
+          <Skeleton className="h-8 w-32 rounded-fc" />
+        </div>
+      </section>
+      <div className="grid items-start gap-4 px-4 py-4 md:px-10 md:py-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-5">
+        <div className="max-lg:hidden">
+          <RowsPanel title="Roster" rows={5} />
+        </div>
+        <div className="grid min-w-0 gap-4 lg:gap-5">
+          <RowsPanel title="Pairs" rows={4} />
+          <RowsPanel title="Members" rows={5} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <RowsPanel title="Lineups" rows={3} />
+            <RowsPanel title="Modes" rows={3} />
           </div>
-        </Panel>
-      ))}
+          <div className="grid gap-4 md:grid-cols-2">
+            <RowsPanel title="Best combos" rows={3} />
+            <RowsPanel title="Toughest enemies" rows={3} />
+          </div>
+          <RowsPanel title="Recent games together" rows={5} />
+        </div>
+      </div>
     </div>
   )
 }

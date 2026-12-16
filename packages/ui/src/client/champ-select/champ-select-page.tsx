@@ -570,7 +570,7 @@ function Companion({
         {down ? (
           <div className="py-2">{downLine}</div>
         ) : !tiers.data ? (
-          [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="my-2 h-8" />)
+          [0, 1, 2, 3, 4].map((i) => <SuggestionSkeleton key={i} numbered />)
         ) : (
           picks.map((s, i) => {
             const c = byKey.get(s.key)
@@ -606,7 +606,7 @@ function Companion({
         {down ? (
           <div className="py-2">{downLine}</div>
         ) : !tiers.data ? (
-          [0, 1, 2].map((i) => <Skeleton key={i} className="my-2 h-8" />)
+          [0, 1, 2].map((i) => <SuggestionSkeleton key={i} />)
         ) : (
           bans.map((b) => {
             const c = byKey.get(b.key)
@@ -855,10 +855,7 @@ function BuildModule({
   if (page.data === undefined)
     return (
       <Panel title={`${title}${note ? ` ${note}` : ''}`} busy>
-        <div className="grid gap-2 p-3.5">
-          <Skeleton className="h-10" />
-          <Skeleton className="h-32" />
-        </div>
+        <BuildSkeleton />
       </Panel>
     )
   if (!page.data || !picked)
@@ -884,6 +881,64 @@ function BuildModule({
       title={`${title}${note ? ` ${note}` : ''}`}
       onNavigate={onNavigate}
     />
+  )
+}
+
+/** A pick or ban suggestion row (rank, 32px champion, name over reason, Hover) while tiers load. */
+function SuggestionSkeleton({ numbered }: { numbered?: boolean }) {
+  return (
+    <div aria-hidden="true" className="flex items-center gap-2.5 py-[7px] not-last:seam-b">
+      {numbered && <Skeleton className="h-3 w-2.5" />}
+      <Skeleton className="size-8 shrink-0 rounded-[4px]" />
+      <span className="flex flex-1 flex-col gap-1.5">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-2.5 w-40" />
+      </span>
+      <Skeleton className="h-8 w-16 rounded-fc" />
+    </div>
+  )
+}
+
+/** The build panel's shape: variant tabs, then rune page left and spells / start / boots / core path right. */
+function BuildSkeleton() {
+  const icons = (n: number, size: string) =>
+    Array.from({ length: n }, (_, i) => `i-${i}`).map((k) => <Skeleton key={k} className={size} />)
+  return (
+    <div aria-hidden="true">
+      <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 seam-b">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[46px] w-52 rounded-fc" />
+        ))}
+      </div>
+      <div className="grid min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="grid content-start gap-3 p-4">
+          {[0, 1, 2, 3].map((r) => (
+            <div key={r} className="flex justify-center gap-3">
+              {icons(r === 0 ? 4 : 3, r === 0 ? 'size-10 rounded-full' : 'size-8 rounded-full')}
+            </div>
+          ))}
+        </div>
+        <div className="grid content-start gap-3.5 p-4 max-[699px]:seam-t min-[700px]:seam-l">
+          <div className="flex flex-wrap justify-between gap-3.5">
+            {['Spells', 'Start', 'Boots'].map((l) => (
+              <div key={l} className="grid gap-1.5">
+                <span className="label-caps text-11 text-fg-faint">{l}</span>
+                <span className="flex gap-1">{icons(2, 'size-8')}</span>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-1.5">
+            <span className="label-caps text-11 text-fg-faint">Core path</span>
+            <span className="flex gap-1.5">{icons(4, 'size-11')}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-24 rounded-fc" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
