@@ -4,7 +4,6 @@
 //! window decides what to show (`src/overlay.tsx`) and calls `skill_overlay`.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -131,15 +130,14 @@ async fn get(client: &reqwest::Client, path: &str) -> Option<Value> {
     res.json().await.ok()
 }
 
-/// The poller (one at a time) and the overlay's show/hide generation.
+/// The poller (one at a time).
 #[derive(Default)]
 pub struct Live {
     poll: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
-    shown: AtomicU64,
 }
 
-/// Start (`on`) or stop polling `activeplayer` every second. The main window turns it on only while the phase
-/// is `InProgress` and the setting is on. Refused connections (loading screen) just emit `null` and retry.
+/// Start (`on`) or stop polling `activeplayer` every 250ms, so a spent point clears the badge at once. The main
+/// window turns it on only while the phase is `InProgress` and the setting is on. Refused connections (loading screen) just emit `null` and retry.
 #[tauri::command]
 pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool) {
     let mut poll = live.poll.lock().expect("live poll lock");
@@ -157,7 +155,7 @@ pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool)
         let mut misses = 0u32;
         // Emitted only when it changes (the main window re-renders on each event).
         let mut last: Option<Option<LivePlayer>> = None;
-        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        let mut tick = tokio::time::interval(Duration::from_millis(250));
         loop {
             tick.tick().await;
             let active = get(&client, "activeplayer")
@@ -165,7 +163,7 @@ pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool)
                 .and_then(|b| parse_active(&b));
             let payload = match active {
                 Some((level, abilities, riot_id)) => {
-                    if champion.is_none() && misses.is_multiple_of(10) {
+                    if champion.is_none() && misses.is_multiple_of(40) {
                         champion = get(&client, "playerlist")
                             .await
                             .and_then(|l| champion_of(&l, &riot_id));
@@ -189,15 +187,14 @@ pub fn live_poll<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, on: bool)
     }));
 }
 
-/// Show the badge (`Some`) or slide it away and hide the window (`None`). The window covers the primary monitor
+/// Show the badge (`Some`) or hide the window at once (`None`). The window covers the primary monitor
 /// but is shown only while a badge is up, so no invisible full-screen window sits over the game.
 /// shortcut: primary monitor only; League on a second monitor needs `monitor_from_point` on the game window.
 #[tauri::command]
-pub fn skill_overlay<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, badge: Option<Value>) {
+pub fn skill_overlay<R: Runtime>(app: AppHandle<R>, badge: Option<Value>) {
     let Some(w) = app.get_webview_window("overlay") else {
         return;
     };
-    let shown = live.shown.fetch_add(1, Ordering::SeqCst) + 1;
     let up = badge.is_some();
     let _ = w.emit_to("overlay", "skill_overlay", badge);
     if up {
@@ -207,19 +204,9 @@ pub fn skill_overlay<R: Runtime>(app: AppHandle<R>, live: State<'_, Live>, badge
             let _ = w.set_size(PhysicalSize::new(s.width, s.height));
         }
         let _ = w.show();
-        return;
+    } else {
+        let _ = w.hide();
     }
-    // Hide after the 160ms exit, unless a newer badge came in meanwhile.
-    let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        let live = handle.state::<Live>();
-        if live.shown.load(Ordering::SeqCst) == shown
-            && let Some(w) = handle.get_webview_window("overlay")
-        {
-            let _ = w.hide();
-        }
-    });
 }
 
 /// Click-through for good: the overlay never takes the mouse.

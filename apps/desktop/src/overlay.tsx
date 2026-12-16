@@ -33,7 +33,7 @@ const same = (a: GameOrder | null, b: GameOrder | null) => JSON.stringify(a) ===
 
 /**
  * Main window: the in-game skill overlay. While the phase is InProgress and the setting is on, Rust polls the
- * Live Client Data API every second; this picks the order (the one resolved in champ select, else the live
+ * Live Client Data API every 250ms; this picks the order (the one resolved in champ select, else the live
  * champion's top build for its most-played role), works out the next key and hands the badge to the overlay window.
  */
 export function useSkillOverlay(api: Client, champSelect: GameOrder | null) {
