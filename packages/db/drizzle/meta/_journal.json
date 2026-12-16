@@ -134,6 +134,13 @@
       "when": 1797340958623,
       "tag": "0018_favourites_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797410198755,
+      "tag": "0019_squad_default_min",
+      "breakpoints": true
     }
   ]
 }

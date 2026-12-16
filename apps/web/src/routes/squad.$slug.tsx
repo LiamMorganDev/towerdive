@@ -10,6 +10,7 @@ import {
   toSquadFilters,
   toSquadSearch,
   useNavSquads,
+  usesSquadDefaults,
 } from '@towerdive/ui'
 import { useEffect, useState } from 'react'
 import { getMatchDetail } from '../server/profile.ts'
@@ -32,9 +33,9 @@ export const Route = createFileRoute('/squad/$slug')({
   loader: async ({ params, deps }) => {
     try {
       let data = await getSquadPage({ data: { slug: params.slug, filters: toSquadFilters(deps) } })
-      // The owner's default queue/season apply when the URL leaves them out (explicit params win).
+      // The owner's default queue/season/lineup size apply when the URL leaves them out (explicit params win).
       const d = squadDefaults(data?.squad)
-      if (data && ((!deps.q && d.q !== 'ALL') || (!deps.season && d.season !== 'all')))
+      if (data && usesSquadDefaults(deps, d))
         data = await getSquadPage({ data: { slug: params.slug, filters: toSquadFilters(deps, d) } })
       return { ok: true as const, data }
     } catch {

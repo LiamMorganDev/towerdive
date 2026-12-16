@@ -209,6 +209,7 @@ export {
   squadDefaults,
   toSquadFilters,
   toSquadSearch,
+  usesSquadDefaults,
 } from './squads/squad-search.ts'
 export { SquadsHub, type SquadsHubProps, type SquadsHubState } from './squads/squads-hub.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'
