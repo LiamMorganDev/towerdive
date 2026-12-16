@@ -6,7 +6,6 @@ import type {
   FavouritePresence,
   LinkVisibility,
   MergePreview,
-  MyCustomisation,
   Platform,
   ProfileCustomisationPatch,
   RiotId,
@@ -63,8 +62,8 @@ export type AccountBackend = {
   /** "last" = refused, it's the only sign-in. */
   disconnect: (provider: AuthProvider) => Promise<Account | 'last'>
   setLinkVisibility: (puuid: string, v: LinkVisibility) => Promise<Account>
-  /** Rejects with the api's error code as the message ("bio_link", "bio_blocked") when the bio is refused. */
-  saveCustomisation: (patch: ProfileCustomisationPatch) => Promise<MyCustomisation>
+  /** One linked account's look. Rejects with the api's error code as the message ("bio_link", "bio_blocked") when the bio is refused. */
+  saveCustomisation: (puuid: string, patch: ProfileCustomisationPatch) => Promise<Account>
   /** Rejects with "protected" (admin into non-admin) or "merge expired". */
   mergePreview: (token: string) => Promise<MergePreview>
   merge: (token: string) => Promise<Account>
@@ -102,7 +101,7 @@ type Ctx = {
   connect: (provider: AuthProvider) => void
   disconnect: (provider: AuthProvider) => Promise<'done' | 'last'>
   setLinkVisibility: (puuid: string, v: LinkVisibility) => Promise<void>
-  saveCustomisation: (patch: ProfileCustomisationPatch) => Promise<MyCustomisation>
+  saveCustomisation: (puuid: string, patch: ProfileCustomisationPatch) => Promise<void>
   mergePreview: (token: string) => Promise<MergePreview>
   merge: (token: string) => Promise<void>
   championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
@@ -323,10 +322,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       setLinkVisibility: async (puuid, v) => {
         setState({ status: 'in', account: await b.current.setLinkVisibility(puuid, v) })
       },
-      saveCustomisation: async (patch) => {
-        const c = await b.current.saveCustomisation(patch)
-        setState((s) => (s.status === 'in' ? { status: 'in', account: { ...s.account, customisation: c } } : s))
-        return c
+      saveCustomisation: async (puuid, patch) => {
+        setState({ status: 'in', account: await b.current.saveCustomisation(puuid, patch) })
       },
       mergePreview: (token) => b.current.mergePreview(token),
       merge: async (token) => {

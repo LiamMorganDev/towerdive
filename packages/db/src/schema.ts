@@ -329,7 +329,7 @@ export const userRiotLinks = pgTable(
     isPrimary: boolean('is_primary').notNull(),
     linkedAt: timestamp('linked_at', { withTimezone: true }).notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
-    /** This profile shows the user's customisation. */
+    /** This profile shows its customisation. */
     showLook: boolean('show_look').notNull().default(true),
     /** Listed in the user's other profiles' alts menu. */
     listAsAlt: boolean('list_as_alt').notNull().default(true),
@@ -339,24 +339,32 @@ export const userRiotLinks = pgTable(
   (t) => [index('user_riot_links_user').on(t.userId)],
 )
 
-/** The user's profile customisation (`profileCustomisationSchema`), one row per user; no row = never saved. */
-export const profileCustomisations = pgTable('profile_customisations', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  /** Data Dragon champion id; null (with splash_skin) = most-played default splash. */
-  splashChampion: text('splash_champion'),
-  splashSkin: integer('splash_skin'),
-  /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
-  splashFocusY: integer('splash_focus_y'),
-  /** Theme id; null = no repaint. */
-  theme: text('theme'),
-  favChampions: text('fav_champions').array().notNull().default([]),
-  bio: text('bio').notNull().default(''),
-  /** Theme motif strength over the header, 0-100 %. */
-  textureStrength: integer('texture_strength').notNull().default(60),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-})
+/**
+ * One linked account's profile customisation (`profileCustomisationSchema`); no row = never saved. Keyed by user + puuid,
+ * not the link, so an unlink + relink keeps it and a link moving to another user starts blank. Deleted with the user.
+ */
+export const profileCustomisations = pgTable(
+  'profile_customisations',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    puuid: text('puuid').notNull(),
+    /** Data Dragon champion id; null (with splash_skin) = most-played default splash. */
+    splashChampion: text('splash_champion'),
+    splashSkin: integer('splash_skin'),
+    /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
+    splashFocusY: integer('splash_focus_y'),
+    /** Theme id; null = no repaint. */
+    theme: text('theme'),
+    favChampions: text('fav_champions').array().notNull().default([]),
+    bio: text('bio').notNull().default(''),
+    /** Theme motif strength over the header, 0-100 %. */
+    textureStrength: integer('texture_strength').notNull().default(60),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
+)
 
 /**
  * puuids a user has ever linked, so the "Linked …" toast shows only the first time (unlink + silent relink stays quiet).

@@ -580,7 +580,7 @@ export function FormFooter({
   onKeep,
   onDiscard,
   className,
-  hint = 'Changes preview live. Saved for all accounts with Look on.',
+  hint = 'Changes preview live. Saved for this account only.',
 }: {
   hint?: string
   dirty: boolean
@@ -630,18 +630,19 @@ const same = (a: ProfileCustomisation, b: ProfileCustomisation) =>
  * Draft state for the form: `draft` previews live, `save()` writes it (bio errors land under the field, anything else
  * is a toast with Retry and the form stays open), `reset()` drops the changes.
  */
-export function useCustomiseDraft(saved: ProfileCustomisation, onSaved?: () => void) {
+export function useCustomiseDraft(puuid: string | undefined, saved: ProfileCustomisation, onSaved?: () => void) {
   const { saveCustomisation } = useAccount()
   const [draft, setDraft] = useState(saved)
   const [saving, setSaving] = useState(false)
   const [bioError, setBioError] = useState<string | null>(null)
   const dirty = !same(draft, saved)
   const save = async (): Promise<void> => {
+    if (!puuid) return
     setSaving(true)
     setBioError(null)
     try {
       const { splash, theme, favChampions, bio, textureStrength } = draft
-      await saveCustomisation({ splash, theme, favChampions, bio: bio.trim(), textureStrength })
+      await saveCustomisation(puuid, { splash, theme, favChampions, bio: bio.trim(), textureStrength })
       showToast({ id: 'customise', title: 'Profile look saved' })
       onSaved?.()
     } catch (e) {

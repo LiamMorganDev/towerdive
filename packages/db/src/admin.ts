@@ -171,7 +171,7 @@ export async function getAdminUser(
 ): Promise<AdminUserDetail | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
-  const [identities, links, sess, [favs], [settings], audit, [look], userSquads] = await Promise.all([
+  const [identities, links, sess, [favs], [settings], audit, looks, userSquads] = await Promise.all([
     db
       .select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt })
       .from(oauthAccounts)
@@ -211,7 +211,10 @@ export async function getAdminUser(
       favourites: favs?.n ?? 0,
       hasSettings: (settings?.n ?? 0) > 0,
     },
-    bio: look?.bio ?? '',
+    bio: looks
+      .map((l) => l.bio)
+      .filter(Boolean)
+      .join(' / '),
     squads: userSquads,
     audit: audit.rows,
   }

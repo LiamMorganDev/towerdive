@@ -17,7 +17,6 @@ export {
   favouritePuuids,
   findOAuthUser,
   getAccount,
-  getCustomisation,
   getSettings,
   linkRiotAccount,
   linkShareStatus,

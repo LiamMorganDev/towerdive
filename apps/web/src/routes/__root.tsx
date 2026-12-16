@@ -176,7 +176,7 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
       connect: (provider) => window.location.assign(connectUrl(publicApiUrl, provider)),
       disconnect: (provider) => disconnectProvider({ data: { provider } }),
       setLinkVisibility: (puuid, v) => setLinkVisibility({ data: { puuid, v } }),
-      saveCustomisation: (data) => saveCustomisation({ data }),
+      saveCustomisation: (puuid, patch) => saveCustomisation({ data: { puuid, patch } }),
       mergePreview: (token) => getMergePreview({ data: { token } }),
       merge: (token) => mergeAccounts({ data: { token } }),
       championSkins: (id) => getChampionSkins({ data: { id } }),

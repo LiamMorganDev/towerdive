@@ -1,5 +1,6 @@
 import type { YouRow } from '@towerdive/db'
 import {
+  type Account,
   adminOverviewSchema,
   healthSchema,
   type LpReport,
@@ -660,7 +661,7 @@ test('/admin/visitors hands the Umami share URL to admins only; run now → 409 
   expect(admin.audit).toHaveLength(0)
 })
 
-test('customisation: save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
+test('customisation: per account save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
   const acc = fakeAccounts()
   const sq = fakeSquads(acc)
   const app = createApp({
@@ -683,7 +684,18 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
     Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}`,
     'Content-Type': 'application/json',
   }
-  const put = (b: unknown) => app.request('/me/customisation', { method: 'PUT', headers: h, body: JSON.stringify(b) })
+  for (const [puuid, gameName] of [
+    ['p-main', 'Main'],
+    ['p-alt', 'Alt'],
+    ['p-hidden', 'Hidden'],
+  ] as const)
+    await acc.store.linkRiotAccount(uid, { puuid, platform: 'EUW1', riotId: { gameName, tagLine: 'EUW' } })
+  const putTo = (puuid: string, b: unknown) =>
+    app.request(`/me/links/${puuid}/customisation`, { method: 'PUT', headers: h, body: JSON.stringify(b) })
+  const put = (b: unknown) => putTo('p-main', b)
+  const lookOf = async (res: Response, puuid: string) =>
+    ((await res.json()) as Account).linked.find((l) => l.puuid === puuid)?.customisation
+  expect((await putTo('p-nope', { bio: 'hi' })).status).toBe(404)
   expect((await put({ bio: 'my site www.me.test' })).status).toBe(400)
   expect(await (await put({ bio: 'you retard' })).json()).toEqual({ error: 'bio_blocked' })
   expect(await (await put({ bio: 'see example.com' })).json()).toEqual({ error: 'bio_link' })
@@ -693,18 +705,11 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
   expect((await put({ textureStrength: 101 })).status).toBe(400)
   expect((await put({ textureStrength: -5 })).status).toBe(400)
   const ok = await put({ bio: '  Hook main.  ', theme: 'shadow-isles', splash: { championId: 'Thresh', skinNum: 13 } })
-  expect(await ok.json()).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles', textureStrength: 60 })
-  expect(await (await put({ textureStrength: 25 })).json()).toMatchObject({
-    theme: 'shadow-isles',
-    textureStrength: 25,
-  })
-
-  for (const [puuid, gameName] of [
-    ['p-main', 'Main'],
-    ['p-alt', 'Alt'],
-    ['p-hidden', 'Hidden'],
-  ] as const)
-    await acc.store.linkRiotAccount(uid, { puuid, platform: 'EUW1', riotId: { gameName, tagLine: 'EUW' } })
+  expect(await lookOf(ok, 'p-main')).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles', textureStrength: 60 })
+  const next = await put({ textureStrength: 25 })
+  expect(await lookOf(next, 'p-main')).toMatchObject({ theme: 'shadow-isles', textureStrength: 25 })
+  // The alt keeps its own (blank) look.
+  expect(await lookOf(await putTo('p-alt', { theme: 'noxus' }), 'p-alt')).toMatchObject({ theme: 'noxus', bio: '' })
   const vis = (puuid: string, b: unknown) =>
     app.request(`/me/links/${puuid}/visibility`, { method: 'PATCH', headers: h, body: JSON.stringify(b) })
   expect((await vis('p-hidden', { listAsAlt: false })).status).toBe(200)
@@ -734,9 +739,10 @@ test('admin clear bio: audit-logged; nothing to clear → 404', async () => {
   const h = { Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}` }
   const clear = () => app.request(`/admin/users/${target}/clear-bio`, { method: 'POST', headers: h })
   expect((await clear()).status).toBe(404)
-  await acc.store.saveCustomisation(target, { bio: 'rude words' })
+  await acc.store.linkRiotAccount(target, { puuid: 'p-t', platform: 'EUW1', riotId: { gameName: 'T', tagLine: 'EUW' } })
+  await acc.store.saveCustomisation(target, 'p-t', { bio: 'rude words' })
   expect((await clear()).status).toBe(204)
-  expect((await acc.store.getCustomisation(target)).bio).toBe('')
+  expect(acc.links.get(target)?.[0]?.customisation.bio).toBe('')
   expect(admin.audit[0]).toMatchObject({ action: 'user.clear_bio', targetId: target, details: { old: 'rude words' } })
 })
 
