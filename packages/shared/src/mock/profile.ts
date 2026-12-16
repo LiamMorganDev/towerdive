@@ -1020,6 +1020,7 @@ export function mockAccount(): Account {
     linkedAt: '2026-11-02T18:00:00.000Z',
     lastSeenAt: '2026-12-11T09:00:00.000Z',
     showLook: true,
+    customisation: { ...EMPTY_CUSTOMISATION, savedAt: null },
     listAsAlt: true,
     streak: { result: 'WIN', count: 3 },
     lastGame: {
@@ -1046,7 +1047,6 @@ export function mockAccount(): Account {
     avatarUrl: null,
     providers: ['discord'],
     signIns: [{ provider: 'discord', handle: 'nightlane@example.com', connectedAt: '2026-11-02T18:00:00.000Z' }],
-    customisation: { ...EMPTY_CUSTOMISATION, savedAt: null },
     linked: [me],
     primary: me,
     favourites: [

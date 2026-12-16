@@ -9,7 +9,6 @@ import {
   type Favourite,
   favouriteKey,
   type LinkedAccount,
-  type MyCustomisation,
   SITE_SETTINGS_DEFAULTS,
   type SiteSettings,
   scraperSourceIdSchema,
@@ -26,7 +25,6 @@ export function fakeAccounts() {
   const favs = new Map<string, Favourite[]>()
   const links = new Map<string, LinkedAccount[]>()
   const settings = new Map<string, UserSettings>()
-  const looks = new Map<string, MyCustomisation>()
   const merges: { into: string; from: string }[] = []
   const providersOf = (u: { ids: Set<string> }) => [...new Set([...u.ids].map((i) => i.split(':')[0] as AuthProvider))]
   let n = 0
@@ -67,7 +65,6 @@ export function fakeAccounts() {
           handle: null,
           connectedAt: '2026-12-12T10:00:00.000Z',
         })),
-        customisation: looks.get(userId) ?? { ...EMPTY_CUSTOMISATION, savedAt: null },
         linked: l,
         primary: l.find((x) => x.primary) ?? null,
         favourites: favs.get(userId) ?? [],
@@ -161,6 +158,7 @@ export function fakeAccounts() {
           linkedAt: at,
           lastSeenAt: at,
           showLook: true,
+          customisation: { ...EMPTY_CUSTOMISATION, savedAt: null },
           listAsAlt: true,
           streak: null,
           lastGame: null,
@@ -219,16 +217,10 @@ export function fakeAccounts() {
       merges.push({ into, from })
       return true
     },
-    getCustomisation: async (userId) => looks.get(userId) ?? { ...EMPTY_CUSTOMISATION, savedAt: null },
-    saveCustomisation: async (userId, patch) => {
-      const next = {
-        ...EMPTY_CUSTOMISATION,
-        ...looks.get(userId),
-        ...patch,
-        savedAt: '2026-12-13T10:00:00.000Z',
-      } as MyCustomisation
-      looks.set(userId, next)
-      return next
+    saveCustomisation: async (userId, puuid, patch) => {
+      const l = links.get(userId)?.find((x) => x.puuid === puuid)
+      if (!l) return null
+      return Object.assign(l.customisation, patch, { savedAt: '2026-12-13T10:00:00.000Z' })
     },
     setLinkVisibility: async (userId, puuid, v) => {
       const l = links.get(userId)?.find((x) => x.puuid === puuid)
@@ -242,11 +234,11 @@ export function fakeAccounts() {
         x.platform === who.platform &&
         x.riotId.gameName.toLowerCase() === who.riotId.gameName.toLowerCase() &&
         x.riotId.tagLine.toLowerCase() === who.riotId.tagLine.toLowerCase()
-      for (const [uid, list] of links) {
+      for (const list of links.values()) {
         const l = list.find((x) => x.puuid === puuid || sameWho(x))
         if (!l) continue
         if (!l.showLook) return null
-        const { savedAt: _, ...look } = looks.get(uid) ?? { ...EMPTY_CUSTOMISATION, savedAt: null }
+        const { savedAt: _, ...look } = l.customisation
         return {
           ...look,
           alts: list
@@ -257,13 +249,13 @@ export function fakeAccounts() {
       return null
     },
     clearBio: async (userId) => {
-      const l = looks.get(userId)
-      if (!l) return false
-      l.bio = ''
-      return true
+      const had = (links.get(userId) ?? []).filter((l) => l.customisation.bio)
+      const old = had.map((l) => l.customisation.bio).join(' / ')
+      for (const l of had) l.customisation.bio = ''
+      return old || null
     },
   }
-  return { store, sessions, users, links, looks, merges }
+  return { store, sessions, users, links, merges }
 }
 
 /** In-memory admin deps over `fakeAccounts()`. `ids` = ADMIN_USER_IDS. */
@@ -341,7 +333,10 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
           links: l,
           sessions: [],
           counts: { sessions: mine, signIns: u.ids.size, links: l.length, favourites: 0, hasSettings: false },
-          bio: acc.looks.get(id)?.bio ?? '',
+          bio: l
+            .map((x) => x.customisation.bio)
+            .filter(Boolean)
+            .join(' / '),
           squads: [],
           audit: [],
         }

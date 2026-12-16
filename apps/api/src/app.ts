@@ -250,11 +250,12 @@ export type AccountStore = {
   mergeSide(userId: string): Promise<MergeSide | null>
   /** One transaction; also audit-logs it (actor = `intoId`). False when either user is gone. */
   mergeUsers(intoId: string, fromId: string): Promise<boolean>
-  getCustomisation(userId: string): Promise<MyCustomisation>
-  saveCustomisation(userId: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation>
+  /** null when the puuid isn't one of the user's links. */
+  saveCustomisation(userId: string, puuid: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation | null>
   setLinkVisibility(userId: string, puuid: string, v: LinkVisibility): Promise<boolean>
   ownerForPuuid(puuid: string, who?: { platform: Platform; riotId: RiotId }): Promise<ProfileOwner | null>
-  clearBio(userId: string): Promise<boolean>
+  /** Empties every bio of the user; the old bios (" / "-joined), null when none. */
+  clearBio(userId: string): Promise<string | null>
 }
 
 /** packages/db/src/squads.ts bound to a db (tests pass an in-memory fake). */
@@ -644,13 +645,13 @@ export function createApp(deps: AppDeps) {
         if (ok && b.data.shareStatus === false) await deps.presence.delete([c.req.param('puuid')])
         return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
       })
-      .get('/me/customisation', authed, async (c) => c.json(await deps.accounts.getCustomisation(c.get('userId'))))
-      .put('/me/customisation', authed, async (c) => {
+      .put('/me/links/:puuid/customisation', authed, async (c) => {
         const b = profileCustomisationPatchSchema.safeParse(await body(c))
         if (!b.success) return c.json({ error: 'bad customisation' }, 400)
         const bioError = b.data.bio ? checkBio(b.data.bio) : null
         if (bioError) return c.json({ error: bioError }, 400)
-        return c.json(await deps.accounts.saveCustomisation(c.get('userId'), b.data))
+        const saved = await deps.accounts.saveCustomisation(c.get('userId'), c.req.param('puuid'), b.data)
+        return saved ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
       })
       .post('/me/link-code', authed, (c) => c.json({ code: linkCodes.issue(c.get('userId')) }))
       .delete('/me/providers/:provider', authed, async (c) => {
@@ -883,8 +884,8 @@ export function createApp(deps: AppDeps) {
         const id = c.req.param('id')
         const t = await target(c, id)
         if (t.res) return t.res
-        const { bio } = await deps.accounts.getCustomisation(id)
-        if (!bio || !(await deps.accounts.clearBio(id))) return c.json({ error: 'no bio' }, 404)
+        const bio = await deps.accounts.clearBio(id)
+        if (!bio) return c.json({ error: 'no bio' }, 404)
         await audit(c, {
           action: 'user.clear_bio',
           targetType: 'user',

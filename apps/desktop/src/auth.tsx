@@ -266,7 +266,7 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
       },
       disconnect: (p) => authed((t) => accounts.disconnect(t, p)),
       setLinkVisibility: (p, v) => authed((t) => accounts.setLinkVisibility(t, p, v)),
-      saveCustomisation: (p) => authed((t) => accounts.saveCustomisation(t, p)),
+      saveCustomisation: (p, patch) => authed((t) => accounts.saveCustomisation(t, p, patch)),
       mergePreview: (m) => authed((t) => accounts.mergePreview(t, m)),
       merge: (m) => authed((t) => accounts.merge(t, m)),
       championSkins: (id) => data.getChampionSkins(id),

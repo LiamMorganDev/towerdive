@@ -112,9 +112,10 @@ export function ProfilePage({
     profile && account?.linked.find((l) => l.puuid === profile.puuid || favouriteKey(l) === favouriteKey(profile))
   // Own profile (for hiding Favourite): any linked account or the connected League client.
   const ownProfile = !!profile && (!!link || (!!me && favouriteKey(me) === favouriteKey(profile)))
-  const saved = account?.customisation
+  // Each linked account has its own look.
+  const saved = link ? link.customisation : undefined
   const [editing, setEditing] = useState(false)
-  const look = useCustomiseDraft(saved ?? EMPTY_CUSTOMISATION, () => setEditing(false))
+  const look = useCustomiseDraft(link ? link.puuid : undefined, saved ?? EMPTY_CUSTOMISATION, () => setEditing(false))
   // What the header shows: the live draft while editing; the owner's saved look (fresher than the api's copy) when
   // Look is on; otherwise what the api sent.
   const shown: ProfileOwner | null =

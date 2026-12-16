@@ -219,7 +219,7 @@ export const adminUserDetailSchema = z.object({
     z.object({ client: sessionClientSchema, createdAt: z.iso.datetime(), lastSeenAt: z.iso.datetime() }),
   ),
   counts: adminUserCountsSchema,
-  /** Their profile bio ('' = none); admins can clear it. */
+  /** Their profile bios, " / "-joined ('' = none); admins can clear them all. */
   bio: z.string(),
   /** Squads this user owns or is a member of. */
   squads: z.array(adminUserSquadSchema),

@@ -139,8 +139,11 @@ export const setLinkVisibility = createServerFn({ method: 'POST' })
   .handler(({ data }) => withToken((t) => accounts().setLinkVisibility(t, data.puuid, data.v)))
 
 export const saveCustomisation = createServerFn({ method: 'POST' })
-  .validator((d: unknown) => profileCustomisationPatchSchema.parse(d))
-  .handler(({ data }) => withToken((t) => accounts().saveCustomisation(t, data)))
+  .validator((d: unknown) => ({
+    puuid: puuid(d).puuid,
+    patch: profileCustomisationPatchSchema.parse((d as { patch?: unknown } | null)?.patch),
+  }))
+  .handler(({ data }) => withToken((t) => accounts().saveCustomisation(t, data.puuid, data.patch)))
 
 export const getMergePreview = createServerFn({ method: 'GET' })
   .validator(tokenOf)

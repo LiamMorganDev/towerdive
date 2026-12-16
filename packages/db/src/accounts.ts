@@ -514,7 +514,11 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
   )
   // Stored games are keyed by the stored account's puuid (LCU puuids can differ).
   const puuids = rows.flatMap((r) => (r.account ? [r.account.puuid] : []))
-  const [streaks, lasts] = await Promise.all([currentStreaks(db, puuids), lastGames(db, puuids)])
+  const [streaks, lasts, looks] = await Promise.all([
+    currentStreaks(db, puuids),
+    lastGames(db, puuids),
+    db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, userId)),
+  ])
   return rows.map(({ link: l, account: a }) => ({
     puuid: l.puuid,
     riotId: { gameName: l.gameName, tagLine: l.tagLine },
@@ -525,6 +529,7 @@ export async function listLinks(db: Db, userId: string): Promise<LinkedAccount[]
     linkedAt: l.linkedAt.toISOString(),
     lastSeenAt: l.lastSeenAt.toISOString(),
     showLook: l.showLook,
+    customisation: toMyLook(looks.find((r) => r.puuid === l.puuid)),
     listAsAlt: l.listAsAlt,
     streak: (a && streaks.get(a.puuid)) ?? null,
     lastGame: (a && lasts.get(a.puuid)) ?? null,
@@ -569,7 +574,7 @@ async function lastGames(db: Db, puuids: string[]): Promise<Map<string, NonNulla
 export async function getAccount(db: Db, userId: string, isAdmin = false): Promise<Account | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) return null
-  const [providers, linked, favs, customisation] = await Promise.all([
+  const [providers, linked, favs] = await Promise.all([
     db
       .select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt })
       .from(oauthAccounts)
@@ -577,7 +582,6 @@ export async function getAccount(db: Db, userId: string, isAdmin = false): Promi
       .orderBy(asc(oauthAccounts.createdAt), asc(oauthAccounts.provider)),
     listLinks(db, userId),
     listFavourites(db, userId),
-    getCustomisation(db, userId),
   ])
   return {
     displayName: user.displayName,
@@ -588,7 +592,6 @@ export async function getAccount(db: Db, userId: string, isAdmin = false): Promi
       handle: p.email,
       connectedAt: p.createdAt.toISOString(),
     })),
-    customisation,
     linked,
     primary: linked.find((l) => l.primary) ?? null,
     favourites: favs,
@@ -676,7 +679,8 @@ export async function mergeSide(db: Db, userId: string): Promise<MergeSide | nul
 
 /**
  * Merges `fromId` into `intoId` in one transaction: identities, Riot links (+ history) and favourites move (`intoId`'s
- * order, then `fromId`'s appended, deduped, capped); `intoId`'s settings keys and customisation fields win, `fromId`'s fill gaps; `intoId`'s
+ * order, then `fromId`'s appended, deduped, capped); `intoId`'s settings keys win, `fromId`'s fill gaps; each account's look moves with
+ * it (`intoId`'s wins on a clash); `intoId`'s
  * primary link stays (else `fromId`'s). Then `fromId` is deleted (its sessions with it) and the merge is audit-logged
  * with `intoId` as actor. False when either user is gone or they're the same.
  */
@@ -759,30 +763,13 @@ export async function mergeUsers(db: Db, intoId: string, fromId: string, now = n
         .onConflictDoUpdate({ target: userSettings.userId, set: { data, updatedAt: now } })
     }
 
-    // Customisation: into's fields win, from's fill empty ones.
-    const looks = await tx
-      .select()
-      .from(profileCustomisations)
-      .where(inArray(profileCustomisations.userId, [intoId, fromId]))
-    const lFrom = looks.find((l) => l.userId === fromId)
-    if (lFrom) {
-      const lInto = looks.find((l) => l.userId === intoId)
-      const keepSplash = lInto?.splashChampion != null
-      const row = {
-        splashChampion: keepSplash ? lInto.splashChampion : lFrom.splashChampion,
-        splashSkin: keepSplash ? lInto.splashSkin : lFrom.splashSkin,
-        splashFocusY: keepSplash ? lInto.splashFocusY : lFrom.splashFocusY,
-        theme: lInto?.theme ?? lFrom.theme,
-        favChampions: lInto?.favChampions.length ? lInto.favChampions : lFrom.favChampions,
-        bio: lInto?.bio || lFrom.bio,
-        textureStrength: lInto?.textureStrength ?? lFrom.textureStrength,
-        updatedAt: now,
-      }
+    // Looks are per account: from's move over, into's wins where both have one for the same puuid.
+    const fromLooks = await tx.select().from(profileCustomisations).where(eq(profileCustomisations.userId, fromId))
+    if (fromLooks.length)
       await tx
         .insert(profileCustomisations)
-        .values({ userId: intoId, ...row })
-        .onConflictDoUpdate({ target: profileCustomisations.userId, set: row })
-    }
+        .values(fromLooks.map((l) => ({ ...l, userId: intoId })))
+        .onConflictDoNothing()
 
     await tx.delete(users).where(eq(users.id, fromId))
     await tx.insert(adminAudit).values({
@@ -819,20 +806,29 @@ const toLook = (r: LookRow | undefined): ProfileCustomisation =>
       }
     : { ...EMPTY_CUSTOMISATION }
 
-export async function getCustomisation(db: Db, userId: string): Promise<MyCustomisation> {
-  const [r] = await db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, userId))
-  return { ...toLook(r), savedAt: r?.updatedAt.toISOString() ?? null }
-}
+const toMyLook = (r: LookRow | undefined): MyCustomisation => ({
+  ...toLook(r),
+  savedAt: r?.updatedAt.toISOString() ?? null,
+})
 
-/** Applies a validated patch (each field replaces) and returns the result. */
+/** Applies a validated patch (each field replaces) to one of the user's links; null when the puuid isn't theirs. */
 export async function saveCustomisation(
   db: Db,
   userId: string,
+  puuid: string,
   patch: ProfileCustomisationPatch,
   now = new Date(),
-): Promise<MyCustomisation> {
-  const cur = await getCustomisation(db, userId)
-  const next = { ...cur, ...patch }
+): Promise<MyCustomisation | null> {
+  const mine = and(eq(profileCustomisations.userId, userId), eq(profileCustomisations.puuid, puuid))
+  const [[link], [cur]] = await Promise.all([
+    db
+      .select({ puuid: userRiotLinks.puuid })
+      .from(userRiotLinks)
+      .where(and(eq(userRiotLinks.userId, userId), eq(userRiotLinks.puuid, puuid))),
+    db.select().from(profileCustomisations).where(mine),
+  ])
+  if (!link) return null
+  const next = { ...toLook(cur), ...patch }
   const row = {
     splashChampion: next.splash?.championId ?? null,
     splashSkin: next.splash?.skinNum ?? null,
@@ -843,21 +839,21 @@ export async function saveCustomisation(
     textureStrength: next.textureStrength,
     updatedAt: now,
   }
-  await db
+  const [saved] = await db
     .insert(profileCustomisations)
-    .values({ userId, ...row })
-    .onConflictDoUpdate({ target: profileCustomisations.userId, set: row })
-  return getCustomisation(db, userId)
+    .values({ userId, puuid, ...row })
+    .onConflictDoUpdate({ target: [profileCustomisations.userId, profileCustomisations.puuid], set: row })
+    .returning()
+  return toMyLook(saved)
 }
 
-/** Admin "Clear bio". False when the user never saved a customisation. */
-export async function clearBio(db: Db, userId: string, now = new Date()): Promise<boolean> {
-  const r = await db
-    .update(profileCustomisations)
-    .set({ bio: '', updatedAt: now })
-    .where(eq(profileCustomisations.userId, userId))
-    .returning({ userId: profileCustomisations.userId })
-  return r.length > 0
+/** Admin "Clear bio": empties every bio the user saved. Returns the old bios (" / "-joined), null when none. */
+export async function clearBio(db: Db, userId: string, now = new Date()): Promise<string | null> {
+  const hasBio = and(eq(profileCustomisations.userId, userId), ne(profileCustomisations.bio, ''))
+  const old = await db.select({ bio: profileCustomisations.bio }).from(profileCustomisations).where(hasBio)
+  if (old.length === 0) return null
+  await db.update(profileCustomisations).set({ bio: '', updatedAt: now }).where(hasBio)
+  return old.map((o) => o.bio).join(' / ')
 }
 
 /** `PUT /me/presence`: the link's Status switch, or null when the puuid isn't linked to this user. */
@@ -898,7 +894,10 @@ export async function ownerForPuuid(
   const [link] = await db.select().from(userRiotLinks).where(match).orderBy(desc(userRiotLinks.lastSeenAt)).limit(1)
   if (!link?.showLook) return null
   const [look, rawOthers] = await Promise.all([
-    db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, link.userId)),
+    db
+      .select()
+      .from(profileCustomisations)
+      .where(and(eq(profileCustomisations.userId, link.userId), eq(profileCustomisations.puuid, link.puuid))),
     db
       .select({ link: userRiotLinks, account: riotAccounts })
       .from(userRiotLinks)
