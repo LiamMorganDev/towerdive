@@ -48,7 +48,7 @@ export function AdminShell({
         <TopNav onNavigate={onNavigate} adminChip />
         <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="flex flex-col px-3 py-5 max-lg:hidden">
-            <nav aria-label="Admin" className="sticky top-14 flex flex-col gap-0.5">
+            <nav aria-label="Admin" className="sticky top-(--nav-h) flex flex-col gap-0.5">
               {ADMIN_SECTIONS.map((s, i) => {
                 const heading = ADMIN_SECTIONS[i - 1]?.group !== s.group
                 return (

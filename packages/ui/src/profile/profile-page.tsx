@@ -330,7 +330,10 @@ function Body({
   }, [])
   return (
     <div className="grid items-start gap-4 px-4 py-4 md:px-10 md:py-6 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] lg:gap-5">
-      <div ref={side} className={cn('flex flex-col gap-4 lg:top-[4.5rem] lg:gap-5', fits && 'lg:sticky')}>
+      <div
+        ref={side}
+        className={cn('flex flex-col gap-4 lg:top-[calc(var(--nav-h)+1rem)] lg:gap-5', fits && 'lg:sticky')}
+      >
         {rank}
         {squads}
         {duos}

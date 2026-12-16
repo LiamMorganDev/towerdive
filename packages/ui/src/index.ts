@@ -11,6 +11,7 @@ export { AccountAvatar, PlayerIcon, profileHref } from './account/avatar.tsx'
 export { profileAfterSignIn, takeHomeSignIn } from './account/home-sign-in.ts'
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
+export { appPage, webLink } from './client/address-link.ts'
 export {
   canRequeue,
   champIdSet,
@@ -87,6 +88,8 @@ export {
 } from './client/updater.ts'
 export { UpdatesSettingsStatus } from './client/updater-ui.tsx'
 export {
+  AddressBar,
+  copyPageLink,
   type DesktopWindow,
   DesktopWindowContext,
   HistoryArrows,

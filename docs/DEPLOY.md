@@ -59,7 +59,7 @@ One hostname, `towerdive.mayzr.online` (Cloudflare proxied; its free cert covers
   }
   ```
 
-So `PUBLIC_API_URL=https://towerdive.mayzr.online/api`, `WEB_URL=https://towerdive.mayzr.online`, `COOKIE_DOMAIN` empty (web + api share one host, host-only cookie), desktop `VITE_API_URL=https://towerdive.mayzr.online/api`.
+So `PUBLIC_API_URL=https://towerdive.mayzr.online/api`, `WEB_URL=https://towerdive.mayzr.online`, `COOKIE_DOMAIN` empty (web + api share one host, host-only cookie), desktop `VITE_API_URL=https://towerdive.mayzr.online/api` and `VITE_WEB_URL=https://towerdive.mayzr.online`.
 
 ### Umami (analytics)
 
@@ -119,7 +119,7 @@ Logs: `deploy/logs/deploy/deploy-<date>.log` (script) and `deploy/logs/docker/do
 - Windows only. Unsigned during PoC (SmartScreen warning); add Azure Trusted Signing before public launch.
 - Tauri updater signing key in GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; leave unset when the key has no password, GitHub refuses empty secrets). Public key is in `apps/desktop/src-tauri/tauri.conf.json`; updater endpoint `https://github.com/LiamMorganDev/towerdive/releases/latest/download/latest.json`. The app checks it on each fresh launch (release builds only) and installs silently.
 - The site's **Download app** button (navbar + home, web only) links to `/download` on the web server: it reads `latest.json` from the latest release and 302s to its setup `.exe` (cached 10 min; unreachable → the releases page). Keep `latest.json` in the release (`build-installer.mjs --sign --tag --repo` writes it), or the button falls back to the releases page.
-- `release-desktop.yml` bakes `VITE_API_URL=https://towerdive.mayzr.online/api` into the bundle (unset → `http://localhost:3000`). Local installer: `pnpm --filter desktop build:installer` (output `apps/desktop/src-installer/target/release/bundle/towerdive_<version>_x64-setup.exe`); needs the MSVC Rust toolchain: `build.rs` refuses windows-gnu, which can't link the WebView2 loader statically). The setup exe is a per-user Rust + WebView2 wizard (no admin): install, rerun to modify/uninstall, and NSIS-style `/P /S /UPDATE /R /ARGS` switches so `tauri-plugin-updater` can run it. Preview any screen without installing: `towerdive-setup.exe --preview <welcome|options|installing|done|manage|modify|uninstall|updater|error>`.
+- `release-desktop.yml` bakes `VITE_API_URL=https://towerdive.mayzr.online/api` (unset → `http://localhost:3000`) and `VITE_WEB_URL=https://towerdive.mayzr.online` (the address bar's links; unset → `http://localhost:3001`) into the bundle. Local installer: `pnpm --filter desktop build:installer` (output `apps/desktop/src-installer/target/release/bundle/towerdive_<version>_x64-setup.exe`); needs the MSVC Rust toolchain: `build.rs` refuses windows-gnu, which can't link the WebView2 loader statically). The setup exe is a per-user Rust + WebView2 wizard (no admin): install, rerun to modify/uninstall, and NSIS-style `/P /S /UPDATE /R /ARGS` switches so `tauri-plugin-updater` can run it. Preview any screen without installing: `towerdive-setup.exe --preview <welcome|options|installing|done|manage|modify|uninstall|updater|error>`.
 
 ## Secrets
 

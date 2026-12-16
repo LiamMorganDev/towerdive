@@ -6,6 +6,7 @@ import { AccountSection, DangerZone } from '../account/account-section.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
+import { useDesktopWindow } from '../client/window-chrome.tsx'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
@@ -253,6 +254,7 @@ export function useSettingsSections(): SettingsSection[] {
   const { account } = useAccount()
   const pwa = usePwa()
   const updater = desktop?.nav.updater
+  const win = useDesktopWindow()
   return [
     { id: 'appearance', title: 'Appearance', content: <Appearance /> },
     ...(account
@@ -269,24 +271,43 @@ export function useSettingsSections(): SettingsSection[] {
           },
         ]
       : []),
-    ...(updater
+    ...(win || updater
       ? [
           {
             id: 'desktop',
             title: 'Desktop app',
             content: (
               <div className="p-4">
-                <h3 className="pb-2 label-caps text-11 text-fg-faint">Updates</h3>
-                <UpdatesSettingsStatus updater={updater} />
-                <SettingsRow
-                  row={{
-                    id: 'auto-check-updates',
-                    label: 'Check for updates in the background',
-                    description: 'Checks every 4 hours while open; holds prompts during League matches.',
-                    checked: updater.autoCheck,
-                    onChange: updater.setAutoCheck,
-                  }}
-                />
+                {win && (
+                  <>
+                    <h3 className="pb-1.5 label-caps text-11 text-fg-faint">Window</h3>
+                    <SettingsRow
+                      lead
+                      row={{
+                        id: 'address-bar',
+                        label: 'Address bar',
+                        description: "Show the page's web link under the navbar, with back, forward, home and reload.",
+                        checked: win.addressBar,
+                        onChange: win.setAddressBar,
+                      }}
+                    />
+                  </>
+                )}
+                {updater && (
+                  <>
+                    <h3 className={cn('pb-2 label-caps text-11 text-fg-faint', win && 'mt-4 pt-4 seam-t')}>Updates</h3>
+                    <UpdatesSettingsStatus updater={updater} />
+                    <SettingsRow
+                      row={{
+                        id: 'auto-check-updates',
+                        label: 'Check for updates in the background',
+                        description: 'Checks every 4 hours while open; holds prompts during League matches.',
+                        checked: updater.autoCheck,
+                        onChange: updater.setAutoCheck,
+                      }}
+                    />
+                  </>
+                )}
               </div>
             ),
           },

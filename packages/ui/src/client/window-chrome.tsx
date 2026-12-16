@@ -1,7 +1,9 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, House, Lock, RotateCw } from 'lucide-react'
 import { createContext, type ReactNode, use } from 'react'
 import { TowerMark } from '../components/brand.tsx'
+import { showToast } from '../components/toast.tsx'
 import { cn } from '../lib/utils.ts'
+import { displayLink, linkParts } from './address-link.ts'
 
 /** What the frameless Windows desktop shell gives shared UI (null on the web). */
 export type DesktopWindow = {
@@ -14,6 +16,21 @@ export type DesktopWindow = {
   minimize: () => void
   toggleMaximize: () => void
   close: () => void
+  /** Router path (hash history keeps `window.location.pathname` at `/`). */
+  path: string
+  /** The page's website link (`VITE_WEB_URL` + path + search); null on an app-only page. */
+  link: string | null
+  /** The app-only page's name ("Game summary"), else null. */
+  appPage: string | null
+  /** Settings → Desktop app → Address bar (this device only, on by default). */
+  addressBar: boolean
+  setAddressBar: (on: boolean) => void
+  /** True for 1.5s after the link was copied (the copy button shows ✓). */
+  copied: boolean
+  reload: () => void
+  goHome: () => void
+  copyLink: () => void
+  openInBrowser: () => void
 }
 
 /** Null on the web: TopNav and HomePage render no window controls, arrows or frame edge there. */
@@ -43,12 +60,15 @@ export function WindowFrame() {
   )
 }
 
+/** Title-bar icon button base (history arrows, address bar): 24px tall, raised on hover, inert when disabled. */
+const titleBtn =
+  'grid h-6 cursor-pointer place-items-center rounded-sm transition-colors duration-150 enabled:hover:bg-raised enabled:hover:text-fg disabled:cursor-default'
+
 /** Compact ← / → history navigation arrows for the desktop integrated title bar and Home overlay (pick 5A). */
 export function HistoryArrows({ className }: { className?: string }) {
   const win = useDesktopWindow()
   if (!win) return null
-  const btn =
-    'grid h-6 w-[26px] cursor-pointer place-items-center rounded-[4px] text-fg-sub transition-colors duration-150 enabled:hover:bg-raised enabled:hover:text-fg disabled:cursor-default disabled:opacity-35'
+  const btn = cn(titleBtn, 'w-[26px] text-fg-sub disabled:opacity-35')
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
       <button
@@ -158,12 +178,16 @@ export function WindowControls({ className }: { className?: string }) {
 export function HomeTitleOverlay({ minimal, account }: { minimal?: boolean; account?: ReactNode }) {
   const win = useDesktopWindow()
   if (!win) return null
+  // Home with the address bar: a solid ground strip, the bar right under it and the splash below both.
+  const solid = !minimal && win.addressBar
   return (
     <div
       data-tauri-drag-region=""
       className={cn(
         'fixed inset-x-0 top-0 z-30 flex h-[38px] items-center gap-2 pr-2.5 pl-3 select-none',
-        'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_72%,transparent)_0%,transparent_100%)]',
+        solid
+          ? 'bg-ground'
+          : 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ground)_72%,transparent)_0%,transparent_100%)]',
         !win.focused && 'opacity-72',
       )}
     >
@@ -179,7 +203,8 @@ export function HomeTitleOverlay({ minimal, account }: { minimal?: boolean; acco
           </span>
         </span>
       </span>
-      {!minimal && (
+      {/* With the address bar on, the arrows live in it (approved mock 2026-12-16, decision 6 D). */}
+      {!minimal && !win.addressBar && (
         <>
           <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75" />
           <HistoryArrows />
@@ -193,6 +218,139 @@ export function HomeTitleOverlay({ minimal, account }: { minimal?: boolean; acco
         </>
       )}
       <WindowControls />
+    </div>
+  )
+}
+
+/** Copies a page link; true once it's on the clipboard. Shows "Link copied" (accent ✓) or the failure toast. */
+export async function copyPageLink(link: string) {
+  try {
+    await navigator.clipboard.writeText(link)
+  } catch {
+    showToast({ id: 'link-copied', tone: 'error', title: "Couldn't copy the link" })
+    return false
+  }
+  showToast({
+    id: 'link-copied',
+    title: 'Link copied',
+    // Long Riot IDs and queries break anywhere, two lines at most.
+    meta: <span className="line-clamp-2 [overflow-wrap:anywhere]">{displayLink(link)}</span>,
+    leading: <Check className="size-4 text-accent" aria-hidden="true" />,
+  })
+  return true
+}
+
+/**
+ * Read-only 28px address bar under the desktop navbar (approved mock 2026-12-16): Back, Forward, Reload, Home, a seam,
+ * the page's website link (host faint, path fg, query faint; click copies), then Copy link and Open in browser.
+ * App-only pages show a lock and the page name, with copy and open disabled. Transparent: the host strip paints it.
+ */
+export function AddressBar({ className }: { className?: string }) {
+  const win = useDesktopWindow()
+  if (!win?.addressBar) return null
+  const btn = cn(titleBtn, 'w-7 shrink-0 text-fg-faint disabled:opacity-50')
+  const icon = 'size-4'
+  const parts = win.link ? linkParts(win.link) : null
+  const off = win.appPage ? 'App-only page' : null
+  return (
+    <div
+      role="toolbar"
+      aria-label="Page address"
+      className={cn('flex h-7 items-center gap-1.5 pr-2.5 pl-3.5', className)}
+    >
+      <div className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          aria-label="Back"
+          title="Back (Alt+←)"
+          aria-keyshortcuts="Alt+ArrowLeft"
+          disabled={!win.canGoBack}
+          onClick={win.goBack}
+          className={btn}
+        >
+          <ChevronLeft className={icon} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Forward"
+          title="Forward (Alt+→)"
+          aria-keyshortcuts="Alt+ArrowRight"
+          disabled={!win.canGoForward}
+          onClick={win.goForward}
+          className={btn}
+        >
+          <ChevronRight className={icon} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Reload"
+          title="Reload (F5)"
+          aria-keyshortcuts="F5 Control+R"
+          onClick={win.reload}
+          className={btn}
+        >
+          <RotateCw className={icon} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Home"
+          title="Home (Alt+Home)"
+          aria-keyshortcuts="Alt+Home"
+          disabled={win.path === '/'}
+          onClick={win.goHome}
+          className={btn}
+        >
+          <House className={icon} aria-hidden="true" />
+        </button>
+      </div>
+      <span aria-hidden="true" className="mx-1 h-3.5 w-(--seam) shrink-0 bg-seam-strong/75" />
+      {parts && win.link ? (
+        <button
+          type="button"
+          aria-label={`Copy page link: ${win.link}`}
+          title={win.link}
+          onClick={win.copyLink}
+          className="flex h-full min-w-0 flex-1 cursor-copy items-center rounded-sm px-1.5 text-left text-13 whitespace-nowrap hover:shadow-[inset_0_0_0_var(--seam)_var(--color-accent)]"
+        >
+          <span className="min-w-0 truncate">
+            <span className="text-fg-faint">{parts[0]}</span>
+            <span className="text-fg">{parts[1]}</span>
+            <span className="text-fg-faint">{parts[2]}</span>
+          </span>
+        </button>
+      ) : (
+        <span className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1.5 text-13 whitespace-nowrap text-fg">
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">towerdive app · {win.appPage}</span>
+        </span>
+      )}
+      <div className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          aria-label={win.copied ? 'Copied' : (off ?? 'Copy link')}
+          title={off ?? 'Copy link (Ctrl+Shift+C)'}
+          aria-keyshortcuts="Control+Shift+C"
+          disabled={!!off}
+          onClick={win.copyLink}
+          className={btn}
+        >
+          {win.copied ? (
+            <Check className={cn(icon, 'text-accent')} aria-hidden="true" />
+          ) : (
+            <Copy className={icon} aria-hidden="true" />
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={off ?? 'Open in browser'}
+          title={off ?? 'Open in browser'}
+          disabled={!!off}
+          onClick={win.openInBrowser}
+          className={btn}
+        >
+          <ExternalLink className={icon} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }

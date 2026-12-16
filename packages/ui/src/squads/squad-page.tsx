@@ -532,7 +532,7 @@ export function SquadPage({
                 ) : (
                   /* Decision 1: Sticky roster sidebar at lg+, one scroll below lg */
                   <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-5">
-                    <aside className="max-lg:hidden lg:sticky lg:top-[4.5rem]">
+                    <aside className="max-lg:hidden lg:sticky lg:top-[calc(var(--nav-h)+1rem)]">
                       <RosterPanel platform={squad.platform} members={data.members} onNavigate={onNavigate} />
                     </aside>
 
