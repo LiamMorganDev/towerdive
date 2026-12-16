@@ -15,9 +15,9 @@ function PrivacyPage() {
         >
           ← Towerdive home
         </Link>
-        <h1 className="pb-4 font-label text-32 leading-tight font-bold seam-b md:text-40">Privacy policy</h1>
+        <h1 className="pb-4 font-label text-30 leading-tight font-bold seam-b md:text-40">Privacy policy</h1>
         <section className="space-y-2">
-          <h2 className="text-18 font-semibold">Google sign-in</h2>
+          <h2 className="text-17 font-semibold">Google sign-in</h2>
           <p className="leading-relaxed text-fg-sub">
             When you sign in with Google, Towerdive receives your Google account ID, email address and verification
             status, name, and profile picture URL. We use these details to sign you in, identify your account, and show
@@ -25,7 +25,7 @@ function PrivacyPage() {
           </p>
         </section>
         <section className="space-y-2">
-          <h2 className="text-18 font-semibold">League and app data</h2>
+          <h2 className="text-17 font-semibold">League and app data</h2>
           <p className="leading-relaxed text-fg-sub">
             When you use the desktop app, Towerdive can link your Riot ID. Towerdive also saves account preferences,
             favourites, and linked League accounts. Your League activity can be shared with players who favourite your
@@ -33,7 +33,7 @@ function PrivacyPage() {
           </p>
         </section>
         <section className="space-y-2">
-          <h2 className="text-18 font-semibold">Storage and sharing</h2>
+          <h2 className="text-17 font-semibold">Storage and sharing</h2>
           <p className="leading-relaxed text-fg-sub">
             Towerdive stores sign-in details in its account database and uses session cookies or desktop session tokens
             to keep you signed in. Authorised Towerdive administrators can access sign-in details for account support.
@@ -43,7 +43,7 @@ function PrivacyPage() {
           </p>
         </section>
         <section className="space-y-2">
-          <h2 className="text-18 font-semibold">Your choices</h2>
+          <h2 className="text-17 font-semibold">Your choices</h2>
           <p className="leading-relaxed text-fg-sub">
             Use{' '}
             <Link to="/settings" className="underline hover:text-fg">
