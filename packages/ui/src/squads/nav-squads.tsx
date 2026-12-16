@@ -3,10 +3,10 @@ import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { createContext, use } from 'react'
 import { signInUnavailable, useAccount } from '../account/account-context.tsx'
-import { PlayerIcon } from '../account/avatar.tsx'
 import { Button } from '../components/button.tsx'
 import { cn } from '../lib/utils.ts'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
+import { SquadCardRow } from './profile-squads-panel.tsx'
 
 export type NavSquadsData = {
   squads: MySquads | null
@@ -16,25 +16,10 @@ export type NavSquadsData = {
 export const NavSquadsContext = createContext<NavSquadsData>({ squads: null })
 export const useNavSquads = () => use(NavSquadsContext)
 
-const menuContent = 'z-50 w-[260px] rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
+const menuContent =
+  'z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]'
 const menuRow =
   'flex cursor-pointer items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-13 text-fg outline-none data-[highlighted]:bg-seam'
-
-function SquadMiniStack({ icons, name }: { icons: readonly (number | null)[]; name: string }) {
-  const shown = icons.slice(0, 3).map((iconId, n) => ({ id: `${name}-${n}-${iconId ?? 'x'}`, iconId, offset: n > 0 }))
-  if (shown.length === 0) {
-    return <PlayerIcon iconId={null} name={name} size={22} />
-  }
-  return (
-    <span className="flex shrink-0 items-center" aria-hidden="true">
-      {shown.map((item) => (
-        <span key={item.id} className={cn('inline-flex rounded-full ring-2 ring-raised', item.offset && '-ml-1.5')}>
-          <PlayerIcon iconId={item.iconId} name={name} size={22} />
-        </span>
-      ))}
-    </span>
-  )
-}
 
 /** Navbar "Squads ▾" dropdown (Decision 22). Keeps accessible focus ring on the trigger. */
 export function NavSquadsDropdown({ active, onNavigate }: { active: boolean; onNavigate?: Navigate | undefined }) {
@@ -62,20 +47,17 @@ export function NavSquadsDropdown({ active, onNavigate }: { active: boolean; onN
           {account && list.length > 0 ? (
             <>
               <div className="px-2.5 pt-1.5 pb-1 label-caps text-11 text-fg-faint">Your squads</div>
-              {list.map((s) => (
-                <DropdownMenu.Item key={s.id} asChild className={menuRow}>
-                  <AppLink href={`/squad/${encodeURIComponent(s.slug)}`} onNavigate={onNavigate}>
-                    <SquadMiniStack icons={s.memberIcons} name={s.name} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-fg">{s.name}</span>
-                      <span className="block text-12 text-fg-faint">
-                        {s.memberCount} members
-                        {s.winRate != null ? ` · ${Math.round(s.winRate)}%` : ''}
-                      </span>
-                    </span>
-                  </AppLink>
-                </DropdownMenu.Item>
-              ))}
+              <div className="overflow-hidden rounded-[4px]">
+                {list.map((s, i) => (
+                  <DropdownMenu.Item key={s.id} asChild>
+                    <SquadCardRow
+                      squad={s}
+                      onNavigate={onNavigate}
+                      className={cn('px-2.5 outline-none data-[highlighted]:bg-raised-2', i > 0 && 'seam-t')}
+                    />
+                  </DropdownMenu.Item>
+                ))}
+              </div>
               <DropdownMenu.Separator className="my-1 seam-t" />
               <DropdownMenu.Item asChild className={cn(menuRow, 'justify-between font-medium text-accent')}>
                 <AppLink href="/squads" onNavigate={onNavigate}>
