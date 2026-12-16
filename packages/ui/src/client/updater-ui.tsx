@@ -129,7 +129,7 @@ export function UpdateCard({ updater, Act }: { updater: DesktopUpdater; Act: Act
       ? 'Checking'
       : kind === 'error'
         ? 'Retry'
-        : (chip?.text ?? 'Check')
+        : (chip?.text ?? 'Update')
   const Icon =
     ready || kind === 'downloading' ? Download : kind === 'held' ? Clock : kind === 'error' ? AlertTriangle : RefreshCw
   return (
@@ -139,9 +139,9 @@ export function UpdateCard({ updater, Act }: { updater: DesktopUpdater; Act: Act
       disabled={busy}
       label={
         kind === 'latest'
-          ? `Check for updates · v${state.currentVersion} up to date`
+          ? `Update · v${state.currentVersion} up to date`
           : kind === 'idle'
-            ? 'Check for updates'
+            ? 'Update'
             : updateLabel(state, inGame)
       }
       className={cn(
