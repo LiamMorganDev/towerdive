@@ -5,6 +5,7 @@ import type {
   AuditTargetType,
   AuthProvider,
   ChampionPoolEntry,
+  ItemPurchase,
   MergedBuild,
   PastRank,
   Platform,
@@ -17,6 +18,7 @@ import type {
   Role,
   SessionClient,
   SiteSettings,
+  SkillOrder,
   SquadIconType,
   SquadSeasonDefault,
   SquadThemeId,
@@ -27,6 +29,7 @@ import type {
   TierRow,
   UserSettings,
 } from '@towerdive/shared'
+import { sql } from 'drizzle-orm'
 import {
   bigserial,
   boolean,
@@ -107,8 +110,12 @@ export const matches = pgTable(
     winningTeam: text('winning_team').$type<Team>().notNull(),
     /** Team that took the first dragon, "NONE", or null when no source could tell. */
     firstDragon: text('first_dragon').$type<Team | 'NONE'>(),
+    /** `matchCrawlSchema`: ladder tier the crawler sampled the game from (brackets derive from it); null when not crawled. */
+    tierBracket: text('tier_bracket').$type<RankSnapshot['tier']>(),
+    /** Ingested by the Riot crawler (pruned outside the kept patches unless a profile references it). */
+    crawled: boolean('crawled').notNull().default(false),
   },
-  (t) => [index('matches_season').on(t.season)],
+  (t) => [index('matches_season').on(t.season), index('matches_crawled_patch').on(t.patch).where(sql`${t.crawled}`)],
 )
 
 /** One player in one match (`matchParticipantSchema` + puuid/win). */
@@ -147,8 +154,49 @@ export const matchParticipants = pgTable(
     subStyle: integer('sub_style'),
     /** towerdive's own 1–10 post-game placement (1 = MVP). */
     placement: integer('placement').notNull(),
+    // Riot crawler / match-v5 timeline columns (`participantTimelineSchema`); null on scraper rows.
+    /** Primary tree style id (secondary = `subStyle`, keystone = `perks[0]`). */
+    primaryStyle: integer('primary_style'),
+    /** 4 primary perks (keystone first) then 2 secondary. */
+    perks: integer('perks').array(),
+    /** Offense, flex, defense stat shard ids. */
+    shards: integer('shards').array(),
+    /** Ability levelled at each level-up, from level 1. */
+    skillOrder: text('skill_order').array().$type<SkillOrder['levels']>(),
+    /** Items bought in order with the game second (undo/sell applied). */
+    itemPurchases: jsonb('item_purchases').$type<ItemPurchase[]>(),
+    goldAt15: integer('gold_at_15'),
+    csAt15: integer('cs_at_15'),
+    xpAt15: integer('xp_at_15'),
+    laneOpponentPuuid: text('lane_opponent_puuid'),
+    laneOpponentChampionId: text('lane_opponent_champion_id'),
+    /** Source that wrote the row; null on rows stored before 2026-12-16. */
+    source: text('source').$type<ProfileSourceId>(),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.slot] }), index('match_participants_puuid').on(t.puuid)],
+)
+
+/** Players in the Riot crawler's ladder sample (`crawlPlayerSchema`). Refreshed by the daily ladder sync per platform. */
+export const crawlPlayers = pgTable(
+  'crawl_players',
+  {
+    platform: text('platform').$type<Platform>().notNull(),
+    puuid: text('puuid').notNull(),
+    tier: text('tier').$type<RankSnapshot['tier']>().notNull(),
+    /** null for Master and above. */
+    division: text('division').$type<RankSnapshot['division']>(),
+    /** Last ladder sync that listed them; older = fell off the ladder (or below Emerald). */
+    ladderSeenAt: timestamp('ladder_seen_at', { withTimezone: true }).notNull(),
+    /** null = never crawled; sampling picks the oldest first per tier. */
+    lastCrawledAt: timestamp('last_crawled_at', { withTimezone: true }),
+    /** Start of the newest ingested match; the next ids call asks only for newer games. */
+    matchCursor: timestamp('match_cursor', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.platform, t.puuid] }),
+    // Round-robin sampling: per platform + tier, never-crawled / oldest first.
+    index('crawl_players_sample').on(t.platform, t.tier, t.lastCrawledAt.asc().nullsFirst()),
+  ],
 )
 
 /**
