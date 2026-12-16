@@ -8,7 +8,7 @@ const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 const POLL_MS = 60_000
 
 /** Banner links open in the system browser (the webview would block or navigate itself). */
-const openExternal = (url: string) => {
+export const openExternal = (url: string) => {
   if (isTauri()) void invoke('auth_open_browser', { url }).catch(console.error)
   else window.open(url, '_blank', 'noreferrer')
 }

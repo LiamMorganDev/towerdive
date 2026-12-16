@@ -108,6 +108,7 @@ import {
   AuditView,
   OverviewView,
   ReleasesView,
+  SentryView,
   SquadDetailView,
   type SquadsQuery,
   SquadsView,
@@ -125,7 +126,8 @@ import { getDesktopToken } from './auth.tsx'
 import { ChampSelectRoute, useAutoOpenChampSelect } from './champ-select.tsx'
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
 import { ImportProvider } from './import.tsx'
-import { useRefreshSiteConfig } from './site-config.tsx'
+import { reportError } from './instrument.ts'
+import { openExternal, useRefreshSiteConfig } from './site-config.tsx'
 import { useTrayBridge, useTrayOpen } from './tray.tsx'
 
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
@@ -1306,6 +1308,11 @@ const adminSettingsRoute = createRoute({
 })
 const adminReleasesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/releases', component: ReleasesView })
 const adminAuditRoute = createRoute({ getParentRoute: () => adminRoute, path: '/audit', component: AuditView })
+const adminSentryRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/sentry',
+  component: () => <SentryView openExternal={openExternal} />,
+})
 const adminVisitorsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/visitors',
@@ -1323,6 +1330,7 @@ const routeTree = rootRoute.addChildren([
     adminSquadsRoute,
     adminSquadRoute,
     adminSystemRoute,
+    adminSentryRoute,
     adminSettingsRoute,
     adminReleasesRoute,
     adminAuditRoute,
@@ -1355,6 +1363,7 @@ export const router = createRouter({
   routeTree,
   history: createHashHistory(),
   scrollRestoration: true,
+  defaultOnCatch: reportError,
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: () => <RouteError kind="notFound" />,
 })

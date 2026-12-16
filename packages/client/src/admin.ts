@@ -2,6 +2,7 @@ import {
   type AdminOverview,
   type AdminQueueName,
   type AdminReleases,
+  type AdminSentry,
   type AdminSettings,
   type AdminSquadAddMember,
   type AdminSquadDetail,
@@ -16,6 +17,7 @@ import {
   type AuditQuery,
   adminOverviewSchema,
   adminReleasesSchema,
+  adminSentrySchema,
   adminSettingsSchema,
   adminSquadDetailSchema,
   adminSquadsSchema,
@@ -24,6 +26,7 @@ import {
   adminUsersSchema,
   adminVisitorsSchema,
   auditPageSchema,
+  type SentryStatus,
   type SiteConfig,
   type SiteSettings,
   type SiteSettingsPatch,
@@ -143,6 +146,8 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
     /** `undo` marks the audit row as an Undo re-save. */
     patchSettings: (token: string, patch: SiteSettingsPatch, opts?: { undo?: boolean }): Promise<SiteSettings> =>
       call(token, 'PATCH', `/admin/settings${opts?.undo ? '?undo=1' : ''}`, (x) => siteSettingsSchema.parse(x), patch),
+    sentry: (token: string, status: SentryStatus): Promise<AdminSentry> =>
+      call(token, 'GET', '/admin/sentry?status=' + status, (x) => adminSentrySchema.parse(x)),
     /** Umami share URL for the Visitors embed (null = not set up). */
     visitors: (token: string): Promise<AdminVisitors> =>
       call(token, 'GET', '/admin/visitors', (x) => adminVisitorsSchema.parse(x)),

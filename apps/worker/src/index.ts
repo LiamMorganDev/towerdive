@@ -1,6 +1,8 @@
+import './instrument.ts'
 import { createDb } from '@towerdive/db'
 import { createRiotClient } from '@towerdive/riot'
 import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
+import { flush } from '@towerdive/shared/sentry-node'
 import { MetricsTime, Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
 import { sourceControl, startAuditPrune, startHealthSnapshots, startHeartbeat } from './admin.ts'
@@ -51,6 +53,9 @@ const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot, refreshGamePla
   metrics,
 })
 for (const w of [worker, buildsWorker, profilesWorker, tiersWorker, liveWorker]) {
+  w.on('error', (error) => {
+    console.error(error)
+  })
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
 }
@@ -91,6 +96,7 @@ const shutdown = async () => {
   ])
   connection.disconnect()
   await db.$client.end()
+  await flush(2000)
   process.exit(0)
 }
 process.on('SIGTERM', shutdown)

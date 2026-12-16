@@ -5,6 +5,26 @@ import { platformSchema, riotIdSchema } from './profile.ts'
 import type { ProfileSourceId } from './profile-sources.ts'
 import { adminSquadDetailBaseSchema, adminUserSquadSchema } from './squads.ts'
 
+export const sentryStatusSchema = z.enum(['unresolved', 'resolved'])
+export type SentryStatus = z.infer<typeof sentryStatusSchema>
+export const adminSentrySchema = z
+  .object({
+    url: z.url({ protocol: /^https$/ }),
+    issues: z.array(
+      z.object({
+        id: z.string(),
+        service: z.string(),
+        title: z.string(),
+        culprit: z.string(),
+        count: z.number().int().nonnegative(),
+        lastSeen: z.iso.datetime({ offset: true }),
+        url: z.url({ protocol: /^https$/ }),
+      }),
+    ),
+  })
+  .nullable()
+export type AdminSentry = z.infer<typeof adminSentrySchema>
+
 // Admin panel (/admin) contracts. Lockstep with packages/db/src/schema.ts (`site_settings`, `admin_audit`).
 
 const count = z.number().int().min(0)

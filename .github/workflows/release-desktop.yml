@@ -63,6 +63,8 @@ jobs:
         shell: bash
         env:
           # Baked into the desktop bundle at build time; unset falls back to localhost.
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+          VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           VITE_API_URL: https://towerdive.mayzr.online/api
           VITE_WEB_URL: https://towerdive.mayzr.online
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
