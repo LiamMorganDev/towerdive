@@ -83,3 +83,92 @@ test('matchIdsByPuuid omits type query param when undefined so Riot returns all 
     'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20',
   ])
 })
+
+test('ladders, division pages and timeline hit the right hosts and paths', async () => {
+  const urls: string[] = []
+  const riot = createRiotClient({
+    apiKey: 'k',
+    fetch: (async (url: string) => {
+      urls.push(url)
+      if (url.includes('/timeline'))
+        return json(200, {
+          metadata: { matchId: 'EUW1_1' },
+          info: {
+            frameInterval: 60_000,
+            participants: [{ participantId: 1, puuid: 'p' }],
+            frames: [
+              {
+                timestamp: 0,
+                participantFrames: {
+                  '1': { participantId: 1, totalGold: 500, xp: 0, level: 1, minionsKilled: 0, jungleMinionsKilled: 0 },
+                },
+                events: [
+                  { type: 'SKILL_LEVEL_UP', timestamp: 1, participantId: 1, skillSlot: 1, levelUpType: 'NORMAL' },
+                ],
+              },
+            ],
+          },
+        })
+      if (url.includes('leagues/by-queue'))
+        return json(200, {
+          tier: 'CHALLENGER',
+          queue: 'RANKED_SOLO_5x5',
+          entries: [{ puuid: 'p', rank: 'I', leaguePoints: 1500, wins: 300, losses: 250 }],
+        })
+      return json(200, [
+        { puuid: 'p', queueType: 'RANKED_SOLO_5x5', tier: 'EMERALD', rank: 'IV', leaguePoints: 1, wins: 1, losses: 0 },
+      ])
+    }) as typeof fetch,
+  })
+  const ladder = await riot.apexLadder('kr', 'CHALLENGER', 'RANKED_SOLO_5x5')
+  expect(ladder.entries[0]?.puuid).toBe('p')
+  await riot.apexLadder('kr', 'GRANDMASTER', 'RANKED_SOLO_5x5')
+  await riot.apexLadder('na1', 'MASTER', 'RANKED_FLEX_SR')
+  expect((await riot.tierEntries('euw1', 'RANKED_SOLO_5x5', 'EMERALD', 'IV'))[0]?.puuid).toBe('p')
+  await riot.tierEntries('euw1', 'RANKED_SOLO_5x5', 'DIAMOND', 'I', 3)
+  const tl = await riot.timeline('euw1', 'EUW1_1')
+  expect(tl.info.frames[0]?.events[0]?.skillSlot).toBe(1)
+  expect(urls).toEqual([
+    'https://kr.api.riotgames.com/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5',
+    'https://kr.api.riotgames.com/lol/league/v4/grandmasterleagues/by-queue/RANKED_SOLO_5x5',
+    'https://na1.api.riotgames.com/lol/league/v4/masterleagues/by-queue/RANKED_FLEX_SR',
+    'https://euw1.api.riotgames.com/lol/league/v4/entries/RANKED_SOLO_5x5/EMERALD/IV?page=1',
+    'https://euw1.api.riotgames.com/lol/league/v4/entries/RANKED_SOLO_5x5/DIAMOND/I?page=3',
+    'https://europe.api.riotgames.com/lol/match/v5/matches/EUW1_1/timeline',
+  ])
+})
+
+test('low-priority calls wait while default-priority calls are queued on the same host', async () => {
+  const order: string[] = []
+  const timers: (() => void)[] = []
+  // Manual clock: sleeps resolve only when the test releases them.
+  const riot = createRiotClient({
+    apiKey: 'k',
+    sleep: () => new Promise<void>((r) => timers.push(r)),
+    fetch: (async (url: string) => {
+      order.push(url.replace(/^https:\/\/([^.]+)\..*\/([^/]+)$/, '$1:$2'))
+      return json(200, [])
+    }) as typeof fetch,
+  })
+  // Fill the 20/s window on kr so every later call has to wait.
+  for (let i = 0; i < 20; i++) await riot.leagueEntriesByPuuid('kr', `f${i}`)
+  order.length = 0
+  const low = riot.lowPriority.leagueEntriesByPuuid('kr', 'low')
+  const otherHost = riot.lowPriority.leagueEntriesByPuuid('euw1', 'other')
+  await otherHost
+  const high = [riot.leagueEntriesByPuuid('kr', 'high1'), riot.leagueEntriesByPuuid('kr', 'high2')]
+  // A different host is not blocked by kr's queue.
+  expect(order).toEqual(['euw1:other'])
+  const realNow = Date.now
+  Date.now = () => realNow() + 5_000 // window passed
+  try {
+    while (order.length < 4) {
+      for (const wake of timers.splice(0)) wake()
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    await Promise.all([low, ...high])
+  } finally {
+    Date.now = realNow
+  }
+  expect(order).toEqual(['euw1:other', 'kr:high1', 'kr:high2', 'kr:low'])
+})

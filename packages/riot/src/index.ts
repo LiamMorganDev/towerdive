@@ -47,6 +47,55 @@ export type RiotLeagueEntry = {
   wins: number
   losses: number
 }
+export type RankedQueue = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR'
+export type ApexTier = 'CHALLENGER' | 'GRANDMASTER' | 'MASTER'
+export type DivisionTier = 'DIAMOND' | 'EMERALD' | 'PLATINUM' | 'GOLD' | 'SILVER' | 'BRONZE' | 'IRON'
+export type Division = 'I' | 'II' | 'III' | 'IV'
+/** league-v4 LeagueItemDTO (apex ladders). `puuid` is required; `summonerId` is deprecated and not read. */
+export type RiotLadderEntry = { puuid: string; rank: string; leaguePoints: number; wins: number; losses: number }
+/** league-v4 LeagueListDTO (challenger / grandmaster / master ladders). */
+export type RiotLadder = { tier: ApexTier; queue: RankedQueue; entries: RiotLadderEntry[] }
+/** league-v4 LeagueEntryDTO from entries/{queue}/{tier}/{division}; `puuid` is required. */
+export type RiotTierEntry = RiotLeagueEntry & { puuid: string }
+
+/** match-v5 timeline event, only the fields used for skill order and item purchase order. */
+export type RiotTimelineEvent = {
+  type: string
+  timestamp: number
+  participantId?: number
+  /** ITEM_PURCHASED / ITEM_SOLD / ITEM_DESTROYED. */
+  itemId?: number
+  /** ITEM_UNDO: item before / after the undo (one of them is 0). */
+  beforeId?: number
+  afterId?: number
+  /** SKILL_LEVEL_UP: 1 = Q … 4 = R. */
+  skillSlot?: number
+  levelUpType?: string
+}
+/** Per-participant snapshot in a timeline frame (gold / cs / xp). */
+export type RiotParticipantFrame = {
+  participantId: number
+  totalGold: number
+  xp: number
+  level: number
+  minionsKilled: number
+  jungleMinionsKilled: number
+}
+/** match-v5 TimelineDto (fields towerdive reads). Frames are one per `frameInterval` ms (60 s); frame 15 = 15:00. */
+export type RiotTimeline = {
+  metadata: { matchId: string }
+  info: {
+    frameInterval: number
+    /** Maps a frame's participantId (1-10) to the player. */
+    participants: { participantId: number; puuid: string }[]
+    frames: {
+      timestamp: number
+      participantFrames: Record<string, RiotParticipantFrame>
+      events: RiotTimelineEvent[]
+    }[]
+  }
+}
+
 export type RiotParticipant = {
   puuid: string
   riotIdGameName: string
@@ -132,13 +181,26 @@ export interface RiotClient {
     query?: { type?: 'ranked' | 'normal'; count?: number },
   ): Promise<string[]>
   match(platform: Platform, matchId: string): Promise<RiotMatch>
+  timeline(platform: Platform, matchId: string): Promise<RiotTimeline>
+  /** Challenger / Grandmaster / Master ladder for a queue. */
+  apexLadder(platform: Platform, tier: ApexTier, queue: RankedQueue): Promise<RiotLadder>
+  /** One page (1-based, ~205 entries; empty past the end) of a Diamond-and-below division. */
+  tierEntries(
+    platform: Platform,
+    queue: RankedQueue,
+    tier: DivisionTier,
+    division: Division,
+    page?: number,
+  ): Promise<RiotTierEntry[]>
   /** null = not in a game. */
   activeGame(platform: Platform, puuid: string): Promise<RiotLiveGame | null>
   /** null = never played that champion. */
   mastery(platform: Platform, puuid: string, championKey: number): Promise<RiotMastery | null>
+  /** Same client and limiter, low priority (crawler): its calls wait while default-priority calls are queued on the same host. */
+  lowPriority: RiotClient
 }
 
-/** Personal-key limits, per routing host: 20 / 1 s and 100 / 2 min. */
+/** Personal-key limits, enforced by Riot per routing value (= host here: euw1, europe …): 20 / 1 s and 100 / 2 min. */
 const LIMITS = [
   { max: 20, windowMs: 1_000 },
   { max: 100, windowMs: 120_000 },
@@ -148,31 +210,50 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
   const doFetch = options.fetch ?? fetch
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const sent = new Map<string, number[]>()
+  const highWaiting = new Map<string, number>()
+  const lowParked = new Map<string, (() => void)[]>()
 
   // Sliding windows; waits until every window for this host has room. Single process (one worker), so in-memory is enough.
-  async function throttle(host: string) {
-    for (;;) {
-      const now = Date.now()
-      const stamps = (sent.get(host) ?? []).filter((t) => now - t < 120_000)
-      const wait = Math.max(
-        0,
-        ...LIMITS.map(({ max, windowMs }) => {
-          const inWindow = stamps.filter((t) => now - t < windowMs)
-          return inWindow.length < max ? 0 : (inWindow[inWindow.length - max] ?? now) + windowMs - now
-        }),
-      )
-      if (wait === 0) {
-        sent.set(host, [...stamps, now])
-        return
+  // Low-priority calls park while any default-priority call is waiting on the same host.
+  async function throttle(host: string, low: boolean) {
+    if (!low) highWaiting.set(host, (highWaiting.get(host) ?? 0) + 1)
+    try {
+      for (;;) {
+        if (low && (highWaiting.get(host) ?? 0) > 0) {
+          await new Promise<void>((r) => lowParked.set(host, [...(lowParked.get(host) ?? []), r]))
+          continue
+        }
+        const now = Date.now()
+        const stamps = (sent.get(host) ?? []).filter((t) => now - t < 120_000)
+        const wait = Math.max(
+          0,
+          ...LIMITS.map(({ max, windowMs }) => {
+            const inWindow = stamps.filter((t) => now - t < windowMs)
+            return inWindow.length < max ? 0 : (inWindow[inWindow.length - max] ?? now) + windowMs - now
+          }),
+        )
+        if (wait === 0) {
+          sent.set(host, [...stamps, now])
+          return
+        }
+        await sleep(wait)
       }
-      await sleep(wait)
+    } finally {
+      if (!low) {
+        const left = (highWaiting.get(host) ?? 1) - 1
+        highWaiting.set(host, left)
+        if (left === 0) {
+          for (const wake of lowParked.get(host) ?? []) wake()
+          lowParked.delete(host)
+        }
+      }
     }
   }
 
-  async function get<T>(host: string, path: string, allow404 = false): Promise<T | null> {
+  async function request<T>(host: string, path: string, low: boolean, allow404: boolean): Promise<T | null> {
     const url = `https://${host}.api.riotgames.com${path}`
     for (let attempt = 0; ; attempt++) {
-      await throttle(host)
+      await throttle(host, low)
       const res = await doFetch(url, { headers: { 'X-Riot-Token': options.apiKey } })
       if (res.status === 429 && attempt < 3) {
         await sleep(Number(res.headers.get('retry-after') ?? 1) * 1000)
@@ -186,25 +267,37 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
   const must = async <T>(p: Promise<T | null>) => (await p) as T
   const enc = encodeURIComponent
 
-  return {
-    accountByRiotId: (platform, gameName, tagLine) =>
-      get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
-    summonerByPuuid: (platform, puuid) => must(get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`)),
-    leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
-    matchIdsByPuuid: (platform, puuid, { type, count = 20 } = {}) =>
-      must(
-        get(
-          regionalRoute[platform],
-          `/lol/match/v5/matches/by-puuid/${enc(puuid)}/ids?count=${count}${type ? `&type=${type}` : ''}`,
+  function build(low: boolean): Omit<RiotClient, 'lowPriority'> {
+    const get = <T>(host: string, path: string, allow404 = false) => request<T>(host, path, low, allow404)
+    return {
+      accountByRiotId: (platform, gameName, tagLine) =>
+        get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
+      summonerByPuuid: (platform, puuid) => must(get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`)),
+      leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
+      matchIdsByPuuid: (platform, puuid, { type, count = 20 } = {}) =>
+        must(
+          get(
+            regionalRoute[platform],
+            `/lol/match/v5/matches/by-puuid/${enc(puuid)}/ids?count=${count}${type ? `&type=${type}` : ''}`,
+          ),
         ),
-      ),
-    match: (platform, matchId) => must(get(regionalRoute[platform], `/lol/match/v5/matches/${enc(matchId)}`)),
-    activeGame: (platform, puuid) => get(platform, `/lol/spectator/v5/active-games/by-summoner/${enc(puuid)}`, true),
-    mastery: (platform, puuid, championKey) =>
-      get(
-        platform,
-        `/lol/champion-mastery/v4/champion-masteries/by-puuid/${enc(puuid)}/by-champion/${championKey}`,
-        true,
-      ),
+      match: (platform, matchId) => must(get(regionalRoute[platform], `/lol/match/v5/matches/${enc(matchId)}`)),
+      timeline: (platform, matchId) =>
+        must(get(regionalRoute[platform], `/lol/match/v5/matches/${enc(matchId)}/timeline`)),
+      apexLadder: (platform, tier, queue) =>
+        must(get(platform, `/lol/league/v4/${tier.toLowerCase()}leagues/by-queue/${queue}`)),
+      tierEntries: (platform, queue, tier, division, page = 1) =>
+        must(get(platform, `/lol/league/v4/entries/${queue}/${tier}/${division}?page=${page}`)),
+      activeGame: (platform, puuid) => get(platform, `/lol/spectator/v5/active-games/by-summoner/${enc(puuid)}`, true),
+      mastery: (platform, puuid, championKey) =>
+        get(
+          platform,
+          `/lol/champion-mastery/v4/champion-masteries/by-puuid/${enc(puuid)}/by-champion/${championKey}`,
+          true,
+        ),
+    }
   }
+  const lowPriority = build(true) as RiotClient
+  lowPriority.lowPriority = lowPriority
+  return { ...build(false), lowPriority }
 }

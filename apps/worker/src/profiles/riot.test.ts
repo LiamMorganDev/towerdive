@@ -9,6 +9,9 @@ function fakeRiot(rankedIds: string[], allIds: string[] = []) {
     calls.push(call)
     return value
   }
+  const unused = async (): Promise<never> => {
+    throw new Error('not used by gap fill')
+  }
   const riot: RiotClient = {
     accountByRiotId: async () => log('account', { puuid: 'puuid-subject', ...SUBJECT }),
     summonerByPuuid: async () => log('summoner', { puuid: 'p', summonerLevel: 946, profileIconId: 6 }),
@@ -18,6 +21,12 @@ function fakeRiot(rankedIds: string[], allIds: string[] = []) {
     match: async (_p, id) => log(`match:${id}`, riotMatchFixture),
     activeGame: async () => null,
     mastery: async () => null,
+    timeline: unused,
+    apexLadder: unused,
+    tierEntries: unused,
+    get lowPriority() {
+      return riot
+    },
   }
   return { riot, calls }
 }
