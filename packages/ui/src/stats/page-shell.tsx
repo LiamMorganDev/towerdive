@@ -38,7 +38,7 @@ export function StatsShell({
         </header>
         <div
           data-sticky-filters
-          className="sticky top-14 z-10 -mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+          className="sticky top-(--nav-h) z-10 -mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
         >
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">{filters}</div>
           <label className="contents">

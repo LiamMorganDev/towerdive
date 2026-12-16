@@ -737,9 +737,13 @@
       transition: none !important;
     }
   }
+  /* The sticky navbar's live height (TopNav measures it: the desktop address bar and banners make it taller). */
+  :root {
+    --nav-h: 3.5rem;
+  }
   /* Pages with a sticky filter bar under the navbar: keep keyboard focus clear of both. */
   html:has([data-sticky-filters]) {
-    scroll-padding-top: 8.5rem;
+    scroll-padding-top: calc(var(--nav-h) + 5rem);
   }
 }
 

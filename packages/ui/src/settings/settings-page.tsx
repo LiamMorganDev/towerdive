@@ -5,6 +5,7 @@ import { AccountSection, DangerZone } from '../account/account-section.tsx'
 import { DOWNLOAD_URL } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
 import { UpdatesSettingsStatus } from '../client/updater-ui.tsx'
+import { useDesktopWindow } from '../client/window-chrome.tsx'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
 import { cn } from '../lib/utils.ts'
@@ -179,9 +180,26 @@ function SkillOverlayThumb() {
 /** Desktop-app-only rows, grouped by game moment (empty on the web). */
 export function useDesktopSettingsGroups(): SettingsGroupDef[] {
   const desktop = useDesktopNav()
+  const win = useDesktopWindow()
   if (!desktop) return []
   const { nav } = desktop
   return [
+    ...(win
+      ? [
+          {
+            title: 'Window',
+            rows: [
+              {
+                id: 'address-bar',
+                label: 'Address bar',
+                description: "Show the page's web link under the navbar, with back, forward, home and reload.",
+                checked: win.addressBar,
+                onChange: win.setAddressBar,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: 'Queue',
       rows: [

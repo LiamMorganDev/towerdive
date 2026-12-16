@@ -5,7 +5,7 @@ import { type AccountState, favouriteKey, signInUnavailable, useAccount } from '
 import { PlayerIcon, profileHref } from '../account/avatar.tsx'
 import { DOWNLOAD_URL, DownloadAppButton } from '../account/download-app.tsx'
 import { useDesktopNav } from '../client/lcu-status.tsx'
-import { HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
+import { AddressBar, HomeTitleOverlay, useDesktopWindow } from '../client/window-chrome.tsx'
 import { TowerMark } from '../components/brand.tsx'
 import { SiteBannerSlot, useSiteConfig } from '../components/site-banner.tsx'
 import { ago, rankName } from '../lib/format.ts'
@@ -54,12 +54,20 @@ export function HomePage({
 
   const fill = (q: string) => (isPhone() ? setOverlay({ q }) : search.current?.fill(q))
 
+  // Desktop address bar on: it sits fixed under the 38px title overlay and the page (splash too) starts below both.
+  const bar = !!desktopWin?.addressBar
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
+    <div
+      className={cn(
+        'relative isolate flex min-h-dvh flex-col overflow-hidden',
+        bar && 'mt-[66px] min-h-[calc(100dvh-66px)]',
+      )}
+    >
       <HomeTitleOverlay account={accountControl || undefined} />
+      <AddressBar className="fixed inset-x-0 top-[38px] z-30 bg-ground seam-b" />
       {/* Home has no navbar; the announcement strip still tops the page (clearing the 38px desktop overlay when present). */}
       {desktopWin ? (
-        <div className="relative z-10 pt-[38px] empty:hidden">
+        <div className={cn('relative z-10 empty:hidden', !bar && 'pt-[38px]')}>
           <SiteBannerSlot />
         </div>
       ) : (

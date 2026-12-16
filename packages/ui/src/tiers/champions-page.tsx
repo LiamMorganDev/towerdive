@@ -98,7 +98,7 @@ export function ChampionsPage(props: ChampionsPageProps) {
         </header>
         <div
           data-sticky-filters
-          className="sticky top-14 z-10 -mx-4 mt-2.5 flex flex-wrap items-center gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+          className="sticky top-(--nav-h) z-10 -mx-4 mt-2.5 flex flex-wrap items-center gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
         >
           <Segmented label="Role" value={filters.role} options={ROLES} onChange={(role) => onFilters({ role })} />
           <Segmented label="Sort" value={filters.sort} options={SORTS} onChange={(sort) => onFilters({ sort })} />
