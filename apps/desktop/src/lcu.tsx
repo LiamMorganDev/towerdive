@@ -24,7 +24,7 @@ import { router } from './routes.tsx'
 import { useDesktopUpdater } from './updater.ts'
 
 const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
-/** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
+/** On by default: only an explicit '0' turns it off. Also shown in Settings → Automations. */
 const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 /** On by default, like auto-open live game. */
 const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary

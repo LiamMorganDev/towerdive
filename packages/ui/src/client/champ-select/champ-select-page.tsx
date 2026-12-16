@@ -902,7 +902,7 @@ function BuildBody({
   onNavigate: Navigate
 }) {
   const art = useArt(data, onNavigate)
-  // No Import button: builds land in the client only through auto-import (Settings → Desktop app).
+  // No Import button: builds land in the client only through auto-import (Settings → Automations).
   const imp = useRunesImport(build, data)
   const variants = resolveBuildVariants(build, data).standard.slice(0, 3)
   const [sel, setSel] = useState(0)
