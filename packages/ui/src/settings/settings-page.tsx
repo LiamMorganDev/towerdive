@@ -1,4 +1,5 @@
 import { Check, Download, Smartphone } from 'lucide-react'
+import { RadioGroup } from 'radix-ui'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
 import { AccountSection, DangerZone } from '../account/account-section.tsx'
@@ -132,31 +133,97 @@ export function SettingsRow({ row, lead }: { row: SettingsRowDef; lead?: boolean
   )
 }
 
+/** One of the two theme modes (desktop): a radio card. */
+function ModeCard({
+  value,
+  title,
+  sub,
+  children,
+}: {
+  value: string
+  title: ReactNode
+  sub: string
+  children?: ReactNode
+}) {
+  return (
+    <RadioGroup.Item
+      value={value}
+      className="group flex cursor-pointer items-start gap-2.5 rounded-fc bg-raised-2 p-3 text-left text-fg seam transition-colors duration-150 hover:border-seam-strong data-[state=checked]:border-accent data-[state=checked]:shadow-[inset_0_0_0_1px_var(--color-accent)]"
+    >
+      <span
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 rounded-full border-2 border-seam-strong transition-[border] duration-150 group-data-[state=checked]:border-[5px] group-data-[state=checked]:border-accent"
+      />
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2 text-14 font-semibold">{title}</span>
+        <span className="block text-12 text-pretty text-fg-sub">{sub}</span>
+        {children}
+      </span>
+    </RadioGroup.Item>
+  )
+}
+
 function Appearance() {
   const desktop = useDesktopNav()
-  const { auto } = useTheme()
+  const { theme, auto } = useTheme()
+  const nav = desktop?.nav
+  const on = !!nav?.autoTheme
+  const pickId = nav?.lcu.champSelect?.championId
+  const champ = pickId ? nav?.champions?.find((c) => c.key === pickId)?.name : undefined
   return (
     <div className="p-4">
-      <h3 className="text-14 font-semibold">Theme</h3>
-      <p className="mt-0.5 mb-3 max-w-[60ch] text-13 text-fg-sub">
-        Restyles the site and app on this device. Win and loss always keep their shapes.
-      </p>
-      <ThemePicker />
-      {desktop && (
-        <div className="mt-4 pt-3 seam-t">
-          <SettingsRow
-            row={{
-              id: 'auto-theme',
-              label: 'Match champion region',
-              description:
-                'Switches to the region of the champion you pick in champ select, back to your theme after the game. Off by default.',
-              checked: desktop.nav.autoTheme,
-              onChange: desktop.nav.setAutoTheme,
-              badge: auto ? `Auto · ${themeName(auto)}` : undefined,
-            }}
-          />
-        </div>
+      {nav && (
+        <RadioGroup.Root
+          aria-label="Theme mode"
+          value={on ? 'match' : 'mine'}
+          onValueChange={(v) => nav.setAutoTheme(v === 'match')}
+          className="mb-4 grid grid-cols-2 gap-2.5"
+        >
+          <ModeCard value="mine" title="Always my theme" sub="The theme you pick below, everywhere." />
+          <ModeCard
+            value="match"
+            title={
+              <>
+                Match my champion
+                {auto && (
+                  <span className="rounded-[3px] bg-accent/15 px-1 label-caps text-10 leading-[15px] text-accent">
+                    Auto · {themeName(auto)}
+                  </span>
+                )}
+              </>
+            }
+            sub="Region of your champ select pick, until the game ends."
+          >
+            {on && (
+              <span role="status" className="mt-1.5 flex items-center gap-1.5 text-12 text-fg-sub">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-2 shrink-0 rounded-full',
+                    auto
+                      ? 'bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]'
+                      : 'bg-fg-faint',
+                  )}
+                />
+                {auto ? (
+                  <span>
+                    Showing <strong className="font-semibold text-fg">{themeName(auto)}</strong>
+                    {champ && ` for ${champ}`} · back to {themeName(theme)} after the game
+                  </span>
+                ) : (
+                  'Waiting for champ select'
+                )}
+              </span>
+            )}
+          </ModeCard>
+        </RadioGroup.Root>
       )}
+      <h3 className="text-14 font-semibold">{on ? 'Your theme' : 'Theme'}</h3>
+      <p className="mt-0.5 mb-3 max-w-[60ch] text-13 text-fg-sub">
+        {on ? 'Used outside champ select and games.' : 'Restyles the site and app on this device.'} Win and loss always
+        keep their shapes.
+      </p>
+      <ThemePicker showing={auto} />
     </div>
   )
 }
