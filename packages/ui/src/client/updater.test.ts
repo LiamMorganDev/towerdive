@@ -233,7 +233,8 @@ describe('update chip + label', () => {
 
 describe('account menu update card', () => {
   it.each([
-    ['latest', false, 'Check', false],
+    ['idle', false, 'Update', false],
+    ['latest', false, 'Update', false],
     ['checking', false, 'Checking', true],
     ['available', false, 'Update', false],
     ['available', true, 'Held', true],
