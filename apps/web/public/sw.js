@@ -65,10 +65,13 @@ self.addEventListener('fetch', (event) => {
 
   const sameOrigin = url.origin === self.location.origin
 
-  // Never intercept admin, download redirects, or TanStack Start server RPCs.
+  // Production OAuth callbacks under /api must let the browser handle towerdive:// redirects.
   if (
     sameOrigin &&
-    (url.pathname.startsWith('/admin') || url.pathname.startsWith('/download') || url.pathname.startsWith('/_server'))
+    (url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/admin') ||
+      url.pathname.startsWith('/download') ||
+      url.pathname.startsWith('/_server'))
   ) {
     return
   }
