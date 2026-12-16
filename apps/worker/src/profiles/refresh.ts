@@ -1,6 +1,14 @@
 import type { ProfileWrite } from '@towerdive/db'
 import type { RiotClient } from '@towerdive/riot'
-import type { Platform, ProfileCandidate, ProfileRefreshJob, ProfileSource, RiotId } from '@towerdive/shared'
+import {
+  HISTORY_GAMES,
+  type Platform,
+  type ProfileCandidate,
+  type ProfileRefreshJob,
+  type ProfileSource,
+  RECENT_GAMES,
+  type RiotId,
+} from '@towerdive/shared'
 import { blitz } from './blitz.ts'
 import { deeplol } from './deeplol.ts'
 import { type ChampionLookup, mergeProfile, type StoredMatchRef } from './merge.ts'
@@ -43,14 +51,19 @@ export type RefreshDeps = {
 /**
  * Scrape every source, let Riot fill what they lack, merge, save.
  * One source failing still saves the rest; all failing throws so BullMQ retries.
+ * `history` (set by the api): recent lists each source's newest page; deep and full page back `HISTORY_GAMES`; full
+ * also renews and re-fetches games already stored (the save overwrites them).
  */
 export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) {
-  const { platform, riotId, renew } = job
+  const { platform, riotId, history } = job
+  const full = history === 'full'
+  const renew = job.renew || full
   const sources = deps.sources ?? PROFILE_SOURCES
   const stored = await deps.stored(platform, riotId)
-  const knownMatchIds = new Set(stored.map((s) => s.id).filter((id) => !id.startsWith('opgg:')))
+  const depth = history === 'recent' ? RECENT_GAMES : HISTORY_GAMES
+  const knownMatchIds = new Set(full ? [] : stored.map((s) => s.id).filter((id) => !id.startsWith('opgg:')))
   const results = await Promise.allSettled(
-    sources.map((s) => s.fetchProfile(platform, riotId, { knownMatchIds, renew })),
+    sources.map((s) => s.fetchProfile(platform, riotId, { knownMatchIds, renew, depth })),
   )
   sources.forEach((s, i) => {
     deps.onResult?.(s.id, results[i]?.status === 'fulfilled')
@@ -70,6 +83,7 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
         riotId,
         candidates,
         knownMatchIds,
+        depth,
         kitBackfill(stored, candidates),
       )
       if (c) {

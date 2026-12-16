@@ -11,6 +11,7 @@ export { AccountAvatar, PlayerIcon, profileHref } from './account/avatar.tsx'
 export { profileAfterSignIn, takeHomeSignIn } from './account/home-sign-in.ts'
 export { ChampionPage, type ChampionPageProps, type ChampionStatic } from './champion/champion-page.tsx'
 export type { PatchStart } from './champion/trend-panel.tsx'
+export { appPage, webLink } from './client/address-link.ts'
 export {
   canRequeue,
   champIdSet,
@@ -87,6 +88,8 @@ export {
 } from './client/updater.ts'
 export { UpdatesSettingsStatus } from './client/updater-ui.tsx'
 export {
+  AddressBar,
+  copyPageLink,
   type DesktopWindow,
   DesktopWindowContext,
   HistoryArrows,
@@ -129,6 +132,7 @@ export {
   type GameSummaryRecord,
   isArena,
   LAST_GAME_KEY,
+  lpReportOf,
   lpText,
   matchIdOf,
   queueName,
@@ -177,12 +181,10 @@ export {
 export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
 export { readRegion } from './search/region.ts'
 export {
-  type SettingsGroupDef,
   SettingsPage,
   SettingsRow,
   type SettingsRowDef,
   type SettingsSection,
-  useDesktopSettingsGroups,
   useSettingsSections,
 } from './settings/settings-page.tsx'
 export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'
@@ -210,6 +212,7 @@ export {
   squadDefaults,
   toSquadFilters,
   toSquadSearch,
+  usesSquadDefaults,
 } from './squads/squad-search.ts'
 export { SquadsHub, type SquadsHubProps, type SquadsHubState } from './squads/squads-hub.tsx'
 export { EntityMessagePage, type TextPart } from './stats/entity-parts.tsx'

@@ -2,6 +2,7 @@ import type { Encounter, Encounters as EncountersData } from '@towerdive/shared'
 import { useState } from 'react'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 import { ago, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { champHref, Segmented } from '../tiers/parts.tsx'
@@ -134,6 +135,94 @@ export function Encounters({
           Read from {games} stored {games === 1 ? 'game' : 'games'} · this + last season
           {capped && ` · top ${CAP} of ${encounters.total} shown`}
         </p>
+      </Panel>
+    </>
+  )
+}
+
+const noop = () => {}
+
+/** Loading: the three top tiles, then the table (same grid and header) with skeleton rows. */
+export function EncountersSkeleton() {
+  const icons = (size: string) => (
+    <span className="flex gap-[3px]">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className={cn(size, 'rounded-[4px]')} />
+      ))}
+    </span>
+  )
+  return (
+    <>
+      <ul aria-hidden="true" className="grid gap-3 md:grid-cols-3">
+        {['Most played with', 'Most faced', 'Best duo'].map((k) => (
+          <li key={k} className="min-w-0 rounded-fc bg-raised px-3.5 py-3 seam">
+            <p className="label-caps text-11 text-fg-faint">{k}</p>
+            <div className="mt-2 flex items-center gap-2.5">
+              <Skeleton className="size-9 shrink-0 rounded-fc" />
+              <span className="flex flex-col gap-1.5">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-2.5 w-20" />
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              {icons('size-6')}
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Panel
+        title="Encounters"
+        busy
+        aside={
+          <div inert>
+            <Segmented
+              value="all"
+              onChange={noop}
+              label="Show players"
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'with', label: 'With' },
+                { value: 'against', label: 'Against' },
+              ]}
+            />
+          </div>
+        }
+      >
+        <div aria-hidden="true" className={GRID}>
+          {['Player', 'Games', 'With', 'Against', 'Champions', 'Last seen'].map((h, i) => (
+            <span key={h} className={cn(HEAD, i === 1 && 'justify-end', i > 3 && WIDE)}>
+              {h}
+            </span>
+          ))}
+          {Array.from({ length: 10 }, (_, r) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+            <div key={r} className="contents">
+              <span className={cn(CELL, 'gap-2')}>
+                <Skeleton className="size-6 shrink-0 rounded-fc" />
+                <Skeleton className="h-3.5 w-28" />
+              </span>
+              <span className={cn(CELL, 'justify-end')}>
+                <Skeleton className="h-4 w-5" />
+              </span>
+              <span className={cn(CELL, 'gap-[5px]')}>
+                <Skeleton className="h-3.5 w-8" />
+                <Skeleton className="h-1.5 w-11 max-md:hidden" />
+              </span>
+              <span className={cn(CELL, 'gap-[5px]')}>
+                <Skeleton className="h-3.5 w-8" />
+                <Skeleton className="h-1.5 w-11 max-md:hidden" />
+              </span>
+              <span className={cn(CELL, WIDE)}>{icons('size-6')}</span>
+              <span className={cn(CELL, WIDE)}>
+                <Skeleton className="h-2.5 w-12" />
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="bg-raised-2 px-4 py-[13px] seam-t">
+          <Skeleton className="h-2.5 w-56" />
+        </div>
       </Panel>
     </>
   )

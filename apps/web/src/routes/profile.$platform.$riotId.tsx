@@ -15,9 +15,12 @@ import {
   ProfilePage,
   type ProfileState,
   type ProfileTab,
+  showToast,
+  useAccount,
   useDemoProfile,
 } from '@towerdive/ui'
 import { useEffect, useState } from 'react'
+import { adminFullRefreshProfile } from '../server/admin.ts'
 import { getLiveStatus, getMatchDetail, getProfile, refreshProfile } from '../server/profile.ts'
 import { getProfileSquads } from '../server/squads.ts'
 
@@ -134,6 +137,7 @@ function LiveProfile({
   useEffect(() => setRes(initial), [initial])
   const [failed, setFailed] = useState(false)
   const player = { platform, riotId: slug }
+  const isAdmin = useAccount().account?.isAdmin === true
 
   // Fetch when there's nothing yet, then poll while a refresh is queued; each new response re-arms it.
   useEffect(() => {
@@ -167,6 +171,15 @@ function LiveProfile({
       },
       () => setFailed(true),
     )
+  // Admins only: renew + 100 games + every game re-fetched; the page then polls like any queued refresh.
+  const fullRefresh = () =>
+    adminFullRefreshProfile({ data: player }).then(
+      () => {
+        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued', owner: r?.owner ?? null }))
+        showToast({ id: 'full-refresh', title: 'Full refresh queued', meta: 'Newest 100 games, fetched again' })
+      },
+      () => showToast({ id: 'full-refresh', tone: 'error', title: "Couldn't queue the full refresh" }),
+    )
   const name = id ? `${id.gameName}#${id.tagLine}` : slug
   const where = platform.toUpperCase()
   const state: ProfileState =
@@ -194,6 +207,7 @@ function LiveProfile({
       state={state}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}
+      onFullRefresh={isAdmin ? fullRefresh : undefined}
       onRetry={retry}
       onSearch={onSearch}
       onNavigate={useNavHref()}

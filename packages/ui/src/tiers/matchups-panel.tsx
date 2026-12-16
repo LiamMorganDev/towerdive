@@ -5,6 +5,7 @@ import { Panel } from '../components/panel.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { roleLabel } from '../lib/format.ts'
+import { cn } from '../lib/utils.ts'
 import { AppLink, compact, MATCHUP_LOW_SAMPLE, type Navigate, vsHref } from './parts.tsx'
 
 export type MatchupsPanelProps = {
@@ -39,9 +40,25 @@ export function MatchupsPanel({ champion, role, rows, you, names, onNavigate }: 
       busy={!rows}
     >
       {!rows ? (
-        <div className="grid gap-3 p-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-9" />
+        <div aria-hidden="true" className="grid md:grid-cols-2">
+          {['Best matchups', 'Worst matchups'].map((t, c) => (
+            <div key={t} className={cn(c === 1 && 'max-md:seam-t md:seam-l')}>
+              <h3 className="px-4 py-2 label-caps text-12 text-fg-faint">{t}</h3>
+              <ul>
+                {Array.from({ length: SHOWN }, (_, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+                  <li key={i} className="flex items-center gap-2.5 px-4 py-2 seam-t">
+                    <Skeleton className="size-7 shrink-0 rounded-[4px]" />
+                    <span className="flex flex-1 flex-col gap-1.5">
+                      <Skeleton className="h-3.5 w-20" />
+                      <Skeleton className="h-2.5 w-16" />
+                    </span>
+                    <Skeleton className="h-5 w-16" />
+                    <span className="w-4" />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       ) : !pool.length ? (

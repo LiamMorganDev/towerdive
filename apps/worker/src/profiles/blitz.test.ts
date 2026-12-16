@@ -70,7 +70,7 @@ test('fetchProfile: 404 or a fuzzy-matched other Riot ID → null; account + poo
     return { status: 200, body: account }
   }
   const src = createBlitz(get)
-  const opts = { knownMatchIds: new Set<string>(), renew: false }
+  const opts = { knownMatchIds: new Set<string>(), renew: false, depth: 20 }
   expect(await src.fetchProfile('KR', { gameName: 'zzz', tagLine: '1' }, opts)).toBeNull()
   // Blitz answers "Caps" with "Cäps"-style near matches: here the fixture is Hide on bush.
   expect(await src.fetchProfile('KR', { gameName: 'Hide on bus', tagLine: 'KR1' }, opts)).toBeNull()

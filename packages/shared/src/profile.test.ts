@@ -14,6 +14,7 @@ import {
   SUMMONERS_RIFT_QUEUES,
 } from './profile.ts'
 import { participantCandidateSchema } from './profile-sources.ts'
+import { lpReportSchema } from './ranked.ts'
 
 test.each(['ready', 'thin', 'empty', 'long'] as const)('mock profile %s matches the schema', (variant) => {
   expect(() => profileSchema.parse(mockProfile(variant))).not.toThrow()
@@ -182,4 +183,27 @@ test('mock match detail matches the schema for both SR and non-SR matches and ke
 
 test('mock account matches the schema', () => {
   expect(() => accountSchema.parse(mockAccount())).not.toThrow()
+})
+
+test('lpHistory defaults to empty lines for older servers', () => {
+  const { lpHistory: _, ...old } = mockProfile('ready')
+  expect(profileSchema.parse(old).lpHistory).toEqual({ solo: [], flex: [] })
+})
+
+test('lp report rejects a non-ranked queue and an absurd delta', () => {
+  const ok = {
+    platform: 'EUW1',
+    gameName: 'Nightlane',
+    tagLine: 'EUW',
+    gameId: 7123,
+    queue: 'RANKED_SOLO_5x5',
+    lpDelta: 21,
+    tier: 'GOLD',
+    division: 'II',
+    lp: 47,
+    endedAt: 1_765_000_000_000,
+  }
+  expect(lpReportSchema.safeParse(ok).success).toBe(true)
+  expect(lpReportSchema.safeParse({ ...ok, queue: 'RANKED_5S' }).success).toBe(false)
+  expect(lpReportSchema.safeParse({ ...ok, lpDelta: 400 }).success).toBe(false)
 })

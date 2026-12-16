@@ -24,7 +24,7 @@ import { router } from './routes.tsx'
 import { useDesktopUpdater } from './updater.ts'
 
 const AUTO_IMPORT_KEY = LOCAL_KEYS.autoImport
-/** On by default: only an explicit '0' turns it off. Also shown in Settings → Desktop. */
+/** On by default: only an explicit '0' turns it off. Also shown in Settings → Automations. */
 const AUTO_OPEN_LIVE_KEY = LOCAL_KEYS.autoOpenLiveGame
 /** On by default, like auto-open live game. */
 const AUTO_OPEN_SUMMARY_KEY = LOCAL_KEYS.autoOpenGameSummary
@@ -49,7 +49,7 @@ const flag = (k: string) => localStorage.getItem(k) === '1'
  * Champ select companion (`/champ-select`): `cs-plan` `cs-ban` `cs-pick` `cs-locked` `cs-final` `cs-aram`, with
  * `&data=loading|nobuild|down|none` (your games still loading, no towerdive build, stats api down, no stored games).
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
- * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
+ * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`, `eog-promo`, `eog-demo`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
  * add `&debrief=pending|failed` to hold the debrief in that state.
  */
 const fakeAccount: LcuAccount = {

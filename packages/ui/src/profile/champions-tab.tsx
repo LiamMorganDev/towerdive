@@ -440,22 +440,97 @@ function ChampionCards({ rows, allLow }: { rows: ChampionView[]; allLow: boolean
   )
 }
 
-/** Loading (skeleton rows), matching the table's panel. */
+const noop = () => {}
+
+/** Loading: the real filter row (inert), three hero tiles, then the stats table (cards on phone) in skeleton. */
 export function ChampionsTabSkeleton() {
+  const rows = Array.from({ length: 8 }, (_, i) => `row-${i}`)
+  const bar = <Skeleton className="ml-auto h-3 w-8" />
   return (
-    <section aria-label="Champions" aria-busy className="overflow-hidden rounded-fc bg-raised seam">
-      <ul>
-        {Array.from({ length: 8 }, (_, i) => `row-${i}`).map((k) => (
-          <li
-            key={k}
-            className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 seam-b last:border-b-0"
-          >
-            <Skeleton className="size-8" />
-            <Skeleton className="h-3 w-2/5" />
-            <Skeleton className="h-3 w-[60px]" />
+    <div aria-busy="true">
+      <div inert className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <RoleButtons value="ALL" onChange={noop} />
+        <Segmented value="ALL" onChange={noop} label="Ranked queue" options={QUEUE_OPTIONS} />
+      </div>
+      <ul aria-hidden="true" className="mb-3.5 grid gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="flex items-center gap-3 rounded-fc bg-raised p-3.5 seam">
+            <Skeleton className="size-12 shrink-0 rounded-[4px]" />
+            <span className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-2.5 w-32" />
+            </span>
           </li>
         ))}
       </ul>
-    </section>
+      <section aria-label="Champions" className="overflow-hidden rounded-fc bg-raised seam max-sm:hidden">
+        <div className="overflow-x-auto">
+          <table aria-hidden="true" className="w-full border-collapse text-13">
+            <thead>
+              <tr>
+                <th className={cn(TH, 'pl-4 text-left')}>Champion</th>
+                {COLUMNS.map((c) => (
+                  <th key={c.key} className={cn(TH, c.key === 'm5' && 'pr-4')}>
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((k) => (
+                <tr key={k}>
+                  <td className={cn(TD, 'pl-4 text-left')}>
+                    <span className="flex items-center gap-2.5">
+                      <Skeleton className="h-3 w-[18px]" />
+                      <Skeleton className="size-7 shrink-0 rounded-[4px]" />
+                      <span className="flex flex-col gap-1.5">
+                        <Skeleton className="h-3.5 w-20" />
+                        <Skeleton className="h-2.5 w-10" />
+                      </span>
+                    </span>
+                  </td>
+                  {COLUMNS.map((c) => (
+                    <td key={c.key} className={cn(TD, c.key === 'm5' && 'pr-4')}>
+                      {c.key === 'wr' ? (
+                        <span className="inline-block min-w-[110px]">
+                          <Skeleton className="h-[18px] w-full" />
+                          <Skeleton className="mt-1 h-2.5 w-8" />
+                        </span>
+                      ) : (
+                        bar
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <ul aria-hidden="true" className="grid gap-2 sm:hidden">
+        {rows.map((k) => (
+          <li
+            key={k}
+            className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-fc bg-raised px-3 py-2.5 seam"
+          >
+            <Skeleton className="size-10 rounded-[4px]" />
+            <span className="flex flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-2.5 w-24" />
+            </span>
+            <Skeleton className="h-[18px] w-[110px]" />
+            <span className="col-span-3 grid grid-cols-4 gap-1.5 pt-2 seam-t">
+              {[0, 1, 2, 3].map((j) => (
+                <span key={j} className="flex flex-col gap-1.5">
+                  <Skeleton className="h-2.5 w-10" />
+                  <Skeleton className="h-3 w-8" />
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

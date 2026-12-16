@@ -10,7 +10,6 @@ import {
   deleteUser,
   favouritePuuids,
   getAccount,
-  getCustomisation,
   getSettings,
   linkRiotAccount,
   listFavourites,
@@ -300,7 +299,7 @@ describe.skipIf(!url)('accounts store', () => {
     await addFavourite(db, u, { platform: 'EUW1', riotId: { gameName: 'Gone Soon', tagLine: 'EUW' } })
     await linkRiotAccount(db, u, link('x', 'Linked').input)
     await createSession(db, u, 'web')
-    await saveCustomisation(db, u, { bio: 'bye' })
+    await saveCustomisation(db, u, 'acct-test-x', { bio: 'bye' })
     await deleteUser(db, u)
     expect(await db.select().from(profileCustomisations).where(eq(profileCustomisations.userId, u))).toEqual([])
     expect(await getAccount(db, u)).toBeNull()
@@ -346,8 +345,8 @@ describe.skipIf(!url)('accounts store', () => {
     await addFavourite(db, v, fav(5), at(50_000)) // shared: stays in your spot
     await patchSettings(db, u, { theme: 'noxus' })
     await patchSettings(db, v, { theme: 'ionia', searchRegion: 'kr' })
-    await saveCustomisation(db, u, { theme: 'zaun', bio: '' })
-    await saveCustomisation(db, v, { theme: 'ionia', bio: 'their bio', favChampions: ['Thresh'] })
+    await saveCustomisation(db, u, 'acct-test-mu', { theme: 'zaun', bio: '' })
+    await saveCustomisation(db, v, 'acct-test-mv', { theme: 'ionia', bio: 'their bio', favChampions: ['Thresh'] })
     await createSession(db, v, 'web')
     expect(await mergeSide(db, v)).toMatchObject({ providers: ['google'], links: 2, favourites: 13 })
 
@@ -363,7 +362,11 @@ describe.skipIf(!url)('accounts store', () => {
     expect(acc?.favourites[12]?.riotId.gameName).toBe('Merge Fav 12') // theirs start after your 12
     expect(acc?.favourites.at(-1)?.riotId.gameName).toBe('Merge Fav 19') // 22 unique: their last 2 dropped
     expect(await getSettings(db, u)).toEqual({ theme: 'noxus', searchRegion: 'kr' })
-    expect(acc?.customisation).toMatchObject({ theme: 'zaun', bio: 'their bio', favChampions: ['Thresh'] })
+    // Looks are per account: each moves with its link, nothing blends.
+    const lookOf = (name: string) => acc?.linked.find((l) => l.riotId.gameName === name)?.customisation
+    expect(lookOf('Mine')).toMatchObject({ theme: 'zaun', bio: '' })
+    expect(lookOf('Theirs')).toMatchObject({ theme: 'ionia', bio: 'their bio', favChampions: ['Thresh'] })
+    expect(lookOf('Theirs Two')?.savedAt).toBeNull()
     expect(await db.select().from(users).where(eq(users.id, v))).toEqual([])
     expect(await db.select().from(sessions).where(eq(sessions.userId, v))).toEqual([])
     const [row] = await db.select().from(adminAudit).where(eq(adminAudit.targetId, v))
@@ -379,11 +382,24 @@ describe.skipIf(!url)('accounts store', () => {
     expect((await getAccount(db, u))?.primary?.riotId.gameName).toBe('Their Main')
   })
 
-  test('customisation: patch per field, visibility switches, owner block hides look-off and unlisted alts', async () => {
+  test('customisation: per account, patch per field, visibility switches, owner block hides look-off and unlisted alts', async () => {
     const u = await sign('discord', 'o1', null)
-    expect((await getCustomisation(db, u)).savedAt).toBeNull()
-    await saveCustomisation(db, u, { splash: { championId: 'Thresh', skinNum: 13, focusY: 15 }, bio: 'hi' }, T0)
-    const saved = await saveCustomisation(db, u, { theme: 'shadow-isles' }, T0)
+    const v = await sign('google', 'o2', null)
+    await linkRiotAccount(db, u, link('oa', 'Main').input, at(0))
+    await linkRiotAccount(db, u, link('ob', 'Alt Shown').input, at(1000))
+    await linkRiotAccount(db, u, link('oc', 'Alt Hidden').input, at(2000))
+    const lookOf = async (puuid: string) =>
+      (await getAccount(db, u))?.linked.find((l) => l.puuid === puuid)?.customisation
+    expect((await lookOf('acct-test-oa'))?.savedAt).toBeNull()
+    expect(await saveCustomisation(db, v, 'acct-test-oa', { bio: 'not mine' })).toBeNull()
+    await saveCustomisation(
+      db,
+      u,
+      'acct-test-oa',
+      { splash: { championId: 'Thresh', skinNum: 13, focusY: 15 }, bio: 'hi' },
+      T0,
+    )
+    const saved = await saveCustomisation(db, u, 'acct-test-oa', { theme: 'shadow-isles' }, T0)
     expect(saved).toEqual({
       splash: { championId: 'Thresh', skinNum: 13, focusY: 15 },
       theme: 'shadow-isles',
@@ -392,10 +408,12 @@ describe.skipIf(!url)('accounts store', () => {
       textureStrength: 60,
       savedAt: T0.toISOString(),
     })
-    expect((await saveCustomisation(db, u, { textureStrength: 35 }, T0)).textureStrength).toBe(35)
-    await linkRiotAccount(db, u, link('oa', 'Main').input, at(0))
-    await linkRiotAccount(db, u, link('ob', 'Alt Shown').input, at(1000))
-    await linkRiotAccount(db, u, link('oc', 'Alt Hidden').input, at(2000))
+    expect((await saveCustomisation(db, u, 'acct-test-oa', { textureStrength: 35 }, T0))?.textureStrength).toBe(35)
+    await saveCustomisation(db, u, 'acct-test-ob', { theme: 'noxus', bio: 'alt bio' }, T0)
+    expect(await lookOf('acct-test-oa')).toMatchObject({ theme: 'shadow-isles', bio: 'hi', textureStrength: 35 })
+    expect(await lookOf('acct-test-ob')).toMatchObject({ theme: 'noxus', bio: 'alt bio', textureStrength: 60 })
+    expect((await lookOf('acct-test-oc'))?.savedAt).toBeNull()
+    expect((await ownerForPuuid(db, 'acct-test-ob'))?.theme).toBe('noxus')
     expect(await setLinkVisibility(db, u, 'acct-test-oc', { listAsAlt: false })).toBe(true)
     expect(await setLinkVisibility(db, u, 'acct-test-nope', { listAsAlt: false })).toBe(false)
     const owner = await ownerForPuuid(db, 'acct-test-oa')
@@ -416,7 +434,9 @@ describe.skipIf(!url)('accounts store', () => {
       showLook: false,
       listAsAlt: true,
     })
-    expect(await clearBio(db, u)).toBe(true)
-    expect((await getCustomisation(db, u)).bio).toBe('')
+    expect((await clearBio(db, u))?.split(' / ').sort()).toEqual(['alt bio', 'hi'])
+    expect((await lookOf('acct-test-oa'))?.bio).toBe('')
+    expect((await lookOf('acct-test-ob'))?.bio).toBe('')
+    expect(await clearBio(db, u)).toBeNull()
   })
 })

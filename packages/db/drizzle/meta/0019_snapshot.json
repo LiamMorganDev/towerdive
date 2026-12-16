@@ -1,5 +1,5 @@
 {
-  "id": "3e99c877-7525-4c6d-9efc-f9c82d880796",
+  "id": "ab88f578-0093-4426-b908-7b8681ed3c8e",
   "prevId": "872dfbe9-a84c-4ed2-818f-fb133386bbe8",
   "version": "7",
   "dialect": "postgresql",
@@ -297,24 +297,6 @@
           "type": "integer[]",
           "primaryKey": false,
           "notNull": true
-        },
-        "spells": {
-          "name": "spells",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "keystone": {
-          "name": "keystone",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sub_style": {
-          "name": "sub_style",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "placement": {
           "name": "placement",
@@ -1405,6 +1387,12 @@
         "default_season": {
           "name": "default_season",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_min": {
+          "name": "default_min",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

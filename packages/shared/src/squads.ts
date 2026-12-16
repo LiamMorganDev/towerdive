@@ -92,6 +92,12 @@ const signatureChampionsSchema = z
 /** Header splash vertical position (CSS object-position y %). */
 const splashFocusYSchema = z.number().int().min(0).max(100)
 const textureStrengthSchema = z.number().int().min(0).max(100)
+/** Default lineup size preset ("3+" … "All"); null = 2+. */
+const defaultMinSchema = z
+  .number()
+  .int()
+  .min(SQUAD_MEMBERS_MIN + 1)
+  .max(SQUAD_MEMBERS_MAX)
 
 const validSplashPair = (champ: string | null | undefined, skin: number | null | undefined) => {
   if (champ === undefined && skin === undefined) return true
@@ -138,6 +144,7 @@ export const squadInputSchema = z
     signatureChampions: signatureChampionsSchema.optional().default([]),
     defaultQueue: queueFilterSchema.nullable().optional().default(null),
     defaultSeason: squadSeasonDefaultSchema.nullable().optional().default(null),
+    defaultMin: defaultMinSchema.nullable().optional().default(null),
     platform: platformSchema,
     members: z
       .array(squadMemberInputSchema)
@@ -163,6 +170,7 @@ export const squadPatchSchema = z
     signatureChampions: signatureChampionsSchema.optional(),
     defaultQueue: queueFilterSchema.nullable().optional(),
     defaultSeason: squadSeasonDefaultSchema.nullable().optional(),
+    defaultMin: defaultMinSchema.nullable().optional(),
     members: z
       .array(squadMemberInputSchema)
       .min(SQUAD_MEMBERS_MIN)
@@ -185,6 +193,7 @@ export const squadPatchSchema = z
       p.signatureChampions !== undefined ||
       p.defaultQueue !== undefined ||
       p.defaultSeason !== undefined ||
+      p.defaultMin !== undefined ||
       p.members !== undefined,
     'nothing to change',
   )
@@ -230,6 +239,8 @@ export const squadSchema = z.object({
   signatureChampions: signatureChampionsSchema,
   defaultQueue: queueFilterSchema.nullable(),
   defaultSeason: squadSeasonDefaultSchema.nullable(),
+  /** Default lineup size (`min` filter) when the URL has no `min` / `with`; null = 2+. */
+  defaultMin: defaultMinSchema.nullable(),
   platform: platformSchema,
   ownerId: z.string(),
   ownerName: z.string(),

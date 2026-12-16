@@ -14,9 +14,7 @@ import {
   linkCodeSchema,
   linkResultSchema,
   type MergePreview,
-  type MyCustomisation,
   mergePreviewSchema,
-  myCustomisationSchema,
   type PresenceInput,
   type ProfileCustomisationPatch,
   type SessionClient,
@@ -149,8 +147,8 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
     merge: async (token: string, mergeToken: string): Promise<Account> =>
       (await call(token, 'POST', `/me/merge/${encodeURIComponent(mergeToken)}`, acc)).data,
     /** Throws `AccountError('bio_link' | 'bio_blocked' | 'bad customisation')`. */
-    saveCustomisation: async (token: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation> =>
-      (await call(token, 'PUT', '/me/customisation', (x) => myCustomisationSchema.parse(x), patch)).data,
+    saveCustomisation: async (token: string, puuid: string, patch: ProfileCustomisationPatch): Promise<Account> =>
+      (await call(token, 'PUT', `/me/links/${encodeURIComponent(puuid)}/customisation`, acc, patch)).data,
     setLinkVisibility: async (token: string, puuid: string, v: LinkVisibility): Promise<Account> =>
       (await call(token, 'PATCH', `/me/links/${encodeURIComponent(puuid)}/visibility`, acc, v)).data,
     /** Sign-in options the api has keys for (no session needed). */

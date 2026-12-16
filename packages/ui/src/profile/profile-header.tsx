@@ -1,5 +1,5 @@
 import { DEFAULT_TEXTURE_STRENGTH, type Profile, type ProfileOwner, type Summary } from '@towerdive/shared'
-import { RefreshCw } from 'lucide-react'
+import { DatabaseZap, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { IconLink } from '../components/icon-link.tsx'
@@ -22,6 +22,7 @@ export function ProfileHeader({
   profile,
   onUpdate,
   updating,
+  onFullRefresh,
   favourite,
   live,
   owner,
@@ -37,6 +38,8 @@ export function ProfileHeader({
   editLook?: { onClick: () => void; dot: boolean } | undefined
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
+  /** Admins only: renew + 100 games + every game re-fetched. Undefined = not shown. */
+  onFullRefresh?: (() => void) | undefined
   /** The star (decision 7): shown signed in or out; signed out it opens the named sign-in dialog. */
   favourite?: { on: boolean; onToggle: () => void } | undefined
   /** Live game button (`InGameButton`); while the player is in a game it's the primary action and Update steps down. */
@@ -105,6 +108,12 @@ export function ProfileHeader({
             <RefreshCw className={cn(updating && 'animate-spin')} aria-hidden="true" />
             {updating ? 'Refreshing' : 'Refresh'}
           </Button>
+          {onFullRefresh && (
+            <Button size="sm" variant="ghost" onClick={onFullRefresh} disabled={updating}>
+              <DatabaseZap aria-hidden="true" />
+              Full refresh
+            </Button>
+          )}
           {live?.node}
           {favourite && <FavouriteButton on={favourite.on} onToggle={favourite.onToggle} />}
           {owner && <AltsMenu alts={owner.alts} />}
@@ -232,11 +241,17 @@ function Champ({ id, name }: { id: string; name: string }) {
 export function ProfileHeaderSkeleton() {
   return (
     <section aria-label="Player" aria-busy="true" className={shell} style={shellStyle}>
-      <Skeleton className="size-16 shrink-0 md:size-22" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-8 w-56 md:h-10 md:w-72" />
-        <Skeleton className="h-3 w-32" />
-        <Skeleton className="h-8 w-24" />
+      <Skeleton className="size-16 shrink-0 rounded-fc md:size-22" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div>
+          <Skeleton className="h-[29px] w-48 md:h-[38px] md:w-72" />
+          <Skeleton className="mt-2.5 h-3 w-56 max-w-full" />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Skeleton className="h-8 w-[100px] rounded-fc" />
+          <Skeleton className="h-8 w-24 rounded-fc" />
+          <Skeleton className="h-3 w-24" />
+        </div>
       </div>
     </section>
   )

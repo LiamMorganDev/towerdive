@@ -45,7 +45,7 @@ test('fetchProfile: unknown player → null, renew calls updatePlayerProfile fir
   const c = await src.fetchProfile(
     'KR',
     { gameName: 'Hide on bush', tagLine: 'KR1' },
-    { knownMatchIds: new Set(), renew: true },
+    { knownMatchIds: new Set(), renew: true, depth: 20 },
   )
   expect(c?.matches).toHaveLength(3)
   expect(sent).toEqual(['query U($region', 'query Profile($', 'query Matches($'])
@@ -58,7 +58,7 @@ test('fetchProfile: unknown player → null, renew calls updatePlayerProfile fir
     await createUgg(missing).fetchProfile(
       'KR',
       { gameName: 'x', tagLine: 'y' },
-      { knownMatchIds: new Set(), renew: false },
+      { knownMatchIds: new Set(), renew: false, depth: 20 },
     ),
   ).toBeNull()
   expect(uggSeason(new Date('2026-12-09'))).toBe(26)
@@ -118,4 +118,39 @@ test('pool per queue: Flex rows map to RANKED_FLEX; a row with a missing total k
     stats: null,
   })
   expect(pool.filter((x) => x.queue === 'RANKED_5S')).toEqual([])
+})
+
+test('fetchProfile: a deep refresh pages summaries until a short page and fetches detail 10 matches per request; a failed batch drops only its games', async () => {
+  const base = p.data.matches?.matchSummaries[0]
+  const detail = (matches as unknown as UggMatches).data.m0
+  if (!base || !detail) throw new Error('expected u.gg fixtures')
+  const summaries = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ ...base, matchId: from + i, queueType: 'ranked_solo_5x5' }))
+  const first = { ...p, data: { ...p.data, matches: { matchSummaries: summaries(1000, 20) } } }
+  const pages: string[] = []
+  let batches = 0
+  const post: Http = async (_url, init) => {
+    const { query } = (init?.body ?? {}) as { query: string }
+    if (query.startsWith('query Page')) {
+      const page = Number(/page: (\d+)/.exec(query)?.[1])
+      pages.push(String(page))
+      const list = page === 2 ? summaries(2000, 20) : page === 3 ? summaries(3000, 5) : []
+      return { status: 200, body: { data: { matches: { matchSummaries: list } } } }
+    }
+    if (query.startsWith('query Matches')) {
+      if (++batches === 2) return { status: 503, body: 'busy' }
+      const aliases = [...query.matchAll(/(m\d+): match\(/g)].map((x) => x[1] as string)
+      return { status: 200, body: { data: Object.fromEntries(aliases.map((a) => [a, detail])) } }
+    }
+    return { status: 200, body: first }
+  }
+  const c = await createUgg(post, () => new Date('2026-12-09T00:00:00Z')).fetchProfile(
+    'KR',
+    { gameName: 'Hide on bush', tagLine: 'KR1' },
+    { knownMatchIds: new Set(['KR_1000']), renew: false, depth: 100 },
+  )
+  expect(pages).toEqual(['2', '3'])
+  expect(batches).toBe(5)
+  expect(c?.matches).toHaveLength(34)
+  expect(p.data.matches?.matchSummaries).toHaveLength(3) // fixture untouched
 })

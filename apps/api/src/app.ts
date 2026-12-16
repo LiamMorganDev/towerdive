@@ -49,9 +49,12 @@ import {
   type LinkResult,
   type LinkVisibility,
   type LiveResponse,
+  LP_REPORT_MAX_AGE_MS,
+  type LpReport,
   linkInputSchema,
   linkPatchSchema,
   linkVisibilitySchema,
+  lpReportSchema,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
@@ -75,6 +78,7 @@ import {
   presenceInputSchema,
   profileCustomisationPatchSchema,
   profileSearchQuerySchema,
+  type RefreshHistory,
   type RefreshState,
   type RiotId,
   type Role,
@@ -137,8 +141,11 @@ import type { PresenceStore } from './presence.ts'
 
 export type ProfileRefresher = {
   status(platform: Platform, riotId: RiotId): Promise<RefreshState>
-  /** No-op while a refresh for this player is already queued or running. */
-  enqueue(platform: Platform, riotId: RiotId, renew: boolean): Promise<void>
+  /**
+   * No-op while a refresh for this player is already queued or running; a `full` one (admin) replaces a waiting one.
+   * `history` defaults to recent (`profileRefreshJobSchema`).
+   */
+  enqueue(platform: Platform, riotId: RiotId, renew: boolean, history?: RefreshHistory): Promise<void>
 }
 
 /** Spectator checks via the worker, cached (see live-queue.ts). `full` = the live page's ranks, records, mastery. */
@@ -163,6 +170,8 @@ export type AppDeps = {
   /** Stored profiles on one platform whose Riot ID starts with `prefix`, newest refresh first. */
   searchProfiles: (platform: Platform, prefix: string, limit: number) => Promise<ProfileSuggestion[]>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
+  /** `POST /lp-reports`: store a desktop LP report unverified (first report per game wins). */
+  insertLpReport: (r: LpReport) => Promise<void>
   profiles: ProfileRefresher
   live: LiveChecker
   tiers: TierDeps
@@ -241,11 +250,12 @@ export type AccountStore = {
   mergeSide(userId: string): Promise<MergeSide | null>
   /** One transaction; also audit-logs it (actor = `intoId`). False when either user is gone. */
   mergeUsers(intoId: string, fromId: string): Promise<boolean>
-  getCustomisation(userId: string): Promise<MyCustomisation>
-  saveCustomisation(userId: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation>
+  /** null when the puuid isn't one of the user's links. */
+  saveCustomisation(userId: string, puuid: string, patch: ProfileCustomisationPatch): Promise<MyCustomisation | null>
   setLinkVisibility(userId: string, puuid: string, v: LinkVisibility): Promise<boolean>
   ownerForPuuid(puuid: string, who?: { platform: Platform; riotId: RiotId }): Promise<ProfileOwner | null>
-  clearBio(userId: string): Promise<boolean>
+  /** Empties every bio of the user; the old bios (" / "-joined), null when none. */
+  clearBio(userId: string): Promise<string | null>
 }
 
 /** packages/db/src/squads.ts bound to a db (tests pass an in-memory fake). */
@@ -321,6 +331,25 @@ export type TierDeps = {
 export const STALE_MS = 15 * 60_000
 /** Update button cooldown per profile (op.gg's own renewal cooldown is 2 min too). */
 export const UPDATE_COOLDOWN_MS = 2 * 60_000
+
+/** LP reports accepted per IP and per Riot ID in one window (a player plays well under 30 ranked games an hour). */
+export const LP_REPORT_LIMIT = { ip: 60, player: 30, windowMs: 60 * 60_000 }
+
+/** Fixed-window counter: `hit(key)` is false once `max` hits land inside the window. */
+function windowLimiter(max: number, windowMs: number, clock: () => number) {
+  // shortcut: in-memory, per api process; move to Redis if the api ever runs more than one instance.
+  const hits = new Map<string, { start: number; n: number }>()
+  return (key: string) => {
+    const t = clock()
+    const h = hits.get(key)
+    if (!h || t - h.start >= windowMs) {
+      if (hits.size > 10_000) hits.clear()
+      hits.set(key, { start: t, n: 1 })
+      return true
+    }
+    return ++h.n <= max
+  }
+}
 
 /** ":platform/:riotId" with riotId as "Name-TAG"; the tag is everything after the last dash. */
 function parsePlayer(slug: string, riotId: string): { platform: Platform; riotId: RiotId } | null {
@@ -416,6 +445,9 @@ export function createApp(deps: AppDeps) {
   }
   const audit = (c: Context<Env>, a: Omit<AuditInput, 'adminId'>) =>
     store.insertAudit({ adminId: c.get('userId'), ...a })
+
+  const lpByIp = windowLimiter(LP_REPORT_LIMIT.ip, LP_REPORT_LIMIT.windowMs, clock)
+  const lpByPlayer = windowLimiter(LP_REPORT_LIMIT.player, LP_REPORT_LIMIT.windowMs, clock)
 
   const vantageKey = deps.vantage?.key
   const vantageAuth: MiddlewareHandler = vantageKey
@@ -613,13 +645,13 @@ export function createApp(deps: AppDeps) {
         if (ok && b.data.shareStatus === false) await deps.presence.delete([c.req.param('puuid')])
         return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
       })
-      .get('/me/customisation', authed, async (c) => c.json(await deps.accounts.getCustomisation(c.get('userId'))))
-      .put('/me/customisation', authed, async (c) => {
+      .put('/me/links/:puuid/customisation', authed, async (c) => {
         const b = profileCustomisationPatchSchema.safeParse(await body(c))
         if (!b.success) return c.json({ error: 'bad customisation' }, 400)
         const bioError = b.data.bio ? checkBio(b.data.bio) : null
         if (bioError) return c.json({ error: bioError }, 400)
-        return c.json(await deps.accounts.saveCustomisation(c.get('userId'), b.data))
+        const saved = await deps.accounts.saveCustomisation(c.get('userId'), c.req.param('puuid'), b.data)
+        return saved ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
       })
       .post('/me/link-code', authed, (c) => c.json({ code: linkCodes.issue(c.get('userId')) }))
       .delete('/me/providers/:provider', authed, async (c) => {
@@ -771,6 +803,20 @@ export function createApp(deps: AppDeps) {
         ])
         return c.json({ services, queues, throughput, data, lastRuns, sources })
       })
+      .post('/admin/profiles/:platform/:riotId/full-refresh', async (c) => {
+        const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
+        if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
+        // No cooldown: op.gg / u.gg ignore a renewal inside their own 2 min window anyway.
+        await deps.profiles.enqueue(who.platform, who.riotId, true, 'full')
+        const label = `${who.riotId.gameName}#${who.riotId.tagLine}`
+        await audit(c, {
+          action: 'profile.full_refresh',
+          targetType: 'profile',
+          targetId: `${who.platform}/${label}`,
+          targetLabel: label,
+        })
+        return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
+      })
       .post('/admin/queues/:name/:action', async (c) => {
         const name = adminQueueNameSchema.safeParse(c.req.param('name'))
         const action = c.req.param('action')
@@ -838,8 +884,8 @@ export function createApp(deps: AppDeps) {
         const id = c.req.param('id')
         const t = await target(c, id)
         if (t.res) return t.res
-        const { bio } = await deps.accounts.getCustomisation(id)
-        if (!bio || !(await deps.accounts.clearBio(id))) return c.json({ error: 'no bio' }, 404)
+        const bio = await deps.accounts.clearBio(id)
+        if (!bio) return c.json({ error: 'no bio' }, 404)
         await audit(c, {
           action: 'user.clear_bio',
           targetType: 'user',
@@ -1072,7 +1118,8 @@ export function createApp(deps: AppDeps) {
         const stale = !profile || now().getTime() - Date.parse(profile.refreshedAt) > STALE_MS
         let refresh = state
         if (stale && state === 'idle') {
-          await deps.profiles.enqueue(who.platform, who.riotId, false)
+          // A first look pages back the full history; a stale one only needs the newest games.
+          await deps.profiles.enqueue(who.platform, who.riotId, false, profile ? 'recent' : 'deep')
           refresh = 'queued'
         }
         const owner = profile
@@ -1088,7 +1135,7 @@ export function createApp(deps: AppDeps) {
         if (age < UPDATE_COOLDOWN_MS) {
           return c.json({ error: 'updated recently', retryAfterSec: Math.ceil((UPDATE_COOLDOWN_MS - age) / 1000) }, 429)
         }
-        await deps.profiles.enqueue(who.platform, who.riotId, true)
+        await deps.profiles.enqueue(who.platform, who.riotId, true, 'deep')
         return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
       })
       .get('/profiles/:platform/:riotId/vs-champions', async (c) => {
@@ -1103,6 +1150,20 @@ export function createApp(deps: AppDeps) {
         if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
         const full = c.req.query('full') === '1'
         return c.json((await deps.live.check(who.platform, who.riotId, full)) satisfies LiveResponse)
+      })
+      // Desktop end-of-game LP (SPEC §3.2). No auth by design: a report is stored unverified and only reaches a
+      // profile after reconcile against Riot data (docs/ARCHITECTURE.md § LP reports).
+      .post('/lp-reports', async (c) => {
+        const r = lpReportSchema.safeParse(await body(c))
+        if (!r.success) return c.json({ error: 'bad lp report' }, 400)
+        const age = now().getTime() - r.data.endedAt
+        if (age > LP_REPORT_MAX_AGE_MS || age < -5 * 60_000) return c.json({ error: 'game too old' }, 400)
+        // Behind nginx: the first X-Forwarded-For hop is the client.
+        const ip = c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() || 'unknown'
+        const player = `${r.data.platform}:${r.data.gameName}#${r.data.tagLine}`.toLowerCase()
+        if (!lpByIp(ip) || !lpByPlayer(player)) return c.json({ error: 'too many reports' }, 429)
+        await deps.insertLpReport(r.data)
+        return c.body(null, 202)
       })
       .get('/profiles/:platform/:riotId/matches/:matchId', async (c) => {
         const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

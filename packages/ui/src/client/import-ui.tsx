@@ -60,7 +60,7 @@ export type DesktopImport = {
   retry: (part: ImportPart) => void
   dismiss: () => void
   openBuild: (id: string, role?: Role | null, variantId?: string | null) => void
-  /** Opens Settings → Desktop app (the echo line's "Change"). */
+  /** Opens Settings → Automations (the echo line's "Change"). */
   openSettings: () => void
   /** The banner is on screen (pages without the navbar, like home, have none): the toast then skips Open build. */
   bannerShown: boolean

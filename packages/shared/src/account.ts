@@ -19,6 +19,54 @@ export type AccountRank = z.infer<typeof accountRankSchema>
 export const streakSchema = z.object({ result: z.enum(['WIN', 'LOSS']), count: z.number().int().min(1) })
 export type Streak = z.infer<typeof streakSchema>
 
+// ─── Profile customisation (SPEC §3.1) ───
+
+/** Bio length cap (plain text, no links; the api also runs a word filter). */
+export const BIO_MAX = 100
+/** Favourite champions shown on the profile header. */
+export const FAV_CHAMPIONS_MAX = 3
+/** Data Dragon champion id ("MonkeyKing"). */
+const championIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9]+$/)
+  .max(40)
+
+/** One linked account's customisation, shown on its profile while its Look is on. */
+export const profileCustomisationSchema = z.object({
+  /** Header splash; null = most-played champion's default splash. `focusY` = its vertical position (0 top, 100 bottom); absent = the default. */
+  splash: z
+    .object({
+      championId: championIdSchema,
+      skinNum: z.number().int().min(0).max(999),
+      focusY: z.number().int().min(0).max(100).optional(),
+    })
+    .nullable(),
+  /** Profile theme id (packages/ui themes/registry.ts; the ui ignores unknown ids); null = no repaint for visitors. */
+  theme: z.string().max(40).nullable(),
+  favChampions: z
+    .array(championIdSchema)
+    .max(FAV_CHAMPIONS_MAX)
+    .refine((a) => new Set(a).size === a.length, 'duplicate champion'),
+  bio: z.string().trim().max(BIO_MAX),
+  /** Theme motif strength over the header, 0-100 % (100 = full motif, 0 = none). */
+  textureStrength: z.number().int().min(0).max(100),
+})
+export type ProfileCustomisation = z.infer<typeof profileCustomisationSchema>
+/** `PUT /me/links/:puuid/customisation` body: any subset of the fields (each replaces). */
+export const profileCustomisationPatchSchema = profileCustomisationSchema.partial()
+export type ProfileCustomisationPatch = z.infer<typeof profileCustomisationPatchSchema>
+/** Default motif strength for every profile and squad (SPEC §3.1). */
+export const DEFAULT_TEXTURE_STRENGTH = 60
+export const EMPTY_CUSTOMISATION: ProfileCustomisation = {
+  splash: null,
+  theme: null,
+  favChampions: [],
+  bio: '',
+  textureStrength: DEFAULT_TEXTURE_STRENGTH,
+}
+/** A link's saved look; `savedAt` null until the first save (the owner's "Edit look" dot). */
+export const myCustomisationSchema = profileCustomisationSchema.extend({ savedAt: z.iso.datetime().nullable() })
+export type MyCustomisation = z.infer<typeof myCustomisationSchema>
 /** A Riot account linked to the user through the desktop app's League client. */
 export const linkedAccountSchema = z.object({
   puuid: z.string(),
@@ -31,8 +79,10 @@ export const linkedAccountSchema = z.object({
   primary: z.boolean(),
   linkedAt: z.iso.datetime(),
   lastSeenAt: z.iso.datetime(),
-  /** This profile shows the user's customisation (default on). Off = the page looks stock to visitors. */
+  /** This profile shows its customisation (default on). Off = the page looks stock to visitors. */
   showLook: z.boolean(),
+  /** This account's own look (the profile's Customise drawer); never shared with the user's other links. */
+  customisation: myCustomisationSchema,
   /** Listed in the user's other profiles' "N other accounts" menu (default on). */
   listAsAlt: z.boolean(),
   /** Current run from stored games (remakes skipped); null = no stored games. */
@@ -69,55 +119,7 @@ export const signInMethodSchema = z.object({
 })
 export type SignInMethod = z.infer<typeof signInMethodSchema>
 
-// ─── Profile customisation (SPEC §3.1) ───
-
-/** Bio length cap (plain text, no links; the api also runs a word filter). */
-export const BIO_MAX = 100
-/** Favourite champions shown on the profile header. */
-export const FAV_CHAMPIONS_MAX = 3
-/** Data Dragon champion id ("MonkeyKing"). */
-const championIdSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9]+$/)
-  .max(40)
-
-/** One customisation per towerdive user, shown on every linked account with Look on. */
-export const profileCustomisationSchema = z.object({
-  /** Header splash; null = most-played champion's default splash. `focusY` = its vertical position (0 top, 100 bottom); absent = the default. */
-  splash: z
-    .object({
-      championId: championIdSchema,
-      skinNum: z.number().int().min(0).max(999),
-      focusY: z.number().int().min(0).max(100).optional(),
-    })
-    .nullable(),
-  /** Profile theme id (packages/ui themes/registry.ts; the ui ignores unknown ids); null = no repaint for visitors. */
-  theme: z.string().max(40).nullable(),
-  favChampions: z
-    .array(championIdSchema)
-    .max(FAV_CHAMPIONS_MAX)
-    .refine((a) => new Set(a).size === a.length, 'duplicate champion'),
-  bio: z.string().trim().max(BIO_MAX),
-  /** Theme motif strength over the header, 0-100 % (100 = full motif, 0 = none). */
-  textureStrength: z.number().int().min(0).max(100),
-})
-export type ProfileCustomisation = z.infer<typeof profileCustomisationSchema>
-/** `PUT /me/customisation` body: any subset of the fields (each replaces). */
-export const profileCustomisationPatchSchema = profileCustomisationSchema.partial()
-export type ProfileCustomisationPatch = z.infer<typeof profileCustomisationPatchSchema>
-/** Default motif strength for every profile and squad (SPEC §3.1). */
-export const DEFAULT_TEXTURE_STRENGTH = 60
-export const EMPTY_CUSTOMISATION: ProfileCustomisation = {
-  splash: null,
-  theme: null,
-  favChampions: [],
-  bio: '',
-  textureStrength: DEFAULT_TEXTURE_STRENGTH,
-}
-/** `GET /me/customisation`; `savedAt` null until the first save (the owner's "Edit look" dot). */
-export const myCustomisationSchema = profileCustomisationSchema.extend({ savedAt: z.iso.datetime().nullable() })
-export type MyCustomisation = z.infer<typeof myCustomisationSchema>
-/** `PUT /me/customisation` 400 codes for the bio field. */
+/** `PUT /me/links/:puuid/customisation` 400 codes for the bio field. */
 export const bioErrorSchema = z.enum(['bio_link', 'bio_blocked'])
 export type BioError = z.infer<typeof bioErrorSchema>
 
@@ -241,8 +243,6 @@ export const accountSchema = z.object({
   providers: z.array(authProviderSchema),
   /** Each connected identity, oldest first (Settings → Sign-in methods). */
   signIns: z.array(signInMethodSchema),
-  /** The profile customisation (the profile drawer). */
-  customisation: myCustomisationSchema,
   /** Every linked League account, most recently seen first. */
   linked: z.array(linkedAccountSchema),
   /** The primary linked account ("me"), null when nothing is linked. */

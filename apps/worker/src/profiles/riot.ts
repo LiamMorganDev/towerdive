@@ -80,6 +80,7 @@ export async function riotGapFill(
   riotId: RiotId,
   scraped: ProfileCandidate[],
   knownMatchIds: ReadonlySet<string>,
+  depth: number,
   /** Stored Riot match ids without spells/runes, newest first: up to BACKFILL are re-fetched per refresh. */
   backfill: readonly string[] = [],
 ): Promise<ProfileCandidate | null> {
@@ -108,13 +109,15 @@ export async function riotGapFill(
     ...knownMatchIds,
     ...scraped.flatMap((c) => (c.source === 'deeplol' ? [] : c.matches.flatMap((m) => m.riotMatchId ?? []))),
   ])
+  // Riot lists at most 100 ids per call.
+  const count = Math.min(depth, 100)
   const [rankedIds, allIds] = await Promise.all([
-    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count: 20 }),
-    riot.matchIdsByPuuid(p, puuid, { count: 20 }),
+    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count }),
+    riot.matchIdsByPuuid(p, puuid, { count }),
   ])
   const num = (x: string) => Number(x.split('_')[1])
-  // Keep both the newest 20 overall games and the newest 20 ranked games so ARAM-heavy history never starves SR analytics.
-  const ids = [...new Set([...allIds.slice(0, 20), ...rankedIds.slice(0, 20)])].sort((a, b) => num(b) - num(a))
+  // Both the newest overall and the newest ranked games, so ARAM-heavy history never starves SR analytics.
+  const ids = [...new Set([...allIds, ...rankedIds])].sort((a, b) => num(b) - num(a))
   const fresh = ids.filter((x) => !have.has(x))
   const old = backfill.filter((x) => !fresh.includes(x)).slice(0, BACKFILL)
   const matches: MatchCandidate[] = []

@@ -20,6 +20,8 @@ export const LOCAL_KEYS = {
   quietInGame: 'towerdive.quietInGame',
   /** In-game skill-point overlay (on by default: only '0' turns it off). */
   skillOverlay: 'towerdive.skillOverlay',
+  /** Desktop address bar under the navbar (on by default: only '0' turns it off). Not synced. */
+  addressBar: 'towerdive.addressBar',
   /** `HoverLists` JSON: per position up to 3 pick and 3 ban champion keys. */
   hoverLists: 'towerdive.hoverLists',
   /** Periodic 4h background update checks on this device (on by default). */

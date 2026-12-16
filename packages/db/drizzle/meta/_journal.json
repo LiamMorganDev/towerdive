@@ -138,8 +138,29 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1797451196409,
-      "tag": "0019_match_participant_kit",
+      "when": 1797410198755,
+      "tag": "0019_squad_default_min",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797431549750,
+      "tag": "0020_lp_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797451145066,
+      "tag": "0021_per_account_looks",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797452255206,
+      "tag": "0022_match_participant_kit",
       "breakpoints": true
     }
   ]

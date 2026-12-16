@@ -98,7 +98,7 @@ export function ChampionsPage(props: ChampionsPageProps) {
         </header>
         <div
           data-sticky-filters
-          className="sticky top-14 z-10 -mx-4 mt-2.5 flex flex-wrap items-center gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+          className="sticky top-(--nav-h) z-10 -mx-4 mt-2.5 flex flex-wrap items-center gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
         >
           <Segmented label="Role" value={filters.role} options={ROLES} onChange={(role) => onFilters({ role })} />
           <Segmented label="Sort" value={filters.sort} options={SORTS} onChange={(sort) => onFilters({ sort })} />
@@ -128,9 +128,16 @@ function Body({ state, filters, pending, onRetry, onNavigate, q }: ChampionsPage
     return (
       <div role="status" aria-busy="true" className={GRID}>
         <span className="sr-only">Loading champions</span>
-        {Array.from({ length: 24 }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-          <Skeleton key={i} className="h-[132px] rounded-fc" />
+        {Array.from({ length: 24 }, (_, i) => `tile-${i}`).map((k) => (
+          <div
+            key={k}
+            aria-hidden="true"
+            className="flex flex-col items-center gap-1 rounded-fc bg-raised px-1 py-2.5 seam"
+          >
+            <Skeleton className="size-14 rounded-[4px]" />
+            <Skeleton className="mt-1 h-3.5 w-16" />
+            <Skeleton className="mt-1 h-3 w-10" />
+          </div>
         ))}
       </div>
     )

@@ -72,6 +72,8 @@ export type OpggGames = {
     teams: { key: 'BLUE' | 'RED'; game_stat?: { dragon_first?: boolean } | null }[]
     participants: OpggParticipant[]
   }[]
+  /** `last_game_created_at` = the `ended_at` for the next (older) page; null past the end. */
+  meta?: { last_game_created_at: string | null } | null
 }
 
 function rankOf(s: OpggSummary['data']['summoner'], gameType: string, queue: RankQueue): Rank | null {
@@ -172,6 +174,27 @@ async function renew(get: Http, url: string) {
   }
 }
 
+/**
+ * Newest `depth` games, 20 a page, paging back with `ended_at`. A page can be short (op.gg's first page often is)
+ * yet have older pages, so only an empty or all-seen page ends it.
+ */
+async function pages(get: Http, base: string, depth: number): Promise<OpggGames> {
+  const data: OpggGames['data'] = []
+  const seen = new Set<string>()
+  let endedAt: string | null = null
+  while (data.length < depth) {
+    const u = `${base}/games?limit=20&game_type=total&hl=en_US${endedAt ? `&ended_at=${encodeURIComponent(endedAt)}` : ''}`
+    const page = expectOk(u, await get(u)) as OpggGames
+    const fresh = page.data.filter((g) => !seen.has(g.id))
+    if (!fresh.length) break
+    for (const g of fresh) seen.add(g.id)
+    data.push(...fresh)
+    endedAt = page.meta?.last_game_created_at ?? null
+    if (!endedAt) break
+  }
+  return { data: data.slice(0, depth) }
+}
+
 export function createOpgg(get: Http = http): ProfileSource {
   return {
     id: 'opgg',
@@ -185,12 +208,12 @@ export function createOpgg(get: Http = http): ProfileSource {
       const base = `${BASE}/${region}/summoners/${id}`
       // A failed renewal still leaves op.gg's last copy, which beats nothing.
       if (opts.renew) await renew(get, `${base}/renewal`).catch((e) => console.warn('op.gg renewal failed:', e))
-      const [summary, games] = await Promise.all(
-        [`${base}/summary?hl=en_US`, `${base}/games?limit=20&game_type=total&hl=en_US`].map(async (u) =>
-          expectOk(u, await get(u)),
-        ),
-      )
-      return parseOpggProfile(summary as OpggSummary, games as OpggGames)
+      const summaryUrl = `${base}/summary?hl=en_US`
+      const [summary, games] = await Promise.all([
+        expectOk(summaryUrl, await get(summaryUrl)),
+        pages(get, base, opts.depth),
+      ])
+      return parseOpggProfile(summary as OpggSummary, games)
     },
   }
 }

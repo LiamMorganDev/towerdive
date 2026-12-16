@@ -40,6 +40,8 @@ export type AdminApi = {
   patchSettings: (patch: SiteSettingsPatch, opts?: { undo?: boolean }) => Promise<SiteSettings>
   releases: () => Promise<AdminReleases>
   audit: (q: Partial<AuditQuery>) => Promise<AuditPage>
+  /** Admin full refresh of one profile (URL slugs: "euw", "Name-TAG"). */
+  fullRefreshProfile: (platform: string, riotId: string) => Promise<void>
   queueAction: (name: AdminQueueName, action: 'run' | 'retry-failed' | 'clear-failed') => Promise<{ count: number }>
 }
 

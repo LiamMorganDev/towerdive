@@ -15,6 +15,7 @@ import {
   lpText,
   multiKillName,
   queueName,
+  rankMove,
 } from './model.ts'
 
 export const CARD_W = 1080
@@ -55,6 +56,7 @@ export function ShareCard({
   const { eog, account } = record
   const region = championRegion(eog.championId) ?? 'runeterra'
   const multi = multiKillName(eog.largestMultiKill)
+  const move = rankMove(eog.rank, eog.lpDelta)
   return (
     <div
       ref={box}
@@ -80,6 +82,7 @@ export function ShareCard({
         Share card: {eog.win ? 'Victory' : 'Defeat'} on {art?.name ?? 'your champion'}, {eog.kills}/{eog.deaths}/
         {eog.assists}
         {multi && `, ${multi}`}, {queueName(eog)}, {duration(eog.durationSec)}. {account.gameName}#{account.tagLine}.
+        {move && eog.rank && ` ${move} to ${rankLabel(eog.rank)}.`}
       </span>
     </div>
   )
@@ -99,6 +102,7 @@ function CardBody({
   const win = arena ? (eog.placement ?? 9) <= 4 : eog.win
   const tone = win ? 'text-win' : 'text-loss'
   const lp = lpText(eog.lpDelta)
+  const move = rankMove(eog.rank, eog.lpDelta)
   const multi = multiKillName(eog.largestMultiKill)
   const min = eog.durationSec / 60
   const cells: [string, string, string?][] = arena
@@ -177,8 +181,11 @@ function CardBody({
               {account.gameName} <span className="font-semibold text-fg-faint">#{account.tagLine}</span>
             </div>
             <div className="text-[24px] text-fg-sub">
+              {move && (
+                <b className={cn('font-semibold', move === 'Promoted' ? 'text-win' : 'text-loss')}>{move} to </b>
+              )}
               {eog.rank
-                ? `${rankName({ tier: eog.rank.tier as Rank['tier'], division: eog.rank.division as Rank['division'] })} · ${eog.rank.lp} LP`
+                ? `${rankLabel(eog.rank)} · ${eog.rank.lp} LP`
                 : (platformLabel[account.platform ?? ''] ?? account.platform ?? '')}
             </div>
           </div>
@@ -236,6 +243,9 @@ function CardBody({
     </>
   )
 }
+
+const rankLabel = (r: NonNullable<GameSummaryRecord['eog']['rank']>) =>
+  rankName({ tier: r.tier as Rank['tier'], division: r.division as Rank['division'] })
 
 /** The skin splash; a failed skin falls back to the default splash, then to the plain ground. */
 function Splash({ art }: { art: CardArt | null }) {

@@ -2,6 +2,8 @@ import {
   type Encounter,
   isSummonersRiftQueue,
   type LcuEndOfGame,
+  type LpReport,
+  lpReportSchema,
   type MatchDetail,
   type MatchParticipant,
   type MatchSummary,
@@ -37,6 +39,31 @@ export function summaryKind(eog: LcuEndOfGame): 'skip' | 'rift' | 'card' {
 
 /** Riot match id of the game (`EUW1_8071948858`), or null while the client's region is unknown. */
 export const matchIdOf = (r: GameSummaryRecord) => (r.account.platform ? `${r.account.platform}_${r.eog.gameId}` : null)
+
+const LP_QUEUES: Record<number, LpReport['queue']> = { 420: 'RANKED_SOLO_5x5', 440: 'RANKED_FLEX_SR' }
+
+/**
+ * The desktop's `POST /lp-reports` body for a ranked Solo/Flex game once the client has counted its LP; null otherwise
+ * (other queues, LP not in yet, region unknown, remake).
+ */
+export function lpReportOf(r: GameSummaryRecord): LpReport | null {
+  const { eog, account } = r
+  const queue = eog.queueId === null ? undefined : LP_QUEUES[eog.queueId]
+  if (!queue || eog.lpDelta === null || !eog.rank || !account.platform || summaryKind(eog) === 'skip') return null
+  const parsed = lpReportSchema.safeParse({
+    platform: account.platform,
+    gameName: account.gameName,
+    tagLine: account.tagLine,
+    gameId: eog.gameId,
+    queue,
+    lpDelta: eog.lpDelta,
+    tier: eog.rank.tier.toUpperCase(),
+    division: eog.rank.division,
+    lp: eog.rank.lp,
+    endedAt: eog.endedAt,
+  })
+  return parsed.success ? parsed.data : null
+}
 
 const QUEUE_NAMES: Record<number, string> = {
   400: 'Normal Draft',
@@ -88,6 +115,25 @@ export const cardDate = (ms: number) =>
 
 /** "+21 LP" / "−18 LP" (a real minus sign); null hides it. */
 export const lpText = (d: number | null) => (d === null ? null : `${d >= 0 ? '+' : '−'}${Math.abs(d)} LP`)
+
+const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND']
+const DIVISIONS = ['IV', 'III', 'II', 'I']
+
+/**
+ * "Promoted" / "Demoted" when the LP change crossed a division or tier, else null. Inverts the desktop's ladder (Rust
+ * `ladder` in lcu/events.rs: 400 per tier, 100 per division, Master and above one pool), so moves within Master+ never show.
+ */
+export function rankMove(rank: LcuEndOfGame['rank'], lpDelta: number | null): 'Promoted' | 'Demoted' | null {
+  if (!rank || !lpDelta) return null
+  const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(rank.tier)
+  const t = TIERS.indexOf(rank.tier)
+  const d = DIVISIONS.indexOf(rank.division ?? '')
+  if (!apex && (t < 0 || d < 0)) return null
+  const after = apex ? TIERS.length * 400 + rank.lp : t * 400 + d * 100 + rank.lp
+  const band = (p: number) => Math.min(Math.floor(p / 100), TIERS.length * 4)
+  if (band(after - lpDelta) === band(after)) return null
+  return lpDelta > 0 ? 'Promoted' : 'Demoted'
+}
 
 // ─── Win levers against this game ───
 

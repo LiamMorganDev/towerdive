@@ -2,7 +2,6 @@ import { CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../components/button.tsx'
 import { CenteredMessage } from '../components/centered-message.tsx'
-import { Skeleton } from '../components/skeleton.tsx'
 import { TopNav } from '../profile/nav.tsx'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
 
@@ -38,7 +37,7 @@ export function StatsShell({
         </header>
         <div
           data-sticky-filters
-          className="sticky top-14 z-10 -mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+          className="sticky top-(--nav-h) z-10 -mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
         >
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">{filters}</div>
           <label className="contents">
@@ -54,24 +53,6 @@ export function StatsShell({
         </div>
         <div className="mt-1 mb-6">{children}</div>
       </main>
-    </div>
-  )
-}
-
-export function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" aria-busy="true" className="overflow-hidden rounded-fc bg-raised seam">
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 10 }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-        <div key={i} className="flex items-center gap-3 px-4 py-2.5 not-last:seam-b">
-          <Skeleton className="size-6" />
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="ml-auto h-3 w-12" />
-          <Skeleton className="h-3 w-10" />
-          <Skeleton className="h-3 w-10 max-md:hidden" />
-        </div>
-      ))}
     </div>
   )
 }

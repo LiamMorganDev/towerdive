@@ -175,6 +175,33 @@ export const rankHistory = pgTable(
   (t) => [primaryKey({ columns: [t.puuid, t.queue, t.takenAt] }), index('rank_history_season').on(t.season)],
 )
 
+/**
+ * Per-game LP the desktop reported from the League client's end-of-game (`POST /lp-reports`, unauthenticated). Used
+ * only once `verified`: saveProfile reconciles a report against Riot data (match stored, the player played it, ranked
+ * queue, < 24 h old, and the span's deltas sum to the next rank_history snapshot's diff); spans that don't reconcile
+ * are deleted. Keyed by Riot ID: LCU puuids differ from the stored ones. First report per game wins.
+ */
+export const lpReports = pgTable(
+  'lp_reports',
+  {
+    platform: text('platform').$type<Platform>().notNull(),
+    /** lower("gameName#tagLine"), like `riot_accounts.riot_id_key`. */
+    riotIdKey: text('riot_id_key').notNull(),
+    /** `<PLATFORM>_<gameId>`. No FK: a report can arrive before its match is stored. */
+    matchId: text('match_id').notNull(),
+    queue: text('queue').$type<RankQueue>().notNull(),
+    lpDelta: integer('lp_delta').notNull(),
+    /** Rank after the game. */
+    tier: text('tier').$type<RankSnapshot['tier']>().notNull(),
+    division: text('division').$type<RankSnapshot['division']>(),
+    lp: integer('lp').notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull(),
+    reportedAt: timestamp('reported_at', { withTimezone: true }).notNull(),
+    verified: boolean('verified').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.riotIdKey, t.matchId] }), index('lp_reports_player').on(t.platform, t.riotIdKey)],
+)
+
 /** One merged tier-list row per champion × role × bracket × region × patch (`tierRowSchema`). Current + previous patch kept. */
 export const tierStats = pgTable(
   'tier_stats',
@@ -307,7 +334,7 @@ export const userRiotLinks = pgTable(
     isPrimary: boolean('is_primary').notNull(),
     linkedAt: timestamp('linked_at', { withTimezone: true }).notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
-    /** This profile shows the user's customisation. */
+    /** This profile shows its customisation. */
     showLook: boolean('show_look').notNull().default(true),
     /** Listed in the user's other profiles' alts menu. */
     listAsAlt: boolean('list_as_alt').notNull().default(true),
@@ -317,24 +344,32 @@ export const userRiotLinks = pgTable(
   (t) => [index('user_riot_links_user').on(t.userId)],
 )
 
-/** The user's profile customisation (`profileCustomisationSchema`), one row per user; no row = never saved. */
-export const profileCustomisations = pgTable('profile_customisations', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  /** Data Dragon champion id; null (with splash_skin) = most-played default splash. */
-  splashChampion: text('splash_champion'),
-  splashSkin: integer('splash_skin'),
-  /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
-  splashFocusY: integer('splash_focus_y'),
-  /** Theme id; null = no repaint. */
-  theme: text('theme'),
-  favChampions: text('fav_champions').array().notNull().default([]),
-  bio: text('bio').notNull().default(''),
-  /** Theme motif strength over the header, 0-100 %. */
-  textureStrength: integer('texture_strength').notNull().default(60),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-})
+/**
+ * One linked account's profile customisation (`profileCustomisationSchema`); no row = never saved. Keyed by user + puuid,
+ * not the link, so an unlink + relink keeps it and a link moving to another user starts blank. Deleted with the user.
+ */
+export const profileCustomisations = pgTable(
+  'profile_customisations',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    puuid: text('puuid').notNull(),
+    /** Data Dragon champion id; null (with splash_skin) = most-played default splash. */
+    splashChampion: text('splash_champion'),
+    splashSkin: integer('splash_skin'),
+    /** Splash vertical position, 0-100 (CSS object-position y %); null = the header default. */
+    splashFocusY: integer('splash_focus_y'),
+    /** Theme id; null = no repaint. */
+    theme: text('theme'),
+    favChampions: text('fav_champions').array().notNull().default([]),
+    bio: text('bio').notNull().default(''),
+    /** Theme motif strength over the header, 0-100 %. */
+    textureStrength: integer('texture_strength').notNull().default(60),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
+)
 
 /**
  * puuids a user has ever linked, so the "Linked …" toast shows only the first time (unlink + silent relink stays quiet).
@@ -408,6 +443,8 @@ export const squads = pgTable(
     defaultQueue: text('default_queue').$type<QueueFilter>(),
     /** Default season filter applied when visiting without an explicit `season` param. */
     defaultSeason: text('default_season').$type<SquadSeasonDefault>(),
+    /** Default lineup size (`min` filter, 3-10) applied when visiting without `min` / `with`; null = 2+. */
+    defaultMin: integer('default_min'),
     platform: text('platform').$type<Platform>().notNull(),
     ownerId: text('owner_id')
       .notNull()

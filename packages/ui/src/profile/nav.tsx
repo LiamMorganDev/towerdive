@@ -35,7 +35,7 @@ import {
 } from '../client/lcu-status.tsx'
 import { LiveGameBanner } from '../client/live-banner.tsx'
 import { menuCard, UpdateCard } from '../client/updater-ui.tsx'
-import { HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
+import { AddressBar, HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
 import { Wordmark } from '../components/brand.tsx'
 import { Button } from '../components/button.tsx'
 import { SiteBannerSlot } from '../components/site-banner.tsx'
@@ -132,6 +132,21 @@ function useScrolled() {
   return scrolled
 }
 
+/** Publishes the sticky header's height (border excluded, as `top-14` was) as `--nav-h` for sticky toolbars under it. */
+function useNavHeight(header: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = header.current
+    if (!el) return
+    const root = document.documentElement.style
+    const ro = new ResizeObserver(() => root.setProperty('--nav-h', `${el.clientHeight}px`))
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.removeProperty('--nav-h')
+    }
+  }, [header])
+}
+
 /** Global navbar: always on top of every page. Sections, universal search (Ctrl K palette, full-screen on a phone), account. */
 export function TopNav({
   current,
@@ -150,22 +165,27 @@ export function TopNav({
   useSearchShortcut(() => setSearching(true))
   const scrolled = useScrolled()
   // The logo goes home on the web; in the app it goes to your own profile (home when nobody is known yet,
-  // or when you're already on it). `desktop` is only true in the client-only Tauri app, so `window` is safe.
+  // or when you're already on it). The app is on hash history, so the router's path comes from the window context.
   const desktop = useDesktopNav()
   const desktopWin = useDesktopWindow()
   const me = useMyAccount()
   const inGame = useAmIInGame()
   const myProfile = desktop && me ? profileHref(me.platform, me.riotId) : null
-  const here = myProfile ? decodeURIComponent(window.location.pathname).toLowerCase() : ''
+  const here = myProfile ? decodeURIComponent(desktopWin?.path ?? '/').toLowerCase() : ''
   const mine = myProfile && decodeURIComponent(myProfile).toLowerCase()
   const onMyProfile = !!mine && (here === mine || here.startsWith(`${mine}/`))
   const logoHref = myProfile && !onMyProfile ? myProfile : '/'
   const drag = desktopWin ? { 'data-tauri-drag-region': '' } : undefined
+  // With the address bar on, ← → move into it (approved mock 2026-12-16, decision 12 A).
+  const arrows = !!desktopWin && !desktopWin.addressBar
   const row = useRef<HTMLDivElement>(null)
+  const header = useRef<HTMLElement>(null)
   const sideMins = useCentredSearch(row)
+  useNavHeight(header)
   return (
     <>
       <header
+        ref={header}
         {...drag}
         className={cn(
           'sticky top-0 z-20 pt-[env(safe-area-inset-top)] seam-b transition-[background-color] duration-300 ease-out-expo',
@@ -179,10 +199,9 @@ export function TopNav({
           ref={row}
           {...drag}
           className={cn(
-            'flex h-14 items-center gap-3',
-            desktopWin
-              ? 'w-full pr-2.5 pl-4 max-sm:gap-1.5 max-sm:px-2 md:gap-4 md:pl-5'
-              : 'mx-auto max-w-[1440px] px-4 md:gap-6 md:px-10',
+            // Web and desktop share the full-width bar; desktop's right edge hugs its window controls.
+            'flex h-14 w-full items-center gap-3 pl-4 max-sm:gap-1.5 max-sm:px-2 md:gap-4 md:pl-5',
+            desktopWin ? 'pr-2.5' : 'pr-4 md:pr-5',
           )}
         >
           {/* Equal sides keep the search centred in the bar (it shrinks first when space runs out). */}
@@ -194,7 +213,7 @@ export function TopNav({
             <AppLink href={logoHref} onNavigate={onNavigate} className="rounded-fc">
               <Wordmark />
             </AppLink>
-            {desktopWin && (
+            {arrows && (
               <>
                 <span aria-hidden="true" className="h-3.5 w-(--seam) shrink-0 bg-seam-strong/75 max-sm:hidden" />
                 <HistoryArrows className="max-sm:hidden" />
@@ -293,6 +312,8 @@ export function TopNav({
             )}
           </div>
         </div>
+        {/* Navbar → address bar → banners. Ground until scrolled, then the header's frost shows through it. */}
+        <AddressBar className={cn('seam-t', !scrolled && 'bg-ground')} />
         <ChampSelectBanner />
         <LiveGameBanner current={current} onNavigate={onNavigate} />
       </header>
@@ -529,7 +550,7 @@ export function SignedInMenu({
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
           <MenuFavourites favourites={account.favourites} presence={presence} go={go} />
-          {surface === 'web' && account.isAdmin && (
+          {account.isAdmin && (
             <>
               <DropdownMenu.Separator className="my-1 seam-t" />
               <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>

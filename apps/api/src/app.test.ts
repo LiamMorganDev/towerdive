@@ -1,7 +1,9 @@
 import type { YouRow } from '@towerdive/db'
 import {
+  type Account,
   adminOverviewSchema,
   healthSchema,
+  type LpReport,
   liveResponseSchema,
   type MatchupRow,
   type MergedBuild,
@@ -24,7 +26,7 @@ import {
   vsResponseSchema,
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
-import { type AppDeps, createApp } from './app.ts'
+import { type AppDeps, createApp, type ProfileRefresher } from './app.ts'
 import { signSession } from './auth.ts'
 import { fakeAccounts, fakeAdmin, fakeProfile, testAuth } from './fake-accounts.ts'
 import { fakeSquads } from './fake-squads.ts'
@@ -108,6 +110,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const enqueued: string[] = []
   const calls: unknown[] = []
   const searches: string[] = []
+  const lpReports: LpReport[] = []
   const acc = fakeAccounts()
   const sq = fakeSquads(acc)
   const app = createApp({
@@ -186,9 +189,11 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
       const m = opts.profile?.matches.find((x) => x.id === matchId)
       return m ? mockMatchDetail(m, id) : null
     },
+    insertLpReport: async (r) => void lpReports.push(r),
     profiles: {
       status: async () => opts.state ?? 'idle',
-      enqueue: async (platform, id, renew) => void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew}`),
+      enqueue: async (platform, id, renew, history = 'recent') =>
+        void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew} ${history}`),
     },
     live: {
       check: async (platform, id, full) => {
@@ -198,7 +203,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     },
     now: () => NOW,
   })
-  return { app, enqueued, calls, searches }
+  return { app, enqueued, calls, searches, lpReports }
 }
 const { app } = setup()
 
@@ -256,7 +261,7 @@ test('GET /profiles: unknown → null profile + a queued refresh', async () => {
   const { app, enqueued } = setup()
   const res = await app.request('/profiles/euw/Some%20One-EUW')
   expect(profileResponseSchema.parse(await res.json())).toEqual({ profile: null, refresh: 'queued', owner: null })
-  expect(enqueued).toEqual(['EUW1 Some One#EUW false'])
+  expect(enqueued).toEqual(['EUW1 Some One#EUW false deep'])
 })
 
 test('GET /profiles: fresh profile is served without a refresh; stale one queues one', async () => {
@@ -268,7 +273,7 @@ test('GET /profiles: fresh profile is served without a refresh; stale one queues
 
   const stale = setup({ profile: { ...mockProfile(), refreshedAt: minutesAgo(30) } })
   await stale.app.request('/profiles/euw/Some%20One-EUW')
-  expect(stale.enqueued).toHaveLength(1)
+  expect(stale.enqueued).toEqual(['EUW1 Some One#EUW false recent'])
 })
 
 test('GET /profiles: a not_found job is reported and not re-queued', async () => {
@@ -295,7 +300,7 @@ test('POST refresh: renews, with a 2-minute cooldown per profile', async () => {
 
   const old = setup({ profile: { ...mockProfile(), refreshedAt: minutesAgo(3) } })
   expect((await old.app.request('/profiles/euw/Some%20One-EUW/refresh', { method: 'POST' })).status).toBe(202)
-  expect(old.enqueued).toEqual(['EUW1 Some One#EUW true'])
+  expect(old.enqueued).toEqual(['EUW1 Some One#EUW true deep'])
 })
 
 test('GET match detail (SR and non-SR ARAM)', async () => {
@@ -457,7 +462,13 @@ test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the
 function adminSetup() {
   const acc = fakeAccounts()
   const admin = fakeAdmin(acc, ['user-1'])
-  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth() } as unknown as AppDeps)
+  const enqueued: string[] = []
+  const profiles: ProfileRefresher = {
+    status: async () => 'idle',
+    enqueue: async (p, id, renew, history) =>
+      void enqueued.push(`${p} ${id.gameName}#${id.tagLine} ${renew} ${history}`),
+  }
+  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth(), profiles } as unknown as AppDeps)
   /** Signs in as a fresh user (user-1 is the first = the admin) and returns request headers. */
   const user = async (name: string) => {
     const id = (await acc.store.upsertOAuthUser(
@@ -477,7 +488,7 @@ function adminSetup() {
       h: { Authorization: `Bearer ${await signSession(sid, testAuth().secret)}`, 'Content-Type': 'application/json' },
     }
   }
-  return { app, acc, admin, user }
+  return { app, acc, admin, user, enqueued }
 }
 
 test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin; /me carries isAdmin', async () => {
@@ -497,6 +508,7 @@ test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin;
     ['GET', '/admin/releases'],
     ['GET', '/admin/audit'],
     ['POST', '/admin/queues/builds/run'],
+    ['POST', '/admin/profiles/euw/Some%20One-EUW/full-refresh'],
   ] as const) {
     expect((await app.request(path, { method: m, headers: pleb.h })).status, `${m} ${path}`).toBe(404)
     expect((await app.request(path, { method: m })).status, `${m} ${path} signed out`).toBe(401)
@@ -590,6 +602,22 @@ test('settings: bad patch → 400; each changed panel is audited old → new; Un
   expect(cfg.banner).toEqual({ on: false, text: '', tone: 'info' }) // cache dropped by the PATCH
 })
 
+test('profile full refresh: queues a renewing full job and writes an audit row; bad Riot ID 400', async () => {
+  const { app, admin, user, enqueued } = adminSetup()
+  const root = await user('root')
+  const post = (path: string) => app.request(path, { method: 'POST', headers: root.h })
+  expect((await post('/admin/profiles/euw/nodash/full-refresh')).status).toBe(400)
+  const res = await post('/admin/profiles/euw/Some%20One-EUW/full-refresh')
+  expect(res.status).toBe(202)
+  expect(enqueued).toEqual(['EUW1 Some One#EUW true full'])
+  expect(admin.audit[0]).toMatchObject({
+    action: 'profile.full_refresh',
+    targetType: 'profile',
+    targetId: 'EUW1/Some One#EUW',
+    targetLabel: 'Some One#EUW',
+  })
+})
+
 test('queues: run only for builds/tiers; retry/clear audited with counts', async () => {
   const { app, admin, user } = adminSetup()
   const root = await user('root')
@@ -633,7 +661,7 @@ test('/admin/visitors hands the Umami share URL to admins only; run now → 409 
   expect(admin.audit).toHaveLength(0)
 })
 
-test('customisation: save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
+test('customisation: per account save + bio filter; profile owner only with Look on, hidden alts never sent', async () => {
   const acc = fakeAccounts()
   const sq = fakeSquads(acc)
   const app = createApp({
@@ -656,7 +684,18 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
     Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}`,
     'Content-Type': 'application/json',
   }
-  const put = (b: unknown) => app.request('/me/customisation', { method: 'PUT', headers: h, body: JSON.stringify(b) })
+  for (const [puuid, gameName] of [
+    ['p-main', 'Main'],
+    ['p-alt', 'Alt'],
+    ['p-hidden', 'Hidden'],
+  ] as const)
+    await acc.store.linkRiotAccount(uid, { puuid, platform: 'EUW1', riotId: { gameName, tagLine: 'EUW' } })
+  const putTo = (puuid: string, b: unknown) =>
+    app.request(`/me/links/${puuid}/customisation`, { method: 'PUT', headers: h, body: JSON.stringify(b) })
+  const put = (b: unknown) => putTo('p-main', b)
+  const lookOf = async (res: Response, puuid: string) =>
+    ((await res.json()) as Account).linked.find((l) => l.puuid === puuid)?.customisation
+  expect((await putTo('p-nope', { bio: 'hi' })).status).toBe(404)
   expect((await put({ bio: 'my site www.me.test' })).status).toBe(400)
   expect(await (await put({ bio: 'you retard' })).json()).toEqual({ error: 'bio_blocked' })
   expect(await (await put({ bio: 'see example.com' })).json()).toEqual({ error: 'bio_link' })
@@ -666,18 +705,11 @@ test('customisation: save + bio filter; profile owner only with Look on, hidden 
   expect((await put({ textureStrength: 101 })).status).toBe(400)
   expect((await put({ textureStrength: -5 })).status).toBe(400)
   const ok = await put({ bio: '  Hook main.  ', theme: 'shadow-isles', splash: { championId: 'Thresh', skinNum: 13 } })
-  expect(await ok.json()).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles', textureStrength: 60 })
-  expect(await (await put({ textureStrength: 25 })).json()).toMatchObject({
-    theme: 'shadow-isles',
-    textureStrength: 25,
-  })
-
-  for (const [puuid, gameName] of [
-    ['p-main', 'Main'],
-    ['p-alt', 'Alt'],
-    ['p-hidden', 'Hidden'],
-  ] as const)
-    await acc.store.linkRiotAccount(uid, { puuid, platform: 'EUW1', riotId: { gameName, tagLine: 'EUW' } })
+  expect(await lookOf(ok, 'p-main')).toMatchObject({ bio: 'Hook main.', theme: 'shadow-isles', textureStrength: 60 })
+  const next = await put({ textureStrength: 25 })
+  expect(await lookOf(next, 'p-main')).toMatchObject({ theme: 'shadow-isles', textureStrength: 25 })
+  // The alt keeps its own (blank) look.
+  expect(await lookOf(await putTo('p-alt', { theme: 'noxus' }), 'p-alt')).toMatchObject({ theme: 'noxus', bio: '' })
   const vis = (puuid: string, b: unknown) =>
     app.request(`/me/links/${puuid}/visibility`, { method: 'PATCH', headers: h, body: JSON.stringify(b) })
   expect((await vis('p-hidden', { listAsAlt: false })).status).toBe(200)
@@ -707,9 +739,10 @@ test('admin clear bio: audit-logged; nothing to clear → 404', async () => {
   const h = { Authorization: `Bearer ${await signSession(s.id, testAuth().secret)}` }
   const clear = () => app.request(`/admin/users/${target}/clear-bio`, { method: 'POST', headers: h })
   expect((await clear()).status).toBe(404)
-  await acc.store.saveCustomisation(target, { bio: 'rude words' })
+  await acc.store.linkRiotAccount(target, { puuid: 'p-t', platform: 'EUW1', riotId: { gameName: 'T', tagLine: 'EUW' } })
+  await acc.store.saveCustomisation(target, 'p-t', { bio: 'rude words' })
   expect((await clear()).status).toBe(204)
-  expect((await acc.store.getCustomisation(target)).bio).toBe('')
+  expect(acc.links.get(target)?.[0]?.customisation.bio).toBe('')
   expect(admin.audit[0]).toMatchObject({ action: 'user.clear_bio', targetId: target, details: { old: 'rude words' } })
 })
 
@@ -1179,6 +1212,15 @@ test('squads look: create/patch all look fields, 5 icon types, bio-filter on tag
     defaultSeason: 'this',
   })
 
+  // Default lineup size round-trips on the squad
+  const minRes = await app.request(`/me/squads/${created.id}`, {
+    method: 'PATCH',
+    headers: hOwner,
+    body: JSON.stringify({ defaultMin: 3 }),
+  })
+  expect(minRes.status).toBe(200)
+  expect(await minRes.json()).toMatchObject({ defaultMin: 3 })
+
   // Clearing icon resets to owner's primary icon fallback
   const clearedRes = await app.request(`/me/squads/${created.id}`, {
     method: 'PATCH',
@@ -1204,4 +1246,34 @@ test('squads look: create/patch all look fields, 5 icon types, bio-filter on tag
     defaultQueue: null,
     defaultSeason: null,
   })
+})
+
+test('POST /lp-reports: stores a valid report, refuses bad, stale and flooding ones', async () => {
+  const { app, lpReports } = setup()
+  const report = {
+    platform: 'EUW1',
+    gameName: 'Some One',
+    tagLine: 'EUW',
+    gameId: 7123,
+    queue: 'RANKED_SOLO_5x5',
+    lpDelta: 21,
+    tier: 'GOLD',
+    division: 'II',
+    lp: 47,
+    endedAt: NOW.getTime() - 10 * 60_000,
+  }
+  const post = (b: unknown, ip = '1.1.1.1') =>
+    app.request('/lp-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: JSON.stringify(b),
+    })
+  expect((await post(report)).status).toBe(202)
+  expect(lpReports).toEqual([report])
+  expect((await post({ ...report, queue: 'ARAM' })).status).toBe(400)
+  expect((await post({ ...report, endedAt: NOW.getTime() - 25 * 3600_000 })).status).toBe(400)
+  expect(lpReports).toHaveLength(1)
+  // Per-player cap holds across IPs.
+  for (let i = 1; i < 30; i++) expect((await post(report, `2.2.2.${i}`)).status).toBe(202)
+  expect((await post(report, '3.3.3.3')).status).toBe(429)
 })

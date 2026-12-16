@@ -1,5 +1,6 @@
 import { Slider } from 'radix-ui'
 import { useId } from 'react'
+import { motifOpacity } from './riot-art.tsx'
 
 /**
  * Theme motif strength, 0-100 % in 5 % steps (Edit look + Squad look, under the theme). The 40px tile shows the
@@ -24,7 +25,7 @@ export function TextureSlider({ value, onChange }: { value: number; onChange: (v
         >
           <span
             className="absolute inset-0 bg-(image:--fc-motif) bg-size-(--fc-motif-size)"
-            style={{ opacity: value / 100 }}
+            style={{ opacity: motifOpacity(value / 100) }}
           />
         </span>
         <Slider.Root

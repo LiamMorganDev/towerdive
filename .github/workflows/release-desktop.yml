@@ -64,6 +64,7 @@ jobs:
         env:
           # Baked into the desktop bundle at build time; unset falls back to localhost.
           VITE_API_URL: https://towerdive.mayzr.online/api
+          VITE_WEB_URL: https://towerdive.mayzr.online
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |

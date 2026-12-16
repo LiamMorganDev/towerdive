@@ -96,7 +96,22 @@ export function Debrief({
   const vsAside = base ? <span className="inline-flex items-center gap-1.5">{baselineLabel(base)}</span> : null
   const vs = pending ? (
     <Panel title="Vs your games" busy>
-      <SkeletonRows n={3} />
+      <div aria-hidden="true" className="grid grid-cols-5 max-md:grid-cols-3">
+        {['CS/min', 'Deaths', 'KDA', 'Damage', 'Vision'].map((l, i) => (
+          <div
+            key={l}
+            className={cn(
+              'px-3.5 py-3',
+              i > 0 && 'seam-l',
+              'max-md:[&:nth-child(4)]:border-l-0 max-md:[&:nth-child(n+4)]:seam-t',
+            )}
+          >
+            <Skeleton className="h-6 w-12" />
+            <div className="mt-1 text-12 text-fg-faint">{l}</div>
+            <Skeleton className="mt-1.5 h-2.5 w-14" />
+          </div>
+        ))}
+      </div>
     </Panel>
   ) : failed ? null : (
     <div style={land(2)}>
@@ -185,7 +200,7 @@ export function Debrief({
 
   const board = pending ? (
     <Panel title="Scoreboard" busy>
-      <SkeletonRows n={5} />
+      <SkeletonRows n={10} icon />
     </Panel>
   ) : ready ? (
     <div style={land(4)}>
@@ -266,13 +281,14 @@ function LeversTable({ rows }: { rows: LeverRow[] }) {
   )
 }
 
-function SkeletonRows({ n }: { n: number }): ReactNode {
+/** `icon`: scoreboard rows, led by a champion-sized square. */
+function SkeletonRows({ n, icon }: { n: number; icon?: boolean }): ReactNode {
   return (
     <div>
       {Array.from({ length: n }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
         <div key={i} className="flex items-center gap-2.5 px-4 py-3 not-first:seam-t">
-          <Skeleton className="size-4" />
+          <Skeleton className={icon ? 'size-7 rounded-[4px]' : 'size-4'} />
           <Skeleton className="h-3" style={{ width: `${50 + ((i * 17) % 35)}%` }} />
           <Skeleton className="ml-auto h-3 w-12" />
         </div>

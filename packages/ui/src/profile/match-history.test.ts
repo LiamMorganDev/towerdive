@@ -3,7 +3,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 import { MatchDetailView, Scoreboard, sortTeamParticipants } from './match-detail.tsx'
-import { filterMatchesByQueue, MatchHistory, queueFilterOptions, recordSummary, rowMetaText } from './match-history.tsx'
+import {
+  championFilterOptions,
+  filterMatchesByChampion,
+  filterMatchesByQueue,
+  MatchHistory,
+  queueFilterOptions,
+  recordSummary,
+  rowMetaText,
+} from './match-history.tsx'
 import { WinLevers } from './win-levers.tsx'
 
 const profile = mockProfile('ready')
@@ -79,6 +87,37 @@ describe('filterMatchesByQueue', () => {
     expect(filterMatchesByQueue(mixed, 'ARAM').map((m) => m.id)).toEqual(['aram'])
     expect(filterMatchesByQueue(mixed, 'URF').map((m) => m.id)).toEqual(['urf'])
     expect(filterMatchesByQueue(mixed, 'RANKED_SOLO').map((m) => m.id)).toEqual(['solo'])
+  })
+})
+
+describe('champion filter', () => {
+  const list = [
+    match('1', { championId: 'Ahri', championName: 'Ahri' }),
+    match('2', { championId: 'Syndra', championName: 'Syndra' }),
+    match('3', { championId: 'Ahri', championName: 'Ahri' }),
+    match('4', { championId: 'Annie', championName: 'Annie' }),
+  ]
+
+  test('options sort by games then name', () => {
+    expect(championFilterOptions(list)).toEqual([
+      { championId: 'Ahri', championName: 'Ahri', games: 2 },
+      { championId: 'Annie', championName: 'Annie', games: 1 },
+      { championId: 'Syndra', championName: 'Syndra', games: 1 },
+    ])
+  })
+
+  test('filters by champion; null keeps all', () => {
+    expect(filterMatchesByChampion(list, 'Ahri').map((m) => m.id)).toEqual(['1', '3'])
+    expect(filterMatchesByChampion(list, null)).toBe(list)
+  })
+
+  test('trigger shows only with 2+ champions', () => {
+    const one = renderToStaticMarkup(
+      createElement(MatchHistory, { matches: [list[0] as MatchSummary], asOf: profile.asOf }),
+    )
+    expect(one).not.toContain('Filter by champion')
+    const many = renderToStaticMarkup(createElement(MatchHistory, { matches: list, asOf: profile.asOf }))
+    expect(many).toContain('aria-label="Filter by champion: All champions"')
   })
 })
 

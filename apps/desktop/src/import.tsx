@@ -281,7 +281,7 @@ export function ImportProvider({ api, children }: { api: Client; children: React
     },
     dismiss: () => setRun(null),
     openBuild,
-    openSettings: () => navigate({ href: '/settings#settings-desktop' }),
+    openSettings: () => navigate({ href: '/settings#settings-automations' }),
     bannerShown,
     setBannerShown,
   }

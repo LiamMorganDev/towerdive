@@ -89,6 +89,46 @@ export const seasonCardSchema = z.object({
 })
 export type SeasonCard = z.infer<typeof seasonCardSchema>
 
+/** One ranked game under an LP history point (Ranked tab): the owner's own row of a stored match. */
+export const lpGameSchema = z.object({
+  matchId: z.string(),
+  championId: z.string().min(1),
+  championName: z.string(),
+  role: roleSchema.nullable(),
+  result: z.enum(['WIN', 'LOSS']),
+  kills: z.number().int().min(0),
+  deaths: z.number().int().min(0),
+  assists: z.number().int().min(0),
+  cs: z.number().int().min(0),
+  damage: z.number().int().min(0),
+  /** Six item slots then the trinket; 0 = empty. */
+  items: z.array(z.number().int().min(0)).length(7),
+  durationSec: z.number().int().positive(),
+  playedAt: z.iso.datetime(),
+})
+export type LpGame = z.infer<typeof lpGameSchema>
+
+/**
+ * One point on the Ranked tab's LP line (SPEC §3.1): a rank snapshot (or a verified per-game desktop LP report), with
+ * the ranked games since the previous point. start = first snapshot this season; game = exactly one game, exact
+ * delta; multi = several games, net delta only; nogame = LP moved with no stored game (decay, correction).
+ */
+export const lpPointSchema = z.object({
+  at: z.iso.datetime(),
+  tier: tierSchema,
+  /** null for Master and above. */
+  division: z.enum(['I', 'II', 'III', 'IV']).nullable(),
+  lp: z.number().int().min(0),
+  kind: z.enum(['start', 'game', 'multi', 'nogame']),
+  /** Ladder points from the previous point; null on start. */
+  delta: z.number().int().nullable(),
+  games: z.array(lpGameSchema),
+})
+export type LpPoint = z.infer<typeof lpPointSchema>
+
+export const lpHistorySchema = z.object({ solo: z.array(lpPointSchema), flex: z.array(lpPointSchema) })
+export type LpHistory = z.infer<typeof lpHistorySchema>
+
 /** 5v5 PvP queues kept in match history (Summoner's Rift + ARAM + rotating 5v5 PvP modes); Arena, Co-op vs AI, Custom, Tutorial and TFT are skipped at ingest. */
 export const queueById = {
   400: 'NORMAL_DRAFT',
@@ -607,6 +647,8 @@ export const profileSchema = z.object({
   season: seasonCardSchema,
   /** Flex season card (same shape, Flex snapshots and last season's Flex rank). */
   flexSeason: seasonCardSchema.default({ snapshots: 0, start: null, peak: null, lpChange: null, lastSeason: null }),
+  /** Ranked tab LP lines this season, oldest first; older servers don't send it. */
+  lpHistory: lpHistorySchema.default({ solo: [], flex: [] }),
   encounters: encountersSchema,
   /** Duo partners, games together desc then win rate desc; older servers don't send it. */
   duos: z.array(duoPartnerSchema).default([]),

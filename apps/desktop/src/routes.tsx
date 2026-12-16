@@ -98,10 +98,29 @@ import {
   useNavSquads,
   useSettingsSections,
   useSiteConfig,
+  usesSquadDefaults,
   VsPage,
 } from '@towerdive/ui'
+import {
+  AdminApiProvider,
+  SettingsView as AdminSettingsView,
+  AdminShell,
+  AuditView,
+  OverviewView,
+  ReleasesView,
+  SquadDetailView,
+  type SquadsQuery,
+  SquadsView,
+  SystemView,
+  sectionOf,
+  UserDetailView,
+  type UsersQuery,
+  UsersView,
+  VisitorsView,
+} from '@towerdive/ui/admin'
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import pkg from '../package.json' with { type: 'json' }
+import { adminApi, loadAdminVersions, loadAdminVisitors } from './admin.tsx'
 import { getDesktopToken } from './auth.tsx'
 import { ChampSelectRoute, useAutoOpenChampSelect } from './champ-select.tsx'
 import { useGameSummary, useGameSummaryData } from './game-summary.ts'
@@ -805,6 +824,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   const [failed, setFailed] = useState(false)
   const [squads, setSquads] = useState<ProfileSquad[]>([])
   const player = { platform, riotId: slug }
+  const isAdmin = useAccount().account?.isAdmin === true
 
   useEffect(() => {
     let stop = false
@@ -847,6 +867,15 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       },
       () => setFailed(true),
     )
+  // Admins only: renew + 100 games + every game re-fetched; the page then polls like any queued refresh.
+  const fullRefresh = () =>
+    adminApi.fullRefreshProfile(platform, slug).then(
+      () => {
+        setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued', owner: r?.owner ?? null }))
+        showToast({ id: 'full-refresh', title: 'Full refresh queued', meta: 'Newest 100 games, fetched again' })
+      },
+      () => showToast({ id: 'full-refresh', tone: 'error', title: "Couldn't queue the full refresh" }),
+    )
   const name = id ? `${id.gameName}#${id.tagLine}` : slug
   const where = platform.toUpperCase()
   const state: ProfileState =
@@ -874,6 +903,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       state={state}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}
+      onFullRefresh={isAdmin ? fullRefresh : undefined}
       onRetry={retry}
       onSearch={onSearch}
       loadDetail={(m) => api.getMatchDetail({ ...player, matchId: m.id })}
@@ -1006,9 +1036,9 @@ const squadRoute = createRoute({
     const load = useCallback(async () => {
       const tok = await getDesktopToken()
       const first = await squadsApi.getSquadPage(slug, toSquadFilters(search), tok || undefined)
-      // The owner's default queue/season apply when the URL leaves them out (explicit params win).
+      // The owner's default queue/season/lineup size apply when the URL leaves them out (explicit params win).
       const d = squadDefaults(first?.squad)
-      if (first && ((!search.q && d.q !== 'ALL') || (!search.season && d.season !== 'all')))
+      if (first && usesSquadDefaults(search, d))
         return squadsApi.getSquadPage(slug, toSquadFilters(search, d), tok || undefined)
       return first
     }, [slug, search])
@@ -1153,7 +1183,151 @@ const settingsRoute = createRoute({
   },
 })
 
+// ─── Admin (mirrors apps/web/src/routes/admin*.tsx) ───
+
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  staleTime: 5 * 60_000,
+  loader: loadAdminVersions,
+  component: function AdminLayout() {
+    const { versions } = adminRoute.useLoaderData()
+    const path = useRouterState({ select: (s) => s.location.pathname })
+    return (
+      <AdminApiProvider value={adminApi}>
+        <AdminShell current={sectionOf(path)} versions={versions} {...useNav()}>
+          <Outlet />
+        </AdminShell>
+      </AdminApiProvider>
+    )
+  },
+})
+
+const adminIndexRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/',
+  component: () => <OverviewView {...useNav()} />,
+})
+
+const ADMIN_USER_SORTS = ['active', 'name', 'links', 'favs', 'sessions'] as const
+const adminUsersRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/users',
+  // The list's search, sort and page live in the URL so Back from a user lands on the same page of results.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    q?: string | undefined
+    sort?: (typeof ADMIN_USER_SORTS)[number] | undefined
+    dir?: 'asc' | 'desc' | undefined
+    page?: number | undefined
+  } => {
+    const page = Number(s.page)
+    return {
+      q: typeof s.q === 'string' && s.q.trim() ? s.q.trim().slice(0, 100) : undefined,
+      sort: ADMIN_USER_SORTS.find((k) => k === s.sort),
+      dir: s.dir === 'asc' || s.dir === 'desc' ? s.dir : undefined,
+      page: Number.isInteger(page) && page > 1 && page <= 10_000 ? page : undefined,
+    }
+  },
+  component: function AdminUsers() {
+    const search = adminUsersRoute.useSearch()
+    const navigate = useNavigate()
+    const query: UsersQuery = {
+      ...(search.q && { q: search.q }),
+      ...(search.sort && { sort: search.sort }),
+      ...(search.dir && { dir: search.dir }),
+      ...(search.page && { page: search.page }),
+    }
+    return (
+      <UsersView
+        query={query}
+        onQuery={(n) =>
+          navigate({
+            to: '/admin/users',
+            search: {
+              q: n.q || undefined,
+              sort: n.sort && n.sort !== 'joined' ? n.sort : undefined,
+              dir: n.dir,
+              page: n.page && n.page > 1 ? n.page : undefined,
+            },
+            replace: true,
+          })
+        }
+        {...useNav()}
+      />
+    )
+  },
+})
+
+const adminUserRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/users/$id',
+  component: function AdminUser() {
+    const { id } = adminUserRoute.useParams()
+    return <UserDetailView key={id} id={id} {...useNav()} />
+  },
+})
+
+const adminSquadsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/squads',
+  validateSearch: (s: Record<string, unknown>): { q?: string | undefined } => ({
+    q: typeof s.q === 'string' && s.q.trim() ? s.q.trim().slice(0, 100) : undefined,
+  }),
+  component: function AdminSquads() {
+    const search = adminSquadsRoute.useSearch()
+    const navigate = useNavigate()
+    const query: SquadsQuery = search.q ? { q: search.q } : {}
+    return (
+      <SquadsView
+        query={query}
+        onQuery={(n) => navigate({ to: '/admin/squads', search: { q: n.q || undefined }, replace: true })}
+        {...useNav()}
+      />
+    )
+  },
+})
+
+const adminSquadRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/squads/$id',
+  component: function AdminSquad() {
+    const { id } = adminSquadRoute.useParams()
+    return <SquadDetailView key={id} id={id} {...useNav()} />
+  },
+})
+
+const adminSystemRoute = createRoute({ getParentRoute: () => adminRoute, path: '/system', component: SystemView })
+const adminSettingsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/settings',
+  component: AdminSettingsView,
+})
+const adminReleasesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/releases', component: ReleasesView })
+const adminAuditRoute = createRoute({ getParentRoute: () => adminRoute, path: '/audit', component: AuditView })
+const adminVisitorsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/visitors',
+  loader: loadAdminVisitors,
+  component: function AdminVisitors() {
+    return <VisitorsView src={adminVisitorsRoute.useLoaderData()} />
+  },
+})
+
 const routeTree = rootRoute.addChildren([
+  adminRoute.addChildren([
+    adminIndexRoute,
+    adminUsersRoute,
+    adminUserRoute,
+    adminSquadsRoute,
+    adminSquadRoute,
+    adminSystemRoute,
+    adminSettingsRoute,
+    adminReleasesRoute,
+    adminAuditRoute,
+    adminVisitorsRoute,
+  ]),
   homeRoute,
   championsRoute,
   championRoute,

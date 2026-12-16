@@ -37,7 +37,7 @@ test('fetchProfile requests the lower-case slug without spaces', async () => {
     urls.push(url)
     return { status: 200, body: profile }
   }
-  const c = await createXdx(get).fetchProfile('KR', SUBJECT, { knownMatchIds: new Set(), renew: false })
+  const c = await createXdx(get).fetchProfile('KR', SUBJECT, { knownMatchIds: new Set(), renew: false, depth: 20 })
   expect(c?.level).toBe(946)
   expect(urls).toEqual(['https://p1.xdx.gg/rid/1/hideonbush-kr1'])
 })

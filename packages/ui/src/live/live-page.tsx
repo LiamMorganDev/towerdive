@@ -117,31 +117,113 @@ function NotInGame({
   )
 }
 
+/** Champion, two spells, keystone + secondary tree. */
+function SkeletonKit() {
+  return (
+    <span className="flex items-center gap-1">
+      <Skeleton className="size-8 rounded-[4px]" />
+      <span className="flex flex-col gap-0.5">
+        <Skeleton className="size-4" />
+        <Skeleton className="size-4" />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <Skeleton className="size-4 rounded-full" />
+        <Skeleton className="size-4 rounded-full" />
+      </span>
+    </span>
+  )
+}
+
+/** Kit (champion + spells + runes) | name over rank | record, mirrored for the red side. */
+function SkeletonSide({ mirror }: { mirror?: boolean }) {
+  const kit = <SkeletonKit />
+  const name = (
+    <span className={cn('flex flex-col gap-1.5', mirror && 'items-end')}>
+      <Skeleton className="h-3.5 w-32" />
+      <Skeleton className="h-2.5 w-24" />
+    </span>
+  )
+  const record = <Skeleton className="h-3.5 w-24" />
+  return (
+    <div className="grid min-h-[78px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5">
+      {mirror ? [record, name, kit] : [kit, name, record]}
+    </div>
+  )
+}
+
+/** Loading: the subject card, the lg+ lane-pair panel and the phone team panels, all in skeleton. */
 function LiveSkeleton() {
+  const head = (team: Team, bans = true) => (
+    <span className={cn('flex items-center gap-2.5', team === 'RED' && 'flex-row-reverse')}>
+      <span className="flex items-center gap-2 label-caps text-13">
+        <SideSquare team={team} />
+        {TEAM_LABEL[team]}
+      </span>
+      {bans && (
+        <span className="flex gap-1.5">
+          {[0, 1, 2, 3, 4].map((b) => (
+            <Skeleton key={b} className="size-6 rounded-[4px]" />
+          ))}
+        </span>
+      )}
+    </span>
+  )
+  const lanes = [0, 1, 2, 3, 4]
   return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Looking for the game…</span>
-      <Skeleton className="mb-3 h-7 w-64" />
-      <Skeleton className="mb-5 h-3 w-80 max-w-full" />
-      <div className="flex flex-col gap-4">
-        {[0, 1].map((p) => (
-          <div key={p} className="overflow-hidden rounded-fc bg-raised seam">
-            <div className="flex h-11 items-center bg-raised-2 px-4 seam-b">
-              <Skeleton className="h-3 w-24" />
-            </div>
-            {[0, 1, 2, 3, 4].map((r) => (
-              <div
-                key={r}
-                className="grid grid-cols-[32px_1.6fr_1.2fr_1fr] items-center gap-3 px-4 py-2.5 not-last:seam-b"
-              >
-                <Skeleton className="size-8" />
-                <Skeleton className="h-3" />
-                <Skeleton className="h-3 w-[70%]" />
-                <Skeleton className="h-3 w-1/2" />
-              </div>
-            ))}
+      <div aria-hidden="true">
+        <section className="mb-4 flex flex-wrap items-center gap-4 rounded-fc bg-raised p-4 seam">
+          <Skeleton className="size-16 rounded-[4px]" />
+          <div>
+            <Skeleton className="h-6 w-48 md:h-[30px] md:w-56" />
+            <Skeleton className="mt-2 h-3.5 w-72 max-w-full" />
           </div>
-        ))}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 md:ml-auto">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-5 w-14" />
+            <Skeleton className="h-9 w-[84px] rounded-fc" />
+          </div>
+        </section>
+        <section className="overflow-hidden rounded-fc bg-raised seam max-lg:hidden">
+          <div className="flex min-h-11 items-center justify-between gap-2 bg-raised-2 px-4 py-1.5 seam-b">
+            {head('BLUE')}
+            {head('RED')}
+          </div>
+          {lanes.map((r) => (
+            <div key={r} className={cn('grid grid-cols-[1fr_56px_1fr] items-center', r > 0 && 'seam-t')}>
+              <SkeletonSide />
+              <Skeleton className="mx-auto h-2.5 w-7" />
+              <SkeletonSide mirror />
+            </div>
+          ))}
+        </section>
+        <div className="flex flex-col gap-4 lg:hidden">
+          {(['BLUE', 'RED'] as const).map((t) => (
+            <section key={t} className="overflow-hidden rounded-fc bg-raised seam">
+              <div className="flex min-h-11 items-center justify-between gap-2 bg-raised-2 px-4 py-1.5 seam-b">
+                {head(t, false)}
+              </div>
+              {lanes.map((r) => (
+                <div
+                  key={r}
+                  className={cn(
+                    'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5',
+                    r > 0 && 'seam-t',
+                  )}
+                >
+                  <SkeletonKit />
+                  <span className="flex flex-col gap-1.5">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </span>
+                  <Skeleton className="h-3.5 w-16" />
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   )

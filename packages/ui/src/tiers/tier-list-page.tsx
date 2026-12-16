@@ -108,7 +108,7 @@ export function TierListPage(props: TierListPageProps) {
         {!me && <YouPromo className="mb-3" />}
         <div
           data-sticky-filters
-          className="sticky top-14 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
+          className="sticky top-(--nav-h) z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 bg-ground px-4 py-2 md:-mx-10 md:px-10"
         >
           <Segmented label="Role" value={filters.role} options={ROLES} onChange={(role) => onFilters({ role })} />
           <div className="flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ export function TierListPage(props: TierListPageProps) {
 }
 
 function Body({ state, filters, onFilters, pending, me, you, onRetry, onNavigate }: TierListPageProps) {
-  if (state.status === 'loading' || pending) return <Skeletons />
+  if (state.status === 'loading' || pending) return <Skeletons all={filters.role === 'ALL'} showYou={!!me} />
   if (state.status === 'error')
     return (
       <StatsMessage
@@ -446,21 +446,83 @@ function PhoneList({ rows, ...ctx }: Ctx & { rows: TierRow[] }) {
   )
 }
 
-function Skeletons() {
+/** Same table (desktop) and two-line list (phone) as the loaded page, so nothing jumps when rows land. */
+function Skeletons({ all, showYou }: { all: boolean; showYou: boolean }) {
+  const rows = Array.from({ length: 12 }, (_, i) => i)
+  const name = (
+    <span className="flex items-center gap-2">
+      <Skeleton className="size-7 shrink-0 rounded-[4px]" />
+      <span className="flex flex-col gap-1.5">
+        <Skeleton className="h-3.5 w-24" />
+        {all && <Skeleton className="h-2.5 w-10" />}
+      </span>
+    </span>
+  )
   return (
-    <div role="status" aria-busy="true" className="overflow-hidden rounded-fc bg-raised seam">
+    <div role="status" aria-busy="true">
       <span className="sr-only">Loading tier list</span>
-      {Array.from({ length: 8 }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-        <div key={i} className="flex items-center gap-3 px-4 py-2.5 not-last:seam-b">
-          <Skeleton className="h-3 w-6" />
-          <Skeleton className="size-7" />
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="ml-auto h-3 w-10" />
-          <Skeleton className="h-3 w-16 max-md:hidden" />
-          <Skeleton className="h-3 w-12 max-md:hidden" />
-        </div>
-      ))}
+      <div aria-hidden="true" className="overflow-hidden rounded-fc bg-raised seam max-md:hidden">
+        <table className="w-full border-collapse text-14">
+          <thead>
+            <tr>
+              <th className={cn(HEAD, 'w-16 pl-4 text-left')}>#</th>
+              <th className={cn(HEAD, 'text-left')}>Champion</th>
+              <th className={cn(HEAD, 'w-16 text-center')}>Tier</th>
+              <th className={cn(HEAD, 'w-32 text-right')}>Win</th>
+              <th className={cn(HEAD, 'w-28 text-right')}>Games</th>
+              {showYou && <th className={cn(HEAD, 'w-32 text-right')}>You</th>}
+              <th className={cn(HEAD, 'w-10')} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((i) => (
+              <tr key={i} className="[&>td]:seam-b">
+                <td className="py-1.5 pr-2 pl-4">
+                  <Skeleton className="h-3 w-5" />
+                </td>
+                <td className="px-2 py-1.5">{name}</td>
+                <td className="px-2 py-1.5">
+                  <Skeleton className="mx-auto h-[18px] w-7" />
+                </td>
+                <td className="px-2 py-1.5">
+                  <span className="flex items-center justify-end gap-1.5">
+                    <Skeleton className="h-3 w-10" />
+                    <Skeleton className="h-1.5 w-11" />
+                  </span>
+                </td>
+                <td className="px-2 py-1.5">
+                  <Skeleton className="ml-auto h-3 w-10" />
+                </td>
+                {showYou && (
+                  <td className="bg-accent/[0.04] px-2 py-1.5">
+                    <Skeleton className="ml-auto h-3 w-12" />
+                  </td>
+                )}
+                <td className="py-1.5 pr-3">
+                  <span className="block size-7" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ol aria-hidden="true" className="overflow-hidden rounded-fc bg-raised seam md:hidden">
+        {rows.map((i) => (
+          <li key={i} className="px-3 py-2 not-last:seam-b">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-3 w-4 shrink-0" />
+              <span className="ml-1 flex-1">{name}</span>
+              <Skeleton className="h-[18px] w-7" />
+            </div>
+            <div className="mt-1.5 ml-[64px] flex gap-3.5">
+              <Skeleton className="h-3 w-14" />
+              <Skeleton className="h-3 w-12" />
+              <Skeleton className="h-3 w-12" />
+              <Skeleton className="h-3 w-8" />
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Skeleton } from '../components/skeleton.tsx'
 import { isStatsLow } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, compact, FilterSelect, type Navigate } from '../tiers/parts.tsx'
@@ -196,6 +197,78 @@ export function StatTable({
               </tr>
             )
           })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Loading: StatTable's header and row shape (icon, name, win + vs, pick, sample) in skeleton. */
+export function StatTableSkeleton({
+  noun,
+  bought,
+  rows = 10,
+  rune = false,
+}: {
+  noun: string
+  bought: boolean
+  rows?: number
+  /** Rune rows: round icons and a tree · row line under the name. */
+  rune?: boolean
+}) {
+  const narrow = '@max-[560px]:hidden'
+  return (
+    <div aria-hidden="true" className="@container">
+      <div inert className="hidden items-center justify-between gap-2 px-4 py-2 @max-[560px]:flex">
+        <FilterSelect label="Sort" value="games" options={SORT_OPTIONS('Order')} onChange={() => {}} />
+      </div>
+      <table className="w-full border-collapse text-14">
+        <thead>
+          <tr>
+            <th className={cn(HEAD, 'pl-4 text-left')}>{noun}</th>
+            <th className={cn(HEAD, 'text-right')}>Win</th>
+            <th className={cn(HEAD, 'text-right')}>Pick</th>
+            <th className={cn(HEAD, 'text-right', narrow)}>Sample</th>
+            {bought && <th className={cn(HEAD, 'text-right', narrow)}>Bought at</th>}
+            <th className={cn(HEAD, 'w-10')} />
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+            <tr key={i} className="[&>td]:seam-b">
+              <td className="w-full max-w-0 py-1.5 pr-2 pl-4">
+                <span className="flex items-center gap-2">
+                  <Skeleton className={cn('size-6 shrink-0', rune && 'rounded-full')} />
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <Skeleton className="h-3.5 w-32 max-w-full" />
+                    {rune && <Skeleton className="h-2.5 w-24 max-w-full" />}
+                    <Skeleton className="hidden h-2.5 w-16 @max-[560px]:block" />
+                  </span>
+                </span>
+              </td>
+              <td className="px-2 py-1.5">
+                <span className="flex items-center justify-end gap-1.5 @max-[560px]:flex-col @max-[560px]:items-end">
+                  <Skeleton className="h-3.5 w-11" />
+                  <Skeleton className="h-3 w-10" />
+                </span>
+              </td>
+              <td className="px-2 py-1.5">
+                <Skeleton className="ml-auto h-3.5 w-10" />
+              </td>
+              <td className={cn('px-2 py-1.5', narrow)}>
+                <Skeleton className="ml-auto h-3.5 w-12" />
+              </td>
+              {bought && (
+                <td className={cn('px-2 py-1.5', narrow)}>
+                  <Skeleton className="ml-auto h-3.5 w-10" />
+                </td>
+              )}
+              <td className="py-1.5 pr-3 pl-2">
+                <span className="block h-7" />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

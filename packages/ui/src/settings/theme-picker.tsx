@@ -39,9 +39,10 @@ function ThemeSwatch({ id }: { id: ThemeId }) {
 
 /**
  * Theme picker: swatch cards grouped Default · Champion regions · Lore regions. Hover or focus previews a theme
- * on the whole app; a click (or arrow keys, as in any radio group) saves it.
+ * on the whole app; a click (or arrow keys, as in any radio group) saves it. `showing` = a theme painted over the saved
+ * one (desktop champion match): its card gets a "Showing now" tag.
  */
-export function ThemePicker() {
+export function ThemePicker({ showing }: { showing?: ThemeId | null | undefined }) {
   const { theme, setTheme, preview } = useTheme()
   // Leaving the page mid-preview puts the saved theme back.
   useEffect(() => () => preview(null), [preview])
@@ -75,6 +76,11 @@ export function ThemePicker() {
                     on ? 'border-accent shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'hover:border-seam-strong',
                   )}
                 >
+                  {t.id === showing && t.id !== theme && (
+                    <span className="absolute top-1.5 left-1.5 z-10 rounded-[3px] bg-accent px-1 label-caps text-10 leading-[15px] text-accent-ink">
+                      Showing now
+                    </span>
+                  )}
                   <ThemeSwatch id={t.id} />
                   <span className="mt-1.5 block font-label text-16 leading-tight font-bold">{t.name}</span>
                   <span className="block text-12 leading-[1.3] text-fg-sub">{t.sub}</span>
