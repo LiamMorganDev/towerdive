@@ -120,7 +120,7 @@ pnpm --filter desktop check:rust          # cargo fmt / clippy / test (pre-push 
 - **`.env` and `.env.example` stay identical in structure.** Only real values differ.
 - **Riot calls are server-side only**, through BullMQ. The desktop app never holds a Riot key.
 - **Storage keeps derived rows only.** Raw match JSON and timelines are not stored.
-- **The PoC scrapes competitor sites.** Those adapters run only on a private or unlisted deploy and must be replaced by the Riot crawler or API before any public launch.
+- **The PoC scrapes competitor sites.** Those adapters run only on a private or unlisted deploy and must be switched off before any public launch or production-key application; the Riot crawler and API supplement them until then ([docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).
 
 ## Disclaimer
 
