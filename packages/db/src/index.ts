@@ -68,9 +68,11 @@ export {
   upsertMergedBuild,
 } from './builds.ts'
 export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
+export { type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
 export {
   getMatchDetail,
   getProfile,
+  insertLpReport,
   KEEP_SEASONS,
   type ProfileWrite,
   riotIdKey,
@@ -82,6 +84,7 @@ export {
 export {
   adminAudit,
   favourites,
+  lpReports,
   matches,
   matchParticipants,
   matchupStats,

@@ -5,6 +5,7 @@ import {
   type DebriefState,
   type GameSummaryRecord,
   LAST_GAME_KEY,
+  lpReportOf,
   matchIdOf,
   queueName,
   summaryKind,
@@ -120,10 +121,20 @@ async function fetchDebrief(api: Client, record: GameSummaryRecord) {
   if (rift && live()) set({ debrief: { status: 'failed', retry } })
 }
 
+/** Games whose LP was already reported this run (the LCU re-sends the game once its LP lands). */
+const reported = new Set<number>()
+
 /** Mounted once (desktop Root): loads the card art and the debrief for the current record. */
 export function useGameSummaryData(api: Client) {
   const { record } = useGameSummary()
   const gameId = record?.eog.gameId
+  // Ranked Solo/Flex: report the game's exact LP once it is known (fire-and-forget; the server verifies it).
+  const lp = record ? lpReportOf(record) : null
+  useEffect(() => {
+    if (!lp || reported.has(lp.gameId)) return
+    reported.add(lp.gameId)
+    void api.reportLp(lp)
+  }, [lp, api])
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per game; the LP re-send keeps the same game
   useEffect(() => {
     if (!record) return

@@ -2,6 +2,7 @@ import type { YouRow } from '@towerdive/db'
 import {
   adminOverviewSchema,
   healthSchema,
+  type LpReport,
   liveResponseSchema,
   type MatchupRow,
   type MergedBuild,
@@ -108,6 +109,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
   const enqueued: string[] = []
   const calls: unknown[] = []
   const searches: string[] = []
+  const lpReports: LpReport[] = []
   const acc = fakeAccounts()
   const sq = fakeSquads(acc)
   const app = createApp({
@@ -186,6 +188,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
       const m = opts.profile?.matches.find((x) => x.id === matchId)
       return m ? mockMatchDetail(m, id) : null
     },
+    insertLpReport: async (r) => void lpReports.push(r),
     profiles: {
       status: async () => opts.state ?? 'idle',
       enqueue: async (platform, id, renew, history = 'recent') =>
@@ -199,7 +202,7 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     },
     now: () => NOW,
   })
-  return { app, enqueued, calls, searches }
+  return { app, enqueued, calls, searches, lpReports }
 }
 const { app } = setup()
 
@@ -1237,4 +1240,34 @@ test('squads look: create/patch all look fields, 5 icon types, bio-filter on tag
     defaultQueue: null,
     defaultSeason: null,
   })
+})
+
+test('POST /lp-reports: stores a valid report, refuses bad, stale and flooding ones', async () => {
+  const { app, lpReports } = setup()
+  const report = {
+    platform: 'EUW1',
+    gameName: 'Some One',
+    tagLine: 'EUW',
+    gameId: 7123,
+    queue: 'RANKED_SOLO_5x5',
+    lpDelta: 21,
+    tier: 'GOLD',
+    division: 'II',
+    lp: 47,
+    endedAt: NOW.getTime() - 10 * 60_000,
+  }
+  const post = (b: unknown, ip = '1.1.1.1') =>
+    app.request('/lp-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: JSON.stringify(b),
+    })
+  expect((await post(report)).status).toBe(202)
+  expect(lpReports).toEqual([report])
+  expect((await post({ ...report, queue: 'ARAM' })).status).toBe(400)
+  expect((await post({ ...report, endedAt: NOW.getTime() - 25 * 3600_000 })).status).toBe(400)
+  expect(lpReports).toHaveLength(1)
+  // Per-player cap holds across IPs.
+  for (let i = 1; i < 30; i++) expect((await post(report, `2.2.2.${i}`)).status).toBe(202)
+  expect((await post(report, '3.3.3.3')).status).toBe(429)
 })

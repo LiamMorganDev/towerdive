@@ -2,6 +2,8 @@ import {
   type Encounter,
   isSummonersRiftQueue,
   type LcuEndOfGame,
+  type LpReport,
+  lpReportSchema,
   type MatchDetail,
   type MatchParticipant,
   type MatchSummary,
@@ -37,6 +39,31 @@ export function summaryKind(eog: LcuEndOfGame): 'skip' | 'rift' | 'card' {
 
 /** Riot match id of the game (`EUW1_8071948858`), or null while the client's region is unknown. */
 export const matchIdOf = (r: GameSummaryRecord) => (r.account.platform ? `${r.account.platform}_${r.eog.gameId}` : null)
+
+const LP_QUEUES: Record<number, LpReport['queue']> = { 420: 'RANKED_SOLO_5x5', 440: 'RANKED_FLEX_SR' }
+
+/**
+ * The desktop's `POST /lp-reports` body for a ranked Solo/Flex game once the client has counted its LP; null otherwise
+ * (other queues, LP not in yet, region unknown, remake).
+ */
+export function lpReportOf(r: GameSummaryRecord): LpReport | null {
+  const { eog, account } = r
+  const queue = eog.queueId === null ? undefined : LP_QUEUES[eog.queueId]
+  if (!queue || eog.lpDelta === null || !eog.rank || !account.platform || summaryKind(eog) === 'skip') return null
+  const parsed = lpReportSchema.safeParse({
+    platform: account.platform,
+    gameName: account.gameName,
+    tagLine: account.tagLine,
+    gameId: eog.gameId,
+    queue,
+    lpDelta: eog.lpDelta,
+    tier: eog.rank.tier.toUpperCase(),
+    division: eog.rank.division,
+    lp: eog.rank.lp,
+    endedAt: eog.endedAt,
+  })
+  return parsed.success ? parsed.data : null
+}
 
 const QUEUE_NAMES: Record<number, string> = {
   400: 'Normal Draft',

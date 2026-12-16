@@ -4,9 +4,7 @@ import {
   type MatchSummary,
   type Profile,
   queueFilterOf,
-  type Rank,
   type Role,
-  type SeasonCard as Season,
   type SrQueueFilter,
   type SrQueueSliceKey,
   type TopChampion,
@@ -15,16 +13,15 @@ import { ChevronDown } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { Panel } from '../components/panel.tsx'
-import { ChampionIcon, RankEmblem } from '../components/riot-art.tsx'
+import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
-import { duration, games as fmtGames, pct, queueFilterLabel, rankName, record, roleLabel } from '../lib/format.ts'
+import { duration, games as fmtGames, pct, queueFilterLabel, record, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
 import { Segmented } from '../tiers/parts.tsx'
 import { HabitsForm, LaneMatchups, SideSplit } from './insights.tsx'
 import { COLLAPSE, PatchDrift, WinConditions } from './insights-more.tsx'
 import { PlaystyleRadar } from './playstyle-radar.tsx'
-import { SeasonCard } from './season-card.tsx'
 import { ProvingGames, WinLevers } from './win-levers.tsx'
 
 const SR_FILTER_ORDER: SrQueueSliceKey[] = ['RANKED_SOLO', 'RANKED_FLEX', 'NORMAL', 'CLASH']
@@ -96,16 +93,13 @@ export function InsightsTab({ profile }: { profile: Profile }) {
 
   if (profile.insights.games === 0) {
     return (
-      <>
-        <SeasonCard profile={profile} />
-        <Panel title="Play style">
-          <p className="p-4 text-fg-sub">
-            Insights read your own games for patterns: playstyle shape, recent form, roles and champions, side split,
-            activity patterns, lane matchups, win levers and patches. Play a few Summoner's Rift games and they fill in
-            here.
-          </p>
-        </Panel>
-      </>
+      <Panel title="Play style">
+        <p className="p-4 text-fg-sub">
+          Insights read your own games for patterns: playstyle shape, recent form, roles and champions, side split,
+          activity patterns, lane matchups, win levers and patches. Play a few Summoner's Rift games and they fill in
+          here.
+        </p>
+      </Panel>
     )
   }
 
@@ -117,8 +111,6 @@ export function InsightsTab({ profile }: { profile: Profile }) {
 
   return (
     <>
-      <SeasonCard profile={profile} />
-
       {queueOptions.length > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented
@@ -131,7 +123,7 @@ export function InsightsTab({ profile }: { profile: Profile }) {
         </div>
       )}
 
-      <StyleHeroBento insights={activeInsights} rank={profile.rank} season={profile.season} notice={notice} />
+      <StyleHeroBento insights={activeInsights} notice={notice} />
 
       <RoleClassAndChampions insights={activeInsights} matches={srMatches} asOf={profile.asOf} notice={notice} />
 
@@ -208,16 +200,6 @@ export function InsightsSkeleton() {
   const pair = 'grid items-start gap-4 md:grid-cols-2 lg:gap-5'
   return (
     <>
-      <Panel title="Season" busy>
-        <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
-          {['Current', 'Season', 'Peak', 'Last season', 'Since tracking'].map((l) => (
-            <div key={l}>
-              <div className="text-11 text-fg-faint">{l}</div>
-              <Skeleton className="mt-1.5 h-[18px] w-28" />
-            </div>
-          ))}
-        </div>
-      </Panel>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Skeleton className="h-[30px] w-60 rounded-fc" />
         <Skeleton className="h-3 w-56" />
@@ -338,17 +320,7 @@ export function InsightsSkeleton() {
   )
 }
 
-function StyleHeroBento({
-  insights,
-  rank,
-  season,
-  notice,
-}: {
-  insights: Insights
-  rank: Rank | null
-  season: Season
-  notice: ReactNode
-}) {
+function StyleHeroBento({ insights, notice }: { insights: Insights; notice: ReactNode }) {
   const { summary, recent20 } = insights
   const totalWins = insights.sides.blue.wins + insights.sides.red.wins
   const totalLosses = insights.games - totalWins
@@ -362,33 +334,10 @@ function StyleHeroBento({
   const kpDelta = recent20 ? signedPoints(recent20.kp - summary.kp, '%p') : { text: '0%p', dir: 'flat' as const }
   const lenDelta = recent20 ? signedDuration(recent20.avgDurationSec - avgSec) : '0:00'
 
-  const showMove = !!rank && season.snapshots >= 2 && season.lpChange !== null
-
-  const seasonChip = rank ? (
-    <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-seam bg-ground px-2 py-0.5 text-12 text-fg">
-      <RankEmblem tier={rank.tier} size={16} />
-      <span className="font-semibold">{rankName(rank)}</span>
-      <span className="text-fg-faint">{rank.lp} LP</span>
-      {showMove && season.lpChange !== null && (
-        <span className={cn('font-semibold', season.lpChange >= 0 ? 'text-win' : 'text-loss')}>
-          <span aria-hidden="true">{season.lpChange >= 0 ? '▲' : '▼'} </span>
-          {season.lpChange >= 0 ? '+' : '\u2212'}
-          {Math.abs(season.lpChange)} LP
-        </span>
-      )}
-    </span>
-  ) : (
-    <span className="rounded-[4px] border border-seam bg-ground px-2 py-0.5 text-12 text-fg-faint">Unranked</span>
-  )
-
   return (
     <div className="grid items-stretch gap-4 md:grid-cols-2 lg:gap-5">
       <div className="flex flex-col gap-4 lg:gap-5">
-        <Panel
-          id="style-hero-h"
-          title="Play style"
-          aside={<span className="inline-flex items-center gap-2">{seasonChip}</span>}
-        >
+        <Panel id="style-hero-h" title="Play style">
           {notice}
           <div className="grid grid-cols-2 sm:grid-cols-4">
             <KpiCell

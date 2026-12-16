@@ -9,6 +9,8 @@ import type {
   GameRecord,
   Insights,
   InsightsQueueSlice,
+  LpGame,
+  LpPoint,
   MatchDetail,
   MatchParticipant,
   MatchSummary,
@@ -461,6 +463,108 @@ const FLEX_SNAPSHOTS: RankSnapshot[] = [
 ]
 const NO_SEASON = buildSeason(null, [], null)
 
+type RankPos = Pick<Rank, 'tier' | 'division' | 'lp'>
+const DIVS = ['IV', 'III', 'II', 'I'] as const
+/** Inverse of ladder() (Master+ on one LP scale from Master 0). */
+function fromLadder(points: number): RankPos {
+  const t = Math.floor(points / 400)
+  const master = tierSchema.options.indexOf('MASTER')
+  if (t >= master) return { tier: 'MASTER', division: null, lp: points - master * 400 }
+  return {
+    tier: tierSchema.options[t] ?? 'IRON',
+    division: DIVS[Math.floor((points % 400) / 100)] ?? 'IV',
+    lp: points % 100,
+  }
+}
+
+const lpGameOf = (m: MatchSummary): LpGame => ({
+  matchId: m.id,
+  championId: m.championId,
+  championName: m.championName,
+  role: m.role,
+  result: m.result === 'WIN' ? 'WIN' : 'LOSS',
+  kills: m.kills,
+  deaths: m.deaths,
+  assists: m.assists,
+  cs: m.cs,
+  damage: m.damage,
+  items: m.items,
+  durationSec: m.durationSec,
+  playedAt: m.playedAt,
+})
+
+/** Older synthetic ranked games (before the stored history window), so the demo line covers the season. */
+function olderGames(count: number, seed: number, from: number, to: number): LpGame[] {
+  const rand = rng(seed)
+  return Array.from({ length: count }, (_, i) => {
+    const champ = pickWeighted(rand, POOL, (c) => c.games)
+    const durationSec = Math.round((21 + rand() * 16) * 60)
+    const win = rand() < 0.53
+    const deaths = Math.floor(rand() * rand() * 11)
+    return {
+      matchId: `EUW1_${7_300_000_000 - i * 6131}`,
+      championId: champ.championId,
+      championName: champ.championName,
+      role: champ.role,
+      result: win ? 'WIN' : 'LOSS',
+      kills: Math.floor(rand() * (win ? 12 : 7)),
+      deaths,
+      assists: Math.floor(rand() * 12),
+      cs: Math.round((durationSec / 60) * (6 + rand() * 2.6)),
+      damage: Math.round((durationSec / 60) * (550 + rand() * 650)),
+      items: buildFor(champ.role, 'BLUE', durationSec / 60),
+      durationSec,
+      // Sessions of ~3 games a day or two apart.
+      playedAt: new Date(
+        from + ((to - from) * Math.floor(i / 3)) / Math.ceil(count / 3) + (i % 3) * 40 * 60_000 + 19 * 3600_000,
+      ).toISOString(),
+    } satisfies LpGame
+  }).sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt))
+}
+
+const endOf = (g: LpGame) => Date.parse(g.playedAt) + g.durationSec * 1000
+
+/**
+ * A synthetic LP line ending at `end`: about 1 in 5 points covers several games (played without the app), one LP
+ * change has no game. Same point rules as @towerdive/db lpHistory().
+ */
+function buildLpLine(games: LpGame[], end: RankPos, seed: number): LpPoint[] {
+  const first = games[0]
+  if (!first) return []
+  const rand = rng(seed)
+  const delta = games.map((g) => (g.result === 'WIN' ? 18 + Math.floor(rand() * 8) : -(15 + Math.floor(rand() * 7))))
+  const nogameAt = Math.floor(games.length / 2)
+  let at = ladder(end) - delta.reduce((a, d) => a + d, 0) - 10
+  const point = (t: number, kind: LpPoint['kind'], d: number | null, gs: LpGame[]): LpPoint => ({
+    at: new Date(Math.min(t, Date.parse(AS_OF) - 600_000)).toISOString(),
+    ...fromLadder(at),
+    kind,
+    delta: d,
+    games: gs,
+  })
+  const out = [point(endOf(first) - 86_400_000, 'start', null, [])]
+  for (let i = 0; i < games.length; ) {
+    let n = 1
+    if (rand() < 0.22)
+      while (
+        n < 3 &&
+        i + n < games.length &&
+        endOf(games[i + n] as LpGame) - endOf(games[i] as LpGame) < 0.6 * 86_400_000
+      )
+        n++
+    const gs = games.slice(i, i + n)
+    const d = delta.slice(i, i + n).reduce((a, x) => a + x, 0)
+    at += d
+    out.push(point(endOf(gs[gs.length - 1] as LpGame) + 1_800_000, n > 1 ? 'multi' : 'game', d, gs))
+    if (i < nogameAt && i + n >= nogameAt) {
+      at += 10
+      out.push(point(endOf(gs[gs.length - 1] as LpGame) + 0.8 * 86_400_000, 'nogame', 10, []))
+    }
+    i += n
+  }
+  return out
+}
+
 /** Synthetic profile fixtures for the profile UI's states. */
 /**
  * Players met in 2+ games: [name, tag, meetings newest first, days since last seen, their champions].
@@ -711,6 +815,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       summary: null,
       season: NO_SEASON,
       flexSeason: NO_SEASON,
+      lpHistory: { solo: [], flex: [] },
       encounters: { games: 0, total: 0, players: [] },
       duos: [],
       matches: [],
@@ -764,6 +869,20 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       summary: summaryLine(insights, championPool),
       season: buildSeason(rank, [{ ...rank, at: '2026-12-08T18:30:00.000Z' }], null),
       flexSeason: NO_SEASON,
+      lpHistory: {
+        solo: [
+          {
+            at: '2026-12-08T18:30:00.000Z',
+            tier: 'SILVER',
+            division: 'I',
+            lp: 12,
+            kind: 'start',
+            delta: null,
+            games: [],
+          },
+        ],
+        flex: [],
+      },
       // Placement games only: nobody met twice yet.
       encounters: { games: matches.length, total: 0, players: [] },
       duos: [],
@@ -793,9 +912,29 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     summary: summaryLine(insights, POOL),
     season: buildSeason(rank, SNAPSHOTS, { tier: 'PLATINUM', division: 'I', lp: 48 }),
     flexSeason: buildSeason(flexRank, FLEX_SNAPSHOTS, { tier: 'GOLD', division: 'I', lp: 12 }),
+    lpHistory: lpHistoryOf(matches, rank, flexRank),
     encounters: buildEncounters(matches.length),
     duos: DUOS,
     matches,
+  }
+}
+
+function lpHistoryOf(matches: MatchSummary[], rank: Rank, flexRank: Rank) {
+  const ranked = (q: Queue) =>
+    matches
+      .filter((m) => m.queue === q && m.result !== 'REMAKE')
+      .map(lpGameOf)
+      .sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt))
+  const solo = ranked('RANKED_SOLO')
+  const flex = ranked('RANKED_FLEX')
+  const before = (g: LpGame | undefined) => (g ? Date.parse(g.playedAt) - 86_400_000 : Date.parse(AS_OF))
+  return {
+    solo: buildLpLine([...olderGames(44, 77, Date.parse('2026-09-07T00:00:00Z'), before(solo[0])), ...solo], rank, 7),
+    flex: buildLpLine(
+      [...olderGames(10, 78, Date.parse('2026-10-02T00:00:00Z'), before(flex[0])), ...flex],
+      flexRank,
+      21,
+    ),
   }
 }
 
