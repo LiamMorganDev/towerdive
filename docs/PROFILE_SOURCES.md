@@ -1,6 +1,6 @@
 # Profile sources (PoC scrapers + Riot gap-fill)
 
-> Research spike, probed 2026-12-09 (live patch 16.24, season id 26 on u.gg). PoC only; SPEC §2 rules apply: each site is one `ProfileSource` adapter, private deploy only, fully replaced by the Riot API before public launch.
+> Research spike, probed 2026-12-09 (live patch 16.24, season id 26 on u.gg). PoC only; SPEC §2 rules apply: each site is one `ProfileSource` adapter, private deploy only, switched off before any production-key application or public launch. The Riot API supplements them (gap-fill today; primary per field for stored matches is planned): see [DATA_SOURCES.md](DATA_SOURCES.md).
 > Undocumented internal endpoints. They can change without notice; adapters validate every response with Zod and fail loud.
 > Fixtures (`apps/worker/src/profiles/fixtures/`) are trimmed real responses for a public pro account; every other player's Riot ID and puuid is replaced (`Player N#ANON`, `puuid-N`) and op.gg's pro-player bio is stripped.
 

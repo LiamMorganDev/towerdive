@@ -22,13 +22,15 @@
 
 | Phase | Build data source | Profile data source | Deploy | Riot key |
 |---|---|---|---|---|
-| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
-| **Public launch** | Own match-v5 crawler (high-elo ladders → matches → aggregates) replaces scrapers | Riot API only | Public | Production key |
+| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated; Riot crawler (planned) supplements them, primary at ≥ 200 games per champion + role + patch ([DATA_SOURCES.md](DATA_SOURCES.md)) | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
+| **Public launch** | Own match-v5 crawler only (Emerald+ ladders → matches → aggregates); scrapers switched off | Riot API only | Public | Production key |
+
+Per-field source priority and status: [DATA_SOURCES.md](DATA_SOURCES.md).
 
 Hard rules for the PoC scrapers:
-1. Live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the crawler and Riot API swap in as one more adapter.
+1. Live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the crawler and Riot API are added as more adapters.
 2. Run only on a private/unlisted deploy.
-3. Must be fully replaced by the Riot crawler / Riot API **before** any public launch or production-key application. Scraped data never appears in the key application.
+3. Supplement, not replace, for now: the Riot crawler and Riot API are primary where they have enough data, and the scrapers fill gaps. Scrapers must be switched off **before** any public launch or production-key application. Scraped data never appears in the key application.
 4. All six sites run in the PoC from the start (u.gg, op.gg, Blitz, lolalytics, deeplol, xdx.gg). A failing source is skipped, never fatal.
 
 Known risk (accepted): competitor ToS forbid scraping and UK database right protects compiled data; the repo is public, so scraper code is visible. Scraped profiles are third-party personal data (UK GDPR): store derived rows only, honour deletion requests.
@@ -142,13 +144,16 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | End-game summary + share card | OK (checked 2026-12-12): LCU REST/WAMP only, no memory reads; the card holds only your own post-game stats, rank and LP (no other player's data), no longer prints the Riot notice (one place rule, §8; the app carries it); the debrief compares you only with your own games. The MVP chip is the per-game placement above (same **verify**) |
 | Rune/item import, auto-accept/requeue/hover | OK (import above; automations checked 2026-12-12, line above the table); list endpoints in application |
 | Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |
+| Riot match-v5 crawler (client + schema built; crawling planned, slices 4–5): Emerald+ ladders in EUW1 / KR / NA1, match + timeline, derived rows only, sampled players | **Verify** before shipping: official API only, server-side, derived rows only (no raw JSON or timelines kept), aggregates shown per champion + role, no per-player rating or comparison |
 
 ## 6. Data
 
-- **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5 (+ timeline at ingest), spectator-v5, champion-mastery-v4. Data Dragon / CommunityDragon for static assets.
-- **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need (incl. timeline-derived values: CS/gold @10, first dragon/tower, lane opponent) and discards the raw payload. Adding a new metric later means re-fetching affected matches.
+Source of each number and which source is primary: [DATA_SOURCES.md](DATA_SOURCES.md).
+
+- **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5, spectator-v5, champion-mastery-v4. Timeline (match-v5 `timeline`) is in `packages/riot` but not fetched yet (crawler slice 4). Data Dragon / CommunityDragon for static assets.
+- **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need and discards the raw payload. Timeline-derived values (gold / CS / XP @15, skill order, item buy order, lane opponent; CS/gold @10 for Insights) are planned, not built. Adding a new metric later means re-fetching affected matches.
 - **Refresh:** on profile view (rate-limited per profile), pushed by the desktop app after each game, and for every visible player in a live game once that game is checked (desktop checks it when your game starts; the live page re-checks once so the fresh records show).
-- Rate limiting: per-region token buckets in the worker; all Riot calls go through BullMQ.
+- Rate limiting: `packages/riot` keeps sliding windows per routing host (20 / 1 s and 100 / 2 min); the scraper queues pace themselves ([ARCHITECTURE.md](ARCHITECTURE.md#data-flow)). Riot calls run in BullMQ jobs.
 
 ## 7. Success criteria (PoC done)
 
@@ -193,7 +198,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 - **Nav avatar: no rank circle** (noted 2026-12-14, *built* 2026-12-14, also off the Home / title-bar avatar, same component): remove the rank badge at the bottom-left of the avatar in the nav bar.
 - **Home avatar spacing** (noted 2026-12-14, *built* 2026-12-14: corner top 32px md+ / 28px phone): the home page avatar sits too close to the top of the page; add top space.
 - **Home under search** (noted 2026-12-14, built 2026-12-15: My profile row with last game, up to 3 favourite players, dashed slots; favourite players, not champions): the area under the search bar holds at most 3 items, fits the search bar width. Layout: my profile as a full-width row, then up to 3 favourite champions below it (reading of "1 row" vs "under that" is open; confirm with a mock).
-- v2: AI insights (Claude Haiku-class, cached), Riot crawler replacing scrapers, premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
+- v2: AI insights (Claude Haiku-class, cached), Riot crawler primary at ≥ 200 games (supplements the scrapers until they are switched off), premium tier, macOS, code signing (Azure Trusted Signing) before public launch.
 
 ## 9. Feature ideas (not scheduled)
 
