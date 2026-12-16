@@ -16,6 +16,7 @@ import {
   bannerHeadScript,
   cookieThemeBackend,
   DEFAULT_THEME,
+  KitArtSource,
   type LoadLiveStatus,
   MaintenanceScreen,
   markHydrated,
@@ -57,13 +58,15 @@ import {
   unlinkAccount,
   type WebAccountState,
 } from '../server/account.ts'
-import { getLiveStatus } from '../server/profile.ts'
+import { getLiveArt, getLiveStatus } from '../server/profile.ts'
 import { getSiteConfig } from '../server/site-config.ts'
 import { getMySquads } from '../server/squads.ts'
 import { getChampionSkins, getDdVersion, getMeSuggestion, getSearchIndex, searchProfiles } from '../server/stats.ts'
 import { getThemeCookie } from '../server/theme.ts'
 import styles from '../styles.css?url'
 
+/** Spell/rune art for match history and scoreboards, fetched on first use (components/spells-runes.tsx). */
+const loadKitArt = () => getLiveArt()
 export const Route = createRootRoute({
   head: ({ loaderData }) => ({
     meta: [
@@ -272,15 +275,17 @@ function RootDocument() {
               <SiteConfigProvider config={config}>
                 <SearchEnvContext value={env}>
                   <NavSquadsContext value={navSquadsValue}>
-                    {down && config ? (
-                      <MaintenanceScreen
-                        message={config.maintenance.message}
-                        onRetry={() => router.invalidate()}
-                        onNavigate={(href) => navigate({ href })}
-                      />
-                    ) : (
-                      <Outlet />
-                    )}
+                    <KitArtSource value={loadKitArt}>
+                      {down && config ? (
+                        <MaintenanceScreen
+                          message={config.maintenance.message}
+                          onRetry={() => router.invalidate()}
+                          onNavigate={(href) => navigate({ href })}
+                        />
+                      ) : (
+                        <Outlet />
+                      )}
+                    </KitArtSource>
                   </NavSquadsContext>
                 </SearchEnvContext>
               </SiteConfigProvider>

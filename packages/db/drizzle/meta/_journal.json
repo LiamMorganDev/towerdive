@@ -134,6 +134,13 @@
       "when": 1797340958623,
       "tag": "0018_favourites_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797451196409,
+      "tag": "0019_match_participant_kit",
+      "breakpoints": true
     }
   ]
 }

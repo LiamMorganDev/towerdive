@@ -112,6 +112,8 @@ import { useTrayBridge, useTrayOpen } from './tray.tsx'
 // The webview calls the api and Data Dragon directly (CORS on the api allows the desktop origins).
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 const api = createClient({ apiUrl })
+/** Spell/rune art for match history and scoreboards, fetched on first use (main.tsx provides it). */
+export const loadKitArt = () => api.getLiveArt()
 const squadsApi = createSquadsClient({ apiUrl })
 
 // ─── Shared bits (mirror apps/web/src/routes) ───

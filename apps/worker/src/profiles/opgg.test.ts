@@ -36,6 +36,7 @@ test('decodes summary + games into a candidate', () => {
     profileIconId: 6,
   })
   expect(me?.items).toEqual([3152, 3173, 2055, 4005, 1056, 1082, 3364])
+  expect(me).toMatchObject({ spells: [12, 4], keystone: 8230, subStyle: 8400 })
 })
 
 test('fetchProfile: unknown player → null; renew polls until op.gg says fresh', async () => {

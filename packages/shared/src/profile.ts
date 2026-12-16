@@ -198,6 +198,11 @@ export const matchSummarySchema = z.object({
   teamFirstDragon: z.boolean().nullable(),
   /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
   items: z.array(z.number().int().min(0)).length(7),
+  /** Summoner spell ids (Data Dragon `summoner.json` key); null when no source gave them (games stored before 2026-12-16). */
+  spells: z.tuple([z.number().int(), z.number().int()]).nullable(),
+  /** Keystone perk id and secondary tree style id (`runesReforged.json`); null like `spells`. */
+  keystone: z.number().int().nullable(),
+  subStyle: z.number().int().nullable(),
   /** Performance rank among all 10 players, computed server-side from the match (1 = MVP). */
   placement: z.number().int().min(1).max(10),
   /** 1-based position of this game in the player's session that day. */
@@ -225,6 +230,11 @@ export const matchParticipantSchema = z.object({
   visionScore: z.number().int().min(0),
   /** Six item slots then the trinket; 0 = empty. Data Dragon item ids. */
   items: z.array(z.number().int().min(0)).length(7),
+  /** Summoner spell ids (Data Dragon `summoner.json` key); null when no source gave them (games stored before 2026-12-16). */
+  spells: z.tuple([z.number().int(), z.number().int()]).nullable(),
+  /** Keystone perk id and secondary tree style id (`runesReforged.json`); null like `spells`. */
+  keystone: z.number().int().nullable(),
+  subStyle: z.number().int().nullable(),
   placement: z.number().int().min(1).max(10),
   isPlayer: z.boolean(),
 })

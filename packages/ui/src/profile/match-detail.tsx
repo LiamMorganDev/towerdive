@@ -9,6 +9,7 @@ import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon, ItemIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
+import { SpellsRunes, useKitArt } from '../components/spells-runes.tsx'
 import { queueLabel, ROLE_ORDER, shortRole } from '../lib/format.ts'
 import { useItemNames } from '../lib/item-names.ts'
 import { baseline, baselineLabel, type MatchInsight, matchInsights, type Tone } from '../lib/match-insights.ts'
@@ -312,14 +313,28 @@ function Who({
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
 }) {
+  const art = useKitArt()
   return (
     <span className={cn('flex min-w-0 items-center gap-2', mirror && 'flex-row-reverse')}>
-      <ChampionIcon
-        championId={p.championId}
-        name={p.championName}
-        size={items ? 28 : 24}
-        link={{ href: champHref(p.championId, p.role), onNavigate }}
-      />
+      <span className="flex shrink-0 items-center gap-1">
+        <ChampionIcon
+          championId={p.championId}
+          name={p.championName}
+          size={p.spells || items ? 28 : 24}
+          link={{ href: champHref(p.championId, p.role), onNavigate }}
+        />
+        {p.spells && (
+          <SpellsRunes
+            spells={p.spells}
+            keystone={p.keystone}
+            subStyle={p.subStyle}
+            art={art}
+            size={14}
+            onNavigate={onNavigate}
+            tabIndex={-1}
+          />
+        )}
+      </span>
       <span className={cn('flex min-w-0 flex-col gap-1', mirror && 'items-end')}>
         <span className={cn('flex max-w-full min-w-0 items-center gap-2', mirror && 'flex-row-reverse')}>
           {onOpenProfile && !p.isPlayer ? (
@@ -445,12 +460,13 @@ function Team({
   const side = team === 'BLUE' ? 'Blue' : 'Red'
   return (
     <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam">
+      {/* Phone: tighter stat columns leave the name room beside the spells/runes cluster. */}
       <colgroup>
-        <col className="w-12" />
+        <col className="w-12 max-sm:w-10" />
         <col />
-        <col className="w-[4.5rem]" />
-        <col className="w-12" />
-        <col className="w-14" />
+        <col className="w-[4.5rem] max-sm:w-[3.75rem]" />
+        <col className="w-12 max-sm:w-9" />
+        <col className="w-14 max-sm:w-12" />
         <col className="w-[10.5rem] max-sm:w-0 max-sm:[visibility:collapse]" />
       </colgroup>
       <caption className="sr-only">
@@ -467,13 +483,13 @@ function Team({
               {total((p) => p.kills)} kills · {k(total((p) => p.gold))} gold
             </span>
           </th>
-          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint">
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint max-sm:pr-2">
             KDA
           </th>
-          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint">
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint max-sm:pr-2">
             CS
           </th>
-          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint">
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint max-sm:pr-2">
             Dmg
           </th>
           <th scope="col" className="py-2 pr-3 text-left label-caps text-11 font-semibold text-fg-faint max-sm:hidden">
@@ -486,15 +502,15 @@ function Team({
           const lane = p === opponent
           return (
             <tr key={playerKey(p)} className={cn('seam-t', p.isPlayer && 'bg-accent/8')}>
-              <td className="py-1.5 pl-3">
+              <td className="py-1.5 pl-3 max-sm:pl-2">
                 <Placement n={p.placement} />
               </td>
               <td className="py-1.5 pr-2">
                 <Who p={p} lane={lane} onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
               </td>
-              <td className="py-1.5 pr-3 text-right whitespace-nowrap">{kda(p)}</td>
-              <td className="py-1.5 pr-3 text-right text-fg-sub">{p.cs}</td>
-              <td className="py-1.5 pr-3 text-right text-fg-sub">{k(p.damage)}</td>
+              <td className="py-1.5 pr-3 max-sm:pr-2 text-right whitespace-nowrap">{kda(p)}</td>
+              <td className="py-1.5 pr-3 max-sm:pr-2 text-right text-fg-sub">{p.cs}</td>
+              <td className="py-1.5 pr-3 max-sm:pr-2 text-right text-fg-sub">{k(p.damage)}</td>
               <td className="py-1.5 pr-3 max-sm:hidden">
                 {/* 50 item links would bury the table in tab stops; the item pages are a click away. */}
                 <Items items={p.items} size={18} onNavigate={onNavigate} tabIndex={-1} />

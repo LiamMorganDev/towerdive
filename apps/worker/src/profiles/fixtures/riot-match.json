@@ -54,7 +54,12 @@
         "item3": 4005,
         "item4": 1056,
         "item5": 1082,
-        "item6": 3364
+        "item6": 3364,
+        "summoner1Id": 12,
+        "summoner2Id": 4,
+        "perks": {
+          "styles": [{ "style": 8200, "selections": [{ "perk": 8230 }] }, { "style": 8400, "selections": [] }]
+        }
       },
       {
         "puuid": "puuid-1",

@@ -2,7 +2,7 @@ import type { ProfileWrite } from '@towerdive/db'
 import type { ProfileSource } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { champion, opggCandidate, uggCandidate } from './fixtures.ts'
-import { PlayerNotFound, refreshProfile } from './refresh.ts'
+import { kitBackfill, PlayerNotFound, refreshProfile } from './refresh.ts'
 
 const job = { platform: 'KR' as const, riotId: { gameName: 'Hide on bush', tagLine: 'KR1' }, renew: false }
 const src = (id: ProfileSource['id'], f: ProfileSource['fetchProfile']): ProfileSource => ({ id, fetchProfile: f })
@@ -57,4 +57,16 @@ test('nobody knows the player → PlayerNotFound; everyone down → retryable er
     throw new Error('503')
   })
   await expect(refreshProfile(job, deps([down]))).rejects.toThrow(/every profile source failed/)
+})
+
+test('kitBackfill: stored Riot-id games without spells/runes, newest first, minus ones a scraper just returned with them', () => {
+  const scraped = opggCandidate() // its first game starts 2026-10-16T16:36:23Z, with runes
+  const stored = [
+    { id: 'KR_1', startedAt: '2026-10-01T00:00:00.000Z', kit: false },
+    { id: 'KR_2', startedAt: '2026-10-02T00:00:00.000Z', kit: false },
+    { id: 'KR_3', startedAt: '2026-10-03T00:00:00.000Z', kit: true },
+    { id: 'opgg:x', startedAt: '2026-10-04T00:00:00.000Z', kit: false },
+    { id: 'KR_8421752997', startedAt: '2026-10-16T16:36:23.474Z', kit: false },
+  ]
+  expect(kitBackfill(stored, [scraped])).toEqual(['KR_2', 'KR_1'])
 })

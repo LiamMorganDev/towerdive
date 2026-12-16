@@ -27,6 +27,17 @@ import type {
 import { isSummonersRiftQueue, queueFilterOf, tierSchema } from '../profile.ts'
 import { summaryLine } from '../summary.ts'
 
+/** Typical summoner spells + keystone + secondary tree per role (Data Dragon ids); role-less modes run Flash + Mark. */
+const KIT: Record<Role | 'NONE', Pick<MatchSummary, 'spells' | 'keystone' | 'subStyle'>> = {
+  TOP: { spells: [12, 4], keystone: 8010, subStyle: 8400 },
+  JUNGLE: { spells: [11, 4], keystone: 8010, subStyle: 8300 },
+  MIDDLE: { spells: [14, 4], keystone: 8112, subStyle: 8200 },
+  BOTTOM: { spells: [7, 4], keystone: 8008, subStyle: 8300 },
+  UTILITY: { spells: [3, 4], keystone: 8214, subStyle: 8400 },
+  NONE: { spells: [32, 4], keystone: 8229, subStyle: 8300 },
+}
+const kitFor = (role: Role | null) => KIT[role ?? 'NONE']
+
 export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
 
 const AS_OF = '2026-12-09T10:40:00.000Z'
@@ -224,6 +235,7 @@ function buildMatches(count: number, seed: number, multiQueue = false): MatchSum
       sessionGame: 1,
       placement: 10,
       items: wardless ? [...items.slice(0, 6), 0] : items,
+      ...kitFor(sr ? champ.role : null),
     }
     sessionGames.push(m)
     matches.push(m)
@@ -979,6 +991,7 @@ export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string;
             ? m.visionScore
             : Math.round(min * (support ? 2.4 : slotRole === 'JUNGLE' ? 1.3 : 0.8) + rand() * 6),
         items,
+        ...(isPlayer ? { spells: m.spells, keystone: m.keystone, subStyle: m.subStyle } : kitFor(sr ? slotRole : null)),
         placement: m.placement,
         isPlayer,
       })

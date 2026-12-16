@@ -21,7 +21,14 @@ const ROLE: Record<string, Role> = {
   BOTTOM: 'BOTTOM',
   UTILITY: 'UTILITY',
 }
+/** Old games re-fetched per refresh for their spells/runes (bounded so a long history doesn't spend the rate limit at once). */
+export const BACKFILL = 10
 const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
+const kit = (perks: RiotMatch['info']['participants'][number]['perks']) => {
+  const keystone = perks?.styles[0]?.selections[0]?.perk
+  const subStyle = perks?.styles[1]?.style
+  return keystone !== undefined && subStyle !== undefined ? { keystone, subStyle } : {}
+}
 
 /** match-v5 → candidate; null for queues outside 5v5 PvP history (Arena, Co-op vs AI, Custom…). */
 export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
@@ -56,6 +63,8 @@ export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
       gold: p.goldEarned,
       visionScore: p.visionScore,
       items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+      ...(p.summoner1Id !== undefined && p.summoner2Id !== undefined && { spells: [p.summoner1Id, p.summoner2Id] }),
+      ...kit(p.perks),
     })),
   }
 }
@@ -71,6 +80,8 @@ export async function riotGapFill(
   riotId: RiotId,
   scraped: ProfileCandidate[],
   knownMatchIds: ReadonlySet<string>,
+  /** Stored Riot match ids without spells/runes, newest first: up to BACKFILL are re-fetched per refresh. */
+  backfill: readonly string[] = [],
 ): Promise<ProfileCandidate | null> {
   const p = platform.toLowerCase() as RiotPlatform
   // Always our own key's puuid: Riot encrypts puuids per key, so a scraped one (op.gg's too) gets a 400 from Riot.
@@ -104,8 +115,10 @@ export async function riotGapFill(
   const num = (x: string) => Number(x.split('_')[1])
   // Keep both the newest 20 overall games and the newest 20 ranked games so ARAM-heavy history never starves SR analytics.
   const ids = [...new Set([...allIds.slice(0, 20), ...rankedIds.slice(0, 20)])].sort((a, b) => num(b) - num(a))
+  const fresh = ids.filter((x) => !have.has(x))
+  const old = backfill.filter((x) => !fresh.includes(x)).slice(0, BACKFILL)
   const matches: MatchCandidate[] = []
-  for (const mid of ids.filter((x) => !have.has(x))) {
+  for (const mid of [...fresh, ...old]) {
     const m = parseRiotMatch(await riot.match(p, mid))
     if (m) matches.push(m)
   }

@@ -121,6 +121,7 @@ export {
   useSiteConfig,
 } from './components/site-banner.tsx'
 export { Skeleton } from './components/skeleton.tsx'
+export { type KitArt, KitArtSource } from './components/spells-runes.tsx'
 export { dismissToast, Spinner, showToast, type ToastSpec, ToastStack } from './components/toast.tsx'
 export type { DebriefState } from './game-summary/debrief.tsx'
 export { EOG_FIXTURES, type EogFixture } from './game-summary/fixtures.ts'

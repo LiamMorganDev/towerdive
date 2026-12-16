@@ -247,3 +247,22 @@ test('flex rank: per queue, the snapshot with more games wins; sources report un
   expect(w.account.rank?.queue).toBe('RANKED_SOLO_5x5')
   expect(merge([opggCandidate()]).account.flexRank).toBeNull()
 })
+
+test('spells/runes come from any copy of the game when the base has none; null when no source had them', () => {
+  const bare = opggCandidate()
+  bare.matches = bare.matches.map((m) => ({
+    ...m,
+    participants: m.participants.map(({ spells: _, keystone: __, subStyle: ___, ...p }) => p),
+  }))
+  const w = mergeProfile({
+    platform: 'KR',
+    candidates: [bare, { ...opggCandidate(), source: 'riot' }],
+    stored: [],
+    champion,
+    now,
+  })
+  const me = w.matches[0]?.participants.find((p) => p.puuid === 'puuid-subject')
+  expect(me).toMatchObject({ spells: [12, 4], keystone: 8230, subStyle: 8400 })
+  const alone = mergeProfile({ platform: 'KR', candidates: [bare], stored: [], champion, now })
+  expect(alone.matches[0]?.participants[0]).toMatchObject({ spells: null, keystone: null, subStyle: null })
+})

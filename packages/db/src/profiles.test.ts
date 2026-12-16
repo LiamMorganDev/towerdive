@@ -61,6 +61,9 @@ function match(
       gold: 1000,
       visionScore: roleless ? 0 : 10,
       items: [1, 2, 3, 4, 5, 6, roleless ? 0 : 7],
+      spells: null,
+      keystone: null,
+      subStyle: null,
       placement: slot + 1,
     })),
   }

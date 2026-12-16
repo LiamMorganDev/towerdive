@@ -93,20 +93,20 @@ async function findAccount(db: Db, platform: Platform, riotId: RiotId) {
   return row
 }
 
-/** Stored matches for an account (by Riot ID), so a refresh can skip re-fetching them and dedupe by start time. */
+/** Stored matches for an account (by Riot ID), so a refresh can skip re-fetching them and dedupe by start time. `kit` = runes/spells stored (else Riot backfills it). */
 export async function storedMatches(
   db: Db,
   platform: Platform,
   riotId: RiotId,
-): Promise<{ id: string; startedAt: string }[]> {
+): Promise<{ id: string; startedAt: string; kit: boolean }[]> {
   const account = await findAccount(db, platform, riotId)
   if (!account) return []
   const rows = await db
-    .select({ id: matches.id, startedAt: matches.startedAt })
+    .select({ id: matches.id, startedAt: matches.startedAt, keystone: matchParticipants.keystone })
     .from(matchParticipants)
     .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
     .where(eq(matchParticipants.puuid, account.puuid))
-  return rows.map((r) => ({ id: r.id, startedAt: r.startedAt.toISOString() }))
+  return rows.map((r) => ({ id: r.id, startedAt: r.startedAt.toISOString(), kit: r.keystone !== null }))
 }
 
 export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
@@ -267,6 +267,9 @@ export function toProfile(
       laneOpponentName: opp?.championName ?? '',
       teamFirstDragon: m.firstDragon === null ? null : m.firstDragon === p.team,
       items: p.items,
+      spells: p.spells,
+      keystone: p.keystone,
+      subStyle: p.subStyle,
       placement: p.placement,
       sessionGame: session.get(m.id) ?? 1,
       side: p.team,
@@ -392,6 +395,9 @@ export async function getMatchDetail(
       gold: p.gold,
       visionScore: p.visionScore,
       items: p.items,
+      spells: p.spells,
+      keystone: p.keystone,
+      subStyle: p.subStyle,
       placement: p.placement,
       isPlayer: p.puuid === account.puuid,
     })),

@@ -1,7 +1,7 @@
 import type { RiotClient } from '@towerdive/riot'
 import { expect, test } from 'vitest'
 import { deeplolCandidate, opggCandidate, riotMatchFixture, SUBJECT, uggCandidate } from './fixtures.ts'
-import { parseRiotMatch, riotGapFill } from './riot.ts'
+import { BACKFILL, parseRiotMatch, riotGapFill } from './riot.ts'
 
 function fakeRiot(rankedIds: string[], allIds: string[] = []) {
   const calls: string[] = []
@@ -26,6 +26,9 @@ test('match-v5 → candidate (SR keeps roles, ARAM/rotating set role null, Arena
   expect(m).toMatchObject({ riotMatchId: 'KR_8421752997', patch: '16.20', firstDragon: 'BLUE', remake: false })
   expect(m?.startedAt).toBe('2026-10-16T16:36:23.474Z')
   expect(m?.participants.every((p) => p.role !== null)).toBe(true)
+  expect(m?.participants[0]).toMatchObject({ spells: [12, 4], keystone: 8230, subStyle: 8400 })
+  // Older fixtures without perks/spells: the source has no opinion.
+  expect(m?.participants[1]?.keystone).toBeUndefined()
 
   const aram = parseRiotMatch({ ...riotMatchFixture, info: { ...riotMatchFixture.info, queueId: 450 } })
   expect(aram).toMatchObject({ queueId: 450, firstDragon: null })
@@ -71,4 +74,14 @@ test('20 newer non-ranked games do not truncate older ranked IDs out of gap-fill
   const { riot, calls } = fakeRiot(olderRanked, newerNonRanked)
   await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate()], new Set(newerNonRanked))
   expect(calls).toEqual(['account', 'ids:ranked', 'ids:all', 'match:KR_8500000002', 'match:KR_8500000001'])
+})
+
+test('backfill: stored games without spells/runes are re-fetched, at most BACKFILL per refresh, after new games', async () => {
+  const old = Array.from({ length: BACKFILL + 2 }, (_, i) => `KR_${8_000_000_100 - i}`)
+  const { riot, calls } = fakeRiot(['KR_9000000000'])
+  await riotGapFill(riot, 'KR', SUBJECT, [opggCandidate()], new Set(), ['KR_9000000000', ...old])
+  expect(calls.filter((c) => c.startsWith('match:'))).toEqual([
+    'match:KR_9000000000',
+    ...old.slice(0, BACKFILL).map((id) => `match:${id}`),
+  ])
 })

@@ -46,6 +46,8 @@ type OpggParticipant = {
   position?: string | null
   items: number[]
   trinket_item?: number | null
+  spells?: number[] | null
+  rune?: { primary_rune_id?: number | null; secondary_page_id?: number | null } | null
   stats: {
     kill: number
     death: number
@@ -111,6 +113,10 @@ function participant(p: OpggParticipant, sr: boolean): ParticipantCandidate {
     gold: p.stats.gold_earned,
     visionScore: p.stats.vision_score ?? 0,
     items: [...items, p.trinket_item ?? 0],
+    ...(p.spells?.length === 2 && { spells: [p.spells[0] as number, p.spells[1] as number] }),
+    ...(p.rune?.primary_rune_id && p.rune.secondary_page_id
+      ? { keystone: p.rune.primary_rune_id, subStyle: p.rune.secondary_page_id }
+      : {}),
   }
 }
 

@@ -102,7 +102,7 @@ Personal key (`RIOT_API_KEY`), server-side only. Without a key the Riot source i
 | level, icon | `summoner-v4 /lol/summoner/v4/summoners/by-puuid/{puuid}` | platform |
 | rank (only if no scraper has an opinion other than xdx) | `league-v4 /lol/league/v4/entries/by-puuid/{puuid}` | platform |
 | recent match ids | `match-v5 /lol/match/v5/matches/by-puuid/{puuid}/ids`: fetches `{ type: 'ranked', count: 20 }` + unfiltered `{ count: 20 }` in parallel, deduped newest-first (up to 40 ids so ARAM-heavy history never starves SR analytics) | regional |
-| match | `match-v5 /lol/match/v5/matches/{matchId}` → `info.participants[10]`, `info.teams[].objectives.dragon.first` (keeps 5v5 PvP queues in `queueById` with 10 players; non-SR queues set `role: null` and `firstDragon: null`) | regional |
+| match | `match-v5 /lol/match/v5/matches/{matchId}` → `info.participants[10]` (incl. `summoner1Id`, `summoner2Id`, `perks.styles`), also for up to 10 stored games per refresh that lack spells/runes (backfill), `info.teams[].objectives.dragon.first` (keeps 5v5 PvP queues in `queueById` with 10 players; non-SR queues set `role: null` and `firstDragon: null`) | regional |
 | live game (Live game page + profile button; `404` = not in game) | `spectator-v5 /lol/spectator/v5/active-games/by-summoner/{puuid}` | platform |
 | champion mastery (live game, only players with no stored record on that champion; `404` = none) | `champion-mastery-v4 /lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/by-champion/{championKey}` | platform |
 
@@ -125,6 +125,7 @@ Priority on ties: op.gg, u.gg, Blitz, deeplol, xdx, Riot. Riot only fills what n
 | Match id | Riot (`KR_…`) from u.gg / Riot / deeplol; xdx refs (below) | `opgg:{hash}` when only op.gg has it; replaced once a Riot id turns up | op.gg ids are opaque |
 | Match refs (xdx) | never create a match; a ref within ±60 s of a detailed game gives that game its Riot id | — | xdx lists ids without detail |
 | 10-player detail (base copy) | highest-priority source's copy; a copy with puuids (op.gg, Riot) wins over it | — | u.gg and deeplol details have no puuids; deeplol's also has vision 0, so it is base only when it is the sole source |
+| Summoner spells, keystone, secondary tree (per participant) | the base copy's, else any other copy of the game that has them (same team + champion) | `null` (u.gg, Blitz, deeplol and xdx don't expose them). Stored games without them (before 2026-12-16) are backfilled from match-v5: each refresh re-fetches up to `BACKFILL` (10) of them, newest first, skipping ones a scraper just returned with runes (`kitBackfill` in `profiles/refresh.ts`, `riotGapFill` in `profiles/riot.ts`); recent games refill from op.gg on their own | op.gg `spells[2]` + `rune { primary_rune_id, secondary_page_id }`; Riot `summoner1Id/2Id` + `perks.styles[0].selections[0].perk`, `perks.styles[1].style` |
 | First dragon | op.gg / Riot (SR only) | u.gg when only one team took any; `null` on non-SR modes or when unknown | u.gg only has dragon counts; non-SR maps have no drakes |
 | Placement (1–10, MVP) | **towerdive's own score** from the 10 players' stats | — | op.gg `op_score_rank` / u.gg scores are theirs; never copied |
 | Session game, main role, win levers | computed from stored matches on read | — | derived ([ARCHITECTURE.md](ARCHITECTURE.md#core-tables-sketch)) |

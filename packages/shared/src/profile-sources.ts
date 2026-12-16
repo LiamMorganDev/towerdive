@@ -15,6 +15,13 @@ import {
   teamSchema,
 } from './profile.ts'
 
+/** Summoner spells + runes as a source saw them; undefined = the source doesn't expose them. */
+const kitShape = {
+  spells: z.tuple([z.number().int().min(0), z.number().int().min(0)]).optional(),
+  keystone: z.number().int().min(0).optional(),
+  subStyle: z.number().int().min(0).optional(),
+}
+
 /** Where profile data came from (SPEC §2): five PoC scrapers, plus the Riot API filling their gaps. */
 export const profileSourceIdSchema = z.enum(['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot'])
 export type ProfileSourceId = z.infer<typeof profileSourceIdSchema>
@@ -44,6 +51,7 @@ export const participantCandidateSchema = z.object({
   visionScore: count,
   /** Six item slots then the trinket; 0 = empty. */
   items: z.array(count).length(7),
+  ...kitShape,
 })
 export type ParticipantCandidate = z.infer<typeof participantCandidateSchema>
 

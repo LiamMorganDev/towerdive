@@ -6,6 +6,7 @@ import { Panel } from '../components/panel.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
+import { type KitArt, SpellsRunes, useKitArt } from '../components/spells-runes.tsx'
 import { ago, duration, games, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref, type Navigate, Segmented } from '../tiers/parts.tsx'
@@ -89,6 +90,7 @@ export function MatchHistory({
   const shown = filtered.slice(0, limit)
   const showFilter = options.length > 0
   const summary = recordSummary(filtered)
+  const art = useKitArt()
 
   const handleFilterChange = (next: QueueFilter) => {
     setFilter(next)
@@ -160,6 +162,7 @@ export function MatchHistory({
                   m={m}
                   asOf={asOf}
                   window={matches}
+                  art={art}
                   loadDetail={loadDetail}
                   onOpenProfile={onOpenProfile}
                   onNavigate={onNavigate}
@@ -183,6 +186,7 @@ function Row({
   m,
   asOf,
   window,
+  art,
   loadDetail,
   onOpenProfile,
   onNavigate,
@@ -191,6 +195,7 @@ function Row({
   m: MatchSummary
   asOf: string
   window: MatchSummary[]
+  art: KitArt | null
   loadDetail?: LoadMatchDetail | undefined
   onOpenProfile?: OpenProfile | undefined
   onNavigate?: Navigate | undefined
@@ -237,13 +242,27 @@ function Row({
             {queueLabel[m.queue]}
           </span>
         </td>
-        <td className={td}>
+        {/* Phone: the champion column takes the leftover width and truncates, so the spells/runes cluster never widens the table past 390. */}
+        <td className={`${td} max-sm:w-full max-sm:max-w-0`}>
           <span className="flex min-w-0 items-center gap-2.5">
-            <ChampionIcon
-              championId={m.championId}
-              name={m.championName}
-              link={{ href: champHref(m.championId, m.role), onNavigate, tabIndex: -1 }}
-            />
+            <span className="flex shrink-0 items-center gap-1">
+              <ChampionIcon
+                championId={m.championId}
+                name={m.championName}
+                size={32}
+                link={{ href: champHref(m.championId, m.role), onNavigate, tabIndex: -1 }}
+              />
+              {m.spells && (
+                <SpellsRunes
+                  spells={m.spells}
+                  keystone={m.keystone}
+                  subStyle={m.subStyle}
+                  art={art}
+                  onNavigate={onNavigate}
+                  tabIndex={-1}
+                />
+              )}
+            </span>
             <span className="min-w-0 leading-tight">
               <AppLink
                 href={champHref(m.championId, m.role)}
