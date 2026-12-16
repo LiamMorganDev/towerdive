@@ -1,5 +1,6 @@
 import { type MatchDetail, type MatchSummary, type QueueFilter, queueFilterOf } from '@towerdive/shared'
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
+import { Popover } from 'radix-ui'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
@@ -32,6 +33,23 @@ export function queueFilterOptions(matches: MatchSummary[]): { value: QueueFilte
 
 export function filterMatchesByQueue(matches: MatchSummary[], filter: QueueFilter): MatchSummary[] {
   return filter === 'ALL' ? matches : matches.filter((m) => queueFilterOf(m.queue) === filter)
+}
+
+export type ChampionOption = { championId: string; championName: string; games: number }
+
+/** Champions played in `matches`, most games first (ties by name). */
+export function championFilterOptions(matches: MatchSummary[]): ChampionOption[] {
+  const byId = new Map<string, ChampionOption>()
+  for (const m of matches) {
+    const o = byId.get(m.championId)
+    if (o) o.games++
+    else byId.set(m.championId, { championId: m.championId, championName: m.championName, games: 1 })
+  }
+  return [...byId.values()].sort((a, b) => b.games - a.games || a.championName.localeCompare(b.championName))
+}
+
+export function filterMatchesByChampion(matches: MatchSummary[], championId: string | null): MatchSummary[] {
+  return championId ? matches.filter((m) => m.championId === championId) : matches
 }
 
 /** Total games (incl. remakes) and decided W/L counts for the filtered list. */
@@ -134,6 +152,7 @@ export function MatchHistory({
   onNavigate?: Navigate | undefined
 }) {
   const [filter, setFilter] = useState<QueueFilter>('ALL')
+  const [champion, setChampion] = useState<string | null>(null)
   const [count, setCount] = useState(PAGE)
   const [announcement, setAnnouncement] = useState('')
 
@@ -148,7 +167,12 @@ export function MatchHistory({
     }
   }, [hasFilter])
 
-  const filtered = filterMatchesByQueue(matches, activeFilter)
+  const byQueue = filterMatchesByQueue(matches, activeFilter)
+  const champOptions = championFilterOptions(byQueue)
+  // Hidden when the player only has one champion on record; a pick the queue doesn't have reads as All.
+  const showChampFilter = new Set(matches.map((m) => m.championId)).size > 1
+  const activeChampion = champOptions.some((o) => o.championId === champion) ? champion : null
+  const filtered = filterMatchesByChampion(byQueue, activeChampion)
   const limit =
     activeFilter === 'ALL' && targetMatch ? Math.max(count, filtered.findIndex((m) => m.id === targetMatch) + 1) : count
   const shown = filtered.slice(0, limit)
@@ -156,14 +180,30 @@ export function MatchHistory({
   const summary = recordSummary(filtered)
 
   const handleFilterChange = (next: QueueFilter) => {
+    const nextQueue = filterMatchesByQueue(matches, next)
+    const keep = activeChampion && nextQueue.some((m) => m.championId === activeChampion) ? activeChampion : null
     setFilter(next)
+    setChampion(keep)
     setCount(PAGE)
-    const nextFiltered = filterMatchesByQueue(matches, next)
-    setAnnouncement(`Showing ${games(nextFiltered.length)} for ${queueFilterLabel[next]}`)
+    const name = keep && champOptions.find((o) => o.championId === keep)?.championName
+    const nextFiltered = filterMatchesByChampion(nextQueue, keep)
+    setAnnouncement(`Showing ${games(nextFiltered.length)} for ${queueFilterLabel[next]}${name ? `, ${name}` : ''}`)
+  }
+
+  const handleChampionChange = (next: string | null) => {
+    setChampion(next)
+    setCount(PAGE)
+    const name = champOptions.find((o) => o.championId === next)?.championName ?? 'all champions'
+    setAnnouncement(`Showing ${games(filterMatchesByChampion(byQueue, next).length)} for ${name}`)
   }
 
   const summaryNode = (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', showFilter && 'max-sm:hidden')}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap',
+        (showFilter || showChampFilter) && 'max-sm:hidden',
+      )}
+    >
       <span>{games(summary.total)}</span>
       <span aria-hidden="true">·</span>
       <span className="font-semibold text-win">{summary.wins}W</span>
@@ -173,10 +213,20 @@ export function MatchHistory({
 
   const aside =
     matches.length > 0 &&
-    (showFilter ? (
+    (showFilter || showChampFilter ? (
       <div className="flex max-w-full min-w-0 items-center justify-end gap-2.5">
         {summaryNode}
-        <Segmented value={activeFilter} onChange={handleFilterChange} label="Filter by queue" options={options} />
+        {showFilter && (
+          <Segmented value={activeFilter} onChange={handleFilterChange} label="Filter by queue" options={options} />
+        )}
+        {showChampFilter && (
+          <ChampionFilter
+            options={champOptions}
+            total={byQueue.length}
+            value={activeChampion}
+            onChange={handleChampionChange}
+          />
+        )}
       </div>
     ) : (
       summaryNode
@@ -240,6 +290,88 @@ export function MatchHistory({
         </>
       )}
     </Panel>
+  )
+}
+
+function ChampionFilter({
+  options,
+  total,
+  value,
+  onChange,
+}: {
+  options: ChampionOption[]
+  total: number
+  value: string | null
+  onChange: (championId: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const selected = options.find((o) => o.championId === value)
+  const pick = (id: string | null) => {
+    onChange(id)
+    setOpen(false)
+  }
+  const item =
+    'flex w-full cursor-pointer items-center gap-2.5 rounded-[4px] px-2.5 py-1.5 text-left text-13 text-fg-sub hover:bg-raised-2 hover:text-fg focus-visible:-outline-offset-2 aria-pressed:text-fg'
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-label={`Filter by champion: ${selected?.championName ?? 'All champions'}`}
+        className={cn(
+          'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-fc px-2 label-caps text-12 text-fg-sub seam transition-colors duration-150 hover:text-fg data-[state=open]:bg-raised',
+          selected && 'text-fg',
+        )}
+      >
+        {selected ? (
+          <>
+            <ChampionIcon championId={selected.championId} name={selected.championName} size={18} />
+            <span className="max-w-24 truncate max-sm:sr-only">{selected.championName}</span>
+          </>
+        ) : (
+          'All champs'
+        )}
+        <ChevronDown className="size-3.5 text-fg-faint" aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          aria-label="Filter by champion"
+          className="z-50 max-h-[min(22rem,var(--radix-popover-content-available-height))] w-60 max-w-[calc(100vw-16px)] overflow-y-auto rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]"
+        >
+          <ul>
+            <li>
+              <button type="button" aria-pressed={!value} onClick={() => pick(null)} className={item}>
+                <span className="grid size-6 shrink-0 place-items-center">
+                  {!value && <Check className="size-4 text-accent" aria-hidden="true" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate">All champions</span>
+                <span className="text-12 text-fg-faint tabular-nums">{total}</span>
+              </button>
+            </li>
+            {options.map((o) => (
+              <li key={o.championId}>
+                <button
+                  type="button"
+                  aria-pressed={value === o.championId}
+                  onClick={() => pick(o.championId)}
+                  className={item}
+                >
+                  <ChampionIcon
+                    championId={o.championId}
+                    name={o.championName}
+                    size={24}
+                    className={cn(value === o.championId && 'ring-1 ring-accent')}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{o.championName}</span>
+                  <span className="text-12 text-fg-faint tabular-nums">{o.games}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
