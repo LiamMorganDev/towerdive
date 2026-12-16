@@ -171,6 +171,17 @@ export function HomePage({
         </div>
       )}
       <footer className="px-4 py-4 text-center text-[11px] leading-snug text-fg-faint seam-t md:px-10 md:pb-5">
+        {surface === 'web' && (
+          <p className="mx-auto mb-1 max-w-[90ch]">
+            League of Legends stats and a Windows companion app. Use Google to sign in and save favourites.{' '}
+            <a
+              href="/privacy"
+              className="whitespace-nowrap underline underline-offset-2 hover:text-fg focus-visible:outline-accent"
+            >
+              Privacy policy
+            </a>
+          </p>
+        )}
         <p className="mx-auto max-w-[90ch]">{DISCLAIMER}</p>
         {surface === 'web' && (
           <a

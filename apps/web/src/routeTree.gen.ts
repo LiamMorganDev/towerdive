@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ItemsRouteImport } from './routes/items'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RunesRouteImport } from './routes/runes'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SquadsRouteImport } from './routes/squads'
@@ -55,6 +56,11 @@ const DownloadRoute = DownloadRouteImport.update({
 const ItemsRoute = ItemsRouteImport.update({
   id: '/items',
   path: '/items',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RunesRoute = RunesRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
+  '/privacy': typeof PrivacyRoute
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/squads': typeof SquadsRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
+  '/privacy': typeof PrivacyRoute
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/squads': typeof SquadsRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
+  '/privacy': typeof PrivacyRoute
   '/runes': typeof RunesRoute
   '/settings': typeof SettingsRoute
   '/squads': typeof SquadsRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/download'
     | '/items'
+    | '/privacy'
     | '/runes'
     | '/settings'
     | '/squads'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/'
     | '/download'
     | '/items'
+    | '/privacy'
     | '/runes'
     | '/settings'
     | '/squads'
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/download'
     | '/items'
+    | '/privacy'
     | '/runes'
     | '/settings'
     | '/squads'
@@ -355,6 +367,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   DownloadRoute: typeof DownloadRoute
   ItemsRoute: typeof ItemsRoute
+  PrivacyRoute: typeof PrivacyRoute
   RunesRoute: typeof RunesRoute
   SettingsRoute: typeof SettingsRoute
   SquadsRoute: typeof SquadsRoute
@@ -398,6 +411,13 @@ declare module '@tanstack/react-router' {
       path: '/items'
       fullPath: '/items'
       preLoaderRoute: typeof ItemsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/runes': {
@@ -597,6 +617,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   DownloadRoute: DownloadRoute,
   ItemsRoute: ItemsRoute,
+  PrivacyRoute: PrivacyRoute,
   RunesRoute: RunesRoute,
   SettingsRoute: SettingsRoute,
   SquadsRoute: SquadsRoute,
