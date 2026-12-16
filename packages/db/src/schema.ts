@@ -140,6 +140,11 @@ export const matchParticipants = pgTable(
     gold: integer('gold').notNull(),
     visionScore: integer('vision_score').notNull(),
     items: integer('items').array().notNull(),
+    /** Summoner spell ids [d, f]; null when no source gave them (op.gg and Riot do) or rows stored before 2026-12-16. */
+    spells: integer('spells').array().$type<[number, number]>(),
+    /** Keystone perk id and secondary tree style id; null like `spells`. */
+    keystone: integer('keystone'),
+    subStyle: integer('sub_style'),
     /** towerdive's own 1–10 post-game placement (1 = MVP). */
     placement: integer('placement').notNull(),
   },

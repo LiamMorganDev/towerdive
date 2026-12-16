@@ -1,12 +1,13 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { localThemeBackend, parseThemeId, ThemeProvider } from '@towerdive/ui'
+import { KitArtSource, localThemeBackend, parseThemeId, ThemeProvider } from '@towerdive/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { DesktopAccountProvider } from './auth.tsx'
 import { LcuProvider } from './lcu.tsx'
 import { OverlayApp } from './overlay.tsx'
+import { loadKitArt } from './routes.tsx'
 import './styles.css'
 import { TrayApp } from './tray.tsx'
 import { clearStaleLaunchUpdate, runLaunchUpdateCheck } from './updater.ts'
@@ -40,7 +41,9 @@ createRoot(root).render(
       ) : (
         <LcuProvider>
           <DesktopAccountProvider>
-            <App />
+            <KitArtSource value={loadKitArt}>
+              <App />
+            </KitArtSource>
           </DesktopAccountProvider>
         </LcuProvider>
       )}

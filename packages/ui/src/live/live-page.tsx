@@ -11,12 +11,10 @@ import {
 import { CloudOff } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '../components/button.tsx'
-import { Icon } from '../components/icon.tsx'
-import { IconLink } from '../components/icon-link.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
+import { SpellsRunes } from '../components/spells-runes.tsx'
 import { platformLabel, rankName, roleLabel, shortRole } from '../lib/format.ts'
-import { runeHref } from '../lib/slug.ts'
 import { cn } from '../lib/utils.ts'
 import { TopNav } from '../profile/nav.tsx'
 import { AppLink, champHref, type Navigate } from '../tiers/parts.tsx'
@@ -42,7 +40,6 @@ export type LivePageProps = {
   onNavigate?: Navigate | undefined
 }
 
-const DD = 'https://ddragon.leagueoflegends.com/cdn'
 /** Not in a game: re-check this long after each answer arrives (the api's not-in-game cache has expired by then). */
 export const RECHECK_MS = LIVE_IDLE_CACHE_MS
 
@@ -443,23 +440,6 @@ function Kit({
   art: LiveStatic | null
   onNavigate?: Navigate | undefined
 }) {
-  const spell = (id: number) => {
-    const s = art?.spells[id]
-    return <Icon src={`${DD}/${art?.version}/img/spell/${s?.image}`} name={s?.name ?? `Spell ${id}`} size={16} />
-  }
-  // `link`: keystones have a rune page; the secondary tree doesn't.
-  const rune = (id: number | null, link?: boolean) => {
-    const r = id === null ? undefined : art?.runes[id]
-    if (!r || id === null) return <span className="size-4 rounded-full bg-seam" />
-    const icon = <Icon src={`${DD}/img/${r.icon}`} name={r.name} size={16} round title={!link} decorative={link} />
-    return link ? (
-      <IconLink href={runeHref(id, r.name)} name={r.name} size={16} onNavigate={onNavigate} className="rounded-full">
-        {icon}
-      </IconLink>
-    ) : (
-      icon
-    )
-  }
   return (
     <span className="flex shrink-0 items-center gap-1">
       <ChampionIcon
@@ -468,14 +448,7 @@ function Kit({
         size={32}
         link={{ href: champHref(p.championId, p.role ?? undefined), onNavigate }}
       />
-      <span className="grid gap-0.5">
-        {spell(p.spells[0])}
-        {spell(p.spells[1])}
-      </span>
-      <span className="grid gap-0.5">
-        {rune(p.keystone, true)}
-        {rune(p.subStyle)}
-      </span>
+      <SpellsRunes spells={p.spells} keystone={p.keystone} subStyle={p.subStyle} art={art} onNavigate={onNavigate} />
     </span>
   )
 }

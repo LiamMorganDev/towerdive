@@ -26,7 +26,8 @@ const SAME_GAME_MS = 60_000
 const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
 export type ChampionLookup = (key: number) => { id: string; name: string }
-export type StoredMatchRef = { id: string; startedAt: string }
+/** `kit` false = stored without spells/runes (Riot backfills it, see refresh.ts). */
+export type StoredMatchRef = { id: string; startedAt: string; kit?: boolean }
 
 type Scored = Pick<ParticipantCandidate, 'team' | 'win' | 'kills' | 'deaths' | 'assists' | 'damage' | 'visionScore'>
 
@@ -171,6 +172,12 @@ export function mergeProfile(args: {
       replaces: storedIds.filter((s) => s !== id),
       participants: ordered.map((p, slot) => {
         const champ = args.champion(p.championKey)
+        // Spells/runes from the first copy that has them (op.gg, Riot); the base copy may be a source without them.
+        const copies = [
+          p,
+          ...g.flatMap((m) => m.participants.filter((x) => x.team === p.team && x.championKey === p.championKey)),
+        ]
+        const runes = copies.find((x) => x.keystone !== undefined && x.subStyle !== undefined)
         return {
           slot,
           puuid: p.puuid,
@@ -190,6 +197,9 @@ export function mergeProfile(args: {
           gold: p.gold,
           visionScore: p.visionScore,
           items: p.items,
+          spells: copies.find((x) => x.spells)?.spells ?? null,
+          keystone: runes?.keystone ?? null,
+          subStyle: runes?.subStyle ?? null,
           placement: place[slot] as number,
         }
       }),

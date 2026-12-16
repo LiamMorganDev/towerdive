@@ -244,6 +244,9 @@ function summaryOf(g: LpGame, matches: MatchSummary[], queue: RankedQueue): Matc
       laneOpponentId: null,
       laneOpponentName: '',
       teamFirstDragon: null,
+      spells: null,
+      keystone: null,
+      subStyle: null,
       placement: 1,
       sessionGame: 1,
     }

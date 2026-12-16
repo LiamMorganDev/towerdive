@@ -19,6 +19,20 @@ import { xdx } from './xdx.ts'
 
 export const PROFILE_SOURCES: ProfileSource[] = [opgg, ugg, blitz, deeplol, xdx]
 
+const RIOT_MATCH_ID = /^[A-Z0-9]+_\d+$/
+
+/** Stored Riot-id games without spells/runes that no scraper just returned with them, newest first. */
+export function kitBackfill(stored: StoredMatchRef[], scraped: ProfileCandidate[]): string[] {
+  const covered = scraped.flatMap((c) =>
+    c.matches.filter((m) => m.participants.some((p) => p.keystone !== undefined)).map((m) => Date.parse(m.startedAt)),
+  )
+  return stored
+    .filter((s) => s.kit === false && RIOT_MATCH_ID.test(s.id))
+    .filter((s) => !covered.some((t) => Math.abs(t - Date.parse(s.startedAt)) <= 60_000))
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+    .map((s) => s.id)
+}
+
 /** No scraper and no Riot lookup knows this Riot ID: don't retry. */
 export class PlayerNotFound extends Error {}
 
@@ -63,7 +77,15 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
   let riotFound = false
   if (deps.riot) {
     try {
-      const c = await riotGapFill(deps.riot, platform, riotId, candidates, knownMatchIds, depth)
+      const c = await riotGapFill(
+        deps.riot,
+        platform,
+        riotId,
+        candidates,
+        knownMatchIds,
+        depth,
+        kitBackfill(stored, candidates),
+      )
       if (c) {
         candidates.push(c)
         riotFound = true

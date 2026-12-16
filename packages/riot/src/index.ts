@@ -73,6 +73,11 @@ export type RiotParticipant = {
   item4: number
   item5: number
   item6: number
+  /** Summoner spells and runes (always sent by match-v5; optional for older fixtures). */
+  summoner1Id?: number
+  summoner2Id?: number
+  /** styles[0] = primary tree (selections[0] = keystone), styles[1] = secondary tree. */
+  perks?: { styles: { style: number; selections: { perk: number }[] }[] }
 }
 export type RiotMatch = {
   metadata: { matchId: string }
