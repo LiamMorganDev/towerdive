@@ -17,6 +17,7 @@ import {
   type AdminDataCounts,
   type AdminOverview,
   type AdminReleases,
+  type AdminSentry,
   type AdminSettings,
   type AdminSquadAddMember,
   type AdminSquadDetail,
@@ -85,6 +86,7 @@ import {
   type RuneStat,
   riotIdSchema,
   runeChampionsQuerySchema,
+  type SentryStatus,
   type SessionClient,
   type SiteConfig,
   type SiteSettings,
@@ -96,6 +98,7 @@ import {
   type SquadPatch,
   type SquadSuggestion,
   type SquadViewerRole,
+  sentryStatusSchema,
   sessionClientSchema,
   siteSettingsPatchSchema,
   squadFiltersSchema,
@@ -212,6 +215,7 @@ export type AdminDeps = {
   store: AdminStore
   system: SystemProbe
   /** GitHub Releases (cached 10 min); rejects when GitHub is unreachable. */
+  sentry?: (status: SentryStatus) => Promise<AdminSentry>
   releases: () => Promise<AdminReleases>
   /** `UMAMI_SHARE_URL` (admin Visitors iframe src). */
   umamiShareUrl: string | undefined
@@ -917,6 +921,16 @@ export function createApp(deps: AppDeps) {
         const r = await store.patchSettings(patch.data, c.get('userId'), c.req.query('undo') === '1')
         siteConfig = undefined
         return c.json(r.new)
+      })
+      .get('/admin/sentry', async (c) => {
+        const status = sentryStatusSchema.safeParse(c.req.query('status') ?? 'unresolved')
+        if (!status.success) return c.json({ error: 'bad status' }, 400)
+        c.header('Cache-Control', 'private, no-store')
+        try {
+          return c.json((await deps.admin.sentry?.(status.data)) ?? null)
+        } catch {
+          return c.json({ error: 'Sentry unavailable' }, 502)
+        }
       })
       .get('/admin/visitors', (c) => c.json({ shareUrl: deps.admin.umamiShareUrl ?? null } satisfies AdminVisitors))
       .get('/admin/releases', async (c) => {

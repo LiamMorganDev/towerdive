@@ -7,5 +7,11 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   // tanstackStart must come before react(); nitro builds the Node server at .output/server/index.mjs.
-  plugins: [tailwindcss(), tanstackStart(), nitro(), react(), babel({ presets: [reactCompilerPreset()] })],
+  plugins: [
+    tailwindcss(),
+    tanstackStart(),
+    nitro({ plugins: ['./src/server/instrument.ts'] }),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+  ],
 })

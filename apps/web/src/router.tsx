@@ -1,5 +1,6 @@
 import { createRouter, type ErrorComponentProps, useRouter } from '@tanstack/react-router'
 import { classifyError, type ErrorEnv, ErrorScreen, setEntityNamesLoader } from '@towerdive/ui'
+import { reportError } from './instrument.ts'
 import { routeTree } from './routeTree.gen.ts'
 import { getEntityNames } from './server/stats.ts'
 
@@ -27,6 +28,7 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    defaultOnCatch: reportError,
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: () => <RouteError kind="notFound" />,
   })

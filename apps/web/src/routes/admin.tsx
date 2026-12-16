@@ -16,6 +16,7 @@ import {
   getAdminAudit,
   getAdminOverview,
   getAdminReleases,
+  getAdminSentry,
   getAdminSettings,
   getAdminSquad,
   getAdminSquads,
@@ -26,6 +27,7 @@ import {
 
 /** The admin views talk to the api only through these server fns (the session cookie never reaches the browser's JS). */
 const adminApi: AdminApi = {
+  sentry: (data) => getAdminSentry({ data }),
   overview: () => getAdminOverview(),
   system: () => getAdminSystem(),
   users: (q) => getAdminUsers({ data: q }),

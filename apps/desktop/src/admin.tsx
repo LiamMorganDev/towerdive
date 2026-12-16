@@ -14,6 +14,7 @@ async function withToken<T>(f: (token: string) => Promise<T>): Promise<T> {
 }
 
 export const adminApi: AdminApi = {
+  sentry: (status) => withToken((t) => client.sentry(t, status)),
   overview: () => withToken((t) => client.overview(t)),
   system: () => withToken((t) => client.system(t)),
   users: (q) => withToken((t) => client.users(t, q)),

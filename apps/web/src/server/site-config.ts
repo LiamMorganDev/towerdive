@@ -5,5 +5,10 @@ import { fetchSiteConfig } from '@towerdive/client'
 export const getSiteConfig = createServerFn({ method: 'GET' }).handler(async () => {
   const config = await fetchSiteConfig(process.env.API_URL ?? 'http://localhost:3000').catch(() => null)
   const { UMAMI_SCRIPT_URL: src, UMAMI_WEBSITE_ID: id } = process.env
-  return { config, umami: src && id ? { src, id } : null }
+  return {
+    sentryDsn: process.env.SENTRY_DSN || null,
+    commit: process.env.COMMIT_HASH || null,
+    config,
+    umami: src && id ? { src, id } : null,
+  }
 })

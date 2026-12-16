@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { DesktopAccountProvider } from './auth.tsx'
+import { reportError } from './instrument.ts'
 import { LcuProvider } from './lcu.tsx'
 import { OverlayApp } from './overlay.tsx'
 import './styles.css'
@@ -30,7 +31,7 @@ if (!import.meta.env.DEV && !isTray && !isOverlay) {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root missing from index.html')
-createRoot(root).render(
+createRoot(root, { onUncaughtError: reportError, onCaughtError: reportError, onRecoverableError: reportError }).render(
   <StrictMode>
     <ThemeProvider initial={parseThemeId(localThemeBackend.load())} backend={localThemeBackend}>
       {isOverlay ? (

@@ -1,3 +1,4 @@
+import './instrument.ts'
 import { serve } from '@hono/node-server'
 import {
   addFavourite,
@@ -76,6 +77,7 @@ import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
 import { Queue } from 'bullmq'
 import { Redis } from 'ioredis'
 import { createReleases } from './admin/github-releases.ts'
+import { sentryReader } from './admin/sentry.ts'
 import { createSystem } from './admin/system.ts'
 import { appVersion, startedAt } from './admin/version.ts'
 import { createApp } from './app.ts'
@@ -201,6 +203,7 @@ const app = createApp({
       version: appVersion,
       startedAt,
     }),
+    sentry: sentryReader(env('SENTRY_AUTH_TOKEN')),
     releases: createReleases(),
     umamiShareUrl: env('UMAMI_SHARE_URL'),
     version: { site: appVersion, deployedAt: startedAt.toISOString() },

@@ -61,6 +61,15 @@ One hostname, `towerdive.mayzr.online` (Cloudflare proxied; its free cert covers
 
 So `PUBLIC_API_URL=https://towerdive.mayzr.online/api`, `WEB_URL=https://towerdive.mayzr.online`, `COOKIE_DOMAIN` empty (web + api share one host, host-only cookie), desktop `VITE_API_URL=https://towerdive.mayzr.online/api` and `VITE_WEB_URL=https://towerdive.mayzr.online`.
 
+### Sentry
+
+The EU [Towerdive project](https://towerdive.sentry.io/issues/?project=4512613613699152) collects errors only. Empty DSNs disable capture.
+
+1. Set `SENTRY_DSN` in `/opt/towerdive/deploy/.env` to the public DSN under Project Settings → Client Keys. Compose passes it and the release SHA to the API, migration job, worker and web server. The web root publishes only the public DSN and SHA to the browser.
+2. Set `SENTRY_AUTH_TOKEN` there from the Towerdive Admin internal integration with Issue & Event read permission only. Only the API receives this token. Never put it in Vite, GitHub variables or frontend code.
+3. Set the GitHub Actions repository variable `SENTRY_DSN` to the same public DSN. The desktop release workflow passes it as `VITE_SENTRY_DSN` to Vite and Cargo. For local builds use the root `.env` for Vite and export the variable for Cargo. Desktop changes take effect on rebuild.
+4. After release, verify Admin → Sentry on both clients. Refresh, filter by status or service, and open an issue to inspect its stack in Sentry. Check usage there. Source maps and native symbols are not uploaded automatically.
+
 ### Umami (analytics)
 
 Self-hosted Umami (`towerdive-umami`, compose profile `analytics`, published on `127.0.0.1:3002` of the VM) feeds the web's tracking script and the admin **Visitors** page. One-time setup, for the user, on the server and in the proxy:

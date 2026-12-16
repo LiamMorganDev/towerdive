@@ -67,6 +67,12 @@ import styles from '../styles.css?url'
 export const Route = createRootRoute({
   head: ({ loaderData }) => ({
     meta: [
+      ...(loaderData?.site.sentryDsn
+        ? [
+            { name: 'sentry-dsn', content: loaderData.site.sentryDsn },
+            { name: 'sentry-release', content: loaderData.site.commit ?? '' },
+          ]
+        : []),
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       // PoC: private/unlisted while scraper adapters are active (docs/DEPLOY.md).

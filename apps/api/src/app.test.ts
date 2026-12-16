@@ -645,6 +645,15 @@ test('/admin/users and /admin/audit reject bad queries', async () => {
   }
 })
 
+test('Sentry is admin-only and handles missing configuration', async () => {
+  const { app, user } = adminSetup()
+  const root = await user('root')
+  const pleb = await user('pleb')
+  expect((await app.request('/admin/sentry', { headers: pleb.h })).status).toBe(404)
+  expect((await app.request('/admin/sentry?status=bad', { headers: root.h })).status).toBe(400)
+  expect(await (await app.request('/admin/sentry', { headers: root.h })).json()).toBeNull()
+})
+
 test('/admin/visitors hands the Umami share URL to admins only; run now → 409 while that job is queued, no audit row', async () => {
   const { app, admin, user } = adminSetup()
   const root = await user('root')

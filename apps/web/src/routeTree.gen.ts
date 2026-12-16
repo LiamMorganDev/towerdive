@@ -21,6 +21,7 @@ import { Route as TierListRouteImport } from './routes/tier-list'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminReleasesRouteImport } from './routes/admin.releases'
+import { Route as AdminSentryRouteImport } from './routes/admin.sentry'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSquadsRouteImport } from './routes/admin.squads'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
@@ -96,6 +97,11 @@ const AdminAuditRoute = AdminAuditRouteImport.update({
 const AdminReleasesRoute = AdminReleasesRouteImport.update({
   id: '/releases',
   path: '/releases',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSentryRoute = AdminSentryRouteImport.update({
+  id: '/sentry',
+  path: '/sentry',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
@@ -192,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/tier-list': typeof TierListRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
+  '/admin/sentry': typeof AdminSentryRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/squads': typeof AdminSquadsRoute
   '/admin/system': typeof AdminSystemRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/tier-list': typeof TierListRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
+  '/admin/sentry': typeof AdminSentryRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/squads': typeof AdminSquadsRoute
   '/admin/system': typeof AdminSystemRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   '/tier-list': typeof TierListRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
+  '/admin/sentry': typeof AdminSentryRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/squads': typeof AdminSquadsRoute
   '/admin/system': typeof AdminSystemRoute
@@ -284,6 +293,7 @@ export interface FileRouteTypes {
     | '/tier-list'
     | '/admin/audit'
     | '/admin/releases'
+    | '/admin/sentry'
     | '/admin/settings'
     | '/admin/squads'
     | '/admin/system'
@@ -313,6 +323,7 @@ export interface FileRouteTypes {
     | '/tier-list'
     | '/admin/audit'
     | '/admin/releases'
+    | '/admin/sentry'
     | '/admin/settings'
     | '/admin/squads'
     | '/admin/system'
@@ -343,6 +354,7 @@ export interface FileRouteTypes {
     | '/tier-list'
     | '/admin/audit'
     | '/admin/releases'
+    | '/admin/sentry'
     | '/admin/settings'
     | '/admin/squads'
     | '/admin/system'
@@ -469,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminReleasesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/sentry': {
+      id: '/admin/sentry'
+      path: '/sentry'
+      fullPath: '/admin/sentry'
+      preLoaderRoute: typeof AdminSentryRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/settings'
@@ -587,6 +606,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
   AdminReleasesRoute: typeof AdminReleasesRoute
+  AdminSentryRoute: typeof AdminSentryRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSquadsRoute: typeof AdminSquadsRoute
   AdminSystemRoute: typeof AdminSystemRoute
@@ -600,6 +620,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
   AdminReleasesRoute: AdminReleasesRoute,
+  AdminSentryRoute: AdminSentryRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSquadsRoute: AdminSquadsRoute,
   AdminSystemRoute: AdminSystemRoute,

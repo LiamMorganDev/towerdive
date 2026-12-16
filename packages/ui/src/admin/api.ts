@@ -2,6 +2,7 @@ import type {
   AdminOverview,
   AdminQueueName,
   AdminReleases,
+  AdminSentry,
   AdminSettings,
   AdminSquadAddMember,
   AdminSquadDetail,
@@ -13,6 +14,7 @@ import type {
   AdminUsersQuery,
   AuditPage,
   AuditQuery,
+  SentryStatus,
   SiteSettings,
   SiteSettingsPatch,
   Squad,
@@ -21,6 +23,7 @@ import { createContext, useContext } from 'react'
 
 /** What the admin views call. The web wires the server fns (session cookie → Bearer) behind it. */
 export type AdminApi = {
+  sentry: (status: SentryStatus) => Promise<AdminSentry>
   overview: () => Promise<AdminOverview>
   system: () => Promise<AdminSystem>
   users: (q: Partial<AdminUsersQuery>) => Promise<AdminUsers>

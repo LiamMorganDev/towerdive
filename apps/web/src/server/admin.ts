@@ -11,6 +11,7 @@ import {
   adminUsersQuerySchema,
   auditQuerySchema,
   type SiteSettingsPatch,
+  sentryStatusSchema,
   siteSettingsPatchSchema,
 } from '@towerdive/shared'
 
@@ -54,6 +55,10 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(() => 
 export const getAdminSystem = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().system(t)))
 export const getAdminReleases = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().releases(t)))
 export const getAdminSettings = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().settings(t)))
+
+export const getAdminSentry = createServerFn({ method: 'GET' })
+  .validator((d: unknown) => sentryStatusSchema.parse(d))
+  .handler(({ data }) => withToken((t) => admin().sentry(t, data)))
 
 export const getAdminUsers = createServerFn({ method: 'GET' })
   .validator((d: unknown) => adminUsersQuerySchema.parse(d))
