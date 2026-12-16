@@ -113,12 +113,16 @@ export type FetchProfileOptions = {
   knownMatchIds: ReadonlySet<string>
   /** Ask the site to re-pull from Riot first (the Update button), instead of reading what it has. */
   renew: boolean
+  /** How many of the newest games to list: `RECENT_GAMES` on a routine refresh, `HISTORY_GAMES` to backfill. */
+  depth: number
 }
 
-/**
- * One adapter per site (SPEC §2). Resolves null when the site doesn't know the player.
- * shortcut: first page of matches (20) only; page back when Insights needs more history.
- */
+/** Games a routine refresh lists per source (one page on every site). */
+export const RECENT_GAMES = 20
+/** Games a deep refresh pages back to: first refresh, Update button, admin full refresh. Matches the profile's read window. */
+export const HISTORY_GAMES = 100
+
+/** One adapter per site (SPEC §2). Resolves null when the site doesn't know the player. */
 export interface ProfileSource {
   id: Exclude<ProfileSourceId, 'riot'>
   fetchProfile(platform: Platform, riotId: RiotId, opts: FetchProfileOptions): Promise<ProfileCandidate | null>
@@ -132,8 +136,14 @@ export const profileRefreshJobSchema = z.object({
   riotId: riotIdSchema,
   /** true from the Update button: also asks op.gg / u.gg to re-pull from Riot. */
   renew: z.boolean(),
+  /**
+   * recent = newest page per source (refresh on view, live game, squads); deep = page back `HISTORY_GAMES`
+   * (first view, Update button); full = deep + every game's detail fetched again, stored or not (admin).
+   */
+  history: z.enum(['recent', 'deep', 'full']).default('recent'),
 })
 export type ProfileRefreshJob = z.infer<typeof profileRefreshJobSchema>
+export type RefreshHistory = ProfileRefreshJob['history']
 
 /** One job id per player, so repeat requests while one is pending don't pile up. BullMQ ids can't contain ":". */
 export const profileJobId = (platform: Platform, riotId: RiotId) =>

@@ -284,15 +284,47 @@ export function createUgg(post: Http = http, now = () => new Date()): ProfileSou
         if (profile.errors?.some((e) => e.message === 'player_info_not_found')) return null
         throw new Error(`u.gg profile: ${JSON.stringify(profile.errors)}`)
       }
-      const todo = matchesToFetch(profile, platform, opts.knownMatchIds)
-      // One aliased request for every new match's 10-player detail.
-      const details = todo.length
-        ? ((await gql(
-            `query Matches(${VARS}) { ${todo.map((s, i) => `m${i}: match(${ARGS}, matchId: "${s.matchId}", version: "${s.version}") { ${DETAIL} }`).join('\n')} }`,
+      // Page 1 came with the profile; older pages (20 each) only for a deep refresh, until a short one ends the list.
+      const list = [...(profile.data.matches?.matchSummaries ?? [])]
+      let last = list.length
+      for (let page = 2; last >= 20 && list.length < opts.depth; page++) {
+        const more = (await gql(
+          `query Page(${VARS}, $seasonId: Int!) { matches: fetchPlayerMatchSummaries(${ARGS}, seasonIds: [$seasonId], page: ${page}) { matchSummaries { matchId matchCreationTime matchDuration version queueType } } }`,
+          { ...who, seasonId },
+        )) as { data: { matches: { matchSummaries: Summary[] } | null } }
+        const ids = new Set(list.map((s) => s.matchId))
+        const fresh = (more.data.matches?.matchSummaries ?? []).filter((s) => !ids.has(s.matchId))
+        last = fresh.length
+        list.push(...fresh)
+      }
+      const listed: UggProfile = { ...profile, data: { ...profile.data, matches: { matchSummaries: list } } }
+      const todo = matchesToFetch(listed, platform, opts.knownMatchIds).slice(0, opts.depth)
+      // Aliased requests of 10 matches' detail (~1.2 s each server-side, so 20 at once nears the 30 s timeout), run
+      // side by side; a failed batch only loses its games (op.gg / Riot still cover them), not the whole source.
+      const BATCH = 10
+      const chunks = Array.from({ length: Math.ceil(todo.length / BATCH) }, (_, c) => c * BATCH)
+      const parts = await Promise.all(
+        chunks.map((from) =>
+          gql(
+            `query Matches(${VARS}) { ${todo
+              .slice(from, from + BATCH)
+              .map(
+                (s, i) =>
+                  `m${from + i}: match(${ARGS}, matchId: "${s.matchId}", version: "${s.version}") { ${DETAIL} }`,
+              )
+              .join('\n')} }`,
             who,
-          )) as UggMatches)
-        : { data: {} }
-      return parseUggProfile(platform, profile, todo, details, seasonId)
+          ).then(
+            (x) => x as UggMatches,
+            (e) => {
+              console.warn('u.gg match batch failed:', e)
+              return { data: {} } as UggMatches
+            },
+          ),
+        ),
+      )
+      const details: UggMatches = { data: Object.assign({}, ...parts.map((x) => x.data)) }
+      return parseUggProfile(platform, listed, todo, details, seasonId)
     },
   }
 }

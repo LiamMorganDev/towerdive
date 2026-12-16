@@ -44,6 +44,8 @@ export type ProfilePageProps = {
   onSearch?: ((id: RiotId) => void) | undefined
   onUpdate?: (() => void) | undefined
   updating?: boolean | undefined
+  /** Admins only (`ProfileHeader`). */
+  onFullRefresh?: (() => void) | undefined
   onRetry?: (() => void) | undefined
   targetMatch?: string | undefined
   loadDetail?: LoadMatchDetail | undefined
@@ -77,6 +79,7 @@ export function ProfilePage({
   onSearch,
   onUpdate,
   updating,
+  onFullRefresh,
   onRetry,
   loadDetail,
   targetMatch,
@@ -147,6 +150,7 @@ export function ProfilePage({
               profile={state.profile}
               onUpdate={onUpdate}
               updating={updating}
+              onFullRefresh={onFullRefresh}
               owner={shown}
               themeChip={!link}
               editLook={

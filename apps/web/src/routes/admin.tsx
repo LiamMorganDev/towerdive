@@ -6,6 +6,7 @@ import {
   adminClearBio,
   adminDeleteSquad,
   adminDeleteUser,
+  adminFullRefreshProfile,
   adminPatchSettings,
   adminPatchSquad,
   adminQueueAction,
@@ -44,6 +45,7 @@ const adminApi: AdminApi = {
   releases: () => getAdminReleases(),
   audit: (q) => getAdminAudit({ data: q }),
   queueAction: (name, action) => adminQueueAction({ data: { name, action } }),
+  fullRefreshProfile: (platform, riotId) => adminFullRefreshProfile({ data: { platform, riotId } }),
 }
 
 export const Route = createFileRoute('/admin')({

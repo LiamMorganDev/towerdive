@@ -102,9 +102,10 @@ export const auditActionSchema = z.enum([
   'squad.add_member',
   'squad.remove_member',
   'squad.delete',
+  'profile.full_refresh',
 ])
 export type AuditAction = z.infer<typeof auditActionSchema>
-export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue', 'squad'])
+export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue', 'squad', 'profile'])
 export type AuditTargetType = z.infer<typeof auditTargetTypeSchema>
 
 /** `admin_audit.details`: old → new for settings, a count for bulk actions, `undo` for an Undo re-save. */
@@ -123,7 +124,7 @@ export const auditRowSchema = z.object({
   adminName: z.string().nullable(),
   action: auditActionSchema,
   targetType: auditTargetTypeSchema,
-  /** User id, settings key or queue name. */
+  /** User id, settings key, queue name, squad id or `PLATFORM/Name#TAG` for a profile. */
   targetId: z.string(),
   /** Name at the time (a deleted user keeps it). */
   targetLabel: z.string(),

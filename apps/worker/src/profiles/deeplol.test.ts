@@ -90,7 +90,7 @@ test("fetchProfile: 404 or a fuzzy-matched other Riot ID → null; matches are a
     return { status: 200, body: matches }
   }
   const src = createDeeplol(get)
-  const opts = { knownMatchIds: new Set<string>(), renew: false }
+  const opts = { knownMatchIds: new Set<string>(), renew: false, depth: 20 }
   expect(await src.fetchProfile('KR', { gameName: 'zzz', tagLine: '1' }, opts)).toBeNull()
   expect(await src.fetchProfile('KR', { gameName: 'Hide on bus', tagLine: 'KR1' }, opts)).toBeNull()
   const c = await src.fetchProfile('KR', { gameName: 'hide on bush', tagLine: 'KR1' }, opts)

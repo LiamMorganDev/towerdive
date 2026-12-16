@@ -33,6 +33,7 @@ export const adminApi: AdminApi = {
   releases: () => withToken((t) => client.releases(t)),
   audit: (q) => withToken((t) => client.audit(t, q)),
   queueAction: (name, action) => withToken((t) => client.queueAction(t, name, action)),
+  fullRefreshProfile: (platform, riotId) => withToken((t) => client.fullRefreshProfile(t, platform, riotId)),
 }
 
 const hidden = (e: unknown) =>

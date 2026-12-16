@@ -1,10 +1,15 @@
 import type { ProfileWrite } from '@towerdive/db'
-import type { ProfileSource } from '@towerdive/shared'
+import type { ProfileRefreshJob, ProfileSource } from '@towerdive/shared'
 import { expect, test } from 'vitest'
 import { champion, opggCandidate, uggCandidate } from './fixtures.ts'
 import { PlayerNotFound, refreshProfile } from './refresh.ts'
 
-const job = { platform: 'KR' as const, riotId: { gameName: 'Hide on bush', tagLine: 'KR1' }, renew: false }
+const job: ProfileRefreshJob = {
+  platform: 'KR',
+  riotId: { gameName: 'Hide on bush', tagLine: 'KR1' },
+  renew: false,
+  history: 'recent',
+}
 const src = (id: ProfileSource['id'], f: ProfileSource['fetchProfile']): ProfileSource => ({ id, fetchProfile: f })
 const deps = (sources: ProfileSource[], saved: ProfileWrite[] = []) => ({
   sources,
@@ -57,4 +62,32 @@ test('nobody knows the player → PlayerNotFound; everyone down → retryable er
     throw new Error('503')
   })
   await expect(refreshProfile(job, deps([down]))).rejects.toThrow(/every profile source failed/)
+})
+
+test('history: recent lists 20 games, deep pages back 100, full also renews and drops known ids', async () => {
+  const seen: { depth: number; renew: boolean; known: number }[] = []
+  const stored = async () => [{ id: 'KR_1', startedAt: '2026-01-01T00:00:00Z' }]
+  const run = (j: Partial<typeof job>, withStored: boolean) =>
+    refreshProfile(
+      { ...job, ...j },
+      {
+        ...deps([
+          src('opgg', async (_p, _r, o) => {
+            seen.push({ depth: o.depth, renew: o.renew, known: o.knownMatchIds.size })
+            return opggCandidate()
+          }),
+        ]),
+        ...(withStored ? { stored } : {}),
+      },
+    )
+  await run({ history: 'deep' }, false) // first view
+  await run({}, true) // stale on view, live game, squads
+  await run({ renew: true, history: 'deep' }, true) // Update button
+  await run({ history: 'full' }, true) // admin full refresh
+  expect(seen).toEqual([
+    { depth: 100, renew: false, known: 0 },
+    { depth: 20, renew: false, known: 1 },
+    { depth: 100, renew: true, known: 1 },
+    { depth: 100, renew: true, known: 0 },
+  ])
 })

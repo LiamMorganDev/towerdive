@@ -1,4 +1,5 @@
 import {
+  HISTORY_GAMES,
   type InsightsQueueSlice,
   isSummonersRiftQueue,
   type MatchDetail,
@@ -40,7 +41,7 @@ export type ProfileWrite = {
 /** Seasons of matches kept (current + previous; decided 2026-12-09). Older ones go on every save. */
 export const KEEP_SEASONS = 2
 /** Match rows returned with a profile. shortcut: one page; add paging when the history list pages server-side. */
-const HISTORY = 100
+const HISTORY = HISTORY_GAMES
 /** A gap longer than this between games starts a new session. */
 const SESSION_GAP_MS = 60 * 60_000
 

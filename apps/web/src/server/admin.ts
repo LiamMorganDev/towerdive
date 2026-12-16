@@ -123,6 +123,13 @@ export const adminPatchSettings = createServerFn({ method: 'POST' })
   }))
   .handler(({ data }) => withToken((t) => admin().patchSettings(t, data.patch, { undo: data.undo })))
 
+export const adminFullRefreshProfile = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => {
+    const { platform, riotId } = (d ?? {}) as { platform?: unknown; riotId?: unknown }
+    return { platform: str(10)(platform), riotId: str(100)(riotId) }
+  })
+  .handler(({ data }) => withToken((t) => admin().fullRefreshProfile(t, data.platform, data.riotId)))
+
 export const adminQueueAction = createServerFn({ method: 'POST' })
   .validator((d: unknown): { name: AdminQueueName; action: 'run' | 'retry-failed' | 'clear-failed' } => {
     const { name, action } = (d ?? {}) as { name?: unknown; action?: unknown }

@@ -5,7 +5,7 @@ import summary from './fixtures/opgg-summary.json' with { type: 'json' }
 import type { Http } from './http.ts'
 import { createOpgg, type OpggGames, type OpggSummary, parseOpggProfile } from './opgg.ts'
 
-const opts = { knownMatchIds: new Set<string>(), renew: false }
+const opts = { knownMatchIds: new Set<string>(), renew: false, depth: 20 }
 
 test('decodes summary + games into a candidate', () => {
   const p = parseOpggProfile(summary as unknown as OpggSummary, games as unknown as OpggGames)
@@ -76,4 +76,30 @@ test('parses ARAM and URF with role null and skips Arena/Co-op', () => {
   expect(c.matches[0]?.firstDragon).toBeNull()
   expect(c.matches[0]?.participants.every((p) => p.role === null && p.items[6] === 0)).toBe(true)
   expect(c.matches[1]?.participants.every((p) => p.role === null)).toBe(true)
+})
+
+test('fetchProfile pages back with ended_at until depth, past a short first page; stops on an empty page', async () => {
+  const fixture = games as unknown as OpggGames
+  const page = (tag: string, n: number, last: string | null): OpggGames => ({
+    data: Array.from({ length: n }, (_, i) => ({
+      ...(fixture.data[0] as OpggGames['data'][number]),
+      id: `${tag}${i}`,
+    })),
+    meta: { last_game_created_at: last },
+  })
+  const asked: string[] = []
+  const get: Http = async (url) => {
+    if (url.includes('riot_id=')) return { status: 200, body: search }
+    if (!url.includes('/games')) return { status: 200, body: summary }
+    const ended = new URL(url).searchParams.get('ended_at')
+    asked.push(ended ?? 'first')
+    const body = !ended ? page('a', 3, 't1') : ended === 't1' ? page('b', 20, 't2') : page('c', 0, null)
+    return { status: 200, body }
+  }
+  const who = { gameName: 'Hide on bush', tagLine: 'KR1' }
+  expect((await createOpgg(get).fetchProfile('KR', who, { ...opts, depth: 100 }))?.matches).toHaveLength(23)
+  expect(asked).toEqual(['first', 't1', 't2'])
+  asked.length = 0
+  expect((await createOpgg(get).fetchProfile('KR', who, { ...opts, depth: 20 }))?.matches).toHaveLength(20)
+  expect(asked).toEqual(['first', 't1'])
 })
