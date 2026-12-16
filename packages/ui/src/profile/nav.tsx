@@ -529,7 +529,7 @@ export function SignedInMenu({
           )}
           <DropdownMenu.Separator className="my-1 seam-t" />
           <MenuFavourites favourites={account.favourites} presence={presence} go={go} />
-          {surface === 'web' && account.isAdmin && (
+          {account.isAdmin && (
             <>
               <DropdownMenu.Separator className="my-1 seam-t" />
               <DropdownMenu.Item className={menuItem} onSelect={() => go('/admin')}>
