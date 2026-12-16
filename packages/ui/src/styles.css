@@ -759,6 +759,13 @@
     opacity: 0.25;
   }
 }
+/* Settings → Automations: the accent bit of a card's picture when its switch turns on. */
+@keyframes fc-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+}
 /* The Customise sheet on phones (decision 10 B). */
 @keyframes fc-sheet-up {
   from {

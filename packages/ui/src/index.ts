@@ -176,12 +176,10 @@ export {
 export { type SearchEnv, SearchEnvContext } from './search/env.tsx'
 export { readRegion } from './search/region.ts'
 export {
-  type SettingsGroupDef,
   SettingsPage,
   SettingsRow,
   type SettingsRowDef,
   type SettingsSection,
-  useDesktopSettingsGroups,
   useSettingsSections,
 } from './settings/settings-page.tsx'
 export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'
