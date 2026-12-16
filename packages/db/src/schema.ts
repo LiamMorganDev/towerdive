@@ -170,6 +170,33 @@ export const rankHistory = pgTable(
   (t) => [primaryKey({ columns: [t.puuid, t.queue, t.takenAt] }), index('rank_history_season').on(t.season)],
 )
 
+/**
+ * Per-game LP the desktop reported from the League client's end-of-game (`POST /lp-reports`, unauthenticated). Used
+ * only once `verified`: saveProfile reconciles a report against Riot data (match stored, the player played it, ranked
+ * queue, < 24 h old, and the span's deltas sum to the next rank_history snapshot's diff); spans that don't reconcile
+ * are deleted. Keyed by Riot ID: LCU puuids differ from the stored ones. First report per game wins.
+ */
+export const lpReports = pgTable(
+  'lp_reports',
+  {
+    platform: text('platform').$type<Platform>().notNull(),
+    /** lower("gameName#tagLine"), like `riot_accounts.riot_id_key`. */
+    riotIdKey: text('riot_id_key').notNull(),
+    /** `<PLATFORM>_<gameId>`. No FK: a report can arrive before its match is stored. */
+    matchId: text('match_id').notNull(),
+    queue: text('queue').$type<RankQueue>().notNull(),
+    lpDelta: integer('lp_delta').notNull(),
+    /** Rank after the game. */
+    tier: text('tier').$type<RankSnapshot['tier']>().notNull(),
+    division: text('division').$type<RankSnapshot['division']>(),
+    lp: integer('lp').notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull(),
+    reportedAt: timestamp('reported_at', { withTimezone: true }).notNull(),
+    verified: boolean('verified').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.riotIdKey, t.matchId] }), index('lp_reports_player').on(t.platform, t.riotIdKey)],
+)
+
 /** One merged tier-list row per champion × role × bracket × region × patch (`tierRowSchema`). Current + previous patch kept. */
 export const tierStats = pgTable(
   'tier_stats',

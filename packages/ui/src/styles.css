@@ -896,6 +896,12 @@
     transform: scale(1.25);
   }
 }
+/* Ranked tab LP line draws in left to right (a clip rect scales from 0). */
+@keyframes fc-lp-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes fc-skeleton {
   50% {
     opacity: 0.55;

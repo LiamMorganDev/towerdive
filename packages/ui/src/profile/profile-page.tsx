@@ -24,6 +24,8 @@ import { type LoadMatchDetail, MatchHistory } from './match-history.tsx'
 import { TopNav } from './nav.tsx'
 import { ProfileHeader, ProfileHeaderBlank, ProfileHeaderSkeleton } from './profile-header.tsx'
 import { RankCard } from './rank-card.tsx'
+import { RankedTabSkeleton } from './ranked-parts.tsx'
+import { RankedTab } from './ranked-tab.tsx'
 import { PanelSkeleton } from './win-levers.tsx'
 
 export type ProfileState =
@@ -32,7 +34,7 @@ export type ProfileState =
   | { status: 'ready'; profile: Profile }
 
 /** `?tab=` on the profile route (web + desktop). */
-export const PROFILE_TABS = ['overview', 'champions', 'insights', 'encounters'] as const
+export const PROFILE_TABS = ['overview', 'ranked', 'champions', 'insights', 'encounters'] as const
 export type ProfileTab = (typeof PROFILE_TABS)[number]
 export const isProfileTab = (v: unknown): v is ProfileTab => PROFILE_TABS.includes(v as ProfileTab)
 
@@ -64,7 +66,7 @@ function TabBar({ children }: { children: ReactNode }) {
       ref={ref}
       aria-label="Profile sections"
       data-slide={box ? '' : undefined}
-      className="group relative flex gap-5 sm:gap-6"
+      className="group relative flex max-sm:w-full sm:gap-6"
     >
       {children}
       <Indicator box={box} className="bottom-0 -mb-px h-0.5 bg-accent" />
@@ -189,13 +191,22 @@ export function ProfilePage({
           <Tabs.Root value={tab} onValueChange={(v) => isProfileTab(v) && setTab(v)}>
             <div className="flex items-center gap-6 px-4 seam-b md:px-10">
               <TabBar>
-                <Tab value="overview">Overview</Tab>
-                <Tab value="champions">Champions</Tab>
-                <Tab value="insights">Insights</Tab>
-                <Tab value="encounters" className="flex items-center gap-1.5">
+                <Tab value="overview" icon="o" short="Overview">
+                  Overview
+                </Tab>
+                <Tab value="ranked" icon="r" short="Ranked">
+                  Ranked
+                </Tab>
+                <Tab value="champions" icon="c" short="Champs">
+                  Champions
+                </Tab>
+                <Tab value="insights" icon="i" short="Insights">
+                  Insights
+                </Tab>
+                <Tab value="encounters" icon="e" short="Players" className="sm:flex sm:items-center sm:gap-1.5">
                   Encounters
                   {state.status === 'ready' && (
-                    <span className="rounded-[3px] bg-seam px-[5px] font-sans text-11 font-semibold tracking-normal text-fg-sub">
+                    <span className="rounded-[3px] bg-seam px-[5px] font-sans text-11 font-semibold tracking-normal text-fg-sub max-sm:hidden">
                       <span className="sr-only">(</span>
                       {state.profile.encounters.total}
                       <span className="sr-only"> players)</span>
@@ -235,6 +246,13 @@ export function ProfilePage({
                   }
                   pool={<ChampionPool pool={state.profile.championPool} onShowAll={showAllChampions} />}
                 />
+              )}
+            </Tabs.Content>
+            <Tabs.Content value="ranked" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
+              {state.status === 'loading' && <RankedTabSkeleton />}
+              {state.status === 'error' && <ErrorPanel message={state.message} onRetry={onRetry} />}
+              {state.status === 'ready' && (
+                <RankedTab profile={state.profile} loadDetail={loadDetail} onOpenProfile={onSearch} />
               )}
             </Tabs.Content>
             <Tabs.Content value="champions" className="px-4 py-4 focus-visible:outline-none md:px-10 md:py-6">
@@ -278,16 +296,63 @@ export function ProfilePage({
   )
 }
 
-function Tab({ value, className, children }: { value: string; className?: string; children: ReactNode }) {
+/** Phone tab icons (approved Ranked mock 2026-12-16, decision 1 C): 18px strokes over an 11px label. */
+const TAB_ICON = {
+  o: <path d="M3 12h18M3 6h18M3 18h12" />,
+  r: <path d="M4 18l5-6 4 3 7-9" />,
+  c: (
+    <>
+      <circle cx="12" cy="9" r="4" />
+      <path d="M5 20c1.5-4 12.5-4 14 0" />
+    </>
+  ),
+  i: <path d="M12 3v18M5 9v12M19 13v8" />,
+  e: (
+    <>
+      <circle cx="8" cy="9" r="3" />
+      <circle cx="16" cy="9" r="3" />
+      <path d="M3 19c1-3 9-3 10 0M11 19c1-3 9-3 10 0" />
+    </>
+  ),
+}
+
+/** Text tab from sm; below it one of 5 equal columns, icon over a short label. */
+function Tab({
+  value,
+  icon,
+  short,
+  className,
+  children,
+}: {
+  value: string
+  icon: keyof typeof TAB_ICON
+  short: string
+  className?: string
+  children: ReactNode
+}) {
   return (
     <Tabs.Trigger
       value={value}
       className={cn(
         className,
         'relative -mb-px h-12 label-caps text-13 text-fg-faint transition-colors duration-150 hover:text-fg-sub data-[state=active]:text-accent data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent group-data-[slide]:after:hidden',
+        'max-sm:flex max-sm:h-14 max-sm:min-w-0 max-sm:flex-1 max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[3px] max-sm:text-11 max-sm:tracking-[0.06em]',
       )}
     >
-      {children}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="size-[18px] sm:hidden"
+      >
+        {TAB_ICON[icon]}
+      </svg>
+      <span className="sm:hidden">{short}</span>
+      <span className="contents max-sm:hidden">{children}</span>
     </Tabs.Trigger>
   )
 }

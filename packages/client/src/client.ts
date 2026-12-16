@@ -4,6 +4,7 @@ import {
   type ItemSlotStat,
   type ItemStat,
   type LiveResponse,
+  type LpReport,
   liveResponseSchema,
   type MatchDetail,
   type MatchupsResponse,
@@ -460,6 +461,20 @@ export function createClient({ apiUrl }: ClientConfig) {
         `/profiles/${encodeURIComponent(d.platform)}/${encodeURIComponent(d.riotId)}/vs-champions?role=${d.role}`,
         (x) => vsChampionsResponseSchema.parse(x),
       )
+    },
+
+    /** Desktop end-of-game: the game's exact LP (unverified until the server reconciles it). Never throws. */
+    async reportLp(r: LpReport): Promise<boolean> {
+      try {
+        const res = await fetch(`${api}/lp-reports`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(r),
+        })
+        return res.ok
+      } catch {
+        return false
+      }
     },
 
     async refreshProfile(d: Player): Promise<boolean> {

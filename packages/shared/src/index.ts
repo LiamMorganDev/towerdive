@@ -16,6 +16,7 @@ export { type MockProfileVariant, mockAccount, mockMatchDetail, mockProfile } fr
 export * from './playstyle.ts'
 export * from './profile.ts'
 export * from './profile-sources.ts'
+export * from './ranked.ts'
 export * from './search.ts'
 export * from './shards.ts'
 export * from './slug.ts'

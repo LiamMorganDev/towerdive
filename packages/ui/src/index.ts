@@ -128,6 +128,7 @@ export {
   type GameSummaryRecord,
   isArena,
   LAST_GAME_KEY,
+  lpReportOf,
   lpText,
   matchIdOf,
   queueName,

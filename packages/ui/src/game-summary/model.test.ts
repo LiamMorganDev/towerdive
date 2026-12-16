@@ -5,6 +5,7 @@ import {
   type LeverRow,
   leadLine,
   leverRows,
+  lpReportOf,
   lpText,
   matchIdOf,
   metBefore,
@@ -268,4 +269,21 @@ test('metBefore keeps players met in 2+ games, teammates first', () => {
     ['P2', true, 'With 2W 0L · 2 games'],
     ['P7', false, 'Against 1W 1L · 1 game'],
   ])
+})
+
+test('lpReportOf: ranked Solo/Flex games with a counted LP only', () => {
+  const win = EOG_FIXTURES['eog-win']
+  expect(lpReportOf(win)).toMatchObject({
+    platform: win.account.platform,
+    gameId: win.eog.gameId,
+    queue: 'RANKED_SOLO_5x5',
+    lpDelta: 21,
+    tier: 'PLATINUM',
+    division: 'II',
+    lp: 88,
+  })
+  expect(lpReportOf({ ...win, eog: eog({ queueId: 440 }) })?.queue).toBe('RANKED_FLEX_SR')
+  expect(lpReportOf({ ...win, eog: eog({ lpDelta: null }) })).toBe(null)
+  expect(lpReportOf({ ...win, eog: eog({ queueId: 400 }) })).toBe(null)
+  expect(lpReportOf({ ...win, account: { ...win.account, platform: null } })).toBe(null)
 })

@@ -37,6 +37,7 @@ import {
   getTiers,
   getVs,
   insertAudit,
+  insertLpReport,
   itemChampions,
   itemStats,
   latestMergedBuilds,
@@ -114,6 +115,7 @@ const app = createApp({
   getProfile: (platform, riotId) => getProfile(db, platform, riotId),
   searchProfiles: (platform, prefix, limit) => searchProfiles(db, platform, prefix, limit),
   getMatchDetail: (platform, riotId, matchId) => getMatchDetail(db, platform, riotId, matchId),
+  insertLpReport: (r) => insertLpReport(db, r, new Date()),
   profiles: createProfileQueue(redis),
   live: createLiveQueue(redis),
   tiers: {

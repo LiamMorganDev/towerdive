@@ -1,6 +1,8 @@
 import {
   type InsightsQueueSlice,
   isSummonersRiftQueue,
+  type LpHistory,
+  type LpReport,
   type MatchDetail,
   type MatchSummary,
   type Platform,
@@ -12,14 +14,15 @@ import {
   SUMMONERS_RIFT_QUEUES,
   summaryLine,
 } from '@towerdive/shared'
-import { and, desc, eq, inArray, like, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { duoPartners } from './duos.ts'
 import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
 import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
-import { matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
+import { LP_REPORT_PENDING_MS, type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
+import { lpReports, matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
 import { type SnapshotRow, seasonCard } from './season.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
@@ -109,6 +112,97 @@ export async function storedMatches(
   return rows.map((r) => ({ id: r.id, startedAt: r.startedAt.toISOString() }))
 }
 
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+type RankedGames = { solo: LpGameRow[]; flex: LpGameRow[] }
+
+/** The owner's ranked Solo/Flex games (remakes out) from `season` on, as LP line games. */
+async function rankedGames(db: Db | Tx, puuid: string, season: number): Promise<RankedGames> {
+  const rows = await db
+    .select({ m: matches, p: matchParticipants })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(
+      and(
+        eq(matchParticipants.puuid, puuid),
+        inArray(matches.queue, ['RANKED_SOLO', 'RANKED_FLEX']),
+        eq(matches.remake, false),
+        gte(matches.season, season),
+      ),
+    )
+  const out: RankedGames = { solo: [], flex: [] }
+  for (const { m, p } of rows)
+    out[m.queue === 'RANKED_SOLO' ? 'solo' : 'flex'].push({
+      matchId: m.id,
+      championId: p.championId,
+      championName: p.championName,
+      role: p.role,
+      result: p.win ? 'WIN' : 'LOSS',
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.cs,
+      damage: p.damage,
+      items: p.items,
+      durationSec: m.durationSec,
+      playedAt: m.startedAt.toISOString(),
+      endedAt: new Date(m.startedAt.getTime() + m.durationSec * 1000),
+    })
+  return out
+}
+
+const reportsOf = (platform: Platform, key: string) =>
+  and(eq(lpReports.platform, platform), eq(lpReports.riotIdKey, key))
+
+/** `POST /lp-reports`: stores a desktop LP report unverified; the first report per game wins. */
+export async function insertLpReport(db: Db, r: LpReport, now: Date): Promise<void> {
+  await db
+    .insert(lpReports)
+    .values({
+      platform: r.platform,
+      riotIdKey: riotIdKey(r),
+      matchId: `${r.platform}_${r.gameId}`,
+      queue: r.queue,
+      lpDelta: r.lpDelta,
+      tier: r.tier,
+      division: r.division,
+      lp: r.lp,
+      endedAt: new Date(r.endedAt),
+      reportedAt: now,
+    })
+    .onConflictDoNothing()
+}
+
+/** Verifies or discards the player's pending LP reports against stored matches and snapshots (lp-history.ts). */
+async function reconcileLpReports(tx: Tx, a: ProfileWrite['account'], season: number): Promise<void> {
+  const where = reportsOf(a.platform, a.riotIdKey)
+  const all = await tx.select().from(lpReports).where(where)
+  if (!all.some((r) => !r.verified)) return
+  const ids = all.map((r) => r.matchId)
+  const stored = new Set(
+    (await tx.select({ id: matches.id }).from(matches).where(inArray(matches.id, ids))).map((r) => r.id),
+  )
+  const snaps = await tx.select().from(rankHistory).where(eq(rankHistory.puuid, a.puuid))
+  const games = await rankedGames(tx, a.puuid, season - 1)
+  for (const [key, queue] of [
+    ['solo', 'RANKED_SOLO_5x5'],
+    ['flex', 'RANKED_FLEX_SR'],
+  ] as const) {
+    const { verify, discard } = reconcile(
+      snaps.filter((s) => s.queue === queue),
+      games[key],
+      all.filter((r) => r.queue === queue),
+      stored,
+      a.refreshedAt,
+    )
+    if (verify.length)
+      await tx
+        .update(lpReports)
+        .set({ verified: true })
+        .where(and(where, inArray(lpReports.matchId, verify)))
+    if (discard.length) await tx.delete(lpReports).where(and(where, inArray(lpReports.matchId, discard)))
+  }
+}
+
 export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
   await db.transaction(async (tx) => {
     const a = w.account
@@ -152,10 +246,23 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
         last.losses === r.losses
       if (!same) await tx.insert(rankHistory).values({ puuid: a.puuid, queue, season, takenAt: a.refreshedAt, ...r })
     }
+    if (season !== null) await reconcileLpReports(tx, a, season)
     // Retention: current + previous season across the whole table (participants cascade).
     if (season !== null) {
       await tx.delete(matches).where(lt(matches.season, season - (KEEP_SEASONS - 1)))
       await tx.delete(rankHistory).where(lt(rankHistory.season, season - (KEEP_SEASONS - 1)))
+      // LP reports go with their match; pending ones whose match never landed go after a week.
+      await tx
+        .delete(lpReports)
+        .where(
+          or(
+            and(
+              eq(lpReports.verified, true),
+              notInArray(lpReports.matchId, tx.select({ id: matches.id }).from(matches)),
+            ),
+            lt(lpReports.reportedAt, new Date(a.refreshedAt.getTime() - LP_REPORT_PENDING_MS)),
+          ),
+        )
     }
   })
 }
@@ -192,6 +299,19 @@ export async function getProfile(
     ? await db.select().from(matchParticipants).where(inArray(matchParticipants.matchId, matchIds))
     : []
   const history = await db.select().from(rankHistory).where(eq(rankHistory.puuid, account.puuid))
+  // Ranked tab: this season's ranked games and the player's verified desktop LP reports.
+  const season = history.length ? Math.max(...history.map((h) => h.season)) : null
+  const lp = {
+    games: season === null ? { solo: [], flex: [] } : await rankedGames(db, account.puuid, season),
+    verified: new Map(
+      (
+        await db
+          .select()
+          .from(lpReports)
+          .where(and(reportsOf(account.platform, account.riotIdKey), eq(lpReports.verified, true)))
+      ).map((r) => [r.matchId, r]),
+    ),
+  }
   // Encounters read every stored game (not the HISTORY window): the owner's rows joined to the other 9 players.
   const other = alias(matchParticipants, 'other')
   const met = await db
@@ -219,7 +339,7 @@ export async function getProfile(
     .innerJoin(other, and(eq(other.matchId, matchParticipants.matchId), ne(other.slot, matchParticipants.slot)))
     .leftJoin(riotAccounts, eq(riotAccounts.puuid, other.puuid))
     .where(eq(matchParticipants.puuid, account.puuid))
-  return toProfile(account, mine, everyone, now, history, met, srMine)
+  return toProfile(account, mine, everyone, now, history, met, srMine, lp)
 }
 
 /** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
@@ -231,6 +351,10 @@ export function toProfile(
   history: SnapshotRow[] = [],
   met: EncounterRow[] = [],
   srMine?: { m: MatchRow; p: ParticipantRow }[],
+  lp: { games: RankedGames; verified: ReadonlyMap<string, LpReportRow> } = {
+    games: { solo: [], flex: [] },
+    verified: new Map(),
+  },
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
   const srRows = (srMine ?? mine).filter((r) => isSummonersRiftQueue(r.m.queue))
@@ -311,6 +435,18 @@ export function toProfile(
       history.filter((h) => h.queue === 'RANKED_FLEX_SR'),
       account.lastSeasonFlexRank ?? null,
     ),
+    lpHistory: {
+      solo: lpHistory(
+        history.filter((h) => h.queue === 'RANKED_SOLO_5x5'),
+        lp.games.solo,
+        lp.verified,
+      ),
+      flex: lpHistory(
+        history.filter((h) => h.queue === 'RANKED_FLEX_SR'),
+        lp.games.flex,
+        lp.verified,
+      ),
+    } satisfies LpHistory,
     encounters: encounters(account.puuid, met),
     duos: duoPartners(account.puuid, met),
     matches: summaries,

@@ -49,9 +49,12 @@ import {
   type LinkResult,
   type LinkVisibility,
   type LiveResponse,
+  LP_REPORT_MAX_AGE_MS,
+  type LpReport,
   linkInputSchema,
   linkPatchSchema,
   linkVisibilitySchema,
+  lpReportSchema,
   type MatchDetail,
   type MatchupRow,
   type MatchupsResponse,
@@ -163,6 +166,8 @@ export type AppDeps = {
   /** Stored profiles on one platform whose Riot ID starts with `prefix`, newest refresh first. */
   searchProfiles: (platform: Platform, prefix: string, limit: number) => Promise<ProfileSuggestion[]>
   getMatchDetail: (platform: Platform, riotId: RiotId, matchId: string) => Promise<MatchDetail | null>
+  /** `POST /lp-reports`: store a desktop LP report unverified (first report per game wins). */
+  insertLpReport: (r: LpReport) => Promise<void>
   profiles: ProfileRefresher
   live: LiveChecker
   tiers: TierDeps
@@ -322,6 +327,25 @@ export const STALE_MS = 15 * 60_000
 /** Update button cooldown per profile (op.gg's own renewal cooldown is 2 min too). */
 export const UPDATE_COOLDOWN_MS = 2 * 60_000
 
+/** LP reports accepted per IP and per Riot ID in one window (a player plays well under 30 ranked games an hour). */
+export const LP_REPORT_LIMIT = { ip: 60, player: 30, windowMs: 60 * 60_000 }
+
+/** Fixed-window counter: `hit(key)` is false once `max` hits land inside the window. */
+function windowLimiter(max: number, windowMs: number, clock: () => number) {
+  // shortcut: in-memory, per api process; move to Redis if the api ever runs more than one instance.
+  const hits = new Map<string, { start: number; n: number }>()
+  return (key: string) => {
+    const t = clock()
+    const h = hits.get(key)
+    if (!h || t - h.start >= windowMs) {
+      if (hits.size > 10_000) hits.clear()
+      hits.set(key, { start: t, n: 1 })
+      return true
+    }
+    return ++h.n <= max
+  }
+}
+
 /** ":platform/:riotId" with riotId as "Name-TAG"; the tag is everything after the last dash. */
 function parsePlayer(slug: string, riotId: string): { platform: Platform; riotId: RiotId } | null {
   const p = platformSlugSchema.safeParse(slug.toLowerCase())
@@ -416,6 +440,9 @@ export function createApp(deps: AppDeps) {
   }
   const audit = (c: Context<Env>, a: Omit<AuditInput, 'adminId'>) =>
     store.insertAudit({ adminId: c.get('userId'), ...a })
+
+  const lpByIp = windowLimiter(LP_REPORT_LIMIT.ip, LP_REPORT_LIMIT.windowMs, clock)
+  const lpByPlayer = windowLimiter(LP_REPORT_LIMIT.player, LP_REPORT_LIMIT.windowMs, clock)
 
   const vantageKey = deps.vantage?.key
   const vantageAuth: MiddlewareHandler = vantageKey
@@ -1103,6 +1130,20 @@ export function createApp(deps: AppDeps) {
         if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
         const full = c.req.query('full') === '1'
         return c.json((await deps.live.check(who.platform, who.riotId, full)) satisfies LiveResponse)
+      })
+      // Desktop end-of-game LP (SPEC §3.2). No auth by design: a report is stored unverified and only reaches a
+      // profile after reconcile against Riot data (docs/ARCHITECTURE.md § LP reports).
+      .post('/lp-reports', async (c) => {
+        const r = lpReportSchema.safeParse(await body(c))
+        if (!r.success) return c.json({ error: 'bad lp report' }, 400)
+        const age = now().getTime() - r.data.endedAt
+        if (age > LP_REPORT_MAX_AGE_MS || age < -5 * 60_000) return c.json({ error: 'game too old' }, 400)
+        // Behind nginx: the first X-Forwarded-For hop is the client.
+        const ip = c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() || 'unknown'
+        const player = `${r.data.platform}:${r.data.gameName}#${r.data.tagLine}`.toLowerCase()
+        if (!lpByIp(ip) || !lpByPlayer(player)) return c.json({ error: 'too many reports' }, 429)
+        await deps.insertLpReport(r.data)
+        return c.body(null, 202)
       })
       .get('/profiles/:platform/:riotId/matches/:matchId', async (c) => {
         const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
