@@ -36,7 +36,7 @@ export function usePwa(): PwaContextValue | null {
 
 const UPDATE_CHECK_MS = 30 * 60_000
 
-/** Registers `/sw.js` and surfaces a reload toast whenever a new worker is waiting. */
+/** Reload once on worker replacement, never on the first install. */
 export function registerServiceWorker(): () => void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {}
 
@@ -44,22 +44,11 @@ export function registerServiceWorker(): () => void {
   let lastCheck = Date.now()
   let reg: ServiceWorkerRegistration | undefined
 
-  const notifyUpdate = (waiting: ServiceWorker) => {
-    showToast({
-      id: 'pwa-update',
-      title: 'Update available',
-      meta: 'Reload to get the latest version of towerdive.',
-      actions: [
-        {
-          label: 'Reload',
-          onClick: () => waiting.postMessage({ type: 'SKIP_WAITING' }),
-        },
-      ],
-    })
-  }
-
+  let controller = navigator.serviceWorker.controller
   const onControllerChange = () => {
-    if (reloading) return
+    const previous = controller
+    controller = navigator.serviceWorker.controller
+    if (!previous || !controller || previous === controller || reloading) return
     reloading = true
     window.location.reload()
   }
@@ -78,18 +67,8 @@ export function registerServiceWorker(): () => void {
     .register('/sw.js', { scope: '/' })
     .then((registration) => {
       reg = registration
-      if (registration.waiting && navigator.serviceWorker.controller) {
-        notifyUpdate(registration.waiting)
-      }
-      registration.addEventListener('updatefound', () => {
-        const worker = registration.installing
-        if (!worker) return
-        worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-            notifyUpdate(worker)
-          }
-        })
-      })
+      // Older workers may already be waiting for the former manual reload action.
+      registration.waiting?.postMessage({ type: 'SKIP_WAITING' })
     })
     .catch(() => {
       // Service worker registration can fail in private browsing or restricted contexts; fail silently.
