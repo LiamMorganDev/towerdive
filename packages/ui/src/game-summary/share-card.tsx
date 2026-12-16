@@ -1,4 +1,4 @@
-import type { Rank } from '@towerdive/shared'
+import type { MatchParticipant, Rank } from '@towerdive/shared'
 import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { TowerMark } from '../components/brand.tsx'
 import { artSrc } from '../components/riot-art.tsx'
@@ -26,19 +26,19 @@ export type CardArt = { id: string; name: string; skin: number; skinName: string
 /**
  * The 1080×900 share card (DESIGN.md "End-game summary"): splash on top in the skin you played, the result stamped over
  * it, then your Riot ID and rank, a hero KDA with five stats, and items. Coloured by the champion's region theme.
- * `placement` is towerdive's 1–10 ranking from the match (MVP chip); null when match data isn't available.
+ * The player supplies the team award or overall placement; null when match data isn't available.
  * Rendered at full size and scaled to its container; `cardRef` is the unscaled node the PNG export paints.
  */
 export function ShareCard({
   record,
   art,
-  placement,
+  player,
   reveal = true,
   cardRef,
 }: {
   record: GameSummaryRecord
   art: CardArt | null
-  placement: number | null
+  player: MatchParticipant | null
   reveal?: boolean
   cardRef?: Ref<HTMLDivElement>
 }) {
@@ -76,7 +76,7 @@ export function ShareCard({
           visibility: scale ? undefined : 'hidden',
         }}
       >
-        <CardBody record={record} art={art} placement={placement} />
+        <CardBody record={record} art={art} player={player} />
       </div>
       <span className="sr-only">
         Share card: {eog.win ? 'Victory' : 'Defeat'} on {art?.name ?? 'your champion'}, {eog.kills}/{eog.deaths}/
@@ -91,11 +91,11 @@ export function ShareCard({
 function CardBody({
   record,
   art,
-  placement,
+  player,
 }: {
   record: GameSummaryRecord
   art: CardArt | null
-  placement: number | null
+  player: MatchParticipant | null
 }) {
   const { eog, account } = record
   const arena = isArena(eog)
@@ -191,14 +191,19 @@ function CardBody({
           </div>
           {lp && <div className={cn('ml-[18px] shrink-0 font-label text-[32px] font-bold', tone)}>{lp}</div>}
           <div className="ml-auto shrink-0">
-            {placement !== null &&
-              (placement === 1 ? (
-                <span className="rounded-[6px] bg-warn/16 px-3 py-0.5 font-label text-[26px] font-bold tracking-[0.1em] text-warn uppercase">
-                  MVP
+            {player !== null &&
+              (player.award ? (
+                <span
+                  className={cn(
+                    'rounded-[6px] px-3 py-0.5 font-label text-[26px] font-bold tracking-[0.1em] uppercase',
+                    player.award === 'MVP' ? 'bg-warn/16 text-warn' : 'bg-valor/16 text-valor',
+                  )}
+                >
+                  {player.award}
                 </span>
               ) : (
                 <span className="rounded-[6px] bg-seam px-3 py-0.5 text-[26px] font-semibold text-fg-sub">
-                  {ordinal(placement)}
+                  {ordinal(player.placement)}
                 </span>
               ))}
           </div>

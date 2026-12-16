@@ -331,7 +331,7 @@ function Row({
           {m.result !== 'REMAKE' && (
             <span className="flex items-center gap-1.5 text-12 whitespace-nowrap text-fg-faint">
               {ratio}
-              <Placement n={m.placement} />
+              <Placement player={m} />
             </span>
           )}
         </td>

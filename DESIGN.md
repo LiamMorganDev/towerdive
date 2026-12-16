@@ -14,6 +14,7 @@ colors:
   accent-ink: "#100f1c"
   win: "#89b4fa"
   loss: "#f38ba8"
+  valor: "#fab387"
   warn: "#f9e2af"
   live: "#3fd17a"
 typography:
@@ -115,6 +116,11 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.xs}"
     padding: "0 4px"
+  chip-valor:
+    textColor: "{colors.valor}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xs}"
+    padding: "0 4px"
   chip-placement:
     backgroundColor: "{colors.seam}"
     textColor: "{colors.fg-sub}"
@@ -156,7 +162,7 @@ components:
 
 towerdive looks like the stats sites its players already know (op.gg, u.gg, Blitz, xdx.gg, deeplol, Porofessor): a sticky top bar, a profile header, tabs, a sidebar of rank and champions, and a long match history table that is the hero of the page. The difference is in the finish. It is cleaner, lighter and quieter than the reference apps: one container, one-device-pixel seams, no shadows, no ads, no decoration. Familiarity is the point; a player who has used op.gg finds everything where they expect it.
 
-The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
+The palette is Catppuccin Mocha, unmodified: a crust page ground, base panels with mantle headers, surface0 seams, and pastel accents. Mauve carries action, selection and focus. Blue and pink-red carry win and loss, always with a shape beside them. Yellow carries MVP and peach carries VALOR. Type is two families: Barlow Condensed in caps for labels, headings and big figures, and Barlow (the same family at normal width) for everything you read. Every figure is tabular so columns line up.
 
 The density is a data table's: 14px body, 10px row padding, 16px gutters on a phone. The layout starts at a 390px phone and grows to the 1200x800 desktop app window and a 1440px browser; nothing is designed for desktop first. The direction rejected a lit-map / constellation "Earth at Night" world; there is no glow and no map motif; the default theme's only texture is Tower Dusk's faint diagonal hatch on the profile header and squad hero. The exceptions are champion art behind a header: Home's splash (a random champion, random skin) and the faded header band on the champion page and the profile (user-approved 2026-12-11; see Home and Header art below), and the end-game share card's splash (approved 2026-12-12; see End-game summary). No other page shows art behind its content.
 
@@ -180,6 +186,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Mocha Pink-Red** (loss): loss marks, loss labels, the 6% loss-row tint, "worse than usual" trend icons, and input error text and borders. Also stands for red side.
 
 ### Tertiary
+- **Mocha Peach** (valor): the best player on the losing team.
 - **Mocha Yellow** (warn): the MVP chip, the thin-data notice strips on Insights / Win levers (8% tint), and the filled favourite star.
 
 ### Presence
@@ -220,7 +227,7 @@ Catppuccin Mocha as shipped: four stepped dark neutrals for ground, panels and s
 - **Title** (Barlow Condensed 600, 13px, uppercase, 0.1em): panel titles, buttons, tabs, navbar sections, result labels (700).
 - **Body** (Barlow 400, 14px, line-height 1.45, tabular): all reading text and table values; semibold for KDA and stat values.
 - **Body small** (Barlow 400, 12–13px): meta lines under values (role, KDA ratio, "2h ago", CS/min), panel asides, footer.
-- **Label** (Barlow Condensed 600, 11px, uppercase, 0.1em): table column headers, menu group labels, the MVP chip, the "Soon" tag. Never below 11px for text that carries meaning.
+- **Label** (Barlow Condensed 600, 11px, uppercase, 0.1em): table column headers, menu group labels, the MVP and VALOR chips, the "Soon" tag. Never below 11px for text that carries meaning.
 - **Wordmark** (Barlow Condensed 700, 52px phone / 72px md+, line-height 0.95, "tower" fg + "dive" mauve, after the tower mark): "towerdive" on Home only.
 - **Home search text** (Barlow 400, 17px): the Home search box only; the navbar palette uses 14px, the phone full-screen search 16px.
 
@@ -278,7 +285,7 @@ Compact, caps-labelled, no lift.
 ### Chips and Tags
 - **Tier chip:** the tier letter (S+, S, A, B, C, D) in condensed 700 13px, 28px min wide, 3px corner, on mauve mixed at 100 / 70 / 45 / 28 / 16 / 8% for S+ → D; crust ink on S+ and S, fg on the rest. The letter is always there, so tier never rests on colour.
 - **Win-rate bar:** the figure, then a 44×6 bar (seam track, win-blue fill, 3px corner, aria-hidden). Grows from 0 over 600ms ease-out-expo on load (`grow-in`, used by every share bar: tier list, encounters, vs page, item buy share); static under reduced motion.
-- **MVP chip:** yellow text on a 15% yellow tint, condensed caps 11px, 3px corner. Placement 2nd–10th: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
+- **MVP and VALOR chips** use yellow for the best winner and peach for the best loser, each on a matching 15% tint, condensed caps 11px, 3px corner. Other placements: fg-sub text on a seam fill, Barlow 11px. Sits after the KDA ratio in every match row and beside every scoreboard player.
 - **Low sample (no tag):** there is no "Low sample" tag anywhere (removed 2026-12-15). A stat backed by fewer than 10 games (100 for global tables) shows its plain game count and, where a list dims rows, its figures dim. When every row of a list is under 10 games (the profile Champions panel and Champions tab), nothing dims.
 - **Soon tag:** fg-sub on seam, 11px, for sections and settings that do not exist yet.
 - **Route loading bar (web):** a 2px mauve sliver sweeping across the very top of the window while a page or its filters load; fades in after 150ms so quick switches don't flash it. Full-width and static under reduced motion. The page being left keeps its content; only a page reloading its own data shows skeleton rows.
@@ -419,7 +426,7 @@ A badge drawn over League in a transparent, click-through, full-monitor window, 
 
 ### End-game summary (desktop, signature)
 `/game/summary`, built to the approved mock (2026-12-12). No page header: the **share card** is the header, centered at 760px max from md, full width on a phone, with the **Copy image ▾** split button (mauve; menu: Copy image, Save PNG…) under it.
-- **Share card:** drawn at 1080×900 and scaled to fit (the PNG is exactly that size). It is an image, so it is the one place exempt from the Type Scale Rule (px sizes at 1080 scale) and the Tabular Rule (proportional numerals, as in the mock); screen readers get one sr-only summary instead of the card's text. Splash on top (the skin you played, `object-cover` 50% 20%, under a ground gradient rising from the bottom, in the region theme's ground so it fades into the band with no edge), a 1px seam, then the stats band on the plain ground. Wordmark top-left, date top-right; the result word in Barlow Condensed 150px (Victory win blue, Defeat loss colour; Arena "● 3rd"; line height 1 so descenders clear the line below) with a warn-tone multikill chip at its right (34px caps, "Quadra kill"; triple and up only) over "Queue · m:ss · Skin"; Riot ID 38px with a 64px rank emblem, "Platinum II · 88 LP" (prefixed "Promoted to" in win blue / "Demoted to" in loss colour when the LP change crossed a division or tier; not within Master+), the LP change in win/loss colour and an MVP or placement chip at the right; a 120px KDA with "6.5 KDA ratio"; five stat cells (caps label, 40px value, faint sub) in a 3-column grid; items 72px with the trinket set apart. The whole card wears the champion's **region theme** (`data-theme`, static champion → region map, unaffiliated → Runeterra). Numbers are proportional, not tabular.
+- **Share card:** drawn at 1080×900 and scaled to fit (the PNG is exactly that size). It is an image, so it is the one place exempt from the Type Scale Rule (px sizes at 1080 scale) and the Tabular Rule (proportional numerals, as in the mock); screen readers get one sr-only summary instead of the card's text. Splash on top (the skin you played, `object-cover` 50% 20%, under a ground gradient rising from the bottom, in the region theme's ground so it fades into the band with no edge), a 1px seam, then the stats band on the plain ground. Wordmark top-left, date top-right; the result word in Barlow Condensed 150px (Victory win blue, Defeat loss colour; Arena "● 3rd"; line height 1 so descenders clear the line below) with a warn-tone multikill chip at its right (34px caps, "Quadra kill"; triple and up only) over "Queue · m:ss · Skin"; Riot ID 38px with a 64px rank emblem, "Platinum II · 88 LP" (prefixed "Promoted to" in win blue / "Demoted to" in loss colour when the LP change crossed a division or tier; not within Master+), the LP change in win/loss colour and an MVP, VALOR or placement chip at the right; a 120px KDA with "6.5 KDA ratio"; five stat cells (caps label, 40px value, faint sub) in a 3-column grid; items 72px with the trinket set apart. The whole card wears the champion's **region theme** (`data-theme`, static champion → region map, unaffiliated → Runeterra). Numbers are proportional, not tabular.
 - **Entrance:** splash wipes in (700ms), the result word stamps (450ms at 250ms), the band fades in (400ms at 400ms); under reduced motion it simply appears. The export strips the animation.
 - **Debrief:** a 24px Barlow lead line in a duo partner's voice plus a sub-line, then lg+ two columns: **Win levers** (This game ✓/✗ | Lever | You win % with bar + W–L) beside **Vs your games** (five big-figure cells: CS/min, Deaths, KDA, Damage, Vision, each "▲ usual 6.8" vs your games in that role, or all games when the role has under 10) over **Met before**; the **Scoreboard** full width below. One column on a phone. Sections crossfade in 140ms apart once match data lands.
 - **States:** waiting = a card-sized skeleton (1080/900 aspect ratio) with the Copy image split button hidden until stats land, plus skeleton debrief panels, `aria-busy`, and a polite "Match data loaded" when it lands; failed = the card and Copy image button appear with one Win levers panel "Couldn't get the full match" + Try again; non-Rift modes = card + Copy image and one panel saying the mode has no debrief; no game yet = an empty-state panel.
@@ -486,7 +493,7 @@ Then, in this order, all full width unless noted: **Playstyle radar**, **Win con
 - **Do** order roles Top, Jungle, Mid, Bottom, Support everywhere.
 - **Do** keep the global sticky top navbar on every page except the Home landing page: wordmark, Champions / Builds / Squads, then Live game, the universal search (Ctrl K palette on desktop, full-screen icon on phone), account menu (own profile, favourites, settings). Home carries its own account control instead (top-right on the web, in the title bar in the app), reusing the navbar's menus.
 - **Do** keep match history the hero of a profile, with rank and champions in a sticky lg+ sidebar; on phone show rank then history, and give champions their own tab.
-- **Do** show the MVP/placement chip on every match row and let rows expand in place to detail and insights.
+- **Do** show the MVP/VALOR/placement chip on every match row and let rows expand in place to detail and insights.
 - **Do** state sample size as plain text ("12 games"). No "Low sample" tag.
 - **Do** put new colours in the `[data-theme]` block as `--fc-*` variables so region themes can replace them.
 

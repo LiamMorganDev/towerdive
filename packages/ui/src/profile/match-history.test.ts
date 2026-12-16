@@ -119,6 +119,21 @@ describe('rowMetaText', () => {
   })
 })
 
+test('a loss in first place earns VALOR and the top winner still earns MVP', () => {
+  const loss = match('1', { result: 'LOSS', placement: 1 })
+  const detail = mockMatchDetail(loss, { gameName: 'Test', tagLine: 'EUW' })
+  const players = detail.participants
+  expect(players.find((p) => p.isPlayer)?.award).toBe('VALOR')
+  const winner = players.filter((p) => p.team === detail.winningTeam).sort((a, b) => a.placement - b.placement)[0]
+  expect(winner?.award).toBe('MVP')
+  expect(players.filter((p) => p.award)).toHaveLength(2)
+  const html = renderToStaticMarkup(createElement(Scoreboard, { detail }))
+  expect(html).toContain('>VALOR<')
+  expect(html).toContain('>MVP<')
+  const remake = mockMatchDetail({ ...loss, result: 'REMAKE' }, { gameName: 'Test', tagLine: 'EUW' })
+  expect(remake.participants.some((p) => p.award)).toBe(false)
+})
+
 describe('sortTeamParticipants', () => {
   test('sorts SR teams by Role Order and non-SR teams by placement ascending', () => {
     const srMatch = match('sr1', { queue: 'RANKED_SOLO', role: 'MIDDLE' })

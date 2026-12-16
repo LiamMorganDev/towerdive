@@ -601,6 +601,7 @@
   --color-fg-sub: var(--fc-fg-sub);
   --color-fg-faint: var(--fc-fg-faint);
   --color-warn: var(--fc-warn);
+  --color-valor: #fab387;
   --color-win: var(--fc-win);
   --color-loss: var(--fc-loss);
   --color-live: var(--fc-live);

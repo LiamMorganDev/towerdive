@@ -26,7 +26,7 @@ import type {
   Team,
   WinLever,
 } from '../profile.ts'
-import { isSummonersRiftQueue, queueFilterOf, tierSchema } from '../profile.ts'
+import { isSummonersRiftQueue, queueFilterOf, teamAward, tierSchema } from '../profile.ts'
 import { summaryLine } from '../summary.ts'
 
 export type MockProfileVariant = 'ready' | 'thin' | 'empty' | 'long'
@@ -244,6 +244,7 @@ function buildMatches(count: number, seed: number, multiQueue = false): MatchSum
     m.assists = Math.floor(rand() * (win ? (sr ? 14 : 24) : sr ? 9 : 18)) + 1
     // Synthetic stand-in for the server's performance score: KDA plus a win bonus.
     m.placement = placementFor(perfScore(m.kills, m.deaths, m.assists, win))
+    m.award = mockMatchDetail(m, { gameName: '', tagLine: '' }).participants.find((p) => p.isPlayer)?.award
   }
   return matches
 }
@@ -1144,5 +1145,6 @@ export function mockMatchDetail(m: MatchSummary, playerName: { gameName: string;
   others.forEach((p, i) => {
     p.placement = slots[i] as number
   })
+  for (const p of players) p.award = teamAward(p, players, winner, m.result === 'REMAKE')
   return { id: m.id, winningTeam: winner, durationSec: m.durationSec, participants: players }
 }

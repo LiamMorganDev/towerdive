@@ -140,7 +140,7 @@ export const matchParticipants = pgTable(
     gold: integer('gold').notNull(),
     visionScore: integer('vision_score').notNull(),
     items: integer('items').array().notNull(),
-    /** towerdive's own 1–10 post-game placement (1 = MVP). */
+    /** towerdive's own 1–10 post-game placement. */
     placement: integer('placement').notNull(),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.slot] }), index('match_participants_puuid').on(t.puuid)],

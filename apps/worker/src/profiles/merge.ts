@@ -31,7 +31,7 @@ export type StoredMatchRef = { id: string; startedAt: string }
 type Scored = Pick<ParticipantCandidate, 'team' | 'win' | 'kills' | 'deaths' | 'assists' | 'damage' | 'visionScore'>
 
 /**
- * towerdive's own post-game score → placement 1–10 (1 = MVP). Never op.gg's / u.gg's scores (SPEC §5).
+ * towerdive's own post-game score → placement 1–10. Never op.gg's / u.gg's scores (SPEC §5).
  * KDA (capped) + share of team damage + kill participation + share of team vision + a win bonus.
  */
 export function placements(ps: Scored[]): number[] {

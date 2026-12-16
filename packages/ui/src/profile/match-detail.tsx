@@ -205,7 +205,7 @@ function LanePairs({
   return (
     <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam @max-[60rem]:hidden">
       <colgroup>
-        <col className="w-12" />
+        <col className="w-15" />
         <col />
         <col className="w-[4.5rem]" />
         <col className="w-11" />
@@ -215,7 +215,7 @@ function LanePairs({
         <col className="w-11" />
         <col className="w-[4.5rem]" />
         <col />
-        <col className="w-12" />
+        <col className="w-15" />
       </colgroup>
       <caption className="sr-only">
         Scoreboard, lane by lane
@@ -256,8 +256,8 @@ function LanePairs({
             <tr key={a ? playerKey(a) : b ? playerKey(b) : i} className="seam-t">
               {a ? (
                 <>
-                  <td className={cn(cell, 'pl-3', tint(a))}>
-                    <Placement n={a.placement} />
+                  <td className={cn(cell, 'text-center', tint(a))}>
+                    <Placement player={a} />
                   </td>
                   <td className={cn(cell, 'pr-2', tint(a))}>
                     <Who p={a} lane={false} items onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
@@ -278,8 +278,8 @@ function LanePairs({
                   <td className={cn(cell, 'pl-2', tint(b))}>
                     <Who p={b} lane={false} items mirror onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
                   </td>
-                  <td className={cn(cell, 'pr-3 text-right', tint(b))}>
-                    <Placement n={b.placement} />
+                  <td className={cn(cell, 'text-center', tint(b))}>
+                    <Placement player={b} />
                   </td>
                 </>
               ) : (
@@ -446,7 +446,7 @@ function Team({
   return (
     <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam">
       <colgroup>
-        <col className="w-12" />
+        <col className="w-15" />
         <col />
         <col className="w-[4.5rem]" />
         <col className="w-12" />
@@ -486,8 +486,8 @@ function Team({
           const lane = p === opponent
           return (
             <tr key={playerKey(p)} className={cn('seam-t', p.isPlayer && 'bg-accent/8')}>
-              <td className="py-1.5 pl-3">
-                <Placement n={p.placement} />
+              <td className="py-1.5 text-center">
+                <Placement player={p} />
               </td>
               <td className="py-1.5 pr-2">
                 <Who p={p} lane={lane} onOpenProfile={onOpenProfile} onNavigate={onNavigate} />

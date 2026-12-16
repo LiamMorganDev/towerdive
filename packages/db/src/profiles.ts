@@ -14,6 +14,7 @@ import {
   type SrQueueSliceKey,
   SUMMONERS_RIFT_QUEUES,
   summaryLine,
+  teamAward,
 } from '@towerdive/shared'
 import { and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -393,6 +394,7 @@ export function toProfile(
       teamFirstDragon: m.firstDragon === null ? null : m.firstDragon === p.team,
       items: p.items,
       placement: p.placement,
+      award: participants && teamAward(p, participants, m.winningTeam, m.remake),
       sessionGame: session.get(m.id) ?? 1,
       side: p.team,
       patch: m.patch,
@@ -530,6 +532,7 @@ export async function getMatchDetail(
       visionScore: p.visionScore,
       items: p.items,
       placement: p.placement,
+      award: teamAward(p, ps, m.winningTeam, m.remake),
       isPlayer: p.puuid === account.puuid,
     })),
   }
