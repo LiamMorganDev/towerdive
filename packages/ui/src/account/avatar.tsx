@@ -61,7 +61,7 @@ export function PlayerIcon({ iconId, name, size }: { iconId: number | null; name
   )
 }
 
-const slugByPlatform = Object.fromEntries(Object.entries(platformBySlug).map(([s, p]) => [p, s])) as Record<
+export const slugByPlatform = Object.fromEntries(Object.entries(platformBySlug).map(([s, p]) => [p, s])) as Record<
   Platform,
   string
 >

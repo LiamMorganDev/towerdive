@@ -150,6 +150,9 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
       call(token, 'GET', '/admin/releases', (x) => adminReleasesSchema.parse(x)),
     audit: (token: string, q: Partial<AuditQuery>): Promise<AuditPage> =>
       call(token, 'GET', `/admin/audit${qs(q)}`, (x) => auditPageSchema.parse(x)),
+    /** Renew + deep history + re-fetch every game (audit-logged). `platform` / `riotId` are URL slugs ("euw", "Name-TAG"). */
+    fullRefreshProfile: (token: string, platform: string, riotId: string): Promise<void> =>
+      call(token, 'POST', `/admin/profiles/${e(platform)}/${e(riotId)}/full-refresh`, none),
     queueAction: (
       token: string,
       name: AdminQueueName,

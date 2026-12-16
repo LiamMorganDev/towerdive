@@ -142,7 +142,12 @@ test('tiers + profiles refreshes report each adapter through the same record cal
   expect(recorded).toEqual(['opgg:true', 'ugg:false'])
 
   recorded.length = 0
-  const job = { platform: 'KR' as const, riotId: { gameName: 'Hide on bush', tagLine: 'KR1' }, renew: false }
+  const job = {
+    platform: 'KR' as const,
+    riotId: { gameName: 'Hide on bush', tagLine: 'KR1' },
+    renew: false,
+    history: 'recent' as const,
+  }
   await expect(
     refreshProfile(job, {
       sources: [

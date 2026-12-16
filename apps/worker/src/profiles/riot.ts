@@ -71,6 +71,7 @@ export async function riotGapFill(
   riotId: RiotId,
   scraped: ProfileCandidate[],
   knownMatchIds: ReadonlySet<string>,
+  depth: number,
 ): Promise<ProfileCandidate | null> {
   const p = platform.toLowerCase() as RiotPlatform
   // Always our own key's puuid: Riot encrypts puuids per key, so a scraped one (op.gg's too) gets a 400 from Riot.
@@ -97,13 +98,15 @@ export async function riotGapFill(
     ...knownMatchIds,
     ...scraped.flatMap((c) => (c.source === 'deeplol' ? [] : c.matches.flatMap((m) => m.riotMatchId ?? []))),
   ])
+  // Riot lists at most 100 ids per call.
+  const count = Math.min(depth, 100)
   const [rankedIds, allIds] = await Promise.all([
-    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count: 20 }),
-    riot.matchIdsByPuuid(p, puuid, { count: 20 }),
+    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count }),
+    riot.matchIdsByPuuid(p, puuid, { count }),
   ])
   const num = (x: string) => Number(x.split('_')[1])
-  // Keep both the newest 20 overall games and the newest 20 ranked games so ARAM-heavy history never starves SR analytics.
-  const ids = [...new Set([...allIds.slice(0, 20), ...rankedIds.slice(0, 20)])].sort((a, b) => num(b) - num(a))
+  // Both the newest overall and the newest ranked games, so ARAM-heavy history never starves SR analytics.
+  const ids = [...new Set([...allIds, ...rankedIds])].sort((a, b) => num(b) - num(a))
   const matches: MatchCandidate[] = []
   for (const mid of ids.filter((x) => !have.has(x))) {
     const m = parseRiotMatch(await riot.match(p, mid))

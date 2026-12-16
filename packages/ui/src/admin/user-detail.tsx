@@ -1,9 +1,9 @@
 import type { AdminUserDetail, AdminUserSquad } from '@towerdive/shared'
-import { ChevronLeft, Ellipsis, Eraser, Eye, LogOut, Trash2, Unlink } from 'lucide-react'
+import { ChevronLeft, DatabaseZap, Ellipsis, Eraser, Eye, LogOut, Trash2, Unlink } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useId, useRef, useState } from 'react'
 import { useAccount } from '../account/account-context.tsx'
-import { profileHref, regionOf } from '../account/avatar.tsx'
+import { profileHref, regionOf, slugByPlatform } from '../account/avatar.tsx'
 import { PROVIDER_NAME } from '../account/provider-marks.tsx'
 import { Button } from '../components/button.tsx'
 import { Panel } from '../components/panel.tsx'
@@ -178,6 +178,30 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
                   {l.primary && <Chip accent>Primary</Chip>}
                   <span className="flex-1" />
                   <span className={hintClass}>linked {dayMonth(l.linkedAt)}</span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="-my-1.5 shrink-0"
+                    aria-label={`Full refresh ${l.riotId.gameName}#${l.riotId.tagLine}`}
+                    title="Full refresh: newest 100 games, fetched again"
+                    disabled={act.busy === `full:${l.puuid}`}
+                    onClick={async () => {
+                      const name = `${l.riotId.gameName}#${l.riotId.tagLine}`
+                      const slug = `${l.riotId.gameName}-${l.riotId.tagLine}`
+                      const r = await act.run(
+                        `full:${l.puuid}`,
+                        () => api.fullRefreshProfile(slugByPlatform[l.platform], slug),
+                        {
+                          ok: `Full refresh queued for ${name}`,
+                          fail: "Couldn't queue the full refresh",
+                          meta: 'Logged',
+                        },
+                      )
+                      if (r.ok) reload()
+                    }}
+                  >
+                    <DatabaseZap aria-hidden="true" />
+                  </Button>
                 </div>
               ))}
             </Rows>

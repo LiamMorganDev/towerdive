@@ -158,5 +158,7 @@ export function describe(row: AuditRow): { text: ReactNode; detail?: string | un
         text: <>deleted squad {target}</>,
         ...(typeof d.old === 'string' && { detail: `/squad/${d.old}` }),
       }
+    case 'profile.full_refresh':
+      return { text: <>fully refreshed the profile {target}</>, detail: row.targetId.split('/')[0] }
   }
 }

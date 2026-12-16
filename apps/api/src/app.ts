@@ -75,6 +75,7 @@ import {
   presenceInputSchema,
   profileCustomisationPatchSchema,
   profileSearchQuerySchema,
+  type RefreshHistory,
   type RefreshState,
   type RiotId,
   type Role,
@@ -137,8 +138,11 @@ import type { PresenceStore } from './presence.ts'
 
 export type ProfileRefresher = {
   status(platform: Platform, riotId: RiotId): Promise<RefreshState>
-  /** No-op while a refresh for this player is already queued or running. */
-  enqueue(platform: Platform, riotId: RiotId, renew: boolean): Promise<void>
+  /**
+   * No-op while a refresh for this player is already queued or running; a `full` one (admin) replaces a waiting one.
+   * `history` defaults to recent (`profileRefreshJobSchema`).
+   */
+  enqueue(platform: Platform, riotId: RiotId, renew: boolean, history?: RefreshHistory): Promise<void>
 }
 
 /** Spectator checks via the worker, cached (see live-queue.ts). `full` = the live page's ranks, records, mastery. */
@@ -771,6 +775,20 @@ export function createApp(deps: AppDeps) {
         ])
         return c.json({ services, queues, throughput, data, lastRuns, sources })
       })
+      .post('/admin/profiles/:platform/:riotId/full-refresh', async (c) => {
+        const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
+        if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
+        // No cooldown: op.gg / u.gg ignore a renewal inside their own 2 min window anyway.
+        await deps.profiles.enqueue(who.platform, who.riotId, true, 'full')
+        const label = `${who.riotId.gameName}#${who.riotId.tagLine}`
+        await audit(c, {
+          action: 'profile.full_refresh',
+          targetType: 'profile',
+          targetId: `${who.platform}/${label}`,
+          targetLabel: label,
+        })
+        return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
+      })
       .post('/admin/queues/:name/:action', async (c) => {
         const name = adminQueueNameSchema.safeParse(c.req.param('name'))
         const action = c.req.param('action')
@@ -1072,7 +1090,8 @@ export function createApp(deps: AppDeps) {
         const stale = !profile || now().getTime() - Date.parse(profile.refreshedAt) > STALE_MS
         let refresh = state
         if (stale && state === 'idle') {
-          await deps.profiles.enqueue(who.platform, who.riotId, false)
+          // A first look pages back the full history; a stale one only needs the newest games.
+          await deps.profiles.enqueue(who.platform, who.riotId, false, profile ? 'recent' : 'deep')
           refresh = 'queued'
         }
         const owner = profile
@@ -1088,7 +1107,7 @@ export function createApp(deps: AppDeps) {
         if (age < UPDATE_COOLDOWN_MS) {
           return c.json({ error: 'updated recently', retryAfterSec: Math.ceil((UPDATE_COOLDOWN_MS - age) / 1000) }, 429)
         }
-        await deps.profiles.enqueue(who.platform, who.riotId, true)
+        await deps.profiles.enqueue(who.platform, who.riotId, true, 'deep')
         return c.json({ refresh: 'queued' satisfies RefreshState }, 202)
       })
       .get('/profiles/:platform/:riotId/vs-champions', async (c) => {

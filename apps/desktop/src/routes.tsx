@@ -12,7 +12,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
-import { createClient, createSquadsClient, parseEntityId, SquadError } from '@towerdive/client'
+import { createAdminClient, createClient, createSquadsClient, parseEntityId, SquadError } from '@towerdive/client'
 import {
   DEFAULT_BRACKET,
   DEFAULT_REGION,
@@ -113,6 +113,7 @@ import { useTrayBridge, useTrayOpen } from './tray.tsx'
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 const api = createClient({ apiUrl })
 const squadsApi = createSquadsClient({ apiUrl })
+const adminApi = createAdminClient({ apiUrl })
 
 // ─── Shared bits (mirror apps/web/src/routes) ───
 
@@ -803,6 +804,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
   const [failed, setFailed] = useState(false)
   const [squads, setSquads] = useState<ProfileSquad[]>([])
   const player = { platform, riotId: slug }
+  const isAdmin = useAccount().account?.isAdmin === true
 
   useEffect(() => {
     let stop = false
@@ -845,6 +847,20 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       },
       () => setFailed(true),
     )
+  // Admins only: renew + 100 games + every game re-fetched; the page then polls like any queued refresh.
+  const fullRefresh = () =>
+    getDesktopToken()
+      .then((tok) => {
+        if (!tok) throw new Error('signed out')
+        return adminApi.fullRefreshProfile(tok, platform, slug)
+      })
+      .then(
+        () => {
+          setRes((r) => ({ profile: r?.profile ?? null, refresh: 'queued', owner: r?.owner ?? null }))
+          showToast({ id: 'full-refresh', title: 'Full refresh queued', meta: 'Newest 100 games, fetched again' })
+        },
+        () => showToast({ id: 'full-refresh', tone: 'error', title: "Couldn't queue the full refresh" }),
+      )
   const name = id ? `${id.gameName}#${id.tagLine}` : slug
   const where = platform.toUpperCase()
   const state: ProfileState =
@@ -872,6 +888,7 @@ function LiveProfile({ platform, slug, initial }: { platform: string; slug: stri
       state={state}
       updating={!!res?.profile && res.refresh === 'queued'}
       onUpdate={retry}
+      onFullRefresh={isAdmin ? fullRefresh : undefined}
       onRetry={retry}
       onSearch={onSearch}
       loadDetail={(m) => api.getMatchDetail({ ...player, matchId: m.id })}

@@ -14,17 +14,19 @@ export function createProfileQueue(connection: Redis): ProfileRefresher {
       if (state === 'failed') return job.failedReason.startsWith('not found') ? 'not_found' : 'failed'
       return state === 'completed' || state === 'unknown' ? 'idle' : 'queued'
     },
-    async enqueue(platform, riotId, renew) {
+    async enqueue(platform, riotId, renew, history = 'recent') {
       const jobId = profileJobId(platform, riotId)
       const old = await queue.getJob(jobId)
       if (old) {
         const state = await old.getState()
-        if (state !== 'completed' && state !== 'failed') return
+        // A full refresh takes the place of a routine one that hasn't started; a running one finishes first.
+        const replace = state === 'completed' || state === 'failed' || (history === 'full' && state !== 'active')
+        if (!replace) return
         await old.remove()
       }
       await queue.add(
         'profile:refresh',
-        { platform, riotId, renew },
+        { platform, riotId, renew, history },
         {
           jobId,
           attempts: 2,

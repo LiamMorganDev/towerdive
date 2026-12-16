@@ -26,7 +26,7 @@ export function refreshGamePlayers(queue: RefreshQueue, once: OnceStore) {
     await queue.addBulk(
       ids.map((riotId) => ({
         name: 'profile:refresh',
-        data: { platform: game.platform, riotId, renew: true },
+        data: { platform: game.platform, riotId, renew: true, history: 'recent' as const },
         opts: {
           jobId: profileJobId(game.platform, riotId),
           attempts: 2,

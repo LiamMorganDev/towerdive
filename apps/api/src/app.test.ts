@@ -24,7 +24,7 @@ import {
   vsResponseSchema,
 } from '@towerdive/shared'
 import { expect, test } from 'vitest'
-import { type AppDeps, createApp } from './app.ts'
+import { type AppDeps, createApp, type ProfileRefresher } from './app.ts'
 import { signSession } from './auth.ts'
 import { fakeAccounts, fakeAdmin, fakeProfile, testAuth } from './fake-accounts.ts'
 import { fakeSquads } from './fake-squads.ts'
@@ -188,7 +188,8 @@ function setup(opts: { profile?: Profile | null; state?: RefreshState } = {}) {
     },
     profiles: {
       status: async () => opts.state ?? 'idle',
-      enqueue: async (platform, id, renew) => void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew}`),
+      enqueue: async (platform, id, renew, history = 'recent') =>
+        void enqueued.push(`${platform} ${id.gameName}#${id.tagLine} ${renew} ${history}`),
     },
     live: {
       check: async (platform, id, full) => {
@@ -256,7 +257,7 @@ test('GET /profiles: unknown → null profile + a queued refresh', async () => {
   const { app, enqueued } = setup()
   const res = await app.request('/profiles/euw/Some%20One-EUW')
   expect(profileResponseSchema.parse(await res.json())).toEqual({ profile: null, refresh: 'queued', owner: null })
-  expect(enqueued).toEqual(['EUW1 Some One#EUW false'])
+  expect(enqueued).toEqual(['EUW1 Some One#EUW false deep'])
 })
 
 test('GET /profiles: fresh profile is served without a refresh; stale one queues one', async () => {
@@ -268,7 +269,7 @@ test('GET /profiles: fresh profile is served without a refresh; stale one queues
 
   const stale = setup({ profile: { ...mockProfile(), refreshedAt: minutesAgo(30) } })
   await stale.app.request('/profiles/euw/Some%20One-EUW')
-  expect(stale.enqueued).toHaveLength(1)
+  expect(stale.enqueued).toEqual(['EUW1 Some One#EUW false recent'])
 })
 
 test('GET /profiles: a not_found job is reported and not re-queued', async () => {
@@ -295,7 +296,7 @@ test('POST refresh: renews, with a 2-minute cooldown per profile', async () => {
 
   const old = setup({ profile: { ...mockProfile(), refreshedAt: minutesAgo(3) } })
   expect((await old.app.request('/profiles/euw/Some%20One-EUW/refresh', { method: 'POST' })).status).toBe(202)
-  expect(old.enqueued).toEqual(['EUW1 Some One#EUW true'])
+  expect(old.enqueued).toEqual(['EUW1 Some One#EUW true deep'])
 })
 
 test('GET match detail (SR and non-SR ARAM)', async () => {
@@ -457,7 +458,13 @@ test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the
 function adminSetup() {
   const acc = fakeAccounts()
   const admin = fakeAdmin(acc, ['user-1'])
-  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth() } as unknown as AppDeps)
+  const enqueued: string[] = []
+  const profiles: ProfileRefresher = {
+    status: async () => 'idle',
+    enqueue: async (p, id, renew, history) =>
+      void enqueued.push(`${p} ${id.gameName}#${id.tagLine} ${renew} ${history}`),
+  }
+  const app = createApp({ accounts: acc.store, admin: admin.deps, auth: testAuth(), profiles } as unknown as AppDeps)
   /** Signs in as a fresh user (user-1 is the first = the admin) and returns request headers. */
   const user = async (name: string) => {
     const id = (await acc.store.upsertOAuthUser(
@@ -477,7 +484,7 @@ function adminSetup() {
       h: { Authorization: `Bearer ${await signSession(sid, testAuth().secret)}`, 'Content-Type': 'application/json' },
     }
   }
-  return { app, acc, admin, user }
+  return { app, acc, admin, user, enqueued }
 }
 
 test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin; /me carries isAdmin', async () => {
@@ -497,6 +504,7 @@ test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin;
     ['GET', '/admin/releases'],
     ['GET', '/admin/audit'],
     ['POST', '/admin/queues/builds/run'],
+    ['POST', '/admin/profiles/euw/Some%20One-EUW/full-refresh'],
   ] as const) {
     expect((await app.request(path, { method: m, headers: pleb.h })).status, `${m} ${path}`).toBe(404)
     expect((await app.request(path, { method: m })).status, `${m} ${path} signed out`).toBe(401)
@@ -588,6 +596,22 @@ test('settings: bad patch → 400; each changed panel is audited old → new; Un
   const cfg = (await (await app.request('/site-config')).json()) as Record<string, unknown>
   expect(Object.keys(cfg).sort()).toEqual(['banner', 'maintenance', 'signIns']) // public: no source switches
   expect(cfg.banner).toEqual({ on: false, text: '', tone: 'info' }) // cache dropped by the PATCH
+})
+
+test('profile full refresh: queues a renewing full job and writes an audit row; bad Riot ID 400', async () => {
+  const { app, admin, user, enqueued } = adminSetup()
+  const root = await user('root')
+  const post = (path: string) => app.request(path, { method: 'POST', headers: root.h })
+  expect((await post('/admin/profiles/euw/nodash/full-refresh')).status).toBe(400)
+  const res = await post('/admin/profiles/euw/Some%20One-EUW/full-refresh')
+  expect(res.status).toBe(202)
+  expect(enqueued).toEqual(['EUW1 Some One#EUW true full'])
+  expect(admin.audit[0]).toMatchObject({
+    action: 'profile.full_refresh',
+    targetType: 'profile',
+    targetId: 'EUW1/Some One#EUW',
+    targetLabel: 'Some One#EUW',
+  })
 })
 
 test('queues: run only for builds/tiers; retry/clear audited with counts', async () => {
