@@ -152,7 +152,7 @@ export const matchParticipants = pgTable(
     /** Keystone perk id and secondary tree style id; null like `spells`. */
     keystone: integer('keystone'),
     subStyle: integer('sub_style'),
-    /** towerdive's own 1–10 post-game placement (1 = MVP). */
+    /** towerdive's own 1–10 post-game placement. */
     placement: integer('placement').notNull(),
     // Riot crawler / match-v5 timeline columns (`participantTimelineSchema`); null on scraper rows.
     /** Primary tree style id (secondary = `subStyle`, keystone = `perks[0]`). */

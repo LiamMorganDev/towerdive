@@ -1,3 +1,4 @@
+import type { MatchParticipant } from '@towerdive/shared'
 import { ChevronDown, Copy, Download } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { type RefObject, useState } from 'react'
@@ -36,7 +37,7 @@ export async function cardPng(node: HTMLElement): Promise<Blob> {
  * Copy the card without the summary page open (the game-over toast's "Copy card"): render it offscreen at full size,
  * paint it, copy it, drop it.
  */
-export async function copyCard(record: GameSummaryRecord, art: CardArt | null, placement: number | null) {
+export async function copyCard(record: GameSummaryRecord, art: CardArt | null, player: MatchParticipant | null) {
   const host = Object.assign(document.createElement('div'), { ariaHidden: 'true' })
   host.style.cssText = `position:fixed;left:-${CARD_W * 2}px;top:0;width:${CARD_W}px;pointer-events:none`
   document.body.append(host)
@@ -48,7 +49,7 @@ export async function copyCard(record: GameSummaryRecord, art: CardArt | null, p
         <ShareCard
           record={record}
           art={art}
-          placement={placement}
+          player={player}
           reveal={false}
           cardRef={(n) => {
             node = n

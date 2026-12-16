@@ -214,6 +214,19 @@ export type SrQueueSliceKey = Exclude<SrQueueFilter, 'ALL'>
 /** Data Dragon champion id, e.g. "Ahri", "MonkeyKing". */
 const championIdSchema = z.string().min(1)
 
+const awardSchema = z.enum(['MVP', 'VALOR']).optional()
+
+/** Preserve overall placement. Award only the highest placed player on each team. */
+export function teamAward(
+  player: Pick<MatchParticipant, 'team' | 'placement'>,
+  players: Pick<MatchParticipant, 'team' | 'placement'>[],
+  winningTeam: Team,
+  remake: boolean,
+): MatchParticipant['award'] {
+  if (remake || players.some((p) => p.team === player.team && p.placement < player.placement)) return undefined
+  return player.team === winningTeam ? 'MVP' : 'VALOR'
+}
+
 export const matchSummarySchema = z.object({
   id: z.string(),
   queue: queueSchema,
@@ -243,8 +256,9 @@ export const matchSummarySchema = z.object({
   /** Keystone perk id and secondary tree style id (`runesReforged.json`); null like `spells`. */
   keystone: z.number().int().nullable(),
   subStyle: z.number().int().nullable(),
-  /** Performance rank among all 10 players, computed server-side from the match (1 = MVP). */
+  /** Performance rank among all 10 players, computed server-side from the match. */
   placement: z.number().int().min(1).max(10),
+  award: awardSchema,
   /** 1-based position of this game in the player's session that day. */
   sessionGame: z.number().int().positive(),
 })
@@ -276,6 +290,7 @@ export const matchParticipantSchema = z.object({
   keystone: z.number().int().nullable(),
   subStyle: z.number().int().nullable(),
   placement: z.number().int().min(1).max(10),
+  award: awardSchema,
   isPlayer: z.boolean(),
 })
 export type MatchParticipant = z.infer<typeof matchParticipantSchema>

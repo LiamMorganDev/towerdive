@@ -39,8 +39,7 @@ export function GameSummaryPage({
   const card = useRef<HTMLDivElement>(null)
   const matchId = record && matchIdOf(record)
   const pending = debrief.status === 'pending'
-  const placement =
-    debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer)?.placement ?? null) : null
+  const cardPlayer = debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer) ?? null) : null
   const date = record ? new Date(record.eog.endedAt).toISOString().slice(0, 10) : ''
   return (
     <div className="min-h-dvh">
@@ -54,7 +53,7 @@ export function GameSummaryPage({
                 {pending ? (
                   <Skeleton className="w-full rounded-fc seam" style={{ aspectRatio: `${CARD_W} / ${CARD_H}` }} />
                 ) : (
-                  <ShareCard key={record.eog.gameId} record={record} art={art} placement={placement} cardRef={card} />
+                  <ShareCard key={record.eog.gameId} record={record} art={art} player={cardPlayer} cardRef={card} />
                 )}
               </div>
               {!pending && (

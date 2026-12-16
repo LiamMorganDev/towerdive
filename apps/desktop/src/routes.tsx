@@ -346,8 +346,8 @@ function useAutoOpenGameSummary() {
     const show = () => {
       setToastFor(0)
       const { eog } = record
-      const placement =
-        debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer)?.placement ?? null) : null
+      const cardPlayer =
+        debrief.status === 'ready' ? (debrief.detail.participants.find((p) => p.isPlayer) ?? null) : null
       showToast({
         id: 'game-over',
         title: `Game over · ${eog.win ? 'Win' : 'Loss'}${art ? ` on ${art.name}` : ''}`,
@@ -362,7 +362,7 @@ function useAutoOpenGameSummary() {
         actionsBelow: true,
         actions: [
           { label: 'See summary', onClick: () => navigate({ to: '/game/summary' }) },
-          { label: 'Copy card', onClick: () => void copyCard(record, art, placement) },
+          { label: 'Copy card', onClick: () => void copyCard(record, art, cardPlayer) },
         ],
       })
     }
