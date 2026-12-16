@@ -10,6 +10,7 @@ import {
   metBefore,
   multiKillName,
   queueName,
+  rankMove,
   summaryKind,
 } from './model.ts'
 
@@ -50,6 +51,15 @@ test('labels', () => {
   expect(lpText(21)).toBe('+21 LP')
   expect(lpText(-18)).toBe('−18 LP')
   expect(lpText(null)).toBeNull()
+  const r = (tier: string, division: string | null, lp: number) => ({ tier, division, lp, wins: 1, losses: 1 })
+  expect(rankMove(r('PLATINUM', 'I', 9), 21)).toBe('Promoted')
+  expect(rankMove(r('PLATINUM', 'III', 87), -18)).toBe('Demoted')
+  expect(rankMove(r('PLATINUM', 'II', 88), 21)).toBeNull()
+  expect(rankMove(r('GOLD', 'IV', 80), -25), 'tier demotion').toBe('Demoted')
+  expect(rankMove(r('MASTER', null, 12), 17), 'Diamond I → Master').toBe('Promoted')
+  expect(rankMove(r('GRANDMASTER', null, 400), 20), 'within Master+').toBeNull()
+  expect(rankMove(r('PLATINUM', 'I', 9), null)).toBeNull()
+  expect(rankMove(null, 21)).toBeNull()
   expect(matchIdOf(EOG_FIXTURES['eog-win'])).toBe('EUW1_8071948858')
   expect(
     matchIdOf({ ...EOG_FIXTURES['eog-win'], account: { ...EOG_FIXTURES['eog-win'].account, platform: null } }),

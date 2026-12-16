@@ -89,6 +89,25 @@ export const cardDate = (ms: number) =>
 /** "+21 LP" / "−18 LP" (a real minus sign); null hides it. */
 export const lpText = (d: number | null) => (d === null ? null : `${d >= 0 ? '+' : '−'}${Math.abs(d)} LP`)
 
+const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND']
+const DIVISIONS = ['IV', 'III', 'II', 'I']
+
+/**
+ * "Promoted" / "Demoted" when the LP change crossed a division or tier, else null. Inverts the desktop's ladder (Rust
+ * `ladder` in lcu/events.rs: 400 per tier, 100 per division, Master and above one pool), so moves within Master+ never show.
+ */
+export function rankMove(rank: LcuEndOfGame['rank'], lpDelta: number | null): 'Promoted' | 'Demoted' | null {
+  if (!rank || !lpDelta) return null
+  const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(rank.tier)
+  const t = TIERS.indexOf(rank.tier)
+  const d = DIVISIONS.indexOf(rank.division ?? '')
+  if (!apex && (t < 0 || d < 0)) return null
+  const after = apex ? TIERS.length * 400 + rank.lp : t * 400 + d * 100 + rank.lp
+  const band = (p: number) => Math.min(Math.floor(p / 100), TIERS.length * 4)
+  if (band(after - lpDelta) === band(after)) return null
+  return lpDelta > 0 ? 'Promoted' : 'Demoted'
+}
+
 // ─── Win levers against this game ───
 
 export type LeverRow = {
