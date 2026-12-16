@@ -168,6 +168,12 @@ const FADE_MASK = {
 } as const
 
 /**
+ * Layer opacity for a texture strength (0-1). The motifs are drawn strong (~60% alpha), so a squared curve keeps the low
+ * end subtle while 100% reads clearly.
+ */
+export const motifOpacity = (strength: number) => strength * strength
+
+/**
  * The theme motif (`--fc-motif`) at `strength` (0-1) for a header without a splash, faded like SplashBand's art so
  * it never runs hard into the edges. Decorative; the parent must be `relative isolate`.
  */
@@ -177,7 +183,7 @@ export function MotifLayer({ strength }: { strength: number }) {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 -z-10 bg-(image:--fc-motif) bg-size-(--fc-motif-size)"
-      style={{ ...FADE_MASK, opacity: strength }}
+      style={{ ...FADE_MASK, opacity: motifOpacity(strength) }}
     />
   )
 }
@@ -232,7 +238,10 @@ export function SplashBand({
         )}
       />
       {motif > 0 && (
-        <div className="absolute inset-0 bg-(image:--fc-motif) bg-size-(--fc-motif-size)" style={{ opacity: motif }} />
+        <div
+          className="absolute inset-0 bg-(image:--fc-motif) bg-size-(--fc-motif-size)"
+          style={{ opacity: motifOpacity(motif) }}
+        />
       )}
       {duotone ? (
         <div className="absolute inset-0 bg-[linear-gradient(125deg,color-mix(in_oklab,var(--color-accent)_26%,var(--color-ground))_0%,color-mix(in_oklab,var(--color-ground)_58%,transparent)_52%,color-mix(in_oklab,var(--color-accent)_18%,var(--color-ground))_100%),linear-gradient(0deg,var(--color-ground)_4%,transparent_65%)]" />

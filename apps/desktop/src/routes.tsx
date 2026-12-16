@@ -98,6 +98,7 @@ import {
   useNavSquads,
   useSettingsSections,
   useSiteConfig,
+  usesSquadDefaults,
   VsPage,
 } from '@towerdive/ui'
 import {
@@ -1022,9 +1023,9 @@ const squadRoute = createRoute({
     const load = useCallback(async () => {
       const tok = await getDesktopToken()
       const first = await squadsApi.getSquadPage(slug, toSquadFilters(search), tok || undefined)
-      // The owner's default queue/season apply when the URL leaves them out (explicit params win).
+      // The owner's default queue/season/lineup size apply when the URL leaves them out (explicit params win).
       const d = squadDefaults(first?.squad)
-      if (first && ((!search.q && d.q !== 'ALL') || (!search.season && d.season !== 'all')))
+      if (first && usesSquadDefaults(search, d))
         return squadsApi.getSquadPage(slug, toSquadFilters(search, d), tok || undefined)
       return first
     }, [slug, search])

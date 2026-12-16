@@ -178,6 +178,7 @@ async function hydrateSquads(db: Db, rows: SquadRow[]): Promise<HydratedSquad[]>
         signatureChampions: r.signatureChampions,
         defaultQueue: r.defaultQueue,
         defaultSeason: r.defaultSeason,
+        defaultMin: r.defaultMin,
         platform: r.platform,
         ownerId: r.ownerId,
         ownerName: ownerNameById.get(r.ownerId) ?? 'Unknown',
@@ -376,6 +377,7 @@ export async function createSquad(
         signatureChampions: input.signatureChampions ?? [],
         defaultQueue: input.defaultQueue ?? null,
         defaultSeason: input.defaultSeason ?? null,
+        defaultMin: input.defaultMin ?? null,
         platform: input.platform,
         ownerId,
         createdAt: now,
@@ -472,6 +474,7 @@ export async function updateSquad(
           ...(patch.signatureChampions !== undefined && { signatureChampions: patch.signatureChampions }),
           ...(patch.defaultQueue !== undefined && { defaultQueue: patch.defaultQueue }),
           ...(patch.defaultSeason !== undefined && { defaultSeason: patch.defaultSeason }),
+          ...(patch.defaultMin !== undefined && { defaultMin: patch.defaultMin }),
           updatedAt: now,
         })
         .where(eq(squads.id, squadId))

@@ -116,4 +116,7 @@ test('squadInputSchema & squadPatchSchema enforce theme, splash pairing, and sig
   expect(squadPatchSchema.safeParse({ signatureChampions: [] }).success).toBe(true)
   expect(squadPatchSchema.safeParse({ defaultQueue: 'ARAM' }).success).toBe(true)
   expect(squadPatchSchema.safeParse({ defaultSeason: 'last' }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ defaultMin: 3 }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ defaultMin: null }).success).toBe(true)
+  expect(squadPatchSchema.safeParse({ defaultMin: 2 }).success).toBe(false) // 2+ is null
 })

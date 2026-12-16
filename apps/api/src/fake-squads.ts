@@ -200,6 +200,7 @@ export function fakeSquads(
         signatureChampions: input.signatureChampions ?? [],
         defaultQueue: input.defaultQueue ?? null,
         defaultSeason: input.defaultSeason ?? null,
+        defaultMin: input.defaultMin ?? null,
         platform: input.platform,
         ownerId,
         ownerName,
@@ -246,6 +247,7 @@ export function fakeSquads(
         signatureChampions: patch.signatureChampions !== undefined ? patch.signatureChampions : cur.signatureChampions,
         defaultQueue: patch.defaultQueue !== undefined ? patch.defaultQueue : cur.defaultQueue,
         defaultSeason: patch.defaultSeason !== undefined ? patch.defaultSeason : cur.defaultSeason,
+        defaultMin: patch.defaultMin !== undefined ? patch.defaultMin : cur.defaultMin,
         updatedAt: now,
         members: nextMembers,
       }

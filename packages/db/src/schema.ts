@@ -403,6 +403,8 @@ export const squads = pgTable(
     defaultQueue: text('default_queue').$type<QueueFilter>(),
     /** Default season filter applied when visiting without an explicit `season` param. */
     defaultSeason: text('default_season').$type<SquadSeasonDefault>(),
+    /** Default lineup size (`min` filter, 3-10) applied when visiting without `min` / `with`; null = 2+. */
+    defaultMin: integer('default_min'),
     platform: text('platform').$type<Platform>().notNull(),
     ownerId: text('owner_id')
       .notNull()

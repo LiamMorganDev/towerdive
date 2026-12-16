@@ -1179,6 +1179,15 @@ test('squads look: create/patch all look fields, 5 icon types, bio-filter on tag
     defaultSeason: 'this',
   })
 
+  // Default lineup size round-trips on the squad
+  const minRes = await app.request(`/me/squads/${created.id}`, {
+    method: 'PATCH',
+    headers: hOwner,
+    body: JSON.stringify({ defaultMin: 3 }),
+  })
+  expect(minRes.status).toBe(200)
+  expect(await minRes.json()).toMatchObject({ defaultMin: 3 })
+
   // Clearing icon resets to owner's primary icon fallback
   const clearedRes = await app.request(`/me/squads/${created.id}`, {
     method: 'PATCH',

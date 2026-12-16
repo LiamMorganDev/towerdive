@@ -484,14 +484,18 @@ export function SquadPage({
                     options={SEASON_OPTIONS}
                     onChange={(season) => patchFilters({ season })}
                   />
-                  {(look.defaultQueue || look.defaultSeason) && (
+                  {(look.defaultQueue || look.defaultSeason || look.defaultMin) && (
                     <span className="text-11 text-fg-faint">
                       · Default preset: {queueFilterLabel[look.defaultQueue ?? 'ALL']} ·{' '}
                       {look.defaultSeason === 'this'
                         ? 'This season'
                         : look.defaultSeason === 'last'
                           ? 'Last season'
-                          : 'This + last'}
+                          : 'This + last'}{' '}
+                      ·{' '}
+                      {look.defaultMin && look.defaultMin >= squad.members.length
+                        ? `All ${squad.members.length}`
+                        : `${look.defaultMin ?? 2}+ members`}
                     </span>
                   )}
                 </div>

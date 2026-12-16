@@ -59,6 +59,7 @@ export type SquadLook = {
   signatureChampions: string[]
   defaultQueue: QueueFilter | null
   defaultSeason: SquadSeasonDefault | null
+  defaultMin: number | null
 }
 
 export const lookOf = (s: Squad): SquadLook => ({
@@ -77,6 +78,7 @@ export const lookOf = (s: Squad): SquadLook => ({
   signatureChampions: s.signatureChampions,
   defaultQueue: s.defaultQueue,
   defaultSeason: s.defaultSeason,
+  defaultMin: s.defaultMin,
 })
 
 export const lookPatch = (l: SquadLook): SquadPatch => ({
@@ -90,6 +92,7 @@ export const lookPatch = (l: SquadLook): SquadPatch => ({
   signatureChampions: l.signatureChampions,
   defaultQueue: l.defaultQueue,
   defaultSeason: l.defaultSeason,
+  defaultMin: l.defaultMin,
 })
 
 /** True once the owner has set any look field (the Edit look chip's dot shows until then). */
@@ -103,6 +106,7 @@ const EMPTY_PATCH = lookPatch({
   signatureChampions: [],
   defaultQueue: null,
   defaultSeason: null,
+  defaultMin: null,
 })
 
 const tagValid = (t: string) => t === '' || (t.length >= SQUAD_TAG_MIN && t.length <= SQUAD_TAG_MAX)
@@ -233,7 +237,8 @@ export function SquadLookDrawer({
             />
             <ThemeField title="Squad theme" value={draft.theme} onChange={(theme) => change({ theme })} />
             <TextureSlider value={draft.textureStrength} onChange={(textureStrength) => change({ textureStrength })} />
-            <TagAndFilters draft={draft} change={change} error={tagError} />
+            <TagField draft={draft} change={change} error={tagError} />
+            <FilterPreset draft={draft} change={change} memberCount={squad.members.length} />
             <FavField
               title="Signature champions"
               max={SQUAD_SIGNATURE_MAX}
@@ -259,8 +264,8 @@ export function SquadLookDrawer({
   )
 }
 
-/** Clan tag (2–5 letters/numbers/symbols) beside the default Queue + Season preset. */
-function TagAndFilters({
+/** Clan tag (2–5 letters/numbers/symbols, no spaces); shows as [TAG] before the name. */
+function TagField({
   draft,
   change,
   error,
@@ -272,51 +277,30 @@ function TagAndFilters({
   const id = useId()
   const short = draft.tag.length > 0 && draft.tag.length < SQUAD_TAG_MIN
   return (
-    <div className="mt-4 grid grid-cols-[110px_minmax(0,1fr)] gap-2.5">
-      <div className="flex min-w-0 flex-col gap-2">
-        <label htmlFor={id} className={fieldLabel}>
-          Clan tag
-        </label>
-        <input
-          id={id}
-          value={draft.tag}
-          maxLength={SQUAD_TAG_MAX}
-          placeholder="INT"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={!!error || short}
-          aria-describedby={`${id}-hint`}
-          onChange={(e) =>
-            change({
-              tag: e.target.value
-                .toUpperCase()
-                .replace(/[^!-~]/g, '') // printable ASCII, no spaces
-                .slice(0, SQUAD_TAG_MAX),
-            })
-          }
-          className="h-9 min-w-0 rounded-fc border border-seam bg-raised px-2.5 font-label text-16 font-bold tracking-[0.08em] text-fg uppercase outline-none placeholder:text-fg-faint placeholder:font-normal focus-visible:border-accent aria-invalid:border-loss max-md:h-11"
-        />
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className={fieldLabel}>Default filter preset</span>
-        <div className="grid grid-cols-2 gap-1.5">
-          <FilterSelect
-            label="Queue"
-            className="min-w-0 max-md:h-11 [&>select]:min-w-0 [&>select]:truncate"
-            value={draft.defaultQueue ?? 'ALL'}
-            options={QUEUE_FILTER_ORDER.map((q) => ({ value: q, label: queueFilterLabel[q] }))}
-            onChange={(q) => change({ defaultQueue: q === 'ALL' ? null : q })}
-          />
-          <FilterSelect
-            label="Season"
-            className="min-w-0 max-md:h-11 [&>select]:min-w-0 [&>select]:truncate"
-            value={draft.defaultSeason ?? 'all'}
-            options={SEASONS}
-            onChange={(s) => change({ defaultSeason: s === 'all' ? null : s })}
-          />
-        </div>
-      </div>
-      <p id={`${id}-hint`} className="col-span-2 -mt-1 text-12 text-fg-faint">
+    <div className="mt-4 flex min-w-0 flex-col gap-2">
+      <label htmlFor={id} className={fieldLabel}>
+        Clan tag
+      </label>
+      <input
+        id={id}
+        value={draft.tag}
+        maxLength={SQUAD_TAG_MAX}
+        placeholder="INT"
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={!!error || short}
+        aria-describedby={`${id}-hint`}
+        onChange={(e) =>
+          change({
+            tag: e.target.value
+              .toUpperCase()
+              .replace(/[^!-~]/g, '') // printable ASCII, no spaces
+              .slice(0, SQUAD_TAG_MAX),
+          })
+        }
+        className="h-9 w-[110px] min-w-0 rounded-fc border border-seam bg-raised px-2.5 font-label text-16 font-bold tracking-[0.08em] text-fg uppercase outline-none placeholder:text-fg-faint placeholder:font-normal focus-visible:border-accent aria-invalid:border-loss max-md:h-11"
+      />
+      <p id={`${id}-hint`} className="text-12 text-fg-faint">
         {error ? (
           <span role="alert" className="text-loss">
             {error}
@@ -326,9 +310,75 @@ function TagAndFilters({
             Tags are {SQUAD_TAG_MIN}–{SQUAD_TAG_MAX} letters, numbers or symbols.
           </span>
         ) : (
-          'Tag shows as [TAG] before the name. The preset opens the page on that queue and season.'
+          'Shows as [TAG] before the name.'
         )}
       </p>
+    </div>
+  )
+}
+
+// Caption above each select, so the 1x3 row fits the 400px drawer (the inline label is kept for screen readers).
+const presetSelect =
+  'w-full min-w-0 max-md:h-11 [&>select]:min-w-0 [&>select]:flex-1 [&>select]:truncate [&>span:first-child]:sr-only'
+
+/** The page's opening filters (queue, season, lineup size) when the URL sets none: one 1x3 row. */
+function FilterPreset({
+  draft,
+  change,
+  memberCount,
+}: {
+  draft: SquadLook
+  change: (p: Partial<SquadLook>) => void
+  memberCount: number
+}) {
+  const sizes = [{ value: '2', label: '2+' }]
+  for (let n = 3; n < memberCount; n++) sizes.push({ value: String(n), label: `${n}+` })
+  if (memberCount > 2) sizes.push({ value: String(memberCount), label: `All ${memberCount}` })
+  const size = String(Math.min(draft.defaultMin ?? 2, Math.max(memberCount, 2)))
+  const cell = (caption: string, select: React.ReactNode) => (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span aria-hidden="true" className="text-11 text-fg-faint">
+        {caption}
+      </span>
+      {select}
+    </div>
+  )
+  return (
+    <div className="mt-4 flex min-w-0 flex-col gap-2">
+      <span className={fieldLabel}>Default filter preset</span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {cell(
+          'Queue',
+          <FilterSelect
+            label="Queue"
+            className={presetSelect}
+            value={draft.defaultQueue ?? 'ALL'}
+            options={QUEUE_FILTER_ORDER.map((q) => ({ value: q, label: queueFilterLabel[q] }))}
+            onChange={(q) => change({ defaultQueue: q === 'ALL' ? null : q })}
+          />,
+        )}
+        {cell(
+          'Season',
+          <FilterSelect
+            label="Season"
+            className={presetSelect}
+            value={draft.defaultSeason ?? 'all'}
+            options={SEASONS}
+            onChange={(s) => change({ defaultSeason: s === 'all' ? null : s })}
+          />,
+        )}
+        {cell(
+          'Lineup',
+          <FilterSelect
+            label="Lineup"
+            className={presetSelect}
+            value={size}
+            options={sizes}
+            onChange={(v) => change({ defaultMin: v === '2' ? null : Number(v) })}
+          />,
+        )}
+      </div>
+      <p className="text-12 text-fg-faint">The page opens on these filters unless a link sets its own.</p>
     </div>
   )
 }
