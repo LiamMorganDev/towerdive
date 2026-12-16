@@ -163,7 +163,7 @@ The web account menu uses the primary linked account’s `lastGame` from `GET /m
 |---|---|---|
 | `lcu://status` | full `LcuStatus` | any field changes |
 | `lcu://champ-select` | `ChampSelect \| null` | the champ select session changes (null = left champ select) |
-| `live://active-player` | `{ level, abilities: { Q, W, E, R }, champion: string \| null } \| null` (null = game not answering yet / spectating; `champion` = Data Dragon id from `playerlist.rawChampionName`) | when it changes (polled every second while `live_poll` is on) |
+| `live://active-player` | `{ level, abilities: { Q, W, E, R }, champion: string \| null } \| null` (null = game not answering yet / spectating; `champion` = Data Dragon id from `playerlist.rawChampionName`) | when it changes (polled every 250ms while `live_poll` is on) |
 | `skill_overlay` (to `overlay` only) | the badge or `null` | from `skill_overlay` |
 | `lcu://end-of-game` | `EndOfGame` (`lcuEndOfGameSchema`) | once per game when the end-of-game stats block arrives (WAMP event, or a GET on `PreEndOfGame`/`EndOfGame`); re-sent with `lpDelta` if the ranked stats lag (retries every 3 s, 6×) |
 

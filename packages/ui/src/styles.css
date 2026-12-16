@@ -905,7 +905,7 @@
    scales with screen height and stays centred, so slots are placed in vh from the centre line; --u = tile / 3.2.
    shortcut: slot geometry estimated for the default HUD scale; a non-default HUD Scale drifts, retune or read
    game.cfg GlobalScale if players report it. Scales with the screen, so exempt from the Type Scale Rule.
-   Reduced motion: the rule below zeroes every duration, so it appears and leaves at once, no pulse. */
+   Reduced motion: the rule below zeroes every duration, so it appears at once, no pulse. It always leaves at once. */
 .fc-skill {
   --u: calc(clamp(30px, 4.07vh, 66px) / 3.2);
   --slot-q: -14.6vh;
@@ -920,9 +920,6 @@
 }
 .fc-skill-badge {
   animation: fc-skill-in 240ms ease-out both;
-}
-.fc-skill-badge.fc-skill-out {
-  animation: fc-skill-out 160ms ease-in both;
 }
 /* DESIGN.md One Job Rule exception: yellow marks the ultimate here. */
 .fc-skill-badge.fc-skill-ult {
@@ -957,12 +954,6 @@
 }
 @keyframes fc-skill-in {
   from {
-    opacity: 0;
-    translate: 0 calc(var(--u) * 2);
-  }
-}
-@keyframes fc-skill-out {
-  to {
     opacity: 0;
     translate: 0 calc(var(--u) * 2);
   }
