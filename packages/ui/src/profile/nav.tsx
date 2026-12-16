@@ -179,10 +179,9 @@ export function TopNav({
           ref={row}
           {...drag}
           className={cn(
-            'flex h-14 items-center gap-3',
-            desktopWin
-              ? 'w-full pr-2.5 pl-4 max-sm:gap-1.5 max-sm:px-2 md:gap-4 md:pl-5'
-              : 'mx-auto max-w-[1440px] px-4 md:gap-6 md:px-10',
+            // Web and desktop share the full-width bar; desktop's right edge hugs its window controls.
+            'flex h-14 w-full items-center gap-3 pl-4 max-sm:gap-1.5 max-sm:px-2 md:gap-4 md:pl-5',
+            desktopWin ? 'pr-2.5' : 'pr-4 md:pr-5',
           )}
         >
           {/* Equal sides keep the search centred in the bar (it shrinks first when space runs out). */}
