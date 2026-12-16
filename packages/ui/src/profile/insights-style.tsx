@@ -16,6 +16,7 @@ import { Collapsible } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, RankEmblem } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 import { duration, games as fmtGames, pct, queueFilterLabel, rankName, record, roleLabel } from '../lib/format.ts'
 import { isLowSample } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
@@ -149,6 +150,190 @@ export function InsightsTab({ profile }: { profile: Profile }) {
       </div>
 
       <LaneMatchups matchups={activeInsights.matchups} matches={srMatches} asOf={profile.asOf} notice={notice} />
+    </>
+  )
+}
+
+/** A strip of `n` stat tiles (label, big figure, sub line), as in Play style / Recent performance / Performance metrics. */
+function SkeletonTiles({ n, className }: { n: number; className: string }) {
+  return (
+    <div className={cn('grid', className)}>
+      {Array.from({ length: n }, (_, i) => `t-${i}`).map((k, i) => (
+        <div key={k} className={cn('flex flex-col gap-2 px-4 py-3', i > 0 && 'seam-l')}>
+          <Skeleton className="h-2.5 w-12" />
+          <Skeleton className="h-6 w-14" />
+          <Skeleton className="h-2.5 w-16" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A bar chart's columns: value on top, bar, label under. */
+function SkeletonBars({ heights }: { heights: number[] }) {
+  return (
+    <div className="flex h-[124px] items-end justify-around gap-2 px-4 pb-3">
+      {heights.map((h, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder bars
+        <span key={i} className="flex flex-col items-center gap-1.5">
+          <Skeleton className="h-3 w-7" />
+          <Skeleton className="w-9 rounded-[3px]" style={{ height: h }} />
+          <Skeleton className="h-2.5 w-10" />
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** Rows led by an optional champion icon, a title over a sub line, and a big figure right. */
+function SkeletonRowList({ n, icon }: { n: number; icon?: boolean }) {
+  return (
+    <ul>
+      {Array.from({ length: n }, (_, i) => `r-${i}`).map((k, i) => (
+        <li key={k} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'seam-t')}>
+          {icon && <Skeleton className="size-7 shrink-0 rounded-[4px]" />}
+          <span className="flex flex-1 flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-2.5 w-36" />
+          </span>
+          <Skeleton className="h-6 w-12" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Loading: the Insights tab's own panels in their real grid, each body shaped like its content. */
+export function InsightsSkeleton() {
+  const pair = 'grid items-start gap-4 md:grid-cols-2 lg:gap-5'
+  return (
+    <>
+      <Panel title="Season" busy>
+        <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
+          {['Current', 'Season', 'Peak', 'Last season', 'Since tracking'].map((l) => (
+            <div key={l}>
+              <div className="text-11 text-fg-faint">{l}</div>
+              <Skeleton className="mt-1.5 h-[18px] w-28" />
+            </div>
+          ))}
+        </div>
+      </Panel>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-[30px] w-60 rounded-fc" />
+        <Skeleton className="h-3 w-56" />
+      </div>
+      <div className="grid items-stretch gap-4 md:grid-cols-2 lg:gap-5">
+        <div className="flex flex-col gap-4 lg:gap-5">
+          <Panel title="Play style" busy>
+            <SkeletonTiles n={4} className="grid-cols-2 sm:grid-cols-4" />
+          </Panel>
+          <Panel title="Recent performance" busy className="flex-1">
+            <SkeletonTiles n={4} className="grid-cols-2 sm:grid-cols-4" />
+          </Panel>
+        </div>
+        <Panel title="Playstyle shape" busy className="flex h-full flex-col">
+          <div className="grid flex-1 place-items-center gap-4 p-6">
+            {/* The radar is a hexagon. */}
+            <Skeleton
+              className="aspect-[1.15] w-full max-w-[240px] rounded-none"
+              style={{ clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)' }}
+            />
+            <Skeleton className="h-11 w-full rounded-fc" />
+          </div>
+        </Panel>
+      </div>
+      <div className={pair}>
+        <Panel title="Role & class share" busy>
+          <div className="flex flex-col gap-4 p-4">
+            <Skeleton className="h-2.5 w-full" />
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex flex-col gap-1.5 rounded-fc p-2.5 seam">
+                  <Skeleton className="h-2.5 w-10" />
+                  <Skeleton className="h-5 w-9" />
+                  <Skeleton className="h-2.5 w-12" />
+                </div>
+              ))}
+            </div>
+            {['w-4/5', 'w-1/4', 'w-[6%]', 'w-[4%]'].map((w) => (
+              <div key={w} className="flex items-center gap-3">
+                <Skeleton className="h-3 w-16 shrink-0" />
+                <span className="flex-1">
+                  <Skeleton className={cn('h-1.5', w)} />
+                </span>
+                <Skeleton className="h-3 w-7" />
+              </div>
+            ))}
+          </div>
+        </Panel>
+        <Panel title="Top champions" busy>
+          <SkeletonRowList n={5} icon />
+          <div className="px-4 py-3 seam-t">
+            <Skeleton className="h-2.5 w-20" />
+          </div>
+        </Panel>
+      </div>
+      <div className={pair}>
+        <Panel title="Side stats" busy>
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex justify-between">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-24" />
+            </div>
+            <Skeleton className="h-2 w-full" />
+            <div className="flex justify-between">
+              <Skeleton className="h-2.5 w-36" />
+              <Skeleton className="h-2.5 w-36" />
+            </div>
+            <Skeleton className="h-1 w-full" />
+          </div>
+        </Panel>
+        <Panel title="Patch drift" busy>
+          <SkeletonBars heights={[52, 36]} />
+        </Panel>
+      </div>
+      <Panel title="Activity patterns & form" busy>
+        <div className="grid md:grid-cols-[7fr_4fr]">
+          <SkeletonBars heights={[44, 40, 30, 38, 22, 24, 30]} />
+          <div className="max-md:seam-t md:seam-l">
+            <SkeletonBars heights={[32, 40, 30, 22]} />
+          </div>
+        </div>
+        <div className="flex items-center gap-3 px-4 py-3 seam-t seam-b">
+          <Skeleton className="h-2.5 w-16" />
+          <Skeleton className="h-2.5 w-40" />
+          <Skeleton className="ml-auto h-2.5 w-56 max-sm:hidden" />
+        </div>
+        <SkeletonBars heights={[30, 40, 40, 30]} />
+      </Panel>
+      <Panel title="Performance metrics" busy>
+        <SkeletonTiles n={7} className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-7" />
+      </Panel>
+      <div className={pair}>
+        <Panel title="Win levers" busy>
+          <SkeletonRowList n={5} />
+        </Panel>
+        <Panel title="Win conditions" busy>
+          <ul>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <li key={i} className="flex items-center gap-6 px-4 py-2.5 not-first:seam-t">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="ml-auto h-4 w-10" />
+                <Skeleton className="h-4 w-10" />
+                <Skeleton className="h-3 w-8" />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+      <Panel title="Lane matchups" busy>
+        <div className="grid md:grid-cols-2">
+          <SkeletonRowList n={3} icon />
+          <div className="max-md:seam-t md:seam-l">
+            <SkeletonRowList n={3} icon />
+          </div>
+        </div>
+      </Panel>
     </>
   )
 }

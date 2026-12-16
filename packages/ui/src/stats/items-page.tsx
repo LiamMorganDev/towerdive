@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react'
 import { Icon } from '../components/icon.tsx'
 import { itemHref } from '../lib/slug.ts'
 import { compact, type Navigate, Segmented } from '../tiers/parts.tsx'
-import { StatsMessage, StatsShell, TableSkeleton } from './page-shell.tsx'
+import { StatsMessage, StatsShell } from './page-shell.tsx'
 import { avgWr } from './parts.tsx'
-import { type StatRow, type StatSort, StatTable, sortStatRows } from './stat-table.tsx'
+import { type StatRow, type StatSort, StatTable, StatTableSkeleton, sortStatRows } from './stat-table.tsx'
 
 export type ItemCategory = 'ad' | 'ap' | 'def' | 'boots'
 export type ItemsStatic = {
@@ -119,7 +119,12 @@ export function ItemsPage(props: ItemsPageProps) {
       }
     >
       {state.status === 'loading' || pending ? (
-        <TableSkeleton label="Loading items" />
+        <section aria-label="Item win rates" aria-busy="true" className="overflow-hidden rounded-fc bg-raised seam">
+          <span role="status" className="sr-only">
+            Loading items
+          </span>
+          <StatTableSkeleton noun="Item" bought={view === 'slot'} rows={14} />
+        </section>
       ) : state.status === 'error' ? (
         <StatsMessage
           error

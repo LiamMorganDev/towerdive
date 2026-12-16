@@ -128,9 +128,16 @@ function Body({ state, filters, pending, onRetry, onNavigate, q }: ChampionsPage
     return (
       <div role="status" aria-busy="true" className={GRID}>
         <span className="sr-only">Loading champions</span>
-        {Array.from({ length: 24 }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-          <Skeleton key={i} className="h-[132px] rounded-fc" />
+        {Array.from({ length: 24 }, (_, i) => `tile-${i}`).map((k) => (
+          <div
+            key={k}
+            aria-hidden="true"
+            className="flex flex-col items-center gap-1 rounded-fc bg-raised px-1 py-2.5 seam"
+          >
+            <Skeleton className="size-14 rounded-[4px]" />
+            <Skeleton className="mt-1 h-3.5 w-16" />
+            <Skeleton className="mt-1 h-3 w-10" />
+          </div>
         ))}
       </div>
     )

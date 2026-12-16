@@ -6,6 +6,7 @@ import { Panel } from '../components/panel.tsx'
 import { Placement } from '../components/placement.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 import { ago, duration, games, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, roleLabel } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref, type Navigate, Segmented } from '../tiers/parts.tsx'
@@ -51,6 +52,70 @@ export function rowMetaText(m: Pick<MatchSummary, 'queue' | 'role'>): { desktop:
     desktop: m.role ? roleLabel[m.role] : '—',
     mobile: m.role ? `${queue} · ${roleLabel[m.role]}` : queue,
   }
+}
+
+/** MatchHistory's table, same columns and row height, while the profile loads. */
+export function MatchHistorySkeleton() {
+  return (
+    <Panel id="history-h" title="Match history" busy aside={<Skeleton className="h-7 w-56 max-sm:w-40" />}>
+      <table aria-hidden="true" className="w-full border-collapse">
+        <thead className="max-sm:hidden">
+          <tr>
+            <th className={th}>Result</th>
+            <th className={th}>Champion</th>
+            <th className={`${th} w-[7.5rem]`}>KDA</th>
+            <th className={`${th} w-[5.5rem]`}>CS</th>
+            <th className={`${th} w-[13.5rem] max-xl:hidden`}>Items</th>
+            <th className={`${th} text-right`}>Game</th>
+            <th className={`${th} w-9`} />
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 10 }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+            <tr key={i}>
+              <td className={`${td} w-[116px] max-sm:w-8 max-sm:pr-0`}>
+                <Skeleton className="h-3.5 w-12 max-sm:w-3" />
+                <Skeleton className="mt-1.5 h-2.5 w-16 max-sm:hidden" />
+              </td>
+              <td className={td}>
+                <span className="flex items-center gap-2.5">
+                  <Skeleton className="size-7 shrink-0 rounded-[4px]" />
+                  <span className="flex flex-col gap-1.5">
+                    <Skeleton className="h-3.5 w-16" />
+                    <Skeleton className="h-2.5 w-10" />
+                  </span>
+                </span>
+              </td>
+              <td className={td}>
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="mt-1.5 h-2.5 w-20" />
+              </td>
+              <td className={`${td} max-sm:hidden`}>
+                <Skeleton className="h-3.5 w-8" />
+                <Skeleton className="mt-1.5 h-2.5 w-12" />
+              </td>
+              <td className={`${td} max-xl:hidden`}>
+                <span className="flex gap-1">
+                  {Array.from({ length: 7 }, (_, j) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: item slots are positional
+                    <Skeleton key={j} className={cn('size-6', j === 6 && 'ml-1.5')} />
+                  ))}
+                </span>
+              </td>
+              <td className={td}>
+                <Skeleton className="ml-auto h-3.5 w-10" />
+                <Skeleton className="mt-1.5 ml-auto h-2.5 w-12" />
+              </td>
+              <td className={`${td} w-9 max-sm:pr-2`}>
+                <span className="block size-7" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  )
 }
 
 export function MatchHistory({

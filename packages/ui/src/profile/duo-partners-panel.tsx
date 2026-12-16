@@ -1,6 +1,7 @@
 import type { DuoPartner } from '@towerdive/shared'
 import { Panel } from '../components/panel.tsx'
 import { ChampionIcon, ProfileIcon, RankEmblem } from '../components/riot-art.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 import { pct, rankName } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import type { OpenProfile } from './match-detail.tsx'
@@ -29,6 +30,34 @@ export function DuoPartnersPanel({
           ))}
         </ul>
       )}
+    </Panel>
+  )
+}
+
+/** Two partner rows (avatar, name, record bar, champion icons) while the profile loads. */
+export function DuoPartnersSkeleton() {
+  return (
+    <Panel title="Duo partners" busy>
+      <ul>
+        {[0, 1].map((i) => (
+          <li key={i} className={cn('flex flex-wrap items-center gap-2.5 px-4 py-2.5', i > 0 && 'seam-t')}>
+            <Skeleton className="size-9 shrink-0 rounded-fc" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-2.5 w-24" />
+            </span>
+            <span className="flex w-[92px] shrink-0 flex-col items-end gap-1.5">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-1.5 w-full" />
+            </span>
+            <span className="flex basis-full gap-1.5 pl-[46px]">
+              {[0, 1, 2].map((c) => (
+                <Skeleton key={c} className="size-[22px] rounded-[4px]" />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Panel>
   )
 }

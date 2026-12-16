@@ -5,9 +5,9 @@ import { Panel } from '../components/panel.tsx'
 import { mergeShards, SHARD, SHARD_ROWS, shardIconPath } from '../lib/shards.ts'
 import { runeHref, shardHref } from '../lib/slug.ts'
 import { type Navigate, Segmented } from '../tiers/parts.tsx'
-import { StatsMessage, StatsShell, TableSkeleton } from './page-shell.tsx'
+import { StatsMessage, StatsShell } from './page-shell.tsx'
 import { avgWr } from './parts.tsx'
-import { type StatRow, type StatSort, StatTable, sortStatRows } from './stat-table.tsx'
+import { type StatRow, type StatSort, StatTable, StatTableSkeleton, sortStatRows } from './stat-table.tsx'
 
 export type RunesStatic = {
   /** Keystones and minor runes: name, Data Dragon icon path, tree name, row (0 = keystone) and position in the client. */
@@ -120,7 +120,19 @@ export function RunesPage(props: RunesPageProps) {
       filters={<Segmented label="Tree" value={tree} options={FILTERS} onChange={setTree} />}
     >
       {state.status === 'loading' || pending ? (
-        <TableSkeleton label="Loading runes" />
+        <div aria-busy="true" className="flex flex-col gap-4 lg:gap-5">
+          <span role="status" className="sr-only">
+            Loading runes
+          </span>
+          {tree !== 'Shards' && (
+            <Panel title="Keystones">
+              <StatTableSkeleton noun="Rune" bought={false} rows={4} rune />
+            </Panel>
+          )}
+          <Panel title={minorTitle}>
+            <StatTableSkeleton noun="Rune" bought={false} rune />
+          </Panel>
+        </div>
       ) : state.status === 'error' ? (
         <StatsMessage
           error

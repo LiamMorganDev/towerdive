@@ -507,12 +507,42 @@ function Team({
   )
 }
 
+/** Loading: the detail's own layout (stat strip, items, comparison lines, scoreboard) in skeleton. */
 function DetailSkeleton() {
   return (
-    <div aria-hidden="true" className="grid gap-3 p-4">
-      <Skeleton className="h-3 w-24" />
-      <Skeleton className="h-12 w-full" />
-      <Skeleton className="h-32 w-full" />
+    <div aria-hidden="true" className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-3">
+        <h3 className="label-caps text-12 text-fg-faint">Your game</h3>
+        <div className="grid grid-cols-5 gap-px overflow-hidden rounded-fc bg-seam seam">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex flex-col gap-1.5 bg-raised px-3 py-2">
+              <Skeleton className="h-2.5 w-10" />
+              <Skeleton className="h-4 w-12" />
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-1">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <Skeleton key={i} className={cn('size-7', i === 6 && 'ml-1.5')} />
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        <h3 className="label-caps text-12 text-fg-faint">Against your own games</h3>
+        {['w-4/5', 'w-3/5', 'w-2/3'].map((w) => (
+          <Skeleton key={w} className={cn('h-3.5', w)} />
+        ))}
+      </div>
+      <div className="flex flex-col gap-px overflow-hidden rounded-fc bg-seam seam lg:col-span-2">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="flex items-center gap-3 bg-raised px-3 py-2">
+            <Skeleton className="size-7 shrink-0 rounded-[4px]" />
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="ml-auto h-3.5 w-16" />
+            <Skeleton className="h-3.5 w-24 max-sm:hidden" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Panel } from '../components/panel.tsx'
 import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
-import { Skeleton } from '../components/skeleton.tsx'
 import { ago, games, pct, record } from '../lib/format.ts'
 import { isLowSample, LOW_SAMPLE } from '../lib/sample.ts'
 import { cn } from '../lib/utils.ts'
@@ -178,25 +177,5 @@ export function ProvingGames({
         </button>
       )}
     </div>
-  )
-}
-
-export function PanelSkeleton({ title, rows }: { title: string; rows: number }) {
-  return (
-    <Panel title={title} busy>
-      <ul>
-        {Array.from({ length: rows }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
-          <li key={i} className="flex items-center gap-4 px-4 py-3.5 seam-b last:border-b-0">
-            <Skeleton className="size-7" />
-            <span className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-3.5 w-2/5" />
-              <Skeleton className="h-3 w-3/5" />
-            </span>
-            <Skeleton className="h-6 w-12" />
-          </li>
-        ))}
-      </ul>
-    </Panel>
   )
 }
