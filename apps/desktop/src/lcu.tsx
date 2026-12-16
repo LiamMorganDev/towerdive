@@ -49,7 +49,7 @@ const flag = (k: string) => localStorage.getItem(k) === '1'
  * Champ select companion (`/champ-select`): `cs-plan` `cs-ban` `cs-pick` `cs-locked` `cs-final` `cs-aram`, with
  * `&data=loading|nobuild|down|none` (your games still loading, no towerdive build, stats api down, no stored games).
  * In `champ`: `?pick=<champion key>` (default 103 Ahri), `&hover=1` (not locked), `&pos=middle|…` (none = unassigned).
- * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
+ * `eog-win`, `eog-loss`, `eog-arena`, `eog-remake`, `eog-promo`, `eog-demo`: a game just ended (Mayzr#EUW, real games; see EOG_FIXTURES);
  * add `&debrief=pending|failed` to hold the debrief in that state.
  */
 const fakeAccount: LcuAccount = {

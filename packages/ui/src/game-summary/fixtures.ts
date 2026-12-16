@@ -4,9 +4,9 @@ const account = { gameName: 'Mayzr', tagLine: 'EUW', platform: 'EUW1' as const, 
 
 /**
  * `?lcu=eog-*` dev fixtures (desktop in a plain browser, screens, tests): Mayzr#EUW's real games EUW1_8071948858
- * (Sion win) and EUW1_8073002420 (Tahm Kench loss); the Arena game and the remake are made up.
+ * (Sion win) and EUW1_8073002420 (Tahm Kench loss); the Arena game, the remake and the promotion / demotion are made up.
  */
-export const EOG_FIXTURES = {
+const GAMES = {
   'eog-win': {
     account,
     eog: {
@@ -123,5 +123,12 @@ export const EOG_FIXTURES = {
       lpDelta: null,
     },
   },
+} satisfies Record<string, GameSummaryRecord>
+
+const { 'eog-win': win, 'eog-loss': loss } = GAMES
+export const EOG_FIXTURES = {
+  ...GAMES,
+  'eog-promo': { ...win, eog: { ...win.eog, rank: { ...win.eog.rank, division: 'I', lp: 9 } } },
+  'eog-demo': { ...loss, eog: { ...loss.eog, rank: { ...loss.eog.rank, division: 'III', lp: 87 } } },
 } satisfies Record<string, GameSummaryRecord>
 export type EogFixture = keyof typeof EOG_FIXTURES
