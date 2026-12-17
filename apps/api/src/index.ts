@@ -218,6 +218,7 @@ const app = createApp({
     }),
   },
   vantage: { key: env('VANTAGE_API_KEY'), commit: env('COMMIT_HASH') },
+  homepage: { key: env('HOMEPAGE_API_KEY') },
 })
 
 const port = Number(process.env.API_PORT ?? 3000)
