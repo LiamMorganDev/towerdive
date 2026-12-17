@@ -419,7 +419,11 @@ export function createApp(deps: AppDeps) {
     const h = c.req.header('Authorization')
     const sid = h?.startsWith('Bearer ') ? await verifySession(h.slice(7), deps.auth.secret) : null
     const s = sid ? await deps.accounts.useSession(sid) : null
-    if (!sid || !s) return c.json({ error: 'signed out' }, 401)
+    if (!sid || !s) {
+      // shortcut: logs every 401 (no rate limit), remove once the cause is known
+      console.warn('auth 401', !h ? 'no-header' : !sid ? 'jwt-invalid' : 'session-missing-or-expired')
+      return c.json({ error: 'signed out' }, 401)
+    }
     c.set('sid', sid)
     c.set('userId', s.userId)
     await next()
