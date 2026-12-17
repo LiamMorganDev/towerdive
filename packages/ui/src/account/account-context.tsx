@@ -15,7 +15,15 @@ import { FAVOURITES_CAP, favouriteKey } from '@towerdive/shared'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '../components/toast.tsx'
 import type { LoadLiveStatus } from '../live/in-game-button.tsx'
-import { mergeSettings, readLocalSettings, setSettingsSink, writeLocalSettings } from '../settings/sync.ts'
+import {
+  DEFAULTS_VERSION,
+  mergeSettings,
+  readLocalSettings,
+  resetAccountDefaults,
+  resetToDefaultsOnce,
+  setSettingsSink,
+  writeLocalSettings,
+} from '../settings/sync.ts'
 import { isThemeId } from '../themes/registry.ts'
 import { useTheme } from '../themes/theme.tsx'
 import { AccountAvatar } from './avatar.tsx'
@@ -262,8 +270,12 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       .getSettings()
       .then((remote) => {
         if (!live) return
+        // One-time defaults reset (settings/sync.ts): this device first, then the account takes its values.
+        resetToDefaultsOnce()
         const local = { ...readLocalSettings(), theme }
-        const { merged, patch } = mergeSettings(remote, local)
+        const { account, reset } = resetAccountDefaults(remote)
+        const { merged, patch } = mergeSettings(account, local)
+        if (reset) patch.defaultsVersion = DEFAULTS_VERSION
         writeLocalSettings(merged)
         if (merged.theme && merged.theme !== theme && isThemeId(merged.theme)) setTheme(merged.theme)
         if (Object.keys(patch).length) void b.current.patchSettings(patch).catch(() => {})

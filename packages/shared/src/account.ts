@@ -285,6 +285,8 @@ export const userSettingsSchema = z.object({
   autoMatchTheme: z.boolean(),
   /** Desktop spell import: Flash on D, on F, or on whichever key it's on now (default). */
   flashKey: z.enum(['current', 'D', 'F']),
+  /** Last one-time defaults reset applied to this account (packages/ui settings/sync.ts `DEFAULTS_VERSION`). */
+  defaultsVersion: z.number().int().min(0).max(1000),
 })
 export const userSettingsPatchSchema = userSettingsSchema.partial()
 export type UserSettings = z.infer<typeof userSettingsPatchSchema>

@@ -18,15 +18,60 @@ export const LOCAL_KEYS = {
   autoRequeue: 'towerdive.autoRequeue',
   autoHover: 'towerdive.autoHover',
   quietInGame: 'towerdive.quietInGame',
-  /** In-game skill-point overlay (on by default: only '0' turns it off). */
+  /** In-game skill-point overlay (off by default: only '1' turns it on). */
   skillOverlay: 'towerdive.skillOverlay',
-  /** Desktop address bar under the navbar (on by default: only '0' turns it off). Not synced. */
+  /** Desktop address bar under the navbar (off by default: only '1' turns it on). Not synced. */
   addressBar: 'towerdive.addressBar',
   /** `HoverLists` JSON: per position up to 3 pick and 3 ban champion keys. */
   hoverLists: 'towerdive.hoverLists',
   /** Periodic 4h background update checks on this device (on by default). */
   autoCheckUpdates: 'towerdive.autoCheckUpdates',
 } as const
+/**
+ * Default of each on/off setting (user-approved 2026-12-17): every reader treats a missing key as this value. A new
+ * setting's default is the user's call: ask, then add it here.
+ */
+export const SETTINGS_DEFAULTS = {
+  autoAccept: false,
+  autoHover: false,
+  autoImport: false,
+  autoOpenChampSelect: true,
+  autoOpenLiveGame: true,
+  skillOverlay: false,
+  quietInGame: true,
+  autoOpenGameSummary: true,
+  autoRequeue: false,
+  addressBar: false,
+  autoCheckUpdates: true,
+  autoMatchTheme: false,
+} as const satisfies Partial<Record<keyof typeof LOCAL_KEYS, boolean>>
+/** Bump to put every device and account back on SETTINGS_DEFAULTS once (first launch after that update). */
+export const DEFAULTS_VERSION = 1
+const DEFAULTS_VERSION_KEY = 'towerdive.defaultsVersion'
+/** Synced keys the account forgets on its own reset (the device's reset values then fill them). */
+const SYNCED_DEFAULT_KEYS = [
+  'autoImport',
+  'autoOpenLiveGame',
+  'autoOpenGameSummary',
+  'autoOpenChampSelect',
+  'autoMatchTheme',
+] as const satisfies (keyof UserSettings & keyof typeof SETTINGS_DEFAULTS)[]
+
+/** Writes SETTINGS_DEFAULTS to this device once per DEFAULTS_VERSION; later choices stick. */
+export function resetToDefaultsOnce() {
+  if (get(DEFAULTS_VERSION_KEY) === String(DEFAULTS_VERSION)) return
+  for (const [k, v] of Object.entries(SETTINGS_DEFAULTS)) set(LOCAL_KEYS[k as keyof typeof LOCAL_KEYS], v ? '1' : '0')
+  set(DEFAULTS_VERSION_KEY, String(DEFAULTS_VERSION))
+}
+
+/** An account not yet reset for DEFAULTS_VERSION drops its synced default keys, so this device's values win and get pushed. */
+export function resetAccountDefaults(account: UserSettings): { account: UserSettings; reset: boolean } {
+  if ((account.defaultsVersion ?? 0) >= DEFAULTS_VERSION) return { account, reset: false }
+  const out = { ...account }
+  for (const k of SYNCED_DEFAULT_KEYS) delete out[k]
+  return { account: out, reset: true }
+}
+
 /** Fired on window after the account's values were written to local storage, so live state can re-read. */
 export const SETTINGS_EVENT = 'towerdive:settings'
 
