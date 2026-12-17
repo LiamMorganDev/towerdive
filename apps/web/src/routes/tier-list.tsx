@@ -23,7 +23,7 @@ const SORTS: TierListSort[] = ['tier', 'win', 'games', 'pick', 'ban', 'you']
 const parse = (s: Record<string, unknown>): TierListFilters => {
   const up = (v: unknown) => String(v ?? '').toUpperCase()
   return {
-    role: tierRoleFilterSchema.catch('TOP').parse(up(s.role)),
+    role: tierRoleFilterSchema.catch('ALL').parse(up(s.role)),
     bracket: tierBracketSchema.catch(DEFAULT_BRACKET).parse(up(s.rank)),
     region: tierRegionSchema.catch(DEFAULT_REGION).parse(up(s.region)),
     patch: patchSchema.safeParse(String(s.patch ?? '')).data,
