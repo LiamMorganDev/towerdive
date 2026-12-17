@@ -124,6 +124,7 @@ import { type Context, Hono, type MiddlewareHandler } from 'hono'
 import { bearerAuth } from 'hono/bearer-auth'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
+import { timingSafeEqual } from 'hono/utils/buffer'
 import { cumulativeSeries } from './admin/github-releases.ts'
 import { AlreadyQueued, type SystemProbe } from './admin/system.ts'
 import {
@@ -191,6 +192,8 @@ export type AppDeps = {
   now?: () => Date
   /** Vantage uptime ping: Bearer key (unset = 503) and the deployed commit. */
   vantage?: { key?: string | undefined; commit?: string | undefined }
+  /** gethomepage.dev customapi widget key (`x-api-key` or `?apiKey`; unset = 503). */
+  homepage?: { key?: string | undefined }
 }
 
 /** packages/db/src/admin.ts bound to a db (+ the user actions of AccountStore). Tests pass an in-memory fake. */
@@ -463,6 +466,13 @@ export function createApp(deps: AppDeps) {
   const vantageAuth: MiddlewareHandler = vantageKey
     ? bearerAuth({ token: vantageKey })
     : async (c) => c.json({ error: 'VANTAGE_API_KEY not set' }, 503)
+  const homepageKey = deps.homepage?.key
+  const homepageAuth: MiddlewareHandler = async (c, next) => {
+    if (!homepageKey) return c.json({ error: 'HOMEPAGE_API_KEY not set' }, 503)
+    const given = c.req.header('x-api-key') ?? c.req.query('apiKey') ?? ''
+    if (!(await timingSafeEqual(given, homepageKey))) return c.json({ error: 'unauthorised' }, 401)
+    await next()
+  }
   return (
     new Hono<Env>()
       .use(desktopCors)
@@ -1070,6 +1080,29 @@ export function createApp(deps: AppDeps) {
           ts: now().toISOString(),
           commit,
         })
+      })
+      // gethomepage.dev customapi: maps by index, so only ever append (docs/DEPLOY.md § Homepage).
+      .get('/homepage/stats', homepageAuth, async (c) => {
+        const [users, newUsers, data, services, queues] = await Promise.all([
+          store.countUsers(),
+          store.countNewUsers(),
+          store.dataCounts(),
+          system.services(),
+          system.queues(),
+        ])
+        const counted = services.filter((s) => s.status !== 'off')
+        const commit = deps.vantage?.commit || null
+        return c.json([
+          { label: 'Users', value: users },
+          { label: 'New users (7d)', value: newUsers },
+          { label: 'Profiles', value: data.profiles },
+          { label: 'Matches', value: data.matches },
+          { label: 'Services', value: `${counted.filter((s) => s.status === 'ok').length} / ${counted.length}` },
+          { label: 'Queued', value: queues.reduce((n, q) => n + q.waiting + q.active, 0) },
+          { label: 'Failed jobs', value: queues.reduce((n, q) => n + q.failed, 0) },
+          { label: 'Version', value: `v${deps.admin.version.site}` },
+          { label: 'Commit', value: commit?.slice(0, 7) ?? '—' },
+        ])
       })
       .get('/builds/:championKey', async (c) => {
         const key = championKeySchema.safeParse(Number(c.req.param('championKey')))

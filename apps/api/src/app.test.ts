@@ -457,6 +457,36 @@ test('GET /vantage/ping: 503 without a key, 401 on a wrong key, payload with the
   })
 })
 
+test('GET /homepage/stats: 503 without a key, 401 on a wrong key, stable { label, value } array', async () => {
+  expect((await app.request('/homepage/stats')).status).toBe(503)
+  const keyed = createApp({
+    accounts: fakeAccounts().store,
+    admin: fakeAdmin(fakeAccounts()).deps,
+    auth: testAuth(),
+    vantage: { commit: 'abcdef1234567890' },
+    homepage: { key: 'k3y' },
+    now: () => NOW,
+  } as unknown as Parameters<typeof createApp>[0])
+  expect((await keyed.request('/homepage/stats')).status).toBe(401)
+  expect((await keyed.request('/homepage/stats', { headers: { 'x-api-key': 'nope' } })).status).toBe(401)
+  const res = await keyed.request('/homepage/stats?apiKey=k3y')
+  expect(res.status).toBe(200)
+  const body = (await res.json()) as { label: string; value: unknown }[]
+  expect(body.map((r) => r.label)).toEqual([
+    'Users',
+    'New users (7d)',
+    'Profiles',
+    'Matches',
+    'Services',
+    'Queued',
+    'Failed jobs',
+    'Version',
+    'Commit',
+  ])
+  expect(body[8]?.value).toBe('abcdef1')
+  expect((await keyed.request('/homepage/stats', { headers: { 'x-api-key': 'k3y' } })).status).toBe(200)
+})
+
 // ─── Admin ───
 
 function adminSetup() {

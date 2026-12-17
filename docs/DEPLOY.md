@@ -95,7 +95,11 @@ Vantage (`https://vantage.mayzr.online`) deploys from GitHub webhooks: repo webh
 | Prebuilt image | `ghcr.io/liammorgandev/towerdive-api` |
 | Container stop/start before deploy | off (the script handles containers) |
 
-Monitoring: site URL `https://towerdive.mayzr.online/api` with the server `.env`'s `VANTAGE_API_KEY`; Vantage polls `GET /api/vantage/ping` (the api's `/vantage/ping`: 503 without a key, 401 on a wrong one, else `{ ok, name, version, env, uptime, ts, commit }`). Roll back from the Deploy tab history (**Roll back here**): a `--force` deploy of that commit.
+Monitoring: site URL `https://towerdive.mayzr.online` (no `/api`: Vantage appends `/api/vantage/ping` itself; with `/api` it polls `/api/api/vantage/ping`, gets 404 and shows *degraded*) with the server `.env`'s `VANTAGE_API_KEY`; Vantage polls `GET /api/vantage/ping` (the api's `/vantage/ping`: 503 without a key, 401 on a wrong one, else `{ ok, name, version, env, uptime, ts, commit }`). Roll back from the Deploy tab history (**Roll back here**): a `--force` deploy of that commit.
+
+### Homepage
+
+gethomepage.dev `customapi` widget: `GET /api/homepage/stats` (the api's `/homepage/stats`) with the server `.env`'s `HOMEPAGE_API_KEY` as `x-api-key` header or `?apiKey=` (503 without a key, 401 on a wrong one). Returns `[{ label, value }]` by fixed index: 0 Users, 1 New users (7d), 2 Profiles, 3 Matches, 4 Services (`ok / total`), 5 Queued (waiting + active), 6 Failed jobs, 7 Version, 8 Commit. Only append; homepage maps by index.
 
 ### What a deploy does (`scripts/pull-build-deploy.sh`)
 
@@ -120,7 +124,7 @@ Logs: `deploy/logs/deploy/deploy-<date>.log` (script) and `deploy/logs/docker/do
 
 ### First-time server setup
 
-1. `mkdir -p /opt/towerdive/deploy /opt/towerdive/data`, then `/opt/towerdive/deploy/.env` from `.env.example` with `NODE_ENV=production`, fresh `POSTGRES_PASSWORD` / `REDIS_PASSWORD` / `AUTH_JWT_SECRET` / `VANTAGE_API_KEY` (`openssl rand`), the URLs above, `RIOT_API_KEY`, OAuth pairs; `chmod 600`.
+1. `mkdir -p /opt/towerdive/deploy /opt/towerdive/data`, then `/opt/towerdive/deploy/.env` from `.env.example` with `NODE_ENV=production`, fresh `POSTGRES_PASSWORD` / `REDIS_PASSWORD` / `AUTH_JWT_SECRET` / `VANTAGE_API_KEY` / `HOMEPAGE_API_KEY` (`openssl rand`), the URLs above, `RIOT_API_KEY`, OAuth pairs; `chmod 600`.
 2. Bootstrap the script once: `docker create` the api image of the first release sha, `docker cp` its `/deploy/.` into `deploy/`, then run it with `--sha=<that sha>` (or let Vantage do the first deploy once the bundle is there).
 
 ## Desktop
