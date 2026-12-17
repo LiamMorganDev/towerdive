@@ -1,4 +1,5 @@
 import {
+  type ChampionPoolEntry,
   HISTORY_GAMES,
   type InsightsQueueSlice,
   isSummonersRiftQueue,
@@ -16,7 +17,7 @@ import {
   summaryLine,
   teamAward,
 } from '@towerdive/shared'
-import { and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, like, lt, ne, notInArray, or, sql } from 'drizzle-orm'
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { sameGameIds } from './crawl.ts'
 import { duoPartners } from './duos.ts'
@@ -43,6 +44,8 @@ export type ProfileWrite = {
   }[]
   /** Other puuids this refresh's sources gave for the same Riot ID (op.gg's vs Riot's): rows stored under them move to `account.puuid`. */
   aliases?: string[]
+  /** No source gave a season pool: build `account.championPool` from the stored ranked games once the matches are written. */
+  derivePool?: boolean
 }
 
 /** Seasons of matches kept (current + previous; decided 2026-12-09). Older ones go on every save. */
@@ -106,7 +109,7 @@ export async function storedMatches(
   db: Db,
   platform: Platform,
   riotId: RiotId,
-): Promise<{ id: string; startedAt: string; kit: boolean; tl: boolean; riot: boolean }[]> {
+): Promise<{ id: string; startedAt: string; kit: boolean; tl: boolean; riot: boolean; owner: string }[]> {
   const account = await findAccount(db, platform, riotId)
   if (!account) return []
   const rows = await db
@@ -129,11 +132,48 @@ export async function storedMatches(
     // Only a played Summoner's Rift game can have a skill order.
     tl: r.skillOrder !== null || r.remake || !isSummonersRiftQueue(r.queue),
     riot: r.source === 'riot',
+    owner: account.puuid,
   }))
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type RankedGames = { solo: LpGameRow[]; flex: LpGameRow[] }
+
+/**
+ * The owner's season pool from stored Riot games: ranked Solo/Duo + Flex of `season` (remakes out), per champion + role read from
+ * the stored rows. `stats` is null ("—"): rows carry no multikills, so honest full-season totals aren't possible.
+ */
+export async function seasonPool(db: Db | Tx, puuid: string, season: number): Promise<ChampionPoolEntry[]> {
+  const games = sql<number>`count(*)::int`
+  const rows = await db
+    .select({
+      championId: matchParticipants.championId,
+      championName: sql<string>`max(${matchParticipants.championName})`,
+      role: matchParticipants.role,
+      queue: matches.queue,
+      games,
+      wins: sql<number>`(count(*) filter (where ${matchParticipants.win}))::int`,
+    })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(
+      and(
+        eq(matchParticipants.source, 'riot'),
+        eq(matchParticipants.puuid, puuid),
+        inArray(matches.queue, ['RANKED_SOLO', 'RANKED_FLEX']),
+        eq(matches.remake, false),
+        eq(matches.season, season),
+        isNotNull(matchParticipants.role),
+      ),
+    )
+    .groupBy(matchParticipants.championId, matchParticipants.role, matches.queue)
+    .orderBy(desc(games))
+  return rows.flatMap((r) =>
+    r.role && (r.queue === 'RANKED_SOLO' || r.queue === 'RANKED_FLEX')
+      ? [{ ...r, role: r.role, queue: r.queue, stats: null }]
+      : [],
+  )
+}
 
 /** The owner's ranked Solo/Flex games (remakes out) from `season` on, as LP line games. */
 async function rankedGames(db: Db | Tx, puuid: string, season: number): Promise<RankedGames> {
@@ -274,9 +314,9 @@ const participantUpsert = {
 
 export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
   await db.transaction(async (tx) => {
-    const a = w.account
+    const a = { ...w.account }
     // A Riot ID can move to another account (name change); the old holder loses the lookup key.
-    await tx
+    const [prior] = await tx
       .delete(riotAccounts)
       .where(
         and(
@@ -285,6 +325,16 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
           ne(riotAccounts.puuid, a.puuid),
         ),
       )
+      .returning({
+        puuid: riotAccounts.puuid,
+        lastSeasonRank: riotAccounts.lastSeasonRank,
+        lastSeasonFlexRank: riotAccounts.lastSeasonFlexRank,
+      })
+    // Only a confirmed alias may carry a saved rank across a change of puuid. Explicit null still clears it.
+    if (prior && w.aliases?.includes(prior.puuid)) {
+      if (a.lastSeasonRank === undefined) a.lastSeasonRank = prior.lastSeasonRank
+      if (a.lastSeasonFlexRank === undefined) a.lastSeasonFlexRank = prior.lastSeasonFlexRank
+    }
     // Same player under another puuid (op.gg's vs Riot's, either way): their rows follow the account. Keyed by the profile's
     // puuid: participants, rank snapshots, squad members, favourites. Not by LCU / crawler puuids: user_riot_links* (desktop), crawl_players.
     const wanted = (w.aliases ?? []).filter((x) => x !== a.puuid)
@@ -344,6 +394,11 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
     const [{ season } = { season: null }] = await tx
       .select({ season: sql<number | null>`max(${matches.season})` })
       .from(matches)
+    if (w.derivePool && season !== null)
+      await tx
+        .update(riotAccounts)
+        .set({ championPool: await seasonPool(tx, a.puuid, season) })
+        .where(eq(riotAccounts.puuid, a.puuid))
     // Season card: per queue, a rank snapshot only when the rank or record changed (or a new season began).
     for (const rank of [a.rank, a.flexRank]) {
       if (!rank || season === null) continue

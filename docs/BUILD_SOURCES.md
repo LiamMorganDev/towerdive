@@ -1,6 +1,7 @@
 # Build sources (PoC scrapers)
 
 > Research spike, probed 2026-12-09 (live patch 16.24). PoC only; SPEC §2 rules apply: each source is one `BuildSource` adapter, private deploy only, switched off before any production-key application or public launch. The Riot crawler supplements them (primary at ≥ 200 games per champion + role + patch); see [DATA_SOURCES.md](DATA_SOURCES.md).
+> With `SCRAPERS_ENABLED=false`, the worker skips all build and tier adapters and can save crawler-only builds, tier rows and matchups below 200 games. Existing records remain until refreshed or trimmed.
 > These are undocumented internal endpoints. They can change without notice; adapters must validate every response with Zod and fail loud.
 
 All five sources key everything by Riot ids (champion `key`, item, rune, summoner-spell ids), so no name mapping is needed beyond Data Dragon (lolalytics also needs its own champion slugs, see below) (`https://ddragon.leagueoflegends.com/api/versions.json`, `/cdn/{v}/data/en_US/champion.json` for key → name).

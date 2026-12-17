@@ -188,7 +188,8 @@ export interface RiotClientOptions {
 export interface RiotClient {
   /** null = no such Riot ID. */
   accountByRiotId(platform: Platform, gameName: string, tagLine: string): Promise<RiotAccount | null>
-  summonerByPuuid(platform: Platform, puuid: string): Promise<RiotSummoner>
+  /** null = 404: the Riot account has never played League. */
+  summonerByPuuid(platform: Platform, puuid: string): Promise<RiotSummoner | null>
   leagueEntriesByPuuid(platform: Platform, puuid: string): Promise<RiotLeagueEntry[]>
   matchIdsByPuuid(
     platform: Platform,
@@ -316,7 +317,7 @@ export function createRiotClient(options: RiotClientOptions): RiotClient & RiotC
     return {
       accountByRiotId: (platform, gameName, tagLine) =>
         get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
-      summonerByPuuid: (platform, puuid) => must(get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`)),
+      summonerByPuuid: (platform, puuid) => get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`, true),
       leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
       matchIdsByPuuid: (platform, puuid, { type, count = 20, queue, startTime } = {}) =>
         must(

@@ -348,7 +348,9 @@ describe.skipIf(!url)('profiles store', () => {
         },
       }
     }
-    await saveProfile(db, ranked('test-puuid-me', '2026-12-09T12:00:00Z'))
+    const previous = ranked('test-puuid-me', '2026-12-09T12:00:00Z')
+    previous.account.lastSeasonRank = { tier: 'SILVER', division: 'II', lp: 32 }
+    await saveProfile(db, previous)
     expect((await getProfile(db, 'OC1', ID))?.puuid).toBe('test-puuid-me')
     expect((await storedMatches(db, 'OC1', ID)).every((x) => !x.riot)).toBe(true)
     // A snapshot the Riot puuid already has at the very same instant: the move must not hit the primary key.
@@ -401,6 +403,7 @@ describe.skipIf(!url)('profiles store', () => {
     expect(p?.puuid).toBe('test-puuid-riot')
     expect(p?.matches.map((m) => m.id).sort()).toEqual(['TEST_Cmine', 'TEST_P1', 'TEST_P2'])
     expect(p?.season?.snapshots).toBe(1)
+    expect(p?.season?.lastSeason).toEqual(previous.account.lastSeasonRank)
 
     // The crawled game the profile owner played survives retention; the unrelated stale one goes.
     await pruneCrawled(db, like(matches.id, 'TEST\\_C%'))
@@ -438,5 +441,58 @@ describe.skipIf(!url)('profiles store', () => {
       await db.select().from(matchParticipants).where(eq(matchParticipants.puuid, 'test-puuid-riot')),
     ).toHaveLength(0)
     await db.delete(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-old'))
+  })
+
+  test('derivePool (scrapers off): pool from stored ranked games per champion + role; stored last-season ranks survive', async () => {
+    await db.delete(matches).where(like(matches.id, 'TEST%'))
+    const base = write([
+      match('TEST_D1', '2026-12-09T10:00:00Z'),
+      match('TEST_D2', '2026-12-09T11:00:00Z'),
+      match('TEST_D3', '2026-12-09T12:00:00Z', 16, [], 'RANKED_FLEX'),
+      match('TEST_D4', '2026-12-09T13:00:00Z', 16, [], 'ARAM', true),
+      match('TEST_D5', '2026-12-09T14:00:00Z', 16, [], 'NORMAL_DRAFT'),
+      match('TEST_D6', '2026-12-09T15:00:00Z', 15), // ranked, but last season
+      match('TEST_D7', '2026-12-09T16:00:00Z'), // ranked remake
+    ])
+    for (const game of base.matches) {
+      for (const player of game.participants) player.source = 'riot'
+    }
+    base.matches.push(match('TEST_D8', '2026-12-09T17:00:00Z')) // legacy scraper row without Riot detail
+    const remake = base.matches[6]
+    if (remake) remake.row.remake = true
+    const lost = base.matches[1]?.participants.find((p) => p.slot === 2)
+    if (lost) lost.win = false
+    await saveProfile(db, {
+      ...base,
+      account: { ...base.account, lastSeasonRank: { tier: 'SILVER', division: 'I', lp: 12 } },
+    })
+    // A Riot-only refresh: last-season rank left undefined (kept), pool asked for.
+    await saveProfile(db, { ...base, derivePool: true })
+    const [row] = await db.select().from(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-me'))
+    expect(row?.lastSeasonRank).toEqual({ tier: 'SILVER', division: 'I', lp: 12 })
+    expect(row?.championPool).toEqual([
+      {
+        championId: 'Champ2',
+        championName: 'Champ 2',
+        role: 'MIDDLE',
+        queue: 'RANKED_SOLO',
+        games: 2,
+        wins: 1,
+        stats: null,
+      },
+      {
+        championId: 'Champ2',
+        championName: 'Champ 2',
+        role: 'MIDDLE',
+        queue: 'RANKED_FLEX',
+        games: 1,
+        wins: 1,
+        stats: null,
+      },
+    ])
+    // Without the flag the pool is written as given.
+    await saveProfile(db, base)
+    const [again] = await db.select().from(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-me'))
+    expect(again?.championPool).toEqual([])
   })
 })

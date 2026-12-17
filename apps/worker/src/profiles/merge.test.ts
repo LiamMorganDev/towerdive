@@ -424,3 +424,19 @@ test('stored Riot games skipped for a scraper copy still feed the pool roles (op
   expect(w.account.championPool.length).toBeGreaterThan(0)
   expect(w.account.championPool).toEqual(merge([op]).account.championPool)
 })
+
+test('scrapers off: Riot alone gives the puuid, no aliases, kept last-season ranks and a derived pool', () => {
+  const w = merge([riotCopy()])
+  expect(w.account).toMatchObject({ puuid: 'riot-puuid', sources: ['riot'], championPool: [] })
+  expect(w.aliases).toEqual([])
+  expect(w.derivePool).toBe(true)
+  // undefined = leave the stored value alone: no scraper asked for last season's ranks, nor for a rank Riot failed to give.
+  expect(w.account.lastSeasonRank).toBeUndefined()
+  expect(w.account.lastSeasonFlexRank).toBeUndefined()
+  expect(w.account.rank).toBeUndefined()
+  expect(w.account.flexRank).toBeUndefined()
+  // Riot answered "unranked": that is an answer.
+  expect(merge([riotCopy({ rank: null })]).account.rank).toBeNull()
+  // A scraper's pool is used as before and not re-derived.
+  expect(merge([opggCandidate(), riotCopy()]).derivePool).toBe(false)
+})

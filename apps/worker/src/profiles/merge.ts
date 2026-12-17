@@ -27,7 +27,15 @@ const ROLES: Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
 export type ChampionLookup = (key: number) => { id: string; name: string }
 /** `kit` false = stored without spells/runes, `tl` false = a Summoner's Rift game stored without its timeline fields (Riot backfills both, see refresh.ts). `riot` = the owner's row came from Riot: a scraper copy never overwrites it. */
-export type StoredMatchRef = { id: string; startedAt: string; kit?: boolean; tl?: boolean; riot?: boolean }
+export type StoredMatchRef = {
+  id: string
+  startedAt: string
+  kit?: boolean
+  tl?: boolean
+  riot?: boolean
+  /** puuid of the stored account these games belong to. */
+  owner?: string
+}
 
 type Scored = Pick<ParticipantCandidate, 'team' | 'win' | 'kills' | 'deaths' | 'assists' | 'damage' | 'visionScore'>
 
@@ -148,6 +156,8 @@ export function mergeProfile(args: {
       return r ? r.wins + r.losses : 0
     }
     const ranked = cs.filter((c) => c[key] !== undefined)
+    // Nobody asked (Riot-only, its league call failed): undefined keeps the stored rank instead of wiping it.
+    if (!ranked.length) return undefined
     return (
       (ranked.some((c) => c.source !== 'xdx') ? ranked.filter((c) => c.source !== 'xdx') : ranked).sort(
         (a, b) => games(b) - games(a),
@@ -297,6 +307,8 @@ export function mergeProfile(args: {
       refreshedAt: args.now,
     },
     matches: out,
+    // No source supplied a season pool (scrapers off): saveProfile derives it from the stored ranked games.
+    derivePool: !cs.some((c) => c.championPool),
     // op.gg's puuid when Riot's is the account's: saveProfile moves rows stored under it (op.gg confirmed it for this Riot ID now).
     aliases: riotPuuid && scrapedPuuid && scrapedPuuid !== riotPuuid ? [scrapedPuuid] : [],
   }

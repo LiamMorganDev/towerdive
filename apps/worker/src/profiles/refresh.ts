@@ -114,6 +114,14 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
     champion,
     now: deps.now?.() ?? new Date(),
   })
+  // Stored under another puuid (op.gg's) than the Riot one, and Riot lists a game we stored: the same account, so its rows move over.
+  const owner = stored[0]?.owner
+  const riotC = candidates.find((c) => c.source === 'riot')
+  if (owner && riotC?.puuid && owner !== riotC.puuid) {
+    const listed = new Set(riotC.matchRefs?.map((r) => r.riotMatchId))
+    if (stored.some((s) => RIOT_MATCH_ID.test(s.id) && listed.has(s.id)))
+      write.aliases = [...new Set([...(write.aliases ?? []), owner])]
+  }
   await deps.save(write)
   return { matches: write.matches.length, sources: write.account.sources, riot: riotFound, failed }
 }

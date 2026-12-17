@@ -138,7 +138,7 @@ const Dash = () => (
   </span>
 )
 
-/** Decision 13 A: six cells, 3 columns (2 on phone). */
+/** Without a past rank, Current leads a two-column grid on every screen. */
 export function SeasonPanel({
   rank,
   queue,
@@ -156,7 +156,7 @@ export function SeasonPanel({
   const games = stats.wins + stats.losses
   return (
     <Panel title="Season" aside={QUEUE_NAME[queue]}>
-      <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
+      <div className={cn('grid grid-cols-2 gap-4 p-4', lastSeason ? 'sm:grid-cols-3' : '[&>:first-child]:col-span-2')}>
         <Cell label="Current">
           {rank ? (
             <>
@@ -173,7 +173,7 @@ export function SeasonPanel({
         <Cell label="Peak" sub={tracked && stats.peak ? dayLabel(stats.peak.at) : undefined}>
           {tracked && stats.peak ? rankLabel(stats.peak) : <Dash />}
         </Cell>
-        <Cell label="Last season">{lastSeason ? rankLabel(lastSeason) : <Dash />}</Cell>
+        {lastSeason && <Cell label="Last season">{rankLabel(lastSeason)}</Cell>}
         <Cell label="Since start" sub={stats.start && rank ? `since ${dayLabel(stats.start.at)}` : undefined}>
           {tracked && rank && stats.net !== null ? <DeltaFigure n={stats.net} suffix=" LP" /> : <Dash />}
         </Cell>
