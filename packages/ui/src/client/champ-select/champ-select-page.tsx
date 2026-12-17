@@ -12,10 +12,9 @@ import {
   type YouMatchup,
 } from '@towerdive/shared'
 import { MotionConfig, motion } from 'motion/react'
-import { type ReactNode, use, useEffect, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useState } from 'react'
 import {
   type ChampionStatic,
-  ItemOptionCard,
   itemOptions,
   itemPath,
   projectVariant,
@@ -33,14 +32,15 @@ import { showToast } from '../../components/toast.tsx'
 import { roleLabel } from '../../lib/format.ts'
 import { cn } from '../../lib/utils.ts'
 import { TopNav } from '../../profile/nav.tsx'
-import { AppLink, BRACKET_LABEL, champHref, type Navigate, REGION_LABEL, TierChip, vsHref } from '../../tiers/parts.tsx'
+import { AppLink, BRACKET_LABEL, champHref, type Navigate, REGION_LABEL, vsHref } from '../../tiers/parts.tsx'
 import { POSITION_ROLE, pickBuild, toLcuBuild } from '../import-map.ts'
 import { useRunesImport } from '../import-ui.tsx'
 import { type ChampSelectLive, useDesktopNav } from '../lcu-status.tsx'
+import { HERO_COPY, LaneHero } from './hero.tsx'
 import { type CompChampion, compAxes, stageOf } from './model.ts'
-import { CompBand, NUM, PhaseStepper, Rec, RoleSelect, Slot, TeamPanel } from './parts.tsx'
-import { guessRoles, mainRole, OFF_ROLE_SHARE, offRole, roleShares } from './roles.ts'
-import { suggestBans, suggestPicks, topCounters } from './suggest.ts'
+import { CompBand, PhaseStepper, Rec, RoleSelect, Slot, TeamPanel } from './parts.tsx'
+import { guessRoles, mainRole, OFF_ROLE_SHARE, offRole, ROLES, roleShares } from './roles.ts'
+import { pickReason, suggestBans, suggestPicks, topCounters } from './suggest.ts'
 
 /** A Data Dragon champion as the companion needs it. */
 export type CsChampion = CompChampion & { id: string; name: string }
@@ -124,27 +124,16 @@ function useQuery<T>(key: string | null, load: () => Promise<T>, keep = false): 
   }
 }
 
-/* ── Copy (decision 15: duo partner, never mocking) ── */
+/* ── Copy (duo partner, never mocking) ── */
 
 const COPY = {
   nobuild: 'No towerdive build for this one yet. Your client page stays as it is.',
-  down: 'Stats are napping. Your client is untouched.',
+  down: HERO_COPY.down,
   noEnemy: 'No enemy picks yet. They show as they lock.',
-  noScout: 'Counters show as enemies lock.',
-  noLane: (role: Role) => `Their ${roleLabel[role].toLowerCase()} isn't out yet. Counters land when they lock.`,
-  lane: (opp: string, r: { games: number; wins: number } | null | undefined) => {
-    if (!r?.games) return `${opp}'s your lane. No games into this one yet, so it's all fresh.`
-    const rec = `${r.wins}–${r.games - r.wins}`
-    return r.wins * 2 < r.games
-      ? `${opp}'s your lane. You're ${rec} in this one, so play for the 6.`
-      : `${opp}'s your lane. You're ${rec} in this one. Play your game.`
-  },
 }
 
 const wr = (r: { wins: number; games: number }) => (r.games ? r.wins / r.games : 0)
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
-const signed = (v: number | null | undefined) =>
-  v === null || v === undefined ? '–' : `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))}`
 const SCOPE = `${REGION_LABEL[DEFAULT_REGION]} · ${BRACKET_LABEL[DEFAULT_BRACKET]}`
 
 /** Rows slide in from their side when a champion locks (decision 14); off under reduced motion. */
@@ -321,9 +310,6 @@ function Companion({
   const vsOf = (id: string | undefined) => vs.data?.find((v) => v.opponentId === id)
   const vsFailed = vs.error && !vs.data
 
-  const laneRow = lane && myMu.data?.rows.find((r) => r.opponentKey === lane.key)
-  const laneYou = lane && myMu.data?.you?.find((y) => y.opponentId === lane.id)
-
   // ─── Suggestions ───
   const allyKeys = new Set(
     d.allies.filter((a) => a.cellId !== d.localPlayerCellId).flatMap((a) => (a.championId ? [a.championId] : [])),
@@ -432,6 +418,13 @@ function Companion({
   )
 
   // ─── Pieces ───
+  const myTurn = {
+    ban: stage === 'ban' && !!d.banAction?.isInProgress,
+    pick: stage === 'pick' && !!d.pickAction?.isInProgress,
+  }
+  const tag = 'rounded-[3px] px-1.5 py-px label-caps text-12 leading-tight'
+  const row = 'flex items-center gap-2.5 px-3.5 py-2 not-first:seam-t'
+
   const allyRows = [...d.allies]
     .sort((a, b) => a.cellId - b.cellId)
     .map((a) => {
@@ -448,35 +441,35 @@ function Companion({
           key={`${a.cellId}:${key}:${locked}`}
           side="ally"
           slide={mounted && locked}
-          className={cn(
-            'flex items-center gap-2.5 py-[7px] not-last:seam-b',
-            you && 'rounded-fc bg-[color-mix(in_oklab,var(--color-accent)_10%,transparent)] px-1.5',
-          )}
+          className={cn(row, you && 'bg-raised-2')}
         >
           <Slot champ={c} size={32} dim={!locked} link={c && { href: champHref(c.id, role), onNavigate }} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 font-semibold">
               <span className="truncate">{c?.name ?? 'Not picked yet'}</span>
-              {you && <span className="rounded-[3px] bg-accent px-1.5 label-caps text-11 text-accent-ink">You</span>}
+              {you && <span className={cn(tag, 'bg-accent text-accent-ink')}>You</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-x-1 text-12 text-fg-faint">
-              <span>{[role && roleLabel[role], status].filter(Boolean).join(' · ')}</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-12 whitespace-nowrap text-fg-faint">
+              <span className="truncate">{[role && roleLabel[role], status].filter(Boolean).join(' · ')}</span>
               {off && (
-                <span className="rounded-[3px] bg-warn/10 px-1.5 label-caps text-11 text-warn">
-                  Off-role · mostly {roleLabel[off.mostly]} ({Math.round(off.share * 100)}%)
+                <span
+                  className="shrink-0 rounded-[3px] bg-warn/10 px-1.5 py-1 text-12 leading-none font-semibold text-warn seam border-warn/35"
+                  title={`${Math.round(off.share * 100)}% of its games are ${roleLabel[off.mostly].toLowerCase()}`}
+                >
+                  Off-role · mostly {roleLabel[off.mostly].toLowerCase()}
                 </span>
               )}
             </div>
           </div>
           {c && role && (
-            <span className="flex shrink-0 items-center gap-1.5">
+            <span className="shrink-0 text-12 text-fg-faint tabular-nums">
               {t ? (
                 <>
-                  <TierChip tier={t.tier} />
-                  <span className={NUM}>{pct(wr(t))}</span>
+                  {pct(wr(t))}
+                  <span className="sr-only"> global win rate</span>
                 </>
               ) : tiers.data || down ? null : (
-                <Skeleton className="h-2.5 w-14" />
+                <Skeleton className="h-3 w-10" />
               )}
             </span>
           )}
@@ -484,95 +477,91 @@ function Companion({
       )
     })
 
+  // Roles still open on their side, for the "Picking…" rows.
+  const openRoles = ROLES.filter((r) => !enemyKeys.some((k) => roleOf(k) === r))
   const enemyList = enemyKeys.map((k) => {
     const c = champ(k) as CsChampion | undefined
     const v = vsOf(c?.id)
+    const counters = myTurn.pick ? topCounters(enemyRows(k)) : []
     return (
-      <Lock key={k} side="enemy" slide={mounted} className="flex items-center gap-2.5 py-[7px] not-last:seam-b">
+      <Lock key={k} side="enemy" slide={mounted} className={cn(row, 'items-start')}>
         <Slot champ={c} size={32} link={c && { href: champHref(c.id, roleOf(k)), onNavigate }} />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{c?.name ?? `Champion ${k}`}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-semibold">{c?.name ?? `Champion ${k}`}</span>
+            {draft && k === laneKey && (
+              <span className={cn(tag, 'shrink-0 text-accent seam border-accent')}>Your lane</span>
+            )}
+          </div>
           {draft && c && (
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-              <RoleSelect name={c.name} role={roleOf(k)} onRole={(r) => setFixed((m) => new Map(m).set(k, r))} />
-              {k === laneKey && (
-                <span className="rounded-[3px] bg-accent px-1.5 label-caps text-11 text-accent-ink">Your lane</span>
+            <RoleSelect
+              name={c.name}
+              role={roleOf(k)}
+              guessed={!fixed.has(k)}
+              onRole={(r) =>
+                setFixed((m) => {
+                  const n = new Map(m)
+                  if (r) n.set(k, r)
+                  else n.delete(k)
+                  return n
+                })
+              }
+            />
+          )}
+          {myTurn.pick && draft && !down && !(enemyMu.error && !enemyMu.data) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2.5 text-12 text-fg-sub">
+              {enemyMu.data === undefined && !enemyMu.error ? (
+                <Skeleton className="h-5 w-40" />
+              ) : counters.length ? (
+                <>
+                  Countered by
+                  {counters.map((x) => {
+                    const cc = byId.get(x.id)
+                    return (
+                      <span key={x.id} className="inline-flex items-center gap-1 text-fg tabular-nums">
+                        {cc && (
+                          <ChampionIcon
+                            championId={cc.id}
+                            name={cc.name}
+                            size={20}
+                            link={{
+                              href: vsHref(cc.id, c?.id ?? '', roleOf(k)),
+                              name: `${cc.name} vs ${c?.name}`,
+                              onNavigate,
+                            }}
+                          />
+                        )}
+                        {pct(x.wr)}
+                      </span>
+                    )
+                  })}
+                </>
+              ) : (
+                <span>No counters stored for {c?.name} yet.</span>
               )}
             </div>
           )}
         </div>
-        <span className="flex shrink-0 items-center gap-1 text-12 text-fg-faint">
-          {(personalLoading || !!v?.games || vsFailed) && 'You'}{' '}
+        <span className="flex shrink-0 items-center gap-1 self-center">
+          {(personalLoading || !!v?.games || vsFailed) && <span className="text-12 text-fg-faint">You</span>}
           <Rec r={v} loading={personalLoading} failed={vsFailed} />
         </span>
       </Lock>
     )
   })
+  const picking = draft
+    ? openRoles.slice(0, 5 - enemyKeys.length).map((r) => (
+        <div key={`open-${r}`} className={cn(row, 'text-fg-sub')}>
+          <Slot champ={undefined} size={32} />
+          <div className="min-w-0">
+            <div className="font-semibold">Picking…</div>
+            <div className="text-12 text-fg-faint">{roleLabel[r]}</div>
+          </div>
+        </div>
+      ))
+    : []
 
-  const scout = (
-    <Panel title={enemyKeys.length ? 'Scout · their picks' : 'Scout'} aside={enemyKeys.length ? SCOPE : undefined}>
-      <div className="px-3.5 py-1.5">
-        {!enemyKeys.length ? (
-          <p className="my-2 text-fg-faint">{COPY.noScout}</p>
-        ) : down ? (
-          <div className="py-2">{downLine}</div>
-        ) : (
-          enemyKeys.map((k) => {
-            const c = champ(k)
-            const v = vsOf(c?.id)
-            const counters = topCounters(enemyRows(k))
-            return (
-              <div key={k} className="flex items-start gap-2.5 py-[7px] not-last:seam-b">
-                <Slot champ={c} size={32} link={c && { href: champHref(c.id, roleOf(k)), onNavigate }} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold">{c?.name}</span>
-                    <span className="flex items-center gap-1 text-12 text-fg-faint">
-                      · {(personalLoading || !!v?.games || vsFailed) && 'You'}{' '}
-                      <Rec r={v} loading={personalLoading} failed={vsFailed} />
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-12 text-fg-faint">
-                    {enemyMu.data === undefined && !enemyMu.error ? (
-                      <Skeleton className="h-6 w-40" />
-                    ) : counters.length ? (
-                      <>
-                        Countered by
-                        {counters.map((x) => {
-                          const cc = byId.get(x.id)
-                          return (
-                            <span key={x.id} className="inline-flex items-center gap-1">
-                              {cc && (
-                                <ChampionIcon
-                                  championId={cc.id}
-                                  name={cc.name}
-                                  size={24}
-                                  link={{
-                                    href: vsHref(cc.id, c?.id ?? '', roleOf(k)),
-                                    name: `${cc.name} vs ${c?.name}`,
-                                    onNavigate,
-                                  }}
-                                />
-                              )}
-                              <span className="text-12 font-medium text-fg-sub tabular-nums">{pct(x.wr)}</span>
-                            </span>
-                          )
-                        })}
-                      </>
-                    ) : (
-                      <span>No counters stored for {c?.name} yet.</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })
-        )}
-      </div>
-    </Panel>
-  )
-
-  const hoverBtn = (kind: 'pick' | 'ban', key: number, name: string) => {
+  const hoverBtn = (kind: 'pick' | 'ban', key: number, name: string, primary: boolean) => {
     if (readOnly) return null
     const block =
       kind === 'pick'
@@ -580,9 +569,9 @@ function Companion({
         : (banBlock ?? (live.bannable && !live.bannable.has(key) ? "Can't be banned" : null))
     return (
       <Button
-        variant="outline"
+        variant={primary && !block ? 'default' : 'outline'}
         size="sm"
-        className="h-7 px-2.5 text-12"
+        className="h-8 shrink-0 px-3 text-12"
         disabled={!!block}
         title={block ?? undefined}
         aria-label={`${kind === 'ban' ? 'Hover ban' : 'Hover'} ${name}${block ? ` (${block})` : ''}`}
@@ -593,71 +582,68 @@ function Companion({
     )
   }
 
-  const picksPanel = myRole && (
-    <Panel
-      key="picks"
-      title={`Picks for ${roleLabel[myRole]}`}
-      aside={readOnly ? 'Pick in the client' : 'Hover never locks'}
-    >
-      <div className="px-3.5 py-1.5">
-        {down ? (
-          <div className="py-2">{downLine}</div>
-        ) : !tiers.data ? (
-          [0, 1, 2, 3, 4].map((i) => <SuggestionSkeleton key={i} numbered />)
-        ) : (
-          picks.map((s, i) => {
-            const c = byKey.get(s.key)
-            return (
-              <div key={s.key} className="flex items-center gap-2.5 py-[7px] not-last:seam-b">
-                <span className="w-3.5 text-12 text-fg-faint tabular-nums">{i + 1}</span>
-                <Slot champ={c} size={32} link={c && { href: champHref(c.id, myRole), onNavigate }} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <span className="truncate">{c?.name ?? s.id}</span>
-                    {s.pool && (
-                      <span className="rounded-[3px] bg-seam px-1.5 label-caps text-11 text-fg-sub">Your pool</span>
-                    )}
-                  </div>
-                  <div className="text-12 text-fg-faint">{s.why}</div>
-                </div>
-                {hoverBtn('pick', s.key, c?.name ?? s.id)}
+  /** Decision 16: the panel you act in gets the mauve header and "● Your turn"; otherwise the reason (decision 18). */
+  const suggestionPanel = (kind: 'pick' | 'ban', title: string, reason: string, body: ReactNode) => {
+    const turn = myTurn[kind]
+    return (
+      <Panel
+        key={kind}
+        title={title}
+        headClassName={turn ? 'bg-[color-mix(in_oklab,var(--color-accent)_22%,var(--color-raised-2))]' : undefined}
+        aside={
+          turn ? (
+            <span className="font-semibold text-fg">
+              <span aria-hidden="true">● </span>Your turn
+            </span>
+          ) : (
+            reason
+          )
+        }
+      >
+        {body}
+      </Panel>
+    )
+  }
+  const suggestionRows = (kind: 'pick' | 'ban', list: { key: number; id: string; why: string; pool?: boolean }[]) =>
+    down ? (
+      <div className="px-4 py-3">{downLine}</div>
+    ) : !tiers.data ? (
+      [0, 1, 2].map((i) => <SuggestionSkeleton key={i} numbered={kind === 'pick'} />)
+    ) : !list.length ? (
+      <p className="m-0 px-4 py-3 text-fg-faint">Nothing left to suggest: everything fitting is banned or picked.</p>
+    ) : (
+      list.slice(0, 3).map((s, i) => {
+        const c = byKey.get(s.key)
+        return (
+          <div key={s.key} className={row}>
+            <span className="w-3.5 shrink-0 text-12 text-fg-faint tabular-nums">{kind === 'pick' ? i + 1 : ''}</span>
+            <Slot champ={c} size={32} link={c && { href: champHref(c.id, myRole), onNavigate }} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <span className="truncate">{c?.name ?? s.id}</span>
+                {s.pool && <span className={cn(tag, 'shrink-0 text-accent seam border-accent')}>Your pool</span>}
               </div>
-            )
-          })
-        )}
-      </div>
-    </Panel>
-  )
+              <div className="truncate text-12 text-fg-sub">{s.why}</div>
+            </div>
+            {hoverBtn(kind, s.key, c?.name ?? s.id, i === 0 && myTurn[kind])}
+          </div>
+        )
+      })
+    )
 
-  const banPanel = myRole && (
-    <Panel
-      key="ban"
-      title="Ban suggestions"
-      aside={d.banAction?.isInProgress ? 'Your ban turn' : stage === 'plan' ? 'Bans are next' : 'Not your turn yet'}
-    >
-      <div className="px-3.5 py-1.5">
-        {down ? (
-          <div className="py-2">{downLine}</div>
-        ) : !tiers.data ? (
-          [0, 1, 2].map((i) => <SuggestionSkeleton key={i} />)
-        ) : (
-          bans.map((b) => {
-            const c = byKey.get(b.key)
-            return (
-              <div key={b.key} className="flex items-center gap-2.5 py-[7px] not-last:seam-b">
-                <Slot champ={c} size={32} link={c && { href: champHref(c.id, myRole), onNavigate }} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{c?.name ?? b.id}</div>
-                  <div className="text-12 text-fg-faint">{b.why}</div>
-                </div>
-                {hoverBtn('ban', b.key, c?.name ?? b.id)}
-              </div>
-            )
-          })
-        )}
-      </div>
-    </Panel>
-  )
+  const picksPanel =
+    myRole &&
+    suggestionPanel(
+      'pick',
+      `Picks for ${roleLabel[myRole]}`,
+      readOnly
+        ? 'Pick in the client'
+        : pickReason(
+            enemyKeys.map((k) => ({ key: k, id: '', name: champ(k)?.name ?? '', lane: k === laneKey, rows: [] })),
+          ),
+      suggestionRows('pick', picks),
+    )
+  const banPanel = myRole && suggestionPanel('ban', 'Ban suggestions', 'Hover never locks', suggestionRows('ban', bans))
 
   const buildPanel = (
     <BuildModule
@@ -673,148 +659,76 @@ function Companion({
   )
   const MOD = { ban: banPanel, picks: picksPanel, build: buildPanel }
 
-  const comp = (
-    <CompBand
-      ally={allyChamps}
-      enemy={enemyChamps}
-      you={compAxes(allyChamps)}
-      them={enemyChamps.length ? compAxes(enemyChamps) : null}
-    />
-  )
+  const comp = <CompBand you={compAxes(allyChamps)} them={enemyChamps.length ? compAxes(enemyChamps) : null} />
 
-  const bansRow = draft && d.bans.length > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {d.bans.map((k, i) => {
+  const allyBans = new Set(d.allyBans)
+  const banIcons = (ks: number[]) =>
+    ks.length ? (
+      ks.map((k) => {
         const c = champ(k)
         return (
-          <span key={k} className="flex items-center">
-            {i === 5 && <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-seam-strong" />}
-            <span className="relative">
-              {c ? (
-                <ChampionIcon
-                  championId={c.id}
-                  name={c.name}
-                  size={24}
-                  className="opacity-55 grayscale"
-                  link={{ href: champHref(c.id), name: `Banned: ${c.name}`, onNavigate }}
-                />
-              ) : (
-                <Slot champ={undefined} size={24} />
-              )}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[-2px] top-[45%] h-0.5 -rotate-[35deg] bg-loss"
+          <span key={k} className="relative">
+            {c ? (
+              <ChampionIcon
+                championId={c.id}
+                name={c.name}
+                size={26}
+                className="opacity-55 grayscale"
+                link={{ href: champHref(c.id), name: `Banned: ${c.name}`, onNavigate }}
               />
-            </span>
+            ) : (
+              <Slot champ={undefined} size={26} />
+            )}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[-2px] top-1/2 h-0.5 -rotate-45 bg-loss"
+            />
           </span>
         )
-      })}
-      <span className="ml-1.5 text-12 text-fg-faint">Bans {d.bans.length}/10</span>
-    </div>
-  )
-
-  const hero = draft && (
-    <section
-      aria-label="Your lane"
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-4 rounded-fc bg-raised p-[18px] seam max-[999px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-    >
-      <div className="flex flex-col gap-1.5 max-[999px]:hidden" aria-hidden="true">
-        {allyChamps.map((c) => (
-          <ChampionIcon key={c.key} championId={c.id} name={c.name} size={24} />
-        ))}
-      </div>
-      <div className="flex min-w-0 items-center gap-3.5 max-sm:flex-col max-sm:gap-2 max-sm:text-center">
-        <Slot champ={me} size={88} dim={hovering} />
-        <div className="min-w-0 max-sm:w-full">
-          <h2 className="truncate font-label text-30 leading-none font-bold max-sm:text-22">
-            {me?.name ?? 'Not picked yet'}
-          </h2>
-          <div className="mt-1 text-12 text-fg-faint">
-            You · {roleLabel[myRole]}
-            {hovering && ' · hovering'}
-          </div>
-        </div>
-      </div>
-      <span className="font-label text-30 font-bold text-fg-faint" aria-hidden="true">
-        VS
+      })
+    ) : (
+      <span className="text-12 text-fg-faint">–</span>
+    )
+  const bansRow = draft && d.bans.length > 0 && (
+    <section aria-label="Bans" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="flex items-center gap-1.5">
+        <span className="mr-1 label-caps text-12 text-fg-faint">Your bans</span>
+        {banIcons(d.bans.filter((k) => allyBans.has(k)))}
       </span>
-      <div className="flex min-w-0 items-center justify-end gap-3.5 text-right max-sm:flex-col-reverse max-sm:gap-2 max-sm:text-center">
-        {lane ? (
-          <div className="min-w-0 max-sm:w-full">
-            <h2 className="truncate font-label text-30 leading-none font-bold max-sm:text-22">{lane.name}</h2>
-            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 max-sm:justify-center">
-              <span className="text-12 text-fg-faint">You</span>
-              <Rec r={laneYou} loading={personalLoading} />
-              <span className="text-12 text-fg-faint">Global</span>
-              {laneRow ? <span className={NUM}>{pct(wr(laneRow))}</span> : <span className="text-fg-faint">–</span>}
-            </div>
-          </div>
-        ) : (
-          <div className="min-w-0 max-sm:w-full">
-            <h2 className="font-label text-30 leading-none font-bold text-fg-sub max-sm:text-22">Not picked yet</h2>
-            {/* phone: the Lane panel below already says this */}
-            <div className="mt-1 text-12 text-fg-faint max-sm:hidden">{COPY.noLane(myRole)}</div>
-          </div>
-        )}
-        <Slot champ={lane} size={88} />
-      </div>
-      <div className="flex flex-col gap-1.5 max-[999px]:hidden" aria-hidden="true">
-        {enemyChamps.map((c) => (
-          <ChampionIcon key={c.key} championId={c.id} name={c.name} size={24} />
-        ))}
-      </div>
+      <span aria-hidden="true" className="h-5 w-(--seam) bg-seam-strong max-sm:hidden" />
+      <span className="flex items-center gap-1.5">
+        <span className="mr-1 label-caps text-12 text-fg-faint">Their bans</span>
+        {banIcons(d.bans.filter((k) => !allyBans.has(k)))}
+      </span>
     </section>
   )
 
-  const lanePanel = draft && (
-    <Panel
-      title={lane ? `Lane · you vs ${lane.name}` : 'Lane'}
-      aside={lane && laneRow ? `${laneRow.games.toLocaleString('en-GB')} games · ${SCOPE}` : undefined}
-    >
-      <div className="p-3.5">
-        {!lane ? (
-          <p className="m-0 text-fg-sub">{COPY.noLane(myRole)}</p>
-        ) : down ? (
-          downLine
-        ) : (
-          <>
-            <p className="m-0 mb-2 text-fg-sub">
-              {personalLoading ? `${lane.name}'s your lane.` : COPY.lane(lane.name, laneYou)}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2">
-              <span className="flex items-center gap-2">
-                <Slot champ={me} size={32} />
-                <span className="text-12 text-fg-faint">vs</span>
-                <Slot champ={lane} size={32} />
-              </span>
-              {me && (
-                <>
-                  <Stat label={`You on ${me.name}`}>
-                    <Rec r={laneYou} loading={personalLoading} />
-                  </Stat>
-                  <Stat label={`Global ${me.name}`}>
-                    <span className={NUM}>{laneRow ? pct(wr(laneRow)) : '–'}</span>
-                  </Stat>
-                  <Stat label="Gold @15">
-                    <span className={NUM}>{signed(laneRow?.goldAt15)}</span>
-                  </Stat>
-                  <Stat label="CS @15">
-                    <span className={NUM}>{signed(laneRow?.csAt15)}</span>
-                  </Stat>
-                  <AppLink
-                    href={vsHref(me.id, lane.id, myRole)}
-                    onNavigate={onNavigate}
-                    className="text-12 text-accent underline-offset-[.2em] hover:underline"
-                  >
-                    {me.name} vs {lane.name} →
-                  </AppLink>
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </Panel>
+  const laneRow = lane && myMu.data?.rows.find((r) => r.opponentKey === lane.key)
+  const laneYou = lane && myMu.data?.you?.find((y) => y.opponentId === lane.id)
+  const meYou = me && myRole ? tiers.data?.you?.find((y) => y.championId === me.id && y.role === myRole) : undefined
+  const meTier = me ? tierOf(me.key, myRole) : undefined
+  const allySlots = [...d.allies]
+    .sort((a, b) => a.cellId - b.cellId)
+    .map((a) => champ(a.cellId === d.localPlayerCellId ? myKey : (a.championId ?? a.pickIntentChampionId)))
+  const hero = draft && (
+    <LaneHero
+      me={me}
+      lane={lane}
+      role={myRole}
+      hovering={hovering}
+      allies={allySlots}
+      enemies={enemyChamps}
+      row={laneRow}
+      rowLoading={myMu.data === undefined && !myMu.error}
+      laneYou={laneYou}
+      meYou={meYou}
+      meWr={meTier ? wr(meTier) : undefined}
+      personalLoading={personalLoading}
+      down={down || (myMu.error && !myMu.data)}
+      scope={SCOPE}
+      onRetry={retryAll}
+      onNavigate={onNavigate}
+    />
   )
 
   return (
@@ -823,32 +737,23 @@ function Companion({
       <PhaseStepper stage={stage} />
       {hero}
       {comp}
-      {lanePanel}
-      <div className="grid items-start gap-3.5 min-[1000px]:grid-cols-[270px_minmax(0,1fr)_290px]">
-        <aside className="grid content-start gap-3.5 max-[999px]:order-1" aria-label="Your team">
-          <TeamPanel side="ally">{allyRows}</TeamPanel>
-        </aside>
-        <div className="grid content-start gap-3.5 max-[999px]:order-first">
+      <div className="grid items-start gap-3.5 min-[1000px]:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 content-start gap-3.5">
           {bansRow}
           {modules.map((m) => MOD[m])}
         </div>
-        <aside className="grid content-start gap-3.5 max-[999px]:order-2" aria-label="Enemy team">
+        <div className="grid min-w-0 content-start gap-3.5">
+          <TeamPanel side="ally">{allyRows}</TeamPanel>
           <TeamPanel side="enemy" aside={`${enemyKeys.length} of 5 picked`}>
-            {enemyKeys.length ? enemyList : <p className="my-2 text-fg-faint">{COPY.noEnemy}</p>}
+            {enemyKeys.length ? (
+              [...enemyList, ...picking]
+            ) : (
+              <p className="m-0 px-3.5 py-2.5 text-fg-sub">{COPY.noEnemy}</p>
+            )}
           </TeamPanel>
-          {scout}
-        </aside>
+        </div>
       </div>
     </main>
-  )
-}
-
-function Stat({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span className="grid gap-0.5">
-      <span className="label-caps text-11 text-fg-faint">{label}</span>
-      <span>{children}</span>
-    </span>
   )
 }
 
@@ -902,9 +807,9 @@ function BuildModule({
           <AppLink
             href={champHref(me.id, role)}
             onNavigate={onNavigate}
-            className="text-12 text-accent underline-offset-[.2em] hover:underline"
+            className="inline-flex min-h-6 items-center gap-1 text-12 text-accent underline-offset-[.2em] hover:underline"
           >
-            Open champion page →
+            Open champion page <span aria-hidden="true">→</span>
           </AppLink>
         </div>
       </Panel>
@@ -923,9 +828,9 @@ function BuildModule({
 /** A pick or ban suggestion row (rank, 32px champion, name over reason, Hover) while tiers load. */
 function SuggestionSkeleton({ numbered }: { numbered?: boolean }) {
   return (
-    <div aria-hidden="true" className="flex items-center gap-2.5 py-[7px] not-last:seam-b">
-      {numbered && <Skeleton className="h-3 w-2.5" />}
-      <Skeleton className="size-8 shrink-0 rounded-[4px]" />
+    <div aria-hidden="true" className="flex items-center gap-2.5 px-3.5 py-2 not-first:seam-t">
+      <span className="w-3.5 shrink-0">{numbered && <Skeleton className="h-3 w-2.5" />}</span>
+      <Skeleton className="size-8 shrink-0 rounded-sm" />
       <span className="flex flex-1 flex-col gap-1.5">
         <Skeleton className="h-3.5 w-24" />
         <Skeleton className="h-2.5 w-40" />
@@ -941,12 +846,12 @@ function BuildSkeleton() {
     Array.from({ length: n }, (_, i) => `i-${i}`).map((k) => <Skeleton key={k} className={size} />)
   return (
     <div aria-hidden="true">
-      <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 seam-b">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[46px] w-52 rounded-fc" />
+      <div className="flex flex-wrap gap-2 px-3.5 pt-3">
+        {[0, 1].map((i) => (
+          <Skeleton key={i} className="h-11 w-52 rounded-fc" />
         ))}
       </div>
-      <div className="grid min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="mt-3 grid seam-t min-[700px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="grid content-start gap-3 p-4">
           {[0, 1, 2, 3].map((r) => (
             <div key={r} className="flex justify-center gap-3">
@@ -955,21 +860,24 @@ function BuildSkeleton() {
           ))}
         </div>
         <div className="grid content-start gap-3.5 p-4 max-[699px]:seam-t min-[700px]:seam-l">
-          <div className="flex flex-wrap justify-between gap-3.5">
+          <div className="flex flex-wrap gap-x-6 gap-y-3.5">
             {['Spells', 'Start', 'Boots'].map((l) => (
               <div key={l} className="grid gap-1.5">
-                <span className="label-caps text-11 text-fg-faint">{l}</span>
-                <span className="flex gap-1">{icons(2, 'size-8')}</span>
+                <span className="label-caps text-12 text-fg-faint">{l}</span>
+                <span className="flex gap-1">{icons(2, 'size-7')}</span>
               </div>
             ))}
           </div>
           <div className="grid gap-1.5">
-            <span className="label-caps text-11 text-fg-faint">Core path</span>
-            <span className="flex gap-1.5">{icons(4, 'size-11')}</span>
+            <span className="label-caps text-12 text-fg-faint">Core path</span>
+            <span className="flex gap-1.5">{icons(4, 'size-9')}</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-24 rounded-fc" />
+          <div className="grid">
+            {['4th item', '5th item', 'Situational'].map((l) => (
+              <div key={l} className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2 py-1.5 not-first:seam-t">
+                <span className="label-caps text-12 text-fg-faint">{l}</span>
+                <span className="flex gap-3">{icons(3, 'h-6 w-24')}</span>
+              </div>
             ))}
           </div>
         </div>
@@ -1017,7 +925,6 @@ function BuildBody({
   const lcu = toLcuBuild(build, data, () => '', v?.id)
   const keystone = (x: (typeof variants)[number]) =>
     x.runes?.perks.find((p) => data.trees[x.runes?.primaryStyle ?? 0]?.[0]?.includes(p))
-  const bootSet = new Set(build.boots.map((o) => o.value))
   const path = itemPath(b)
   const starter = b.starterItems[0]?.value ?? []
   const core = b.coreItems[0]
@@ -1026,57 +933,76 @@ function BuildBody({
       ›
     </span>
   )
+  // Decision 12: auto-import status in the header (replaces the footer line); builds reach the client only through it.
+  const chip = imp && (
+    <span
+      title={typeof imp.help === 'string' ? imp.help : undefined}
+      className={cn(
+        'inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-12 font-semibold whitespace-nowrap seam',
+        imp.autoImport ? 'border-live/60 text-fg' : 'border-seam-strong text-fg-sub',
+      )}
+    >
+      <span aria-hidden="true" className={cn('size-[7px] rounded-full', imp.autoImport ? 'bg-live' : 'bg-fg-faint')} />
+      {imp.autoImport ? (
+        'Auto-import on · runes, items, spells'
+      ) : (
+        <>
+          Auto-import off ·{' '}
+          <button
+            type="button"
+            onClick={imp.openSettings}
+            className="min-h-6 cursor-pointer text-accent underline-offset-[.2em] hover:underline"
+          >
+            Turn on
+          </button>
+        </>
+      )}
+    </span>
+  )
   return (
     <Panel
       title={title}
       aside={
-        <>
-          {SCOPE} ·{' '}
+        <span className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
+          {chip}
           <AppLink
             href={`${champHref(data.champion.id, build.role)}${v ? `&build=${encodeURIComponent(v.id)}` : ''}`}
             onNavigate={onNavigate}
-            className="text-accent underline-offset-[.2em] hover:underline"
+            className="inline-flex min-h-6 items-center gap-1 text-accent underline-offset-[.2em] hover:underline"
           >
-            Full page →
+            Full page <span aria-hidden="true">→</span>
           </AppLink>
-        </>
+        </span>
       }
     >
       {variants.length > 1 && (
-        <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 px-3.5 py-2.5 seam-b">
+        <fieldset className="m-0 flex flex-wrap gap-2 border-0 px-3.5 pt-3">
           <legend className="sr-only">Build variant (keys 1 to 3)</legend>
           {variants.map((x, i) => {
             const ks = keystone(x)
-            const xCore = (projectVariant(build, x).coreItems[0]?.value ?? []).filter((id) => !bootSet.has(id))
             return (
               <button
                 key={x.id}
                 type="button"
                 aria-pressed={i === sel}
                 onClick={() => choose(i)}
+                style={i === sel ? { borderColor: 'var(--color-accent)' } : undefined}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-fc bg-ground px-2.5 py-1.5 text-left text-12 seam transition-colors duration-150 hover:border-seam-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  i === sel && 'border-accent bg-[color-mix(in_oklab,var(--color-accent)_12%,var(--color-raised))]',
+                  'flex min-h-11 cursor-pointer items-center gap-2 rounded-fc bg-raised-2 px-2.5 py-1.5 text-left seam transition-colors duration-150 hover:border-seam-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                 )}
               >
-                <kbd className="rounded-[3px] px-1 font-label text-10 text-fg-faint seam">{i + 1}</kbd>
+                <kbd className="grid size-[18px] place-items-center rounded-[3px] font-label text-12 font-bold text-fg-sub seam border-seam-strong">
+                  {i + 1}
+                </kbd>
                 {ks != null && data.runes[ks] && (
-                  <Icon src={`${DDRAGON}/img/${data.runes[ks].icon}`} name="" size={30} round decorative />
+                  <Icon src={`${DDRAGON}/img/${data.runes[ks].icon}`} name="" size={24} round decorative />
                 )}
-                <span className="grid gap-1">
-                  <b className="font-semibold">
+                <span className="grid">
+                  <b className="text-13 font-semibold">
                     {[ks != null && data.runes[ks]?.name, x.name].filter(Boolean).join(' · ')}
                   </b>
-                  <span className="flex flex-wrap items-center gap-1">
-                    {xCore.map((id, j) => (
-                      <span key={id} className="flex items-center gap-1">
-                        {j > 0 && arrow}
-                        <Icon src={`${DDRAGON}/${data.version}/img/item/${id}.png`} name="" size={20} decorative />
-                      </span>
-                    ))}
-                    <span className="ml-1.5 text-fg-sub tabular-nums">
-                      {pct(wr(x))} · {x.games.toLocaleString('en-GB')} games
-                    </span>
+                  <span className="text-12 text-fg-sub tabular-nums">
+                    {pct(wr(x))} · {x.games.toLocaleString('en-GB')} games
                   </span>
                 </span>
               </button>
@@ -1084,29 +1010,28 @@ function BuildBody({
           })}
         </fieldset>
       )}
-      <div className="grid min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <RunesBody b={b} d={data} art={art} pageIdx={0} onPage={() => {}} stats={false} />
+      <div className="mt-3 grid seam-t min-[700px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <RunesBody b={b} d={data} art={art} pageIdx={0} onPage={() => {}} stats={false} compact />
         <div className="grid content-start gap-3.5 p-4 max-[699px]:seam-t min-[700px]:seam-l">
-          <div className="flex flex-wrap justify-between gap-3.5">
-            <Block label="Spells">{(lcu.spells ?? []).map((id) => art.spell(id, 32))}</Block>
-            <Block label="Start">{starter.map((id) => art.item(id, 32))}</Block>
+          <div className="flex flex-wrap gap-x-6 gap-y-3.5">
+            <Block label="Spells">{(lcu.spells ?? []).map((id) => art.spell(id, 28))}</Block>
+            <Block label="Start">{starter.map((id) => art.item(id, 28))}</Block>
             <Block label="Boots">
               {b.boots
                 .slice(0, 3)
                 .flatMap((o, i) => [
-                  i === 1 && <span className="px-0.5 text-11 text-fg-faint">or</span>,
-                  art.item(o.value, i === 0 ? 32 : 24),
+                  i === 1 && <span className="px-0.5 text-12 text-fg-faint">or</span>,
+                  art.item(o.value, i === 0 ? 28 : 24),
                 ])}
             </Block>
           </div>
           {path.length > 0 && (
             <div className="grid gap-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="label-caps text-11 text-fg-faint">Core path</span>
+                <span className="label-caps text-12 text-fg-faint">Core path</span>
                 {core && (
-                  <span className="text-12">
-                    <Wr wins={core.wins} games={core.games} />{' '}
-                    <span className="text-fg-faint">· {core.games.toLocaleString('en-GB')} games</span>
+                  <span className="text-12 text-fg-sub tabular-nums">
+                    <Wr wins={core.wins} games={core.games} /> · {core.games.toLocaleString('en-GB')} games
                   </span>
                 )}
               </div>
@@ -1115,38 +1040,46 @@ function BuildBody({
                   // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids can repeat
                   <span key={i} className="flex items-center gap-1.5">
                     {i > 0 && arrow}
-                    <span className="relative">
-                      {art.item(id, 44)}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-1 -bottom-1.5 rounded-[3px] bg-ground px-[3px] font-label text-10 leading-tight font-bold text-fg-sub seam"
-                      >
-                        {i + 1}
-                      </span>
-                    </span>
+                    {art.item(id, 36)}
                   </span>
                 ))}
               </div>
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+          <div className="grid">
             {itemOptions(b, build.itemSlots, path).map(([label, rows]) => (
-              <ItemOptionCard key={label} label={label} rows={rows} art={art} />
+              <div
+                key={label}
+                className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2 py-1.5 not-first:seam-t"
+              >
+                <span className="label-caps text-12 text-fg-faint">{label}</span>
+                <span className="flex flex-wrap gap-x-3 gap-y-1.5">
+                  {rows.length === 0 && <span className="text-12 text-fg-faint">No data</span>}
+                  {rows.map((r) => (
+                    <span key={r.id} className="flex items-center gap-1.5 text-12 text-fg-sub tabular-nums">
+                      {art.item(r.id, 24)}
+                      <Wr wins={r.wins} games={r.games} className="text-fg" />
+                      {fmtGames(r.games)}
+                    </span>
+                  ))}
+                </span>
+              </div>
             ))}
           </div>
         </div>
       </div>
-      {imp?.row && <div className="-mb-px seam-t">{imp.row}</div>}
     </Panel>
   )
 }
+
+const fmtGames = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n))
 
 function Block({ label, children }: { label: string; children: ReactNode[] | undefined }) {
   const items = (children ?? []).filter(Boolean)
   if (!items.length) return null
   return (
     <div className="grid content-start gap-1.5">
-      <span className="label-caps text-11 text-fg-faint">{label}</span>
+      <span className="label-caps text-12 text-fg-faint">{label}</span>
       <div className="flex items-center gap-1">
         {items.map((x, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: position is identity, ids can repeat

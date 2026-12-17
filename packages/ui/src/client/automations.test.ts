@@ -45,6 +45,7 @@ const cs = (patch: Partial<LcuChampSelectDetail> = {}): LcuChampSelectDetail => 
   ],
   enemies: [{ cellId: 6, championId: null }],
   bans: [],
+  allyBans: [],
   pickAction: { id: 10, championId: 0, isInProgress: false, completed: false },
   banAction: { id: 4, championId: 0, isInProgress: false, completed: false },
   ...patch,

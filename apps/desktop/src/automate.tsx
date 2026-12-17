@@ -80,6 +80,7 @@ function fakeDetail(k: string, lists: HoverLists, setLists: (l: HoverLists) => v
     ],
     enemies: [{ cellId: 6, championId: null }],
     bans: k === 'hover-banned' && mid.picks[0] ? [mid.picks[0]] : [],
+    allyBans: [],
     pickAction: { id: 10, championId: 0, isInProgress: false, completed: false },
     banAction: { id: 4, championId: 0, isInProgress: ban, completed: false },
   }
@@ -132,6 +133,7 @@ function fakeCompanion(k: string): LcuChampSelectDetail {
     })),
     enemies: [122, 64, 134, 145, 111].map((c, i) => ({ cellId: 5 + i, championId: i < revealed ? c : null })),
     bans: aram || ph === 'plan' ? [] : ph === 'ban' ? bans.slice(0, 3) : bans,
+    allyBans: aram || ph === 'plan' ? [] : bans.slice(0, ph === 'ban' ? 3 : 5),
     pickAction: aram
       ? null
       : { id: 10, championId: mine === 'intent' ? 0 : 103, isInProgress: ph === 'pick', completed: mine === 'locked' },

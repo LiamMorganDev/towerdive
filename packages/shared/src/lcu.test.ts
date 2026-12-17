@@ -85,6 +85,7 @@ test('lcuChampSelectDetailSchema accepts the Rust ChampSelect payload (nulls inc
     allies: [{ cellId: 2, championId: null, pickIntentChampionId: 103, assignedPosition: 'middle', locked: false }],
     enemies: [{ cellId: 6, championId: null }],
     bans: [238],
+    allyBans: [238],
     pickAction: { id: 10, championId: 0, isInProgress: false, completed: false },
     banAction: null,
   }

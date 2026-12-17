@@ -18,8 +18,9 @@ export type PickSuggestion = {
   key: number
   id: string
   score: number
+  /** One fact: the matchup vs your lane opponent, else your record, else tier · win rate. */
   why: string
-  /** "Your pool" tag: shown only before any enemy pick. */
+  /** "Your pool" tag: you've a real sample on it in this role. */
   pool: boolean
 }
 
@@ -27,6 +28,13 @@ export type PickSuggestion = {
 const solid = <T extends { games: number }>(rows: T[], min = MATCHUP_MIN) => {
   const s = rows.filter((r) => r.games >= min)
   return s.length ? s : rows
+}
+
+/** The ranking reason, said once in the picks panel header (decision 18). */
+export function pickReason(enemies: EnemyMatchups[]): string {
+  const lane = enemies.find((e) => e.lane)
+  if (lane) return `Ranked by your pool + win rate vs ${lane.name}`
+  return enemies.length ? 'Ranked by your pool + tier' : 'No enemy picks yet · ranked by your pool + tier'
 }
 
 /**
@@ -49,63 +57,34 @@ export function suggestPicks(d: {
   const pool = new Map((d.you ?? []).filter((y) => y.role === d.role).map((y) => [y.championId, y]))
   const tierById = new Map(d.tiers.map((t) => [t.championId, t]))
   const ids = new Set([...tierById.keys(), ...pool.keys()])
-  // Per enemy: candidate id → the candidate's win rate vs it (the enemy's rows inverted).
-  const vs = d.enemies
-    .filter((e) => e.lane)
-    .map((e) => ({
-      e,
-      by: new Map(solid(e.rows).map((r) => [r.opponentId, { wr: 1 - wr(r), games: r.games }])),
-    }))
-  const bestYou = [...pool.values()].filter((y) => y.games >= LOW_SAMPLE).sort((a, b) => b.games - a.games)[0]
+  // Your lane opponent: candidate id → the candidate's win rate vs it (the enemy's rows inverted).
+  const laneE = d.enemies.find((e) => e.lane)
+  const lane = laneE && { e: laneE, by: new Map(solid(laneE.rows).map((r) => [r.opponentId, 1 - wr(r)])) }
   const out: PickSuggestion[] = []
   for (const id of ids) {
     const t = tierById.get(id)
     const key = t?.championKey ?? d.champ(id)?.key
     if (key === undefined || d.excluded.has(key)) continue
     const base = t ? wr(t) : 0.5
-    const lane = vs[0]?.by.get(id)?.wr
+    const vsLane = lane?.by.get(id)
     const y = pool.get(id)
-    const boosted = !!y && y.games >= LOW_SAMPLE && wr(y) > base
-    const score = (lane ?? base) + (boosted ? POOL_BOOST : 0)
-    const none = !d.enemies.length
-    out.push({ key, id, score, pool: !!y && none, why: whyLine(id, t, y, vs, bestYou?.championId === id, none) })
+    const real = !!y && y.games >= LOW_SAMPLE
+    const score = (vsLane ?? base) + (real && wr(y) > base ? POOL_BOOST : 0)
+    const why =
+      lane && vsLane !== undefined
+        ? vsLane >= 0.52
+          ? `Counters ${lane.e.name} ${pct(vsLane)}`
+          : `${pct(vsLane)} vs ${lane.e.name}`
+        : real
+          ? `You ${rec(y)}`
+          : t
+            ? `${t.tier} tier · ${pct(wr(t))} ${roleLabel[t.role].toLowerCase()}`
+            : y?.games
+              ? `You ${rec(y)}`
+              : 'Fits your pool'
+    out.push({ key, id, score, pool: real, why })
   }
   return out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 5)
-}
-
-/** One line per suggestion, e.g. "Counters Syndra 53.1% · S tier mid", "Your best: 55% in 61 games · 51.2% vs Syndra". */
-function whyLine(
-  id: string,
-  t: TierRow | undefined,
-  y: YouChampion | undefined,
-  vs: { e: EnemyMatchups; by: Map<string, { wr: number }> }[],
-  best: boolean,
-  noEnemies: boolean,
-): string {
-  if (noEnemies) return 'No enemy picks yet · ranked by your pool + tier'
-  const facts = vs
-    .flatMap(({ e, by }) => {
-      const m = by.get(id)
-      return m ? [{ e, wr: m.wr }] : []
-    })
-    .sort((a, b) => Number(b.e.lane) - Number(a.e.lane) || b.wr - a.wr)
-  const [first] = facts
-  const matchup = (f: { e: EnemyMatchups; wr: number }, lead: boolean) =>
-    lead && f.wr >= 0.52 ? `Counters ${f.e.name} ${pct(f.wr)}` : `${pct(f.wr)} vs ${f.e.name}`
-  const yours =
-    y && y.games >= LOW_SAMPLE
-      ? best
-        ? `Your best: ${Math.round(wr(y) * 100)}% in ${y.games} games`
-        : `You ${rec(y)}`
-      : null
-  if (yours) return [yours, first && matchup(first, false)].filter(Boolean).join(' · ')
-  const tail =
-    y && y.games > 0
-      ? `you ${y.games} game${y.games === 1 ? '' : 's'}`
-      : t
-        ? `${t.tier} tier ${roleLabel[t.role].toLowerCase()}`
-        : null
-  return [first ? matchup(first, true) : null, tail].filter(Boolean).join(' · ') || 'Fits your pool'
 }
 
 export type BanSuggestion = { key: number; id: string; why: string }
