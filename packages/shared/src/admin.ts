@@ -106,6 +106,7 @@ export type AdminVisitors = z.infer<typeof adminVisitorsSchema>
 
 export const auditActionSchema = z.enum([
   'user.sign_out',
+  'user.sign_out_session',
   'user.unlink',
   'user.delete',
   'user.merge',
@@ -234,9 +235,14 @@ export const adminUserDetailSchema = z.object({
   ),
   /** Most recently seen first. */
   links: z.array(linkedAccountSchema),
-  /** Most recently seen first. Session ids are never sent. */
+  /** Most recently seen first. Session ids are never sent: `key` is a hash of one, for signing that session out. */
   sessions: z.array(
-    z.object({ client: sessionClientSchema, createdAt: z.iso.datetime(), lastSeenAt: z.iso.datetime() }),
+    z.object({
+      key: z.string(),
+      client: sessionClientSchema,
+      createdAt: z.iso.datetime(),
+      lastSeenAt: z.iso.datetime(),
+    }),
   ),
   counts: adminUserCountsSchema,
   /** Their profile bios, " / "-joined ('' = none); admins can clear them all. */

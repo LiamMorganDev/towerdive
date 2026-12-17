@@ -272,15 +272,38 @@ function Detail({ d, onNavigate, reload }: { d: AdminUserDetail; onNavigate: Nav
           <Panel title={`Sessions · ${d.sessions.length}`}>
             <Rows>
               {d.sessions.length === 0 && <p className="py-3 text-14 text-fg-sub">Signed out everywhere.</p>}
-              {d.sessions.map((s) => (
-                <div key={`${s.client}${s.createdAt}${s.lastSeenAt}`} className={row}>
-                  <b>{s.client === 'desktop' ? 'Desktop app' : 'Web'}</b>
-                  <span className="flex-1" />
-                  <span className={hintClass}>
-                    since {dayMonth(s.createdAt)} · seen {relative(s.lastSeenAt)}
-                  </span>
-                </div>
-              ))}
+              {d.sessions.map((s) => {
+                const name = s.client === 'desktop' ? 'Desktop app' : 'Web'
+                return (
+                  <div key={s.key} className={row}>
+                    <b>{name}</b>
+                    <span className="flex-1" />
+                    <span className={hintClass}>
+                      since {dayMonth(s.createdAt)} · seen {relative(s.lastSeenAt)}
+                    </span>
+                    {!u.isAdmin && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="-my-1.5 shrink-0 hover:text-loss max-md:size-11"
+                        aria-label={`Sign out this ${name} session, seen ${relative(s.lastSeenAt)}`}
+                        title="Sign out this session"
+                        disabled={act.busy === `session:${s.key}`}
+                        onClick={async () => {
+                          const r = await act.run(`session:${s.key}`, () => api.signOutSession(u.id, s.key), {
+                            ok: `Signed out ${u.displayName} on ${name}`,
+                            fail: "Couldn't sign out that session",
+                            meta: 'Logged',
+                          })
+                          if (r.ok) reload()
+                        }}
+                      >
+                        <LogOut aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
             </Rows>
           </Panel>
           <Panel title="Admin log">

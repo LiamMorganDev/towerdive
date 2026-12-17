@@ -204,6 +204,8 @@ export type AdminStore = {
   countNewUsers(): Promise<number>
   signups(): Promise<{ date: string; count: number }[]>
   signOutUser(id: string): Promise<number>
+  /** One session by its admin `key`; null = the user has no such session. */
+  signOutSession(id: string, key: string): Promise<SessionClient | null>
   insertAudit(a: AuditInput): Promise<void>
   listAudit(q: { before?: number | undefined; limit: number; target?: string | undefined }): Promise<AuditPage>
   getSettings(): Promise<SiteSettings>
@@ -907,6 +909,21 @@ export function createApp(deps: AppDeps) {
           details: { count },
         })
         return c.json({ count })
+      })
+      .delete('/admin/users/:id/sessions/:key', async (c) => {
+        const id = c.req.param('id')
+        const t = await target(c, id)
+        if (t.res) return t.res
+        const client = await store.signOutSession(id, c.req.param('key'))
+        if (!client) return c.json({ error: 'no such session' }, 404)
+        await audit(c, {
+          action: 'user.sign_out_session',
+          targetType: 'user',
+          targetId: id,
+          targetLabel: t.user.user.displayName,
+          details: { old: client },
+        })
+        return c.body(null, 204)
       })
       .delete('/admin/users/:id/links/:puuid', async (c) => {
         const id = c.req.param('id')

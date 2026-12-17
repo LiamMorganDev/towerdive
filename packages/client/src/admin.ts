@@ -117,6 +117,8 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
     },
     signOutUser: (token: string, id: string): Promise<{ count: number }> =>
       call(token, 'POST', `/admin/users/${e(id)}/sign-out`, countOf),
+    signOutSession: (token: string, id: string, key: string): Promise<void> =>
+      call(token, 'DELETE', `/admin/users/${e(id)}/sessions/${e(key)}`, none),
     unlinkUser: (token: string, id: string, puuid: string): Promise<void> =>
       call(token, 'DELETE', `/admin/users/${e(id)}/links/${e(puuid)}`, none),
     deleteUser: (token: string, id: string): Promise<void> => call(token, 'DELETE', `/admin/users/${e(id)}`, none),

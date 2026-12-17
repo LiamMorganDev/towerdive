@@ -1,4 +1,6 @@
 // Admin panel store (/admin): user list + detail, audit log, site settings, data figures. Auth checks live in the api.
+
+import { createHash } from 'node:crypto'
 import {
   ADMIN_USERS_PAGE_SIZE,
   type AdminDataCounts,
@@ -13,6 +15,7 @@ import {
   type AuditTargetType,
   type AuthProvider,
   type Platform,
+  type SessionClient,
   SITE_SETTINGS_DEFAULTS,
   type SiteSettings,
   type SiteSettingsPatch,
@@ -179,7 +182,12 @@ export async function getAdminUser(
       .orderBy(asc(oauthAccounts.createdAt), asc(oauthAccounts.provider)),
     listLinks(db, userId),
     db
-      .select({ client: sessions.client, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt })
+      .select({
+        id: sessions.id,
+        client: sessions.client,
+        createdAt: sessions.createdAt,
+        lastSeenAt: sessions.lastSeenAt,
+      })
       .from(sessions)
       .where(eq(sessions.userId, userId))
       .orderBy(desc(sessions.lastSeenAt)),
@@ -203,7 +211,12 @@ export async function getAdminUser(
     },
     identities: identities.map((i) => ({ ...i, createdAt: iso(i.createdAt) })),
     links,
-    sessions: sess.map((s) => ({ client: s.client, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) })),
+    sessions: sess.map((s) => ({
+      key: sessionKey(s.id),
+      client: s.client,
+      createdAt: iso(s.createdAt),
+      lastSeenAt: iso(s.lastSeenAt),
+    })),
     counts: {
       sessions: sess.length,
       signIns: identities.length,
@@ -224,6 +237,18 @@ export async function getAdminUser(
 export async function deleteUserSessions(db: Db, userId: string): Promise<number> {
   const gone = await db.delete(sessions).where(eq(sessions.userId, userId)).returning({ id: sessions.id })
   return gone.length
+}
+
+/** The admin-facing handle of a session: its id never leaves the api (the JWT carries it). */
+export const sessionKey = (id: string) => createHash('sha256').update(id).digest('hex').slice(0, 16)
+
+/** Signs one session out by its `sessionKey`. Returns its client, or null when the user has no such session. */
+export async function deleteUserSession(db: Db, userId: string, key: string): Promise<SessionClient | null> {
+  const mine = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId))
+  const hit = mine.find((s) => sessionKey(s.id) === key)
+  if (!hit) return null
+  const [gone] = await db.delete(sessions).where(eq(sessions.id, hit.id)).returning({ client: sessions.client })
+  return gone?.client ?? null
 }
 
 // ─── Audit ───

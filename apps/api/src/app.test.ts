@@ -573,6 +573,7 @@ test('user actions: admin targets are refused (403), others work and write an au
 
   for (const [m, path] of [
     ['POST', `/admin/users/${root.id}/sign-out`],
+    ['DELETE', `/admin/users/${root.id}/sessions/any`],
     ['DELETE', `/admin/users/${root.id}/links/p1`],
     ['DELETE', `/admin/users/${root.id}`],
   ] as const) {
@@ -581,6 +582,9 @@ test('user actions: admin targets are refused (403), others work and write an au
   expect(admin.audit).toHaveLength(0)
   expect((await send('DELETE', '/admin/users/nobody')).status).toBe(404)
 
+  const { id: extra } = await acc.store.createSession(pleb.id, 'web')
+  expect((await send('DELETE', `/admin/users/${pleb.id}/sessions/nope`)).status).toBe(404)
+  expect((await send('DELETE', `/admin/users/${pleb.id}/sessions/${extra}`)).status).toBe(204)
   expect(await (await send('POST', `/admin/users/${pleb.id}/sign-out`)).json()).toEqual({ count: 1 })
   expect((await send('DELETE', `/admin/users/${pleb.id}/links/p9`)).status).toBe(404)
   expect((await send('DELETE', `/admin/users/${pleb.id}/links/p1`)).status).toBe(204)
@@ -589,8 +593,10 @@ test('user actions: admin targets are refused (403), others work and write an au
     ['user.delete', 'user', pleb.id, 'pleb', root.id],
     ['user.unlink', 'user', pleb.id, 'pleb', root.id],
     ['user.sign_out', 'user', pleb.id, 'pleb', root.id],
+    ['user.sign_out_session', 'user', pleb.id, 'pleb', root.id],
   ])
   expect(admin.audit[1]?.details).toEqual({ old: 'Mine#EUW' })
+  expect(admin.audit[3]?.details).toEqual({ old: 'web' })
 })
 
 test('settings: bad patch → 400; each changed panel is audited old → new; Undo is flagged; unchanged panels are not', async () => {

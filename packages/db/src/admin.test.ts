@@ -6,6 +6,7 @@ import {
   AUDIT_KEEP_MS,
   countUsers,
   dataCounts,
+  deleteUserSession,
   deleteUserSessions,
   getAdminUser,
   getSiteSettings,
@@ -144,6 +145,13 @@ describe.skipIf(!url)('admin store', () => {
     expect(d?.user.lastActiveAt).toBe(at(-1000).toISOString())
     expect(d?.identities).toEqual([{ provider: 'discord', email: 'echo@adm-test.dev', createdAt: T0.toISOString() }])
     expect(d?.audit.map((r) => [r.action, r.adminName])).toEqual([['user.sign_out', null]])
+
+    const desktop = d?.sessions[0]
+    expect(desktop?.key).toMatch(/^[0-9a-f]{16}$/)
+    expect(await deleteUserSession(db, u, 'nope')).toBeNull()
+    expect(await deleteUserSession(db, 'adm-test-nobody', desktop?.key ?? '')).toBeNull()
+    expect(await deleteUserSession(db, u, desktop?.key ?? '')).toBe('desktop')
+    await createSession(db, u, 'desktop', at(-1000))
 
     expect(await deleteUserSessions(db, u)).toBe(2)
     expect(await db.select().from(sessions).where(eq(sessions.userId, u))).toEqual([])
