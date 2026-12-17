@@ -56,7 +56,7 @@ export function placements(ps: Scored[]): number[] {
 }
 
 /** Fill a missing role from the one role nobody on that team holds. Else fall back to the slot's usual role. */
-function withRoles(ps: ParticipantCandidate[]): (ParticipantCandidate & { role: Role })[] {
+export function withRoles(ps: ParticipantCandidate[]): (ParticipantCandidate & { role: Role })[] {
   return ps.map((p) => {
     if (p.role) return { ...p, role: p.role }
     const mates = ps.filter((x) => x.team === p.team)
@@ -64,6 +64,48 @@ function withRoles(ps: ParticipantCandidate[]): (ParticipantCandidate & { role: 
     // shortcut: with 2+ unknown roles on a team, Riot's participant order (top→support) is the best guess.
     return { ...p, role: (free.length === 1 ? free[0] : ROLES[mates.indexOf(p)]) ?? 'MIDDLE' }
   })
+}
+
+/** Stored slot order: BLUE first, then top→support (no role = Riot's order); the crawler uses it too so a profile write lands on the same slots. */
+export function bySlot(a: { team: string; role: Role | null }, b: { team: string; role: Role | null }): number {
+  if (a.team !== b.team) return a.team === 'BLUE' ? -1 : 1
+  if (a.role && b.role) return ROLES.indexOf(a.role) - ROLES.indexOf(b.role)
+  return 0
+}
+
+/** One stored participant row from a candidate; `copies` = every source's copy of the same player (spells/runes come from the first that has them). */
+export function participantRow(
+  p: ParticipantCandidate & { role: Role | null },
+  slot: number,
+  placement: number,
+  champ: { id: string; name: string },
+  copies: ParticipantCandidate[] = [p],
+) {
+  const runes = copies.find((x) => x.keystone !== undefined && x.subStyle !== undefined)
+  return {
+    slot,
+    puuid: p.puuid,
+    gameName: p.gameName,
+    tagLine: p.tagLine,
+    profileIconId: p.profileIconId,
+    championId: champ.id,
+    championName: champ.name,
+    team: p.team,
+    role: p.role,
+    win: p.win,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    cs: p.cs,
+    damage: p.damage,
+    gold: p.gold,
+    visionScore: p.visionScore,
+    items: p.items,
+    spells: copies.find((x) => x.spells)?.spells ?? null,
+    keystone: runes?.keystone ?? null,
+    subStyle: runes?.subStyle ?? null,
+    placement,
+  }
 }
 
 const sameId = (p: ParticipantCandidate, a: { gameName: string; tagLine: string }) =>
@@ -150,11 +192,7 @@ export function mergeProfile(args: {
       continue
     }
     me.puuid = puuid
-    const ordered = [...ps].sort((a, b) => {
-      if (a.team !== b.team) return a.team === 'BLUE' ? -1 : 1
-      if (a.role && b.role) return ROLES.indexOf(a.role) - ROLES.indexOf(b.role)
-      return 0
-    })
+    const ordered = [...ps].sort(bySlot)
     const place = placements(ordered)
     out.push({
       row: {
@@ -170,39 +208,16 @@ export function mergeProfile(args: {
         firstDragon: sr ? (firstDragon === undefined ? null : (firstDragon ?? 'NONE')) : null,
       },
       replaces: storedIds.filter((s) => s !== id),
-      participants: ordered.map((p, slot) => {
-        const champ = args.champion(p.championKey)
-        // Spells/runes from the first copy that has them (op.gg, Riot); the base copy may be a source without them.
-        const copies = [
+      participants: ordered.map((p, slot) =>
+        participantRow(
           p,
-          ...g.flatMap((m) => m.participants.filter((x) => x.team === p.team && x.championKey === p.championKey)),
-        ]
-        const runes = copies.find((x) => x.keystone !== undefined && x.subStyle !== undefined)
-        return {
           slot,
-          puuid: p.puuid,
-          gameName: p.gameName,
-          tagLine: p.tagLine,
-          profileIconId: p.profileIconId,
-          championId: champ.id,
-          championName: champ.name,
-          team: p.team,
-          role: p.role,
-          win: p.win,
-          kills: p.kills,
-          deaths: p.deaths,
-          assists: p.assists,
-          cs: p.cs,
-          damage: p.damage,
-          gold: p.gold,
-          visionScore: p.visionScore,
-          items: p.items,
-          spells: copies.find((x) => x.spells)?.spells ?? null,
-          keystone: runes?.keystone ?? null,
-          subStyle: runes?.subStyle ?? null,
-          placement: place[slot] as number,
-        }
-      }),
+          place[slot] as number,
+          args.champion(p.championKey),
+          // The base copy may be a source without spells/runes: look at every source's copy of the same player.
+          [p, ...g.flatMap((m) => m.participants.filter((x) => x.team === p.team && x.championKey === p.championKey))],
+        ),
+      ),
     })
   }
 

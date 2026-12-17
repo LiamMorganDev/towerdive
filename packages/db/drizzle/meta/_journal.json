@@ -169,6 +169,13 @@
       "when": 1797454749445,
       "tag": "0023_riot_crawler_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797455940872,
+      "tag": "0024_matches_platform_started",
+      "breakpoints": true
     }
   ]
 }

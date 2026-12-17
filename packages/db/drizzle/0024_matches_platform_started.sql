@@ -1,0 +1,1 @@
+CREATE INDEX "matches_platform_started" ON "matches" USING btree ("platform","started_at");
