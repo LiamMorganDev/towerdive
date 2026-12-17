@@ -3,6 +3,7 @@ import {
   DEFAULT_REGION,
   type MatchupRow,
   type MergedBuild,
+  type MyChampSelect,
   type Role,
   resolveBuildVariants,
   type TierRow,
@@ -62,7 +63,21 @@ export type ChampSelectPageProps = {
   champions: CsChampion[] | null
   onNavigate: Navigate
   onBack: () => void
+  /**
+   * Web: your champ select as your desktop app synced it (owner-only), shown read-only: no hovers, no import. `live`
+   * null = not in champ select, undefined = still loading. Absent on desktop, which reads the League client.
+   */
+  web?: { live: MyChampSelect | null | undefined } | undefined
 }
+
+/** A synced champ select as the companion reads it; it can't act on the client. */
+const readOnlyLive = (cs: MyChampSelect): ChampSelectLive => ({
+  detail: cs.detail,
+  pickable: null,
+  bannable: null,
+  ready: true,
+  hover: () => Promise.reject(new Error('read-only')),
+})
 
 /* ── Loading: one promise per key for the app session (matchups per champion × role), failures retried ── */
 
@@ -163,17 +178,18 @@ function Lock({
 export function ChampSelectPage(props: ChampSelectPageProps) {
   return (
     <div className="min-h-dvh">
-      <TopNav onNavigate={props.onNavigate} />
+      <TopNav onNavigate={props.onNavigate} champSelectPage />
       <ChampSelectBody {...props} />
     </div>
   )
 }
 
-function ChampSelectBody({ api, champions, onNavigate, onBack }: ChampSelectPageProps) {
+function ChampSelectBody({ api, champions, onNavigate, onBack, web }: ChampSelectPageProps) {
   const desktop = useDesktopNav()
-  const live = desktop?.nav.champSelect ?? null
-  if (!desktop || !live) {
-    const error = desktop?.view.kind === 'error'
+  if (web && web.live === undefined) return <main className="min-h-[60vh]" />
+  const live = web ? web.live && readOnlyLive(web.live) : (desktop?.nav.champSelect ?? null)
+  if (!live || (!desktop && !web)) {
+    const error = !web && desktop?.view.kind === 'error'
     return (
       <main className="grid min-h-[60vh] place-items-center px-4 py-10">
         <CenteredMessage
@@ -182,7 +198,9 @@ function ChampSelectBody({ api, champions, onNavigate, onBack }: ChampSelectPage
           body={
             error
               ? 'towerdive lost the client mid-select. Your picks in League are untouched.'
-              : 'This page fills in by itself when your next champ select starts.'
+              : web
+                ? 'This page fills in by itself while your towerdive desktop app is open in champ select.'
+                : 'This page fills in by itself when your next champ select starts.'
           }
         >
           <div className="flex justify-center gap-2">
@@ -207,7 +225,14 @@ function ChampSelectBody({ api, champions, onNavigate, onBack }: ChampSelectPage
     )
   return (
     <MotionConfig reducedMotion="user">
-      <Companion live={live} api={api} champions={champions} owned={desktop.nav.owned} onNavigate={onNavigate} />
+      <Companion
+        live={live}
+        api={api}
+        champions={champions}
+        owned={desktop?.nav.owned ?? null}
+        readOnly={!!web}
+        onNavigate={onNavigate}
+      />
     </MotionConfig>
   )
 }
@@ -217,12 +242,15 @@ function Companion({
   api,
   champions,
   owned,
+  readOnly,
   onNavigate,
 }: {
   live: ChampSelectLive
   api: ChampSelectApi | null
   champions: CsChampion[] | null
   owned: Set<number> | null
+  /** Web copy: shows everything, acts on nothing. */
+  readOnly: boolean
   onNavigate: Navigate
 }) {
   const d = live.detail
@@ -545,6 +573,7 @@ function Companion({
   )
 
   const hoverBtn = (kind: 'pick' | 'ban', key: number, name: string) => {
+    if (readOnly) return null
     const block =
       kind === 'pick'
         ? (pickBlock ?? (pickable && !pickable.has(key) ? "You can't pick this one" : null))
@@ -565,7 +594,11 @@ function Companion({
   }
 
   const picksPanel = myRole && (
-    <Panel key="picks" title={`Picks for ${roleLabel[myRole]}`} aside="Hover never locks">
+    <Panel
+      key="picks"
+      title={`Picks for ${roleLabel[myRole]}`}
+      aside={readOnly ? 'Pick in the client' : 'Hover never locks'}
+    >
       <div className="px-3.5 py-1.5">
         {down ? (
           <div className="py-2">{downLine}</div>
@@ -690,10 +723,12 @@ function Companion({
           <ChampionIcon key={c.key} championId={c.id} name={c.name} size={24} />
         ))}
       </div>
-      <div className="flex min-w-0 items-center gap-3.5">
+      <div className="flex min-w-0 items-center gap-3.5 max-sm:flex-col max-sm:gap-2 max-sm:text-center">
         <Slot champ={me} size={88} dim={hovering} />
-        <div className="min-w-0">
-          <h2 className="truncate font-label text-30 leading-none font-bold">{me?.name ?? 'Not picked yet'}</h2>
+        <div className="min-w-0 max-sm:w-full">
+          <h2 className="truncate font-label text-30 leading-none font-bold max-sm:text-22">
+            {me?.name ?? 'Not picked yet'}
+          </h2>
           <div className="mt-1 text-12 text-fg-faint">
             You · {roleLabel[myRole]}
             {hovering && ' · hovering'}
@@ -703,11 +738,11 @@ function Companion({
       <span className="font-label text-30 font-bold text-fg-faint" aria-hidden="true">
         VS
       </span>
-      <div className="flex min-w-0 items-center justify-end gap-3.5 text-right">
+      <div className="flex min-w-0 items-center justify-end gap-3.5 text-right max-sm:flex-col-reverse max-sm:gap-2 max-sm:text-center">
         {lane ? (
-          <div className="min-w-0">
-            <h2 className="truncate font-label text-30 leading-none font-bold">{lane.name}</h2>
-            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          <div className="min-w-0 max-sm:w-full">
+            <h2 className="truncate font-label text-30 leading-none font-bold max-sm:text-22">{lane.name}</h2>
+            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 max-sm:justify-center">
               <span className="text-12 text-fg-faint">You</span>
               <Rec r={laneYou} loading={personalLoading} />
               <span className="text-12 text-fg-faint">Global</span>
@@ -715,9 +750,10 @@ function Companion({
             </div>
           </div>
         ) : (
-          <div className="min-w-0">
-            <h2 className="font-label text-30 leading-none font-bold text-fg-sub">Not picked yet</h2>
-            <div className="mt-1 text-12 text-fg-faint">{COPY.noLane(myRole)}</div>
+          <div className="min-w-0 max-sm:w-full">
+            <h2 className="font-label text-30 leading-none font-bold text-fg-sub max-sm:text-22">Not picked yet</h2>
+            {/* phone: the Lane panel below already says this */}
+            <div className="mt-1 text-12 text-fg-faint max-sm:hidden">{COPY.noLane(myRole)}</div>
           </div>
         )}
         <Slot champ={lane} size={88} />

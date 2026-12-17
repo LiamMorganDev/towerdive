@@ -15,6 +15,7 @@ function setup(adminIds: string[] = []) {
     admin: admin.deps,
     auth,
     presence: presence.store,
+    live: { check: async () => ({ state: 'ready', live: { inGame: false, checkedAt: '2026-12-15T10:00:00.000Z' } }) },
   } as unknown as AppDeps)
   return { app, accounts, auth, admin, presence }
 }
@@ -345,4 +346,61 @@ test('presence: heartbeat only for own linked puuid, Status off deletes, favouri
   expect(presence.map.get('pb')?.state).toBe('online')
   expect((await b('DELETE', '/me/presence')).status).toBe(204)
   expect(presence.map.has('pb')).toBe(false)
+})
+
+test('champ select: /live shows only the public phase (Status on); the full session is owner-only', async () => {
+  const { app } = setup()
+  const hb = {
+    Authorization: `Bearer ${tokenFrom(await signIn(app, 'client=web', 'other'))}`,
+    'Content-Type': 'application/json',
+  }
+  const ha = { Authorization: `Bearer ${tokenFrom(await signIn(app))}`, 'Content-Type': 'application/json' }
+  const as = (h: Record<string, string>) => (method: string, path: string, body?: unknown) =>
+    app.request(path, { method, headers: h, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  const a = as(ha)
+  const b = as(hb)
+  await b('POST', '/me/links', { puuid: 'pb', platform: 'EUW1', riotId: { gameName: 'Bee', tagLine: 'EUW' } })
+  const since = '2026-12-15T10:00:00.000Z'
+  const live = async () => (await (await app.request('/live/euw/bee-euw')).json()) as { client: unknown }
+  const mine = { platform: 'EUW1', riotId: { gameName: 'Bee', tagLine: 'EUW' } }
+
+  expect((await live()).client).toBeNull()
+  await b('PUT', '/me/presence', { puuid: 'pb', state: 'champSelect', since })
+  expect((await live()).client).toEqual({ state: 'champSelect', since })
+  await b('PUT', '/me/presence', { puuid: 'pb', state: 'lobby', since })
+  expect((await live()).client).toBeNull()
+
+  const detail = {
+    localPlayerCellId: 0,
+    assignedPosition: 'middle',
+    pickIntentChampionId: null,
+    championId: 103,
+    locked: false,
+    timerPhase: 'BAN_PICK',
+    spell1Id: 4,
+    spell2Id: 14,
+    selectedSkinId: null,
+    queueId: 420,
+    isCustomGame: false,
+    allies: [{ cellId: 0, championId: 103, pickIntentChampionId: null, assignedPosition: 'middle', locked: false }],
+    enemies: [{ cellId: 5, championId: null }],
+    bans: [],
+    pickAction: null,
+    banAction: null,
+  }
+  expect((await b('PUT', '/me/champ-select', { puuid: 'not-mine', since, detail })).status).toBe(403)
+  expect((await b('PUT', '/me/champ-select', { puuid: 'pb', since, detail: { nope: 1 } })).status).toBe(400)
+  expect((await b('PUT', '/me/champ-select', { puuid: 'pb', since, detail })).status).toBe(204)
+  expect(await (await b('GET', '/me/champ-select')).json()).toEqual({ since, detail, ...mine })
+  // Someone else (signed in, not the owner) never gets it; signed out is 401.
+  expect(await (await a('GET', '/me/champ-select')).json()).toBeNull()
+  expect((await app.request('/me/champ-select')).status).toBe(401)
+  // Status off hides the public phase but the owner's own view keeps working.
+  await b('PUT', '/me/presence', { puuid: 'pb', state: 'champSelect', since })
+  await b('PATCH', '/me/links/pb/visibility', { shareStatus: false })
+  expect((await live()).client).toBeNull()
+  expect(await (await b('GET', '/me/champ-select')).json()).toEqual({ since, detail, ...mine })
+  // Ended / quit: gone.
+  await b('PUT', '/me/champ-select', { puuid: 'pb', since, detail: null })
+  expect(await (await b('GET', '/me/champ-select')).json()).toBeNull()
 })

@@ -45,6 +45,7 @@ import {
   getAccountState,
   getFavouritePresence,
   getMergePreview,
+  getMyChampSelect,
   getPublicApiUrl,
   getSettings,
   mergeAccounts,
@@ -58,6 +59,7 @@ import {
   unlinkAccount,
   type WebAccountState,
 } from '../server/account.ts'
+import { getCsChampions } from '../server/champ-select.ts'
 import { getLiveArt, getLiveStatus } from '../server/profile.ts'
 import { getSiteConfig } from '../server/site-config.ts'
 import { getMySquads } from '../server/squads.ts'
@@ -190,6 +192,8 @@ function useAccountBackend(state: WebAccountState, publicApiUrl: string): Accoun
       merge: (token) => mergeAccounts({ data: { token } }),
       championSkins: (id) => getChampionSkins({ data: { id } }),
       liveStatus: loadLiveStatus,
+      myChampSelect: () => getMyChampSelect(),
+      csChampions: () => getCsChampions(),
     }),
     [state, publicApiUrl],
   )

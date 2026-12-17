@@ -37,6 +37,7 @@ import {
   authProviderSchema,
   type ChampionStatsResponse,
   championKeySchema,
+  champSelectInputSchema,
   desktopExchangeSchema,
   type FavouriteInput,
   type FavouritePresence,
@@ -46,6 +47,7 @@ import {
   type ItemSlotStat,
   type ItemStat,
   itemChampionsQuerySchema,
+  LIVE_LOADING_CACHE_MS,
   type LinkInput,
   type LinkResult,
   type LinkVisibility,
@@ -62,6 +64,7 @@ import {
   type MergedBuild,
   type MergePreview,
   type MergeSide,
+  type MyChampSelect,
   type MyCustomisation,
   type MySquads,
   matchupQuerySchema,
@@ -153,7 +156,8 @@ export type ProfileRefresher = {
 
 /** Spectator checks via the worker, cached (see live-queue.ts). `full` = the live page's ranks, records, mastery. */
 export type LiveChecker = {
-  check(platform: Platform, riotId: RiotId, full: boolean): Promise<LiveResponse>
+  /** `idleCacheMs`: how long a cached "not in a game" answer still counts (default LIVE_IDLE_CACHE_MS). */
+  check(platform: Platform, riotId: RiotId, full: boolean, idleCacheMs?: number): Promise<LiveResponse>
 }
 
 export type AppDeps = {
@@ -245,6 +249,8 @@ export type AccountStore = {
   favouritePuuids(userId: string): Promise<Map<string, string | null>>
   /** The link's Status switch; null = not this user's link. */
   linkShareStatus(userId: string, puuid: string): Promise<boolean | null>
+  /** The linked puuid behind a profile whose Status is on (public presence on `GET /live`); null = none. */
+  statusPuuid(platform: Platform, riotId: RiotId): Promise<string | null>
   linkRiotAccount(userId: string, input: LinkInput): Promise<LinkResult>
   unlinkRiotAccount(userId: string, puuid: string): Promise<boolean>
   setPrimaryLink(userId: string, puuid: string): Promise<boolean>
@@ -622,8 +628,29 @@ export function createApp(deps: AppDeps) {
       })
       .delete('/me/presence', authed, async (c) => {
         const a = await account(c.get('userId'))
-        await deps.presence.delete(a?.linked.map((l) => l.puuid) ?? [])
+        const puuids = a?.linked.map((l) => l.puuid) ?? []
+        await deps.presence.delete(puuids)
+        await Promise.all(puuids.map((p) => deps.presence.setChampSelect(p, null)))
         return c.body(null, 204)
+      })
+      // Desktop champ select sync for the owner's web view (SPEC §3.1); private whatever Status says.
+      .put('/me/champ-select', authed, async (c) => {
+        const b = champSelectInputSchema.safeParse(await body(c))
+        if (!b.success) return c.json({ error: 'bad champ select' }, 400)
+        const { puuid, since, detail } = b.data
+        if ((await deps.accounts.linkShareStatus(c.get('userId'), puuid)) === null)
+          return c.json({ error: 'not linked' }, 403)
+        await deps.presence.setChampSelect(puuid, detail && { since, detail })
+        return c.body(null, 204)
+      })
+      .get('/me/champ-select', authed, async (c) => {
+        const linked = (await account(c.get('userId')))?.linked ?? []
+        const all = await deps.presence.getChampSelect(linked.map((l) => l.puuid))
+        const i = all.findIndex((x) => x !== null)
+        const [cs, l] = [all[i], linked[i]]
+        return c.json(
+          (cs && l ? { ...cs, platform: l.platform, riotId: l.riotId } : null) satisfies MyChampSelect | null,
+        )
       })
       .post('/me/links', authed, async (c) => {
         const b = linkInputSchema.safeParse(await body(c))
@@ -638,7 +665,10 @@ export function createApp(deps: AppDeps) {
       })
       .delete('/me/links/:puuid', authed, async (c) => {
         const ok = await deps.accounts.unlinkRiotAccount(c.get('userId'), c.req.param('puuid'))
-        if (ok) await deps.presence.delete([c.req.param('puuid')])
+        if (ok) {
+          await deps.presence.delete([c.req.param('puuid')])
+          await deps.presence.setChampSelect(c.req.param('puuid'), null)
+        }
         return ok ? c.json(await account(c.get('userId'))) : c.json({ error: 'not linked' }, 404)
       })
       .patch('/me/links/:puuid/visibility', authed, async (c) => {
@@ -1163,7 +1193,13 @@ export function createApp(deps: AppDeps) {
         const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))
         if (!who) return c.json({ error: 'bad platform or Riot ID' }, 400)
         const full = c.req.query('full') === '1'
-        return c.json((await deps.live.check(who.platform, who.riotId, full)) satisfies LiveResponse)
+        // Public phase from the player's own desktop (Status on): champ select / loading in, never picks (SPEC §5).
+        const puuid = await deps.accounts.statusPuuid(who.platform, who.riotId)
+        const p = puuid ? ((await deps.presence.get([puuid]))[0] ?? null) : null
+        const client = p?.state === 'champSelect' || p?.state === 'inGame' ? { state: p.state, since: p.since } : null
+        const idle = client?.state === 'inGame' ? LIVE_LOADING_CACHE_MS : undefined
+        const res = await deps.live.check(who.platform, who.riotId, full, idle)
+        return c.json({ ...res, client } satisfies LiveResponse)
       })
       // Desktop end-of-game LP (SPEC §3.2). No auth by design: a report is stored unverified and only reaches a
       // profile after reconcile against Riot data (docs/ARCHITECTURE.md § LP reports).

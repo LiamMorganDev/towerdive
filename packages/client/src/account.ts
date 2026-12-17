@@ -3,6 +3,7 @@ import {
   type AuthProvider,
   accountSchema,
   authProvidersSchema,
+  type ChampSelectInput,
   type Favourite,
   type FavouriteInput,
   type FavouritePresence,
@@ -14,7 +15,9 @@ import {
   linkCodeSchema,
   linkResultSchema,
   type MergePreview,
+  type MyChampSelect,
   mergePreviewSchema,
+  myChampSelectSchema,
   type PresenceInput,
   type ProfileCustomisationPatch,
   type SessionClient,
@@ -122,6 +125,13 @@ export function createAccountClient({ apiUrl }: { apiUrl: string }) {
     putPresence: async (token: string, p: PresenceInput) => {
       await call(token, 'PUT', '/me/presence', none, p)
     },
+    /** Desktop champ select sync (owner-only web view); `detail` null = ended. */
+    putChampSelect: async (token: string, cs: ChampSelectInput) => {
+      await call(token, 'PUT', '/me/champ-select', none, cs)
+    },
+    /** Your own champ select as your desktop app last synced it; null = not in champ select. */
+    getMyChampSelect: async (token: string): Promise<MyChampSelect | null> =>
+      (await call(token, 'GET', '/me/champ-select', (x) => myChampSelectSchema.nullable().parse(x))).data,
     /** Desktop sign-out / quit: clears the caller's presence. */
     deletePresence: async (token: string) => {
       await call(token, 'DELETE', '/me/presence', none)

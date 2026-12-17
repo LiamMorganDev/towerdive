@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { platformSchema } from './profile.ts'
+import { platformSchema, riotIdSchema } from './profile.ts'
 
 /** The League account signed in to the local client, as the desktop app reads it from the LCU. */
 export const lcuAccountSchema = z.object({
@@ -72,6 +72,23 @@ export const lcuChampSelectDetailSchema = z.object({
   banAction: lcuMyActionSchema.nullable(),
 })
 export type LcuChampSelectDetail = z.infer<typeof lcuChampSelectDetailSchema>
+
+/**
+ * Your own champ select as your desktop app syncs it for your web view (`GET /me/champ-select`, SPEC §3.1). Owner-only:
+ * never shown to anyone else (masked ally names, SPEC §5). `since` = when champ select started.
+ */
+export const champSelectSyncSchema = z.object({ since: z.iso.datetime(), detail: lcuChampSelectDetailSchema })
+export type ChampSelectSync = z.infer<typeof champSelectSyncSchema>
+/** `GET /me/champ-select`: the sync plus which of your linked accounts it is (your record on the page). */
+export const myChampSelectSchema = champSelectSyncSchema.extend({ platform: platformSchema, riotId: riotIdSchema })
+export type MyChampSelect = z.infer<typeof myChampSelectSchema>
+/** `PUT /me/champ-select` body: one of the caller's linked accounts; `detail` null = champ select ended. */
+export const champSelectInputSchema = z.object({
+  puuid: z.string().min(1).max(100),
+  since: z.iso.datetime(),
+  detail: lcuChampSelectDetailSchema.nullable(),
+})
+export type ChampSelectInput = z.infer<typeof champSelectInputSchema>
 
 /**
  * League-client link status: the Tauri contract (`lcu_status` command, `lcu://status` event).

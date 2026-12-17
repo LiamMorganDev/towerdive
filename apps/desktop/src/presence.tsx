@@ -1,7 +1,13 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { type PresenceInput, type PresenceState, presenceOfPhase, presencePuuid } from '@towerdive/shared'
-import { DesktopNavContext, useAccount } from '@towerdive/ui'
+import {
+  type ChampSelectInput,
+  type PresenceInput,
+  type PresenceState,
+  presenceOfPhase,
+  presencePuuid,
+} from '@towerdive/shared'
+import { DesktopNavContext, useAccount, useChampSelectSince } from '@towerdive/ui'
 import { use, useEffect, useRef } from 'react'
 
 /** Heartbeat cadence; the api keeps presence 90 s (SPEC §3.1). */
@@ -54,5 +60,51 @@ export function PresenceBeat({
       void off.then((f) => f())
     }
   }, [])
+  return null
+}
+
+/** Champ select sync: at most one PUT per this long while picks change (plus the presence cadence as a keep-alive). */
+export const CHAMP_SELECT_SYNC_MS = 1000
+
+/**
+ * Owner-only champ select sync (SPEC §3.1): signed in and in champ select on a linked account, sends
+ * `PUT /me/champ-select` on every change (throttled to 1 s) and every 30 s; `detail: null` when it ends, so your web
+ * view of it moves on. Linked is enough: this never reaches anyone else, so Status doesn't gate it.
+ */
+export function ChampSelectSync({ put }: { put: (cs: ChampSelectInput) => Promise<unknown> }) {
+  const nav = use(DesktopNavContext)
+  const { account } = useAccount()
+  const lcu = nav?.lcu
+  const inCs = lcu?.state === 'connected' && lcu.phase === 'ChampSelect'
+  const since = useChampSelectSince(inCs)
+  const clientPuuid = lcu?.state === 'connected' ? (lcu.account?.puuid ?? null) : null
+  const puuid = account?.linked.some((l) => l.puuid === clientPuuid) ? clientPuuid : null
+  const detail = inCs ? (nav?.champSelect?.detail ?? null) : null
+  const api = useRef(put)
+  api.current = put
+  const last = useRef<{ puuid: string; since: string } | null>(null)
+  const sentAt = useRef(0)
+
+  useEffect(() => {
+    if (!puuid || !since || !detail) {
+      // Ended (or the account changed): clear what we sent so the web view moves on at once.
+      const was = last.current
+      last.current = null
+      if (was) void api.current({ ...was, detail: null }).catch(() => {})
+      return
+    }
+    last.current = { puuid, since }
+    const send = () => {
+      sentAt.current = Date.now()
+      void api.current({ puuid, since, detail }).catch(() => {})
+    }
+    const wait = Math.max(0, sentAt.current + CHAMP_SELECT_SYNC_MS - Date.now())
+    const first = setTimeout(send, wait)
+    const keep = setInterval(send, PRESENCE_BEAT_MS)
+    return () => {
+      clearTimeout(first)
+      clearInterval(keep)
+    }
+  }, [puuid, since, detail])
   return null
 }

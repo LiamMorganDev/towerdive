@@ -6,6 +6,7 @@ import type {
   FavouritePresence,
   LinkVisibility,
   MergePreview,
+  MyChampSelect,
   Platform,
   ProfileCustomisationPatch,
   RiotId,
@@ -13,6 +14,7 @@ import type {
 } from '@towerdive/shared'
 import { FAVOURITES_CAP, favouriteKey } from '@towerdive/shared'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CsChampion } from '../client/champ-select/champ-select-page.tsx'
 import { showToast } from '../components/toast.tsx'
 import type { LoadLiveStatus } from '../live/in-game-button.tsx'
 import {
@@ -79,6 +81,10 @@ export type AccountBackend = {
   championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
   /** Web: cached spectator-v5 status check for the navbar's Live game dot (desktop uses LCU). */
   liveStatus?: LoadLiveStatus | undefined
+  /** Web: your champ select as your desktop app syncs it (owner-only); null = not in champ select. Desktop reads the LCU. */
+  myChampSelect?: (() => Promise<MyChampSelect | null>) | undefined
+  /** Web: every champion (Data Dragon) for the champ select banner and read-only page. */
+  csChampions?: (() => Promise<CsChampion[]>) | undefined
 }
 
 /** The desktop app's GitHub releases (the not-linked card and the You column prompt on the web). */
@@ -114,6 +120,8 @@ type Ctx = {
   merge: (token: string) => Promise<void>
   championSkins: (championId: string) => Promise<{ num: number; name: string }[]>
   liveStatus?: LoadLiveStatus | undefined
+  myChampSelect?: (() => Promise<MyChampSelect | null>) | undefined
+  csChampions?: (() => Promise<CsChampion[]>) | undefined
 }
 
 /** Signed out with no way in: api down, or no OAuth provider configured on the server. */
@@ -343,6 +351,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       },
       championSkins: (id) => b.current.championSkins(id),
       liveStatus: backend.liveStatus,
+      myChampSelect: backend.myChampSelect,
+      csChampions: backend.csChampions,
     }),
     [
       state,
@@ -350,6 +360,8 @@ export function AccountProvider({ backend, children }: { backend: AccountBackend
       backend.surface,
       backend.openLeague,
       backend.liveStatus,
+      backend.myChampSelect,
+      backend.csChampions,
       isFavourite,
       toggleFavourite,
       removeFavourite,

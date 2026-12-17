@@ -35,6 +35,7 @@ export {
   setFavouriteOrder,
   setLinkVisibility,
   setPrimaryLink,
+  statusPuuid,
   unlinkRiotAccount,
   upsertOAuthUser,
   useSession,

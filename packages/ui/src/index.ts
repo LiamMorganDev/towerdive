@@ -57,6 +57,12 @@ export {
   useDesktopNav,
 } from './client/lcu-status.tsx'
 export {
+  CHAMP_SELECT_HREF,
+  myChampionKey,
+  useChampSelectSince,
+  useWebChampSelect,
+} from './client/live-banner.tsx'
+export {
   type Abilities,
   nextSkill,
   type SkillBadgeData,

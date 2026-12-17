@@ -24,6 +24,8 @@ export const liveJobId = (platform: Platform, riotId: RiotId, full: boolean) =>
 
 /** How long a check answers repeat requests (profile views, page polls) before Riot is asked again. */
 export const LIVE_CACHE_MS = 60_000
+/** Loading in (the player's desktop says in game, Riot doesn't list it yet): a "not in a game" answer lasts only this long. */
+export const LIVE_LOADING_CACHE_MS = 10_000
 /** A "not in a game" answer: the live page re-checks this often. */
 export const LIVE_IDLE_CACHE_MS = 30_000
 
@@ -80,10 +82,19 @@ export const liveStatusSchema = z.discriminatedUnion('inGame', [
 ])
 export type LiveStatus = z.infer<typeof liveStatusSchema>
 
+/**
+ * The player's own desktop app says they're in champ select or loading in (presence, Status on). Public, phase and
+ * start time only: no champions or bans (SPEC §5). Lets the live page wait through champ select, then the game loading.
+ */
+export const liveClientPhaseSchema = z.object({ state: z.enum(['champSelect', 'inGame']), since: z.iso.datetime() })
+export type LiveClientPhase = z.infer<typeof liveClientPhaseSchema>
+
 /** GET /live/:platform/:riotId[?full=1]. queued = checking; not_found = no such Riot ID; failed = Riot down or no key. */
 export const liveResponseSchema = z.object({
   state: z.enum(['queued', 'ready', 'not_found', 'failed']),
   live: liveStatusSchema.nullable(),
+  /** Absent / null = no desktop presence to go on. */
+  client: liveClientPhaseSchema.nullish(),
 })
 export type LiveResponse = z.infer<typeof liveResponseSchema>
 

@@ -1,7 +1,7 @@
 import type { LiveGame, LiveParticipant, LiveStatus, Rank } from '@towerdive/shared'
 
 /** Live page previews: `?state=` on any live URL, and the synthetic demo player (Nightlane#EUW) is always in a game. */
-export const liveDemoStates = ['game', 'loading', 'none', 'error', 'not_found'] as const
+export const liveDemoStates = ['game', 'loading', 'none', 'error', 'not_found', 'champSelect', 'gameLoading'] as const
 export type LiveDemoState = (typeof liveDemoStates)[number]
 
 const rank = (tier: Rank['tier'], division: Rank['division'], lp: number, wins: number, losses: number): Rank => ({
