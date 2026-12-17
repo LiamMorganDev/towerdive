@@ -39,6 +39,7 @@ export function crawlerHint(o: AdminCrawlerOverview): { main: string; warn: bool
       warn: true,
       tail,
     }
+  if (o.ok === 0 && o.paused > 0) return { main: `All ${o.paused} paused`, warn: false, tail: '' }
   return { main: `${o.ok} ${o.ok === 1 ? 'platform' : 'platforms'} OK`, warn: false, tail }
 }
 

@@ -149,13 +149,17 @@ function PlatformMenu({
               {paused ? 'Resume' : 'Pause'} crawling <code className="font-mono text-13">{p.code}</code>
             </span>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={adminMenuItem} onSelect={() => onPick('sync', trigger.current)}>
+          <DropdownMenu.Item
+            className={adminMenuItem}
+            disabled={paused}
+            onSelect={() => onPick('sync', trigger.current)}
+          >
             <RefreshCw aria-hidden="true" />
             Sync ladder now
           </DropdownMenu.Item>
           <DropdownMenu.Item
             className={adminMenuItem}
-            disabled={failed === 0}
+            disabled={paused || failed === 0}
             onSelect={() => onPick('retry-failed', trigger.current)}
           >
             <RefreshCw aria-hidden="true" />
@@ -875,7 +879,6 @@ export function CrawlerView({
     return (
       <>
         {head}
-        <LiveBar at={q.at} paused={q.paused} onPause={q.setPaused} />
         <Skeletons />
       </>
     )
@@ -883,7 +886,6 @@ export function CrawlerView({
     return (
       <>
         {head}
-        <LiveBar at={q.at} paused={q.paused} onPause={q.setPaused} />
         <ErrorBlock copy={COPY.crawler.error} onRetry={q.refetch} />
       </>
     )
