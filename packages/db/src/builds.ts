@@ -76,22 +76,29 @@ export async function championPatchStats(db: Db, championKey: number): Promise<P
 }
 
 // The all-champion stats sum every champion + role's newest stored build (the live patch once refreshed).
-// shortcut: games are summed source samples (sources overlap), so only win rate / relative share are meaningful;
+// shortcut: games are summed source samples (sources overlap), so only win rate / relative share are meaningful (see NORM_GAMES);
 // recomputed per request (~340 rows of jsonb); cache or materialise if /stats gets traffic.
 const newest = sql`select distinct on (champion_key, role) data from merged_builds
   order by champion_key, role, string_to_array(patch, '.')::int[] desc`
+
+// Every champion + role counts as NORM_GAMES games spread over its options by their merged pick share (`score`, 0-1), so a
+// 300-game crawler build weighs the same as a 30,000-game scraper one at the same share; win rate is unchanged. `games` can't
+// be the weight: it is only the sources that carried the block, not the row's total. Only the all-champion sums use it.
+const NORM_GAMES = 1000
+const share = sql`((e->>'score')::float * ${NORM_GAMES})`
+const winsOf = sql`(${share} * (e->>'wins')::float / nullif((e->>'games')::float, 0))`
 
 /** Item win rates over all champions: overall and per buy slot. Rows saved before these blocks existed add nothing. */
 export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: ItemSlotStat[]; patch: string | null }> {
   const [items, slots, patch] = await Promise.all([
     db.execute<ItemStat>(sql`with latest as (${newest})
-      select (e->>'value')::int as item, sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+      select (e->>'value')::int as item, sum(${share})::int as games, sum(${winsOf})::int as wins
       from latest, jsonb_array_elements(data->'items') e group by 1 order by games desc`),
     db.execute<ItemSlotStat>(sql`with latest as (${newest})
       select (e->'value'->>'slot')::int as slot, (e->'value'->>'item')::int as item,
-        sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins,
-        (sum((e->'value'->>'minute')::float * (e->>'games')::int) filter (where e->'value'->>'minute' is not null)
-          / nullif(sum((e->>'games')::int) filter (where e->'value'->>'minute' is not null), 0)) as minute
+        sum(${share})::int as games, sum(${winsOf})::int as wins,
+        (sum((e->'value'->>'minute')::float * ${share}) filter (where e->'value'->>'minute' is not null)
+          / nullif(sum(${share}) filter (where e->'value'->>'minute' is not null), 0)) as minute
       from latest, jsonb_array_elements(data->'itemSlots') e group by 1, 2 order by slot, games desc`),
     db.execute<{ patch: string }>(
       sql`select patch from merged_builds order by string_to_array(patch, '.')::int[] desc limit 1`,
@@ -104,7 +111,7 @@ export async function itemStats(db: Db): Promise<{ items: ItemStat[]; slots: Ite
 export async function runeStats(db: Db): Promise<RuneStat[]> {
   const rows = await db.execute<RuneStat>(sql`with latest as (${newest})
     select (e->'value'->>'id')::int as id, e->'value'->>'shard' as shard,
-      sum((e->>'games')::int)::int as games, sum((e->>'wins')::int)::int as wins
+      sum(${share})::int as games, sum(${winsOf})::int as wins
     from latest, jsonb_array_elements(data->'runeStats') e group by 1, 2 order by games desc`)
   return [...rows]
 }

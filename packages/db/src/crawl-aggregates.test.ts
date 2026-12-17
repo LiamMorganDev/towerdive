@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest'
 import { type CrawledMatch, saveCrawledMatch } from './crawl.ts'
-import { bracketsOf, crawledBuildRows, crawledTierFetch, regionsOf } from './crawl-aggregates.ts'
+import { bracketsOf, crawledBuildAggregates, crawledTierFetch, regionsOf } from './crawl-aggregates.ts'
 import { createDb } from './index.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
@@ -121,9 +121,11 @@ describe.skipIf(!url)('crawler aggregates (SQL)', () => {
     ).toMatchObject({ games: 3, wins: 1, goldAt15: -500 })
   })
 
-  test('build rows: every crawled game of the champion with a role, columns possibly null', async () => {
-    const rows = await crawledBuildRows(db, A, [PATCH])
-    expect(rows.filter((r) => r.patch === PATCH)).toHaveLength(3) // the remake is out
-    expect(rows[0]).toMatchObject({ role: 'TOP', skillOrder: null, itemPurchases: null })
+  test('build aggregates: every crawled game of the champion with a role is counted, columns possibly null', async () => {
+    const agg = await crawledBuildAggregates(db, A, [PATCH], { legendary: [], boots: [] })
+    expect(agg.base.filter((r) => r.patch === PATCH).reduce((n, r) => n + r.n, 0)).toBe(3) // the remake is out
+    expect(agg.base[0]).toMatchObject({ role: 'TOP' })
+    expect(agg.skills).toEqual([]) // no game of the fixture has a skill order
+    expect(agg.itemGames).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { crawledBuildRows, type Db, upsertMergedBuild } from '@towerdive/db'
+import { crawledBuildAggregates, type Db, upsertMergedBuild } from '@towerdive/db'
 import type { Job, Queue } from 'bullmq'
 import { allSources, type SourceControl } from '../admin.ts'
 import { championLookup } from '../profiles/champions.ts'
@@ -38,7 +38,7 @@ export function buildsProcessor(db: Db, queue: Queue, control: SourceControl = a
       const riot = async (key: number) => {
         try {
           const [lookup, kinds, patches] = await Promise.all([championLookup(), itemKinds(), livePatches()])
-          return riotBuildCandidates(await crawledBuildRows(db, lookup(key).id, patches), key, kinds)
+          return riotBuildCandidates(await crawledBuildAggregates(db, lookup(key).id, patches, kinds), key)
         } catch (e) {
           console.error(`builds riot ${key}:`, e)
           return []

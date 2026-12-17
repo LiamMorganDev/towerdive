@@ -107,6 +107,10 @@ pub fn platform_from_region(region: &str) -> Option<&'static str> {
         "TR" | "TR1" => "TR1",
         "RU" => "RU",
         "JP" | "JP1" => "JP1",
+        "ME" | "ME1" => "ME1",
+        "SG" | "SG2" => "SG2",
+        "TW" | "TW2" => "TW2",
+        "VN" | "VN2" => "VN2",
         _ => return None,
     })
 }
@@ -697,12 +701,16 @@ mod tests {
             ("TR", "TR1"),
             ("RU", "RU"),
             ("JP", "JP1"),
+            ("ME1", "ME1"),
+            ("SG2", "SG2"),
+            ("TW", "TW2"),
+            ("VN", "VN2"),
             ("euw", "EUW1"),
         ] {
             assert_eq!(platform_from_region(region), Some(platform), "{region}");
         }
         assert_eq!(platform_from_region("PBE"), None);
-        assert_eq!(platform_from_region("SG2"), None);
+        assert_eq!(platform_from_region("PH2"), None);
     }
 
     fn eog_block() -> Value {

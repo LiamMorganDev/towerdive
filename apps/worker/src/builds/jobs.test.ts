@@ -7,20 +7,20 @@ const saved: unknown[] = []
 vi.mock('@towerdive/db', async (orig) => ({
   ...(await orig<typeof import('@towerdive/db')>()),
   upsertMergedBuild: async (_db: unknown, b: unknown) => void saved.push(b),
-  crawledBuildRows: async () => [
-    {
-      role: 'TOP',
-      patch: '16.24',
-      win: true,
-      spells: [4, 14],
-      primaryStyle: null,
-      subStyle: null,
-      perks: null,
-      shards: null,
-      skillOrder: null,
-      itemPurchases: null,
-    },
-  ],
+  crawledBuildAggregates: async () => ({
+    base: [{ role: 'TOP', patch: '16.24', n: 1, wins: 1, key: null, x: null }],
+    spells: [{ role: 'TOP', patch: '16.24', n: 1, wins: 1, key: [4, 14], x: null }],
+    runes: [],
+    runeStats: [],
+    skills: [],
+    itemGames: [],
+    starters: [],
+    cores: [],
+    situational: [],
+    slots: [],
+    boots: [],
+    items: [],
+  }),
 }))
 vi.mock('../profiles/champions.ts', () => ({ championLookup: async () => () => ({ id: 'Aatrox', name: 'Aatrox' }) }))
 vi.mock('./riot.ts', async (orig) => ({

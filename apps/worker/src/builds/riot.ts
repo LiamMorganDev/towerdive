@@ -1,4 +1,4 @@
-import { type CrawledBuildRow, comparePatch } from '@towerdive/db'
+import { type BuildAgg, type CrawledBuildAggregates, comparePatch } from '@towerdive/db'
 import { type BuildCandidate, CRAWLER_MIN_GAMES, type Role } from '@towerdive/shared'
 import { ROLE_SHARE_MIN } from '../tiers/merge.ts'
 
@@ -7,11 +7,6 @@ import { ROLE_SHARE_MIN } from '../tiers/merge.ts'
  * straight from Boots of Speed: tier-3 boots upgrade from those, so they are not boots picks) and trinkets (never counted).
  */
 export type ItemKinds = { legendary: ReadonlySet<number>; boots: ReadonlySet<number>; trinket?: ReadonlySet<number> }
-/** Starting items = bought before this game second; core = the first CORE_SIZE legendaries in order; the rest are situational. */
-const STARTER_BEFORE_SEC = 90
-const CORE_SIZE = 3
-const MAX_SLOTS = 5
-
 const DD = 'https://ddragon.leagueoflegends.com'
 let cache: { at: number; kinds: Promise<ItemKinds> } | undefined
 
@@ -45,24 +40,10 @@ export function itemKinds(): Promise<ItemKinds> {
   return kinds
 }
 
-/** Counts of one kind of option: how many games chose it and won. */
-class Tally<V> {
-  readonly m = new Map<string, { games: number; wins: number; value: V; x: number }>()
-  add(key: string, value: V, win: boolean, x = 0) {
-    const e = this.m.get(key) ?? { games: 0, wins: 0, value, x: 0 }
-    e.games++
-    e.x += x
-    if (win) e.wins++
-    this.m.set(key, e)
-  }
-  /** Most picked first. */
-  list<T = V>(value: (e: { games: number; value: V; x: number }) => T = (e) => e.value as unknown as T) {
-    return [...this.m.values()]
-      .sort((a, b) => b.games - a.games)
-      .map((e) => ({ games: e.games, wins: e.wins, value: value(e) }))
-  }
-}
-const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b)
+/** Most picked first. */
+const list = <K, T>(rows: BuildAgg<K>[], value: (r: BuildAgg<K>) => T) =>
+  rows.sort((a, b) => b.n - a.n).map((r) => ({ games: r.n, wins: r.wins, value: value(r) }))
+const sum = (rows: { n: number }[]) => rows.reduce((a, r) => a + r.n, 0)
 
 /** Basic abilities in the order they reach rank 5 (never-maxed ones last, most levelled first). */
 function maxOrder(levels: string[]): ('Q' | 'W' | 'E')[] {
@@ -74,124 +55,80 @@ function maxOrder(levels: string[]): ('Q' | 'W' | 'E')[] {
 }
 
 /**
- * One `riot` candidate per role from a champion's crawled rows: the role's newest crawled patch when it has
- * CRAWLER_MIN_GAMES rows there, else the one before when that has more. Roles under ROLE_SHARE_MIN of the champion's games on that patch are off-role.
- * A row missing a block's columns (perks, purchases, ...) still counts for the blocks it has; `blockGames` says how many
- * games carried each block, which the merge needs for its per-block threshold.
+ * One `riot` candidate per role from a champion's crawled block counts (`crawledBuildAggregates`, which classifies purchases in
+ * SQL): the role's newest crawled patch when it has CRAWLER_MIN_GAMES games there, else the one before when that has more. Roles
+ * under ROLE_SHARE_MIN of the champion's games on that patch are off-role. A game missing a block's columns (perks, purchases, ...)
+ * still counts for the blocks it has; `blockGames` says how many games carried each block, which the merge needs for its
+ * per-block threshold.
  */
-export function riotBuildCandidates(rows: CrawledBuildRow[], championKey: number, kinds: ItemKinds): BuildCandidate[] {
-  const perPatch = (rs: CrawledBuildRow[]) => Map.groupBy(rs, (r) => r.patch)
-  const total = perPatch(rows)
-  return [...Map.groupBy(rows, (r) => r.role)].flatMap(([role, roleRows]) => {
-    const counts = perPatch(roleRows)
-    const [newest, previous] = [...counts.keys()].sort((a, b) => comparePatch(b, a))
+export function riotBuildCandidates(agg: CrawledBuildAggregates, championKey: number): BuildCandidate[] {
+  const games = (rows: BuildAgg<unknown>[], role: Role, patch: string) =>
+    rows.filter((r) => r.role === role && r.patch === patch)
+  const total = (patch: string) => sum(agg.base.filter((r) => r.patch === patch))
+  return [...new Set(agg.base.map((r) => r.role))].flatMap((role) => {
+    const patches = agg.base.filter((r) => r.role === role).map((r) => r.patch)
+    const [newest, previous] = patches.sort((a, b) => comparePatch(b, a))
     if (!newest) return []
-    const [n0, n1] = [counts.get(newest)?.length ?? 0, previous ? (counts.get(previous)?.length ?? 0) : 0]
+    const [n0, n1] = [sum(games(agg.base, role, newest)), previous ? sum(games(agg.base, role, previous)) : 0]
     const patch = previous && n0 < CRAWLER_MIN_GAMES && n1 > n0 ? previous : newest
-    const rs = counts.get(patch) ?? []
-    if (rs.length / (total.get(patch)?.length ?? 1) < ROLE_SHARE_MIN) return []
-    return [build(role, patch, rs)]
+    if (sum(games(agg.base, role, patch)) / (total(patch) || 1) < ROLE_SHARE_MIN) return []
+    return [build(role, patch)]
   })
 
-  function build(role: Role, patch: string, rs: CrawledBuildRow[]): BuildCandidate {
-    const runes = new Tally<{ primaryStyle: number; subStyle: number; perks: number[]; shards: number[] }>()
-    const runeStats = new Tally<{ id: number; shard?: 'offense' | 'flex' | 'defense' }>()
-    const spells = new Tally<number[]>()
-    const skills = new Tally<('Q' | 'W' | 'E')[]>()
-    const levelsOf = new Map<string, Tally<('Q' | 'W' | 'E' | 'R')[]>>() // per max order: its most common level-up sequence
-    const starters = new Tally<number[]>()
-    const cores = new Tally<number[]>()
-    const boots = new Tally<number>()
-    const situational = new Tally<number>()
-    const slots = new Tally<{ slot: number; item: number }>()
-    const items = new Tally<number>()
-    const n = { runes: 0, spells: 0, skills: 0, items: 0 }
-    for (const r of rs) {
-      const { win } = r
-      if (r.spells?.length === 2) {
-        spells.add(sorted(r.spells).join(), r.spells, win)
-        n.spells++
-      }
-      if (r.primaryStyle != null && r.subStyle != null && r.perks?.length === 6 && r.shards?.length === 3) {
-        const page = { primaryStyle: r.primaryStyle, subStyle: r.subStyle, perks: r.perks, shards: r.shards }
-        runes.add(`${r.primaryStyle}/${r.subStyle}/${sorted(r.perks)}/${r.shards}`, page, win)
-        for (const id of r.perks) runeStats.add(String(id), { id }, win)
-        r.shards.forEach((id, i) => {
-          const shard = (['offense', 'flex', 'defense'] as const)[i] ?? 'offense' // 3 shards, checked above
-          runeStats.add(`${id}/${shard}`, { id, shard }, win)
-        })
-        n.runes++
-      }
-      const lv = r.skillOrder as ('Q' | 'W' | 'E' | 'R')[] | null
-      if (lv?.length) {
-        const order = maxOrder(lv)
-        const key = order.join('')
-        skills.add(key, order, win)
-        const t = levelsOf.get(key) ?? new Tally()
-        t.add(lv.join(''), lv, win)
-        levelsOf.set(key, t)
-        n.skills++
-      }
-      if (r.itemPurchases?.length) {
-        n.items++
-        const buys = r.itemPurchases
-        const starter = [
-          ...new Set(
-            buys.filter((b) => b.atSec < STARTER_BEFORE_SEC && !kinds.trinket?.has(b.itemId)).map((b) => b.itemId),
-          ),
-        ]
-        if (starter.length) starters.add(sorted(starter).join(), sorted(starter), win)
-        const done = buys.filter(
-          (b, i) => kinds.legendary.has(b.itemId) && buys.findIndex((x) => x.itemId === b.itemId) === i,
-        )
-        if (done.length) {
-          const core = done.slice(0, CORE_SIZE).map((b) => b.itemId)
-          cores.add(core.join(), core, win)
-        }
-        for (const b of done.slice(CORE_SIZE)) situational.add(String(b.itemId), b.itemId, win)
-        done.slice(0, MAX_SLOTS).forEach((b, i) => {
-          slots.add(`${i + 1}/${b.itemId}`, { slot: i + 1, item: b.itemId }, win, b.atSec / 60)
-        })
-        const pair = buys.find((b) => kinds.boots.has(b.itemId))
-        if (pair) boots.add(String(pair.itemId), pair.itemId, win)
-        for (const id of new Set([...done.map((b) => b.itemId), ...(pair ? [pair.itemId] : [])])) {
-          items.add(String(id), id, win)
-        }
-      }
+  function build(role: Role, patch: string): BuildCandidate {
+    const of = <K>(rows: BuildAgg<K>[]) => games(rows, role, patch) as BuildAgg<K>[]
+    const [base] = of(agg.base)
+    const skills = new Map<
+      string,
+      { order: ('Q' | 'W' | 'E')[]; n: number; wins: number; levels: BuildAgg<('Q' | 'W' | 'E' | 'R')[]>[] }
+    >()
+    for (const r of of(agg.skills)) {
+      const order = maxOrder(r.key)
+      const e = skills.get(order.join('')) ?? { order, n: 0, wins: 0, levels: [] }
+      e.n += r.n
+      e.wins += r.wins
+      e.levels.push(r)
+      skills.set(order.join(''), e)
     }
+    const [runes, spells, items] = [of(agg.runes), of(agg.spells), of(agg.itemGames)]
     return {
       source: 'riot' as const,
       championKey,
       role,
       patch,
-      games: rs.length,
-      wins: rs.filter((r) => r.win).length,
-      runes: runes.list(),
-      spells: spells.list(),
-      starterItems: starters.list(),
-      coreItems: cores.list(),
-      boots: boots.list(),
-      situationalItems: situational.list(),
-      skillOrder: skills.list((e) => ({
-        levels: levelsOf.get(e.value.join(''))?.list()[0]?.value ?? [],
-        maxOrder: e.value,
-      })),
-      itemSlots: slots.list((e) => ({ ...e.value, minute: e.x / e.games })),
-      items: items.list(),
-      runeStats: runeStats.list(),
+      games: base?.n ?? 0,
+      wins: base?.wins ?? 0,
+      runes: list(runes, (r) => r.key),
+      spells: list(spells, (r) => r.key),
+      starterItems: list(of(agg.starters), (r) => r.key),
+      coreItems: list(of(agg.cores), (r) => r.key),
+      boots: list(of(agg.boots), (r) => r.key),
+      situationalItems: list(of(agg.situational), (r) => r.key),
+      skillOrder: [...skills.values()]
+        .sort((a, b) => b.n - a.n)
+        .map((e) => ({
+          games: e.n,
+          wins: e.wins,
+          value: { levels: list(e.levels, (r) => r.key)[0]?.value ?? [], maxOrder: e.order },
+        })),
+      itemSlots: list(of(agg.slots), (r) => ({ ...r.key, minute: (r.x ?? 0) / 60 / r.n })),
+      items: list(of(agg.items), (r) => r.key),
+      runeStats: list(of(agg.runeStats), (r) =>
+        r.key.shard ? { id: r.key.id, shard: r.key.shard } : { id: r.key.id },
+      ),
       history: { all: [], emerald_plus: [] },
       variants: [],
       blockGames: {
-        runes: n.runes,
-        runeStats: n.runes,
-        spells: n.spells,
-        skillOrder: n.skills,
-        starterItems: n.items,
-        coreItems: n.items,
-        boots: n.items,
-        situationalItems: n.items,
-        itemSlots: n.items,
-        items: n.items,
+        runes: sum(runes),
+        runeStats: sum(runes),
+        spells: sum(spells),
+        skillOrder: sum(of(agg.skills)),
+        starterItems: sum(items),
+        coreItems: sum(items),
+        boots: sum(items),
+        situationalItems: sum(items),
+        itemSlots: sum(items),
+        items: sum(items),
       },
     }
   }

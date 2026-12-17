@@ -80,7 +80,11 @@ export const CRAWL_PLATFORM_INFO: Record<Platform, { name: string; host: Regiona
   EUN1: { name: 'EU Nordic & East', host: 'europe' },
   TR1: { name: 'Türkiye', host: 'europe' },
   RU: { name: 'Russia', host: 'europe' },
+  ME1: { name: 'Middle East', host: 'europe' },
   OC1: { name: 'Oceania', host: 'sea' },
+  SG2: { name: 'Singapore', host: 'sea' },
+  TW2: { name: 'Taiwan', host: 'sea' },
+  VN2: { name: 'Vietnam', host: 'sea' },
 }
 
 /** Failed crawl jobs stay this long (seconds): the admin panel counts them as errors and "Retry failed" re-runs them. */

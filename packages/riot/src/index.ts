@@ -37,6 +37,9 @@ export const regionalRoute: Record<Platform, RegionalRoute> = {
   vn2: 'sea',
 }
 
+// account-v1 only exists on americas / asia / europe (identical data per cluster), so SEA platforms use asia.
+const accountRoute = (p: Platform) => (regionalRoute[p] === 'sea' ? 'asia' : regionalRoute[p])
+
 export type RiotAccount = { puuid: string; gameName: string; tagLine: string }
 export type RiotSummoner = { puuid: string; profileIconId: number; summonerLevel: number }
 export type RiotLeagueEntry = {
@@ -316,7 +319,7 @@ export function createRiotClient(options: RiotClientOptions): RiotClient & RiotC
     const get = <T>(host: string, path: string, allow404 = false) => request<T>(host, path, low, allow404)
     return {
       accountByRiotId: (platform, gameName, tagLine) =>
-        get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
+        get(accountRoute(platform), `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
       summonerByPuuid: (platform, puuid) => get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`, true),
       leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
       matchIdsByPuuid: (platform, puuid, { type, count = 20, queue, startTime } = {}) =>
