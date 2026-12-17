@@ -384,6 +384,7 @@ test('champ select: /live shows only the public phase (Status on); the full sess
     isCustomGame: false,
     allies: [{ cellId: 0, championId: 103, pickIntentChampionId: null, assignedPosition: 'middle', locked: false }],
     enemies: [{ cellId: 5, championId: null }],
+    allyBans: [],
     bans: [],
     pickAction: null,
     banAction: null,
