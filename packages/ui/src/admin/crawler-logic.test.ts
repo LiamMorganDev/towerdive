@@ -44,9 +44,9 @@ describe('crawler Overview hint', () => {
     })
     expect(crawlerHint(ov({ ok: 10, paused: 1 })).main).toBe('10 platforms OK')
     expect(crawlerHint(ov({ ok: 0, paused: 11 }))).toEqual({
-      main: '0 platforms OK',
+      main: 'All 11 paused',
       warn: false,
-      tail: ' · 11 paused',
+      tail: '',
     })
     expect(crawlerHint(ov({ ok: 1, platforms: 1 })).main).toBe('1 platform OK')
   })
