@@ -1,7 +1,23 @@
 import { z } from 'zod'
 import { CHAMPION_CLASSES } from './champion-class.ts'
 
-export const platformSchema = z.enum(['EUW1', 'EUN1', 'NA1', 'KR', 'BR1', 'LA1', 'LA2', 'OC1', 'TR1', 'RU', 'JP1'])
+export const platformSchema = z.enum([
+  'EUW1',
+  'EUN1',
+  'NA1',
+  'KR',
+  'BR1',
+  'LA1',
+  'LA2',
+  'OC1',
+  'TR1',
+  'RU',
+  'JP1',
+  'ME1',
+  'SG2',
+  'TW2',
+  'VN2',
+])
 export type Platform = z.infer<typeof platformSchema>
 
 /** Lower-case region slug used in URLs (web, api, op.gg) → Riot platform. */
@@ -17,6 +33,10 @@ export const platformBySlug = {
   tr: 'TR1',
   ru: 'RU',
   jp: 'JP1',
+  me: 'ME1',
+  sg: 'SG2',
+  tw: 'TW2',
+  vn: 'VN2',
 } as const satisfies Record<string, Platform>
 export type PlatformSlug = keyof typeof platformBySlug
 export const platformSlugSchema = z.enum(Object.keys(platformBySlug) as [PlatformSlug, ...PlatformSlug[]])

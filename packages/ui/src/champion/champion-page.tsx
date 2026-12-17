@@ -231,13 +231,19 @@ function SourcesMenu({ build }: { build: MergedBuild }) {
   const total = build.sources.reduce((s, x) => s + x.games, 0)
   const old = build.sources.filter((s) => s.patch !== build.patch).length
   const sources = [...build.sources].sort((a, b) => b.games - a.games)
+  const sites = build.sources.filter((s) => s.source !== 'riot').length
+  const crawler = sites < build.sources.length
+  // The Riot crawler is our own match sample, not a site: "4 sites + Riot crawler".
+  const label = [sites ? `${sites} ${sites === 1 ? 'site' : 'sites'}` : '', crawler ? 'Riot crawler' : '']
+    .filter(Boolean)
+    .join(' + ')
   return (
     <div className="basis-full">
       <Popover.Root>
         <Popover.Trigger className="inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] bg-raised px-2 py-0.5 text-12 text-fg-sub seam hover:border-seam-strong hover:bg-raised-2 data-[state=open]:bg-raised-2">
           <span className="font-semibold text-fg">Sources</span>
           <span>
-            {build.sources.length} sites · {build.patch}
+            {label} · {build.patch}
             {old > 0 && <span className="text-warn"> · {old} on last patch</span>} · {count(total)} games
           </span>
           <ChevronDown className="size-3.5 text-fg-faint" aria-hidden="true" />
@@ -251,8 +257,7 @@ function SourcesMenu({ build }: { build: MergedBuild }) {
             className="z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-fc bg-raised p-1 seam data-[state=open]:animate-[fc-fade-in_150ms_ease-out]"
           >
             <p className="px-3 pt-2 pb-1.5 text-11 text-fg-faint">
-              Merged from {build.sources.length} sites, weighted by games. Samples overlap, so the total isn't real
-              games.
+              Merged from {label}, weighted by games. Samples overlap, so the total isn't real games.
             </p>
             <ul>
               {sources.map((s) => {

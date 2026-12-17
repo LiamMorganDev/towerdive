@@ -14,6 +14,7 @@ Every site keys champions by Riot numeric id (op.gg and u.gg also items, runes a
 | EUN1 | eune | eun1 | eun1 | europe |
 | TR1 | tr | tr1 | tr1 | europe |
 | RU | ru | ru | ru | europe |
+| ME1 | me | me1 | me1 | europe |
 | NA1 | na | na1 | na1 | americas |
 | BR1 | br | br1 | br1 | americas |
 | LA1 | lan | la1 | la1 | americas |
@@ -21,6 +22,9 @@ Every site keys champions by Riot numeric id (op.gg and u.gg also items, runes a
 | KR | kr | kr | kr | asia |
 | JP1 | jp | jp1 | jp1 | asia |
 | OC1 | oce | oc1 | oc1 | sea |
+| SG2 | sg | sg2 | sg2 | sea |
+| TW2 | tw | tw2 | tw2 | sea |
+| VN2 | vn | vn2 | vn2 | sea |
 
 ## op.gg
 
@@ -98,7 +102,7 @@ The worker uses `RIOT_API_KEY` server-side for normal-priority profile requests.
 
 | Need | Endpoint | Host |
 |---|---|---|
-| puuid + canonical Riot ID | `account-v1 /riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | regional |
+| puuid + canonical Riot ID | `account-v1 /riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | regional; account-v1 has no `sea` cluster, so the SEA platforms (OC1, SG2, TW2, VN2) call `asia` (`accountRoute` in `packages/riot`; identical data per cluster) |
 | level, icon (always) | `summoner-v4 /lol/summoner/v4/summoners/by-puuid/{puuid}` | platform |
 | rank, Solo/Duo + Flex (always; no entry = unranked = `null`) | `league-v4 /lol/league/v4/entries/by-puuid/{puuid}` | platform |
 | recent match ids | `match-v5 /lol/match/v5/matches/by-puuid/{puuid}/ids`: fetches `{ type: 'ranked', count }` + unfiltered `{ count }` in parallel, `count` = the refresh's depth (20 recent, 100 deep; Riot's max), deduped newest-first so ARAM-heavy history never starves SR analytics; only ids no scraper detailed and not stored are fetched. A failed list keeps the other | regional |

@@ -117,54 +117,146 @@ export async function crawledTierFetch(db: Db, patches: string[], keyOf: Map<str
   }
 }
 
-/** One crawled participant row of a champion, the columns a build is derived from (any may be null, see DATA_SOURCES.md). */
-export type CrawledBuildRow = {
-  role: Role
-  patch: string
-  win: boolean
-  spells: number[] | null
-  primaryStyle: number | null
-  subStyle: number | null
-  perks: number[] | null
-  shards: number[] | null
-  skillOrder: string[] | null
-  itemPurchases: { itemId: number; atSec: number }[] | null
+/** Starting items = bought before this game second; core = the first CORE_SIZE legendaries in order; slots = the first MAX_SLOTS. */
+const STARTER_BEFORE_SEC = 90
+const CORE_SIZE = 3
+const MAX_SLOTS = 5
+
+/** Data Dragon item ids by kind (the builds merge classifies a game's purchases in SQL with these). */
+type ItemKindIds = {
+  legendary: Iterable<number>
+  boots: Iterable<number>
+  trinket?: Iterable<number>
 }
 
+/** One counted option of a build block: `n` games of a role on a patch chose `key`, `wins` of them won (`x` = summed purchase seconds, slots only). */
+export type BuildAgg<K = null> = { role: Role; patch: string; n: number; wins: number; key: K; x: number | null }
+export type RuneStatKey = { id: number; shard: 'offense' | 'flex' | 'defense' | null }
+/** A champion's crawled games counted per build block, everything `riotBuildCandidates` needs (no per-game rows). */
+export type CrawledBuildAggregates = {
+  /** Every game with a role, per role + patch (patch choice, role share, games / wins). */
+  base: BuildAgg[]
+  spells: BuildAgg<number[]>[] // grouped by the sorted pair; the key is its most common real D/F order
+  runes: BuildAgg<{ primaryStyle: number; subStyle: number; perks: number[]; shards: number[] }>[]
+  runeStats: BuildAgg<RuneStatKey>[]
+  skills: BuildAgg<('Q' | 'W' | 'E' | 'R')[]>[]
+  /** Games with purchases. */
+  itemGames: BuildAgg[]
+  starters: BuildAgg<number[]>[]
+  cores: BuildAgg<number[]>[]
+  situational: BuildAgg<number>[]
+  slots: BuildAgg<{ slot: number; item: number }>[]
+  boots: BuildAgg<number>[]
+  items: BuildAgg<number>[]
+}
+
+const ids = (xs: Iterable<number> = []) =>
+  sql`array[${sql.join(
+    [...xs].map((i) => sql`${i}::int`),
+    sql`, `,
+  )}]::int[]`
+
 /**
- * Every crawled game of one champion (Data Dragon id) that has a role, on `patches`, for the builds merge.
- * Bounded by patch so it uses `matches_crawled_patch`.
- * shortcut: rows are read whole and counted in TS (item purchases need item data); move to SQL when a champion passes ~100k rows.
+ * A champion's (Data Dragon id) crawled games with a role on `patches`, counted per build block in SQL for the builds merge.
+ * Bounded by patch so it uses `matches_crawled_patch`. One scan of the champion's games; each
+ * block is `group by role, patch, <key>` with the games and wins. Purchases are classified with `kinds`: starters (distinct, bought
+ * before STARTER_BEFORE_SEC, no trinkets), done = legendaries at their first purchase in order (core = first CORE_SIZE, slots =
+ * first MAX_SLOTS, situational = the rest), boots = the first boots bought, items = done + boots.
  */
-export async function crawledBuildRows(db: Db, championId: string, patches: string[]): Promise<CrawledBuildRow[]> {
-  if (!patches.length) return []
-  const rows = await db.execute<{
+export async function crawledBuildAggregates(
+  db: Db,
+  championId: string,
+  patches: string[],
+  kinds: ItemKindIds,
+): Promise<CrawledBuildAggregates> {
+  const out: CrawledBuildAggregates = {
+    base: [],
+    spells: [],
+    runes: [],
+    runeStats: [],
+    skills: [],
+    itemGames: [],
+    starters: [],
+    cores: [],
+    situational: [],
+    slots: [],
+    boots: [],
+    items: [],
+  }
+  if (!patches.length) return out
+  const [legendary, boots, trinket] = [ids(kinds.legendary), ids(kinds.boots), ids(kinds.trinket)]
+  const cnt = sql`count(*)::int as n, (count(*) filter (where win))::int as wins`
+  type Row = {
+    kind: keyof CrawledBuildAggregates
     role: Role
     patch: string
-    win: boolean
-    spells: number[] | null
-    primary_style: number | null
-    sub_style: number | null
-    perks: number[] | null
-    shards: number[] | null
-    skill_order: string[] | null
-    item_purchases: CrawledBuildRow['itemPurchases']
-  }>(sql`select p.role, m.patch, p.win, p.spells, p.primary_style, p.sub_style, p.perks, p.shards, p.skill_order,
-      p.item_purchases
-    from matches m join match_participants p on p.match_id = m.id
-    where ${crawledGames(patches)} and p.role is not null and p.champion_id = ${championId}`)
-  return [...rows].map((r) => ({
-    role: r.role,
-    patch: r.patch,
-    win: r.win,
-    spells: r.spells,
-    primaryStyle: r.primary_style,
-    subStyle: r.sub_style,
-    perks: r.perks,
-    shards: r.shards,
-    skillOrder: r.skill_order,
-    itemPurchases: r.item_purchases,
-  }))
+    n: number
+    wins: number
+    key: unknown
+    x: number | null
+  }
+  // One scan of the champion's games (`g`); every block below is a group by over it.
+  const rows = await db.execute<Row>(sql`with g as materialized (
+      select row_number() over () as gid, p.role, m.patch, p.win, p.spells, p.primary_style, p.sub_style, p.perks, p.shards,
+        p.skill_order, p.item_purchases
+      from matches m join match_participants p on p.match_id = m.id
+      where ${crawledGames(patches)} and p.role is not null and p.champion_id = ${championId}),
+    sp as (select role, patch, win, spells, (select array_agg(x order by x) from unnest(spells) x) as sorted
+      from g where cardinality(spells) = 2),
+    pg as (select role, patch, win, primary_style, sub_style, perks, shards,
+        (select array_agg(x order by x) from unnest(perks) x) as sorted_perks
+      from g where primary_style is not null and sub_style is not null and cardinality(perks) = 6 and cardinality(shards) = 3),
+    ig as (select gid, role, patch, win, item_purchases from g where jsonb_array_length(item_purchases) > 0),
+    buys as (select gid, role, patch, win, (e.v->>'itemId')::int as id, (e.v->>'atSec')::float8 as sec, e.i
+      from ig, jsonb_array_elements(ig.item_purchases) with ordinality e(v, i)),
+    done as (select gid, role, patch, win, id, sec, row_number() over (partition by gid order by i) as k
+      from (select b.*, min(i) over (partition by gid, id) as first_i from buys b where id = any(${legendary})) x
+      where i = first_i),
+    pair as (select distinct on (gid) gid, role, patch, win, id from buys where id = any(${boots}) order by gid, i)
+    select 'base' as kind, role, patch, ${cnt}, null::jsonb as key, null::float8 as x from g group by role, patch
+    union all
+    -- the value is the most common real D/F order of the pair
+    select 'spells', role, patch, ${cnt}, to_jsonb(mode() within group (order by spells)), null from sp group by role, patch, sorted
+    union all
+    select 'runes', role, patch, ${cnt}, jsonb_build_object('primaryStyle', primary_style, 'subStyle', sub_style,
+        'perks', min(perks), 'shards', shards), null
+      from pg group by role, patch, primary_style, sub_style, sorted_perks, shards
+    union all
+    select 'runeStats', role, patch, ${cnt}, jsonb_build_object('id', id, 'shard', shard), null from (
+        select role, patch, win, u as id, null::text as shard from pg, unnest(perks) u
+        union all
+        select role, patch, win, s.id, (array['offense', 'flex', 'defense'])[s.i] from pg, unnest(shards) with ordinality s(id, i)
+      ) q group by role, patch, id, shard
+    union all
+    select 'skills', role, patch, ${cnt}, to_jsonb(skill_order), null
+      from g where cardinality(skill_order) > 0 group by role, patch, skill_order
+    union all
+    select 'itemGames', role, patch, ${cnt}, null::jsonb, null::float8 from ig group by role, patch
+    union all
+    select 'starters', role, patch, ${cnt}, to_jsonb(s), null from (
+        select gid, role, patch, win, array_agg(distinct id order by id) as s from buys
+        where sec < ${STARTER_BEFORE_SEC} and not id = any(${trinket}) group by gid, role, patch, win
+      ) q group by role, patch, s
+    union all
+    select 'cores', role, patch, ${cnt}, to_jsonb(c), null from (
+        select gid, role, patch, win, array_agg(id order by k) as c from done where k <= ${CORE_SIZE} group by gid, role, patch, win
+      ) q group by role, patch, c
+    union all
+    select 'situational', role, patch, ${cnt}, to_jsonb(id), null from done where k > ${CORE_SIZE} group by role, patch, id
+    union all
+    select 'slots', role, patch, ${cnt}, jsonb_build_object('slot', k, 'item', id), sum(sec)::float8
+      from done where k <= ${MAX_SLOTS} group by role, patch, k, id
+    union all
+    select 'boots', role, patch, ${cnt}, to_jsonb(id), null from pair group by role, patch, id
+    union all
+    select 'items', role, patch, ${cnt}, to_jsonb(id), null from (
+        select gid, role, patch, win, id from done union select gid, role, patch, win, id from pair
+      ) q group by role, patch, id`)
+  for (const r of rows) {
+    const { kind, ...agg } = r
+    ;(out[kind] as unknown[]).push(agg)
+  }
+  return out
 }
 
 export type CrawlerCoverage = Record<TierRegion, { builds: [number, number]; matchups: [number, number] }>

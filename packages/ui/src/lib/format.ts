@@ -111,6 +111,10 @@ export const platformLabel: Record<string, string> = {
   TR1: 'TR',
   RU: 'RU',
   JP1: 'JP',
+  ME1: 'ME',
+  SG2: 'SG',
+  TW2: 'TW',
+  VN2: 'VN',
 }
 
 export function ordinal(n: number): string {

@@ -697,7 +697,7 @@ test('crawler: GET answers the contract; platform actions are audited (retry wit
     ['crawler.pause', 'platform', 'EUW1', undefined],
   ])
   const ov = adminOverviewSchema.parse(await (await app.request('/admin/overview', { headers: root.h })).json())
-  expect(ov.crawler).toMatchObject({ platforms: 11, paused: 0 })
+  expect(ov.crawler).toMatchObject({ platforms: 15, paused: 0 })
 })
 
 test('/admin/users and /admin/audit reject bad queries', async () => {

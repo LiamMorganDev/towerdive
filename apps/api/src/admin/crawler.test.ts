@@ -199,7 +199,7 @@ describe.skipIf(!(dbUrl && redisUrl))('createCrawler', () => {
       warn: 'Ladder sync failing (Riot 503)',
     })
     const sea = stats.hosts.find((h) => h.id === 'sea')
-    expect(sea?.platforms).toEqual(['OC1'])
+    expect(sea?.platforms).toEqual(['OC1', 'SG2', 'TW2', 'VN2'])
     expect(sea?.window).toEqual({ crawler: 41, onDemand: 7 })
     expect(sea?.series?.[22]).toMatchObject({ crawler: 20, onDemand: 2 }) // 600 / 30, 60 / 30
     expect(stats.hosts.find((h) => h.id === 'europe')?.window).toEqual({ crawler: 0, onDemand: 0 })

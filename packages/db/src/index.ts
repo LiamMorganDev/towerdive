@@ -91,9 +91,10 @@ export {
   utcDayStart,
 } from './crawl-admin.ts'
 export {
-  type CrawledBuildRow,
+  type BuildAgg,
+  type CrawledBuildAggregates,
   type CrawlerCoverage,
-  crawledBuildRows,
+  crawledBuildAggregates,
   crawledTierFetch,
   crawlerCoverage,
 } from './crawl-aggregates.ts'
