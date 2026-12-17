@@ -29,6 +29,8 @@ export type AdminApi = {
   users: (q: Partial<AdminUsersQuery>) => Promise<AdminUsers>
   user: (id: string) => Promise<AdminUserDetail | null>
   signOutUser: (id: string) => Promise<{ count: number }>
+  /** One session by its `key` (audit-logged). */
+  signOutSession: (id: string, key: string) => Promise<void>
   unlinkUser: (id: string, puuid: string) => Promise<void>
   deleteUser: (id: string) => Promise<void>
   /** Profile bio → '' (audit-logged). */

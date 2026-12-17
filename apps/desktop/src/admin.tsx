@@ -20,6 +20,7 @@ export const adminApi: AdminApi = {
   users: (q) => withToken((t) => client.users(t, q)),
   user: (id) => withToken((t) => client.user(t, id)),
   signOutUser: (id) => withToken((t) => client.signOutUser(t, id)),
+  signOutSession: (id, key) => withToken((t) => client.signOutSession(t, id, key)),
   unlinkUser: (id, puuid) => withToken((t) => client.unlinkUser(t, id, puuid)),
   deleteUser: (id) => withToken((t) => client.deleteUser(t, id)),
   clearBio: (id) => withToken((t) => client.clearBio(t, id)),

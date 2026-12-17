@@ -76,6 +76,10 @@ export const adminSignOutUser = createServerFn({ method: 'POST' })
   .validator(idOf)
   .handler(({ data }) => withToken((t) => admin().signOutUser(t, data.id)))
 
+export const adminSignOutSession = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => ({ id: idOf(d).id, key: str(100)((d as { key?: unknown }).key) }))
+  .handler(({ data }) => withToken((t) => admin().signOutSession(t, data.id, data.key)))
+
 export const adminUnlinkUser = createServerFn({ method: 'POST' })
   .validator((d: unknown) => ({ id: idOf(d).id, puuid: str(100)((d as { puuid?: unknown }).puuid) }))
   .handler(({ data }) => withToken((t) => admin().unlinkUser(t, data.id, data.puuid)))

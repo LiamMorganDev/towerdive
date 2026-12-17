@@ -331,7 +331,10 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
           },
           identities: [],
           links: l,
-          sessions: [],
+          // shortcut: the fake's key is the raw session id (the real store hashes it)
+          sessions: [...acc.sessions]
+            .filter(([, uid]) => uid === id)
+            .map(([sid]) => ({ key: sid, client: 'web' as const, createdAt: at, lastSeenAt: at })),
           counts: { sessions: mine, signIns: u.ids.size, links: l.length, favourites: 0, hasSettings: false },
           bio: l
             .map((x) => x.customisation.bio)
@@ -353,6 +356,7 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
         for (const [sid, uid] of acc.sessions) if (uid === id && acc.sessions.delete(sid)) n++
         return n
       },
+      signOutSession: async (id, key) => (acc.sessions.get(key) === id && acc.sessions.delete(key) ? 'web' : null),
       insertAudit: async (a) => {
         audit.unshift({
           id: audit.length + 1,

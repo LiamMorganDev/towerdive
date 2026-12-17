@@ -45,6 +45,7 @@ export {
   countNewUsers,
   countUsers,
   dataCounts,
+  deleteUserSession,
   deleteUserSessions,
   getAdminUser,
   getSiteSettings,

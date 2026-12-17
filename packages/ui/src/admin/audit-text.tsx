@@ -36,6 +36,11 @@ export function describe(row: AuditRow): { text: ReactNode; detail?: string | un
         text: <>signed out {target} on all devices</>,
         ...(d.count != null && { detail: plural(d.count, 'session') }),
       }
+    case 'user.sign_out_session':
+      return {
+        text: <>signed out one of {target}'s sessions</>,
+        ...(typeof d.old === 'string' && { detail: d.old === 'desktop' ? 'Desktop app' : 'Web' }),
+      }
     case 'user.unlink':
       return { text: <>unlinked a Riot account from {target}</>, ...(typeof d.old === 'string' && { detail: d.old }) }
     case 'user.delete':
