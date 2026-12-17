@@ -17,6 +17,8 @@ export const adminApi: AdminApi = {
   sentry: (status) => withToken((t) => client.sentry(t, status)),
   overview: () => withToken((t) => client.overview(t)),
   system: () => withToken((t) => client.system(t)),
+  crawler: () => withToken((t) => client.crawler(t)),
+  crawlerAction: (platform, action) => withToken((t) => client.crawlerAction(t, platform, action)),
   users: (q) => withToken((t) => client.users(t, q)),
   user: (id) => withToken((t) => client.user(t, id)),
   signOutUser: (id) => withToken((t) => client.signOutUser(t, id)),

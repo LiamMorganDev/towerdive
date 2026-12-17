@@ -17,7 +17,7 @@ export type SampledPlayer = {
 }
 /** One crawled game, ready to store: the match row (no `crawled` / `tierBracket`, set here) + all 10 participants. */
 export type CrawledMatch = {
-  row: Omit<typeof matches.$inferInsert, 'crawled' | 'tierBracket'>
+  row: Omit<typeof matches.$inferInsert, 'crawled' | 'crawledAt' | 'tierBracket'>
   tier: Tier
   participants: Omit<typeof matchParticipants.$inferInsert, 'matchId'>[]
 }
@@ -140,11 +140,11 @@ export async function sameGameIds(
  * puuid on the old row (op.gg's, not ours) is carried onto the new row so their profile history still finds the game.
  * False (nothing written) when the Riot id is already stored, also when another worker stored it a moment ago.
  */
-export async function saveCrawledMatch(db: Db, m: CrawledMatch): Promise<boolean> {
+export async function saveCrawledMatch(db: Db, m: CrawledMatch, now = new Date()): Promise<boolean> {
   return db.transaction(async (tx) => {
     const inserted = await tx
       .insert(matches)
-      .values({ ...m.row, tierBracket: m.tier, crawled: true })
+      .values({ ...m.row, tierBracket: m.tier, crawled: true, crawledAt: now })
       .onConflictDoNothing()
       .returning({ id: matches.id })
     if (!inserted.length) return false

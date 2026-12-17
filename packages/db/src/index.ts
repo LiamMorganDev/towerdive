@@ -81,7 +81,22 @@ export {
   storedMatchStarts,
   upsertLadder,
 } from './crawl.ts'
-export { type CrawledBuildRow, crawledBuildRows, crawledTierFetch } from './crawl-aggregates.ts'
+export {
+  type CrawlPlatformCounts,
+  crawledPatches,
+  crawledPerDay,
+  crawlPlatformCounts,
+  pausedPlatforms,
+  setCrawlPaused,
+  utcDayStart,
+} from './crawl-admin.ts'
+export {
+  type CrawledBuildRow,
+  type CrawlerCoverage,
+  crawledBuildRows,
+  crawledTierFetch,
+  crawlerCoverage,
+} from './crawl-aggregates.ts'
 export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
 export { type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
 export {

@@ -5,12 +5,21 @@ import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
 import { flush } from '@towerdive/shared/sentry-node'
 import { MetricsTime, Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
-import { sourceControl, startAuditPrune, startHealthSnapshots, startHeartbeat } from './admin.ts'
+import {
+  recordCrawlError,
+  recordLadderError,
+  sourceControl,
+  startAuditPrune,
+  startHealthSnapshots,
+  startHeartbeat,
+  startRiotStats,
+} from './admin.ts'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
 import {
   CRAWL_PLATFORMS,
   CRAWL_QUEUE,
   crawlProcessor,
+  KEEP_FAILED,
   LADDER_EVERY_MS,
   LADDER_STAGGER_MS,
   PRUNE_EVERY_MS,
@@ -64,7 +73,13 @@ const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot, refreshGamePla
 // Riot crawler (needs the key): ladder sync, sampling and ingest all run on the key's low-priority lane.
 const crawlQueue = new Queue(CRAWL_QUEUE, { connection })
 const crawlWorker = riot
-  ? new Worker(CRAWL_QUEUE, crawlProcessor(db, riot, crawlQueue), { connection, concurrency: 6, metrics })
+  ? new Worker(
+      CRAWL_QUEUE,
+      crawlProcessor(db, riot, crawlQueue, {
+        onError: (platform, e) => void recordCrawlError(connection, platform, e),
+      }),
+      { connection, concurrency: 6, metrics },
+    )
   : null
 for (const w of [
   worker,
@@ -80,6 +95,12 @@ for (const w of [
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
 }
+// Failed crawl jobs also feed the admin Crawler panel's error list (the ones that name a platform).
+crawlWorker?.on('failed', (job, err) => {
+  if (typeof job?.data?.platform !== 'string') return
+  void recordCrawlError(connection, job.data.platform, err)
+  if (job.name === 'crawl:ladder') void recordLadderError(connection, job.data.platform, err)
+})
 
 await new Queue(QUEUE, { connection }).add('noop', {}, { removeOnComplete: true })
 // First run fires immediately, then every 4 h.
@@ -102,7 +123,7 @@ if (riot) {
         offset: i * LADDER_STAGGER_MS,
         immediately: i < 2 && !(await hasCrawlPlayers(db, platform)),
       },
-      { name: 'crawl:ladder', data: { platform } },
+      { name: 'crawl:ladder', data: { platform }, opts: { removeOnFail: KEEP_FAILED } },
     )
   await crawlQueue.upsertJobScheduler('crawl-tick', { every: TICK_EVERY_MS }, { name: 'crawl:tick' })
   await crawlQueue.upsertJobScheduler('crawl-prune', { every: PRUNE_EVERY_MS }, { name: 'crawl:prune' })
@@ -120,10 +141,12 @@ const stopSnapshots = startHealthSnapshots({
   umamiShareUrl: process.env.UMAMI_SHARE_URL || undefined,
 })
 const stopPrune = startAuditPrune(db)
+const stopRiotStats = riot ? startRiotStats(connection, riot) : undefined
 
 const shutdown = async () => {
   stopSnapshots()
   stopPrune()
+  await stopRiotStats?.()
   await stopHeartbeat()
   await Promise.all([
     worker.close(),

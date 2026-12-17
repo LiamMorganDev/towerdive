@@ -10,6 +10,10 @@ import {
   adminSquadPatchSchema,
   adminUsersQuerySchema,
   auditQuerySchema,
+  type CrawlerAction,
+  crawlerActionSchema,
+  type Platform,
+  platformSchema,
   type SiteSettingsPatch,
   sentryStatusSchema,
   siteSettingsPatchSchema,
@@ -53,6 +57,7 @@ const idOf = (d: unknown) => ({ id: str()((d as { id?: unknown } | null)?.id) })
 
 export const getAdminOverview = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().overview(t)))
 export const getAdminSystem = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().system(t)))
+export const getAdminCrawler = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().crawler(t)))
 export const getAdminReleases = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().releases(t)))
 export const getAdminSettings = createServerFn({ method: 'GET' }).handler(() => withToken((t) => admin().settings(t)))
 
@@ -146,6 +151,13 @@ export const adminQueueAction = createServerFn({ method: 'POST' })
     return { name: adminQueueNameSchema.parse(name), action }
   })
   .handler(({ data }) => withToken((t) => admin().queueAction(t, data.name, data.action)))
+
+export const adminCrawlerAction = createServerFn({ method: 'POST' })
+  .validator((d: unknown): { platform: Platform; action: CrawlerAction } => {
+    const { platform, action } = (d ?? {}) as { platform?: unknown; action?: unknown }
+    return { platform: platformSchema.parse(platform), action: crawlerActionSchema.parse(action) }
+  })
+  .handler(({ data }) => withToken((t) => admin().crawlerAction(t, data.platform, data.action)))
 
 /** The Umami share-page URL for the Visitors iframe (null = not configured); the api only tells admins. */
 export const getAdminVisitors = createServerFn({ method: 'GET' }).handler(() =>

@@ -38,6 +38,7 @@ import {
   type ChampionStatsResponse,
   championKeySchema,
   champSelectInputSchema,
+  crawlerActionSchema,
   desktopExchangeSchema,
   type FavouriteInput,
   type FavouritePresence,
@@ -125,6 +126,7 @@ import { bearerAuth } from 'hono/bearer-auth'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { timingSafeEqual } from 'hono/utils/buffer'
+import { type CrawlerProbe, PlatformPaused } from './admin/crawler.ts'
 import { cumulativeSeries } from './admin/github-releases.ts'
 import { AlreadyQueued, type SystemProbe } from './admin/system.ts'
 import {
@@ -223,6 +225,7 @@ export type AdminDeps = {
   ids: readonly string[]
   store: AdminStore
   system: SystemProbe
+  crawler: CrawlerProbe
   /** GitHub Releases (cached 10 min); rejects when GitHub is unreachable. */
   sentry?: (status: SentryStatus) => Promise<AdminSentry>
   releases: () => Promise<AdminReleases>
@@ -443,7 +446,7 @@ export function createApp(deps: AppDeps) {
   /** After `authed`: 404 (not 403) so /admin doesn't reveal itself. */
   const admin: MiddlewareHandler<Env> = async (c, next) =>
     adminIds.has(c.get('userId')) ? next() : c.json({ error: 'not found' }, 404)
-  const { store, system } = deps.admin
+  const { store, system, crawler } = deps.admin
   // Public site config, cached 30 s (dropped on every settings change).
   let siteConfig: { at: number; v: SiteConfig } | undefined
   const getSiteConfig = async (): Promise<SiteConfig> => {
@@ -791,13 +794,14 @@ export function createApp(deps: AppDeps) {
       .get('/site-config', async (c) => c.json(await getSiteConfig()))
       .use('/admin/*', authed, admin)
       .get('/admin/overview', async (c) => {
-        const [total, newThisWeek, signups, services, queues, series, releases] = await Promise.all([
+        const [total, newThisWeek, signups, services, queues, series, crawl, releases] = await Promise.all([
           store.countUsers(),
           store.countNewUsers(),
           store.signups(),
           system.services(),
           system.queues(),
           system.healthSeries(),
+          crawler.overview(),
           deps.admin.releases().catch((e) => {
             console.error('overview: releases unavailable', e)
             return null
@@ -827,6 +831,7 @@ export function createApp(deps: AppDeps) {
           },
           queues: queues.map(({ name, waiting, active, failed }) => ({ name, waiting, active, failed })),
           services,
+          crawler: crawl,
           newestReleases: releases
             ? [
                 ...releases.site.map((r) => ({ ...r, surface: 'site' as const })),
@@ -848,6 +853,28 @@ export function createApp(deps: AppDeps) {
           system.sources(settings),
         ])
         return c.json({ services, queues, throughput, data, lastRuns, sources })
+      })
+      .get('/admin/crawler', async (c) => c.json(await crawler.stats()))
+      .post('/admin/crawler/:platform/:action', async (c) => {
+        const platform = platformSchema.safeParse(c.req.param('platform').toUpperCase())
+        const action = crawlerActionSchema.safeParse(c.req.param('action'))
+        if (!platform.success || !action.success) return c.json({ error: 'unknown platform or action' }, 404)
+        let count: number
+        try {
+          count = await crawler.action(platform.data, action.data)
+        } catch (e) {
+          if (e instanceof AlreadyQueued || e instanceof PlatformPaused) return c.json({ error: e.message }, 409)
+          console.error('admin crawler action failed', e)
+          return c.json({ error: 'Redis unavailable' }, 503)
+        }
+        await audit(c, {
+          action: `crawler.${action.data === 'retry-failed' ? 'retry_failed' : action.data}`,
+          targetType: 'platform',
+          targetId: platform.data,
+          targetLabel: platform.data,
+          ...(action.data === 'retry-failed' && { details: { count } }),
+        })
+        return c.json({ count })
       })
       .post('/admin/profiles/:platform/:riotId/full-refresh', async (c) => {
         const who = parsePlayer(c.req.param('platform'), c.req.param('riotId'))

@@ -5,6 +5,9 @@ export const COPY = {
     error: 'Overview tripped on a ward. Try again.',
   },
   system: { error: "Worker isn't answering pings. Health may be stale; checking again every 5 s." },
+  crawler: {
+    error: "Couldn't read the crawler stats. The api answered, the worker's numbers didn't.",
+  },
   users: {
     empty: "No one's signed up yet. Quiet lane.",
     none: 'No one matches that. Check the spelling, or try a Riot ID.',

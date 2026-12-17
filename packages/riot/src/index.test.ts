@@ -193,3 +193,21 @@ test('low-priority calls stop at 70% of each window so on-demand calls keep head
   await riot.leagueEntriesByPuuid('kr', 'on-demand')
   expect(slept).toHaveLength(1)
 })
+
+test('counts calls per host by lane: a 2-minute window and a drain that resets', async () => {
+  const riot = createRiotClient({ apiKey: 'k', fetch: (async () => json(200, [])) as unknown as typeof fetch })
+  await riot.leagueEntriesByPuuid('kr', 'a')
+  await riot.lowPriority.leagueEntriesByPuuid('kr', 'b')
+  await riot.lowPriority.matchIdsByPuuid('kr', 'b') // regional host: europe/asia counted apart from kr
+  const realNow = Date.now
+  expect(riot.windowCalls()).toEqual({ kr: { crawler: 1, onDemand: 1 }, asia: { crawler: 1, onDemand: 0 } })
+  Date.now = () => realNow() + 121_000 // the window slides past all of them
+  try {
+    expect(riot.windowCalls()).toEqual({ kr: { crawler: 0, onDemand: 0 }, asia: { crawler: 0, onDemand: 0 } })
+  } finally {
+    Date.now = realNow
+  }
+  // Drain returns everything since the last drain (both clients share it), then starts again from zero.
+  expect(riot.drainCalls()).toEqual({ kr: { crawler: 1, onDemand: 1 }, asia: { crawler: 1, onDemand: 0 } })
+  expect(riot.drainCalls()).toEqual({})
+})

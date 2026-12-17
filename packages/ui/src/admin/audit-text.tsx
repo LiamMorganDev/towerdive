@@ -165,5 +165,16 @@ export function describe(row: AuditRow): { text: ReactNode; detail?: string | un
       }
     case 'profile.full_refresh':
       return { text: <>fully refreshed the profile {target}</>, detail: row.targetId.split('/')[0] }
+    case 'crawler.pause':
+      return { text: <>paused crawling {target}</> }
+    case 'crawler.resume':
+      return { text: <>resumed crawling {target}</> }
+    case 'crawler.sync':
+      return { text: <>started a ladder sync for {target}</> }
+    case 'crawler.retry_failed':
+      return {
+        text: <>retried failed crawl jobs on {target}</>,
+        ...(d.count != null && { detail: plural(d.count, 'job') }),
+      }
   }
 }

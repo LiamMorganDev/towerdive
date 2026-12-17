@@ -1,7 +1,17 @@
-import type { BuildCandidate, BuildSource } from '@towerdive/shared'
+import { LIMITS, LOW_SHARE } from '@towerdive/riot'
+import { type BuildCandidate, type BuildSource, CRAWLER_CAP_CALLS, RIOT_WINDOW_CALLS } from '@towerdive/shared'
 import type { Job } from 'bullmq'
 import { expect, test } from 'vitest'
-import { countOk, pushHealthSnapshot, recordSourceRun, type SourceControl } from './admin.ts'
+import {
+  countOk,
+  crawlErrorText,
+  flushRiotCalls,
+  pushHealthSnapshot,
+  recordCrawlError,
+  recordLadderError,
+  recordSourceRun,
+  type SourceControl,
+} from './admin.ts'
 import { refreshChampionBuilds } from './builds/refresh.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
 import { refreshProfile } from './profiles/refresh.ts'
@@ -183,4 +193,69 @@ test('tiers + profiles refreshes report each adapter through the same record cal
     }),
   ).rejects.toThrow()
   expect(recorded).toEqual(['opgg:true', 'xdx:false'])
+})
+
+test('crawlErrorText masks match ids and puuids so one failure groups, and caps the length', () => {
+  const puuid = 'a'.repeat(78)
+  expect(crawlErrorText(new Error(`Riot /lol/match/v5/matches/EUW1_7412093318 → 503`))).toBe(
+    'Riot /lol/match/v5/matches/… → 503',
+  )
+  expect(crawlErrorText(new Error(`Riot /lol/match/v5/matches/by-puuid/${puuid}/ids → 429`))).toBe(
+    'Riot /lol/match/v5/matches/by-puuid/…/ids → 429',
+  )
+  expect(crawlErrorText('boom '.repeat(100))).toHaveLength(200)
+})
+
+test('recordCrawlError: newest first per platform, capped, 25 h TTL; a Redis failure is swallowed', async () => {
+  const { redis, cmds } = fakeMulti()
+  await recordCrawlError(redis, 'EUW1', new Error('Riot 503'), 1000)
+  expect(cmds).toEqual([
+    ['lpush', 'td:crawl:errors:EUW1', JSON.stringify({ at: 1000, message: 'Riot 503' })],
+    ['ltrim', 'td:crawl:errors:EUW1', 0, 499],
+    ['expire', 'td:crawl:errors:EUW1', 25 * 3600],
+  ])
+  const broken = {
+    multi: () => ({
+      lpush: () => ({ ltrim: () => ({ expire: () => ({ exec: () => Promise.reject(new Error('down')) }) }) }),
+    }),
+  }
+  await expect(recordCrawlError(broken as never, 'KR', 'x')).resolves.toBeUndefined()
+})
+
+test('flushRiotCalls: one 5-minute bucket per host, entries older than 24 h trimmed in the same go, platform hosts skipped', async () => {
+  const cmds: unknown[][] = []
+  const chain: Record<string, unknown> = {}
+  for (const c of ['zadd', 'zremrangebyscore'])
+    chain[c] = (...a: unknown[]) => {
+      cmds.push([c, ...a])
+      return chain
+    }
+  chain.exec = async () => []
+  const now = 10 * 24 * 3_600_000 + 7 * 60_000 // 7 min into a day: the bucket starts at minute 5
+  await flushRiotCalls(
+    { multi: () => chain } as never,
+    { europe: { crawler: 40, onDemand: 12 }, asia: { crawler: 1, onDemand: 0 }, kr: { crawler: 3, onDemand: 0 } },
+    now,
+  )
+  const bucket = 10 * 24 * 3_600_000 + 5 * 60_000
+  expect(cmds).toEqual([
+    ['zadd', 'td:riot:calls:europe', bucket, `${bucket}:40:12:${now}`],
+    ['zremrangebyscore', 'td:riot:calls:europe', 0, now - 24 * 3_600_000],
+    ['zadd', 'td:riot:calls:asia', bucket, `${bucket}:1:0:${now}`],
+    ['zremrangebyscore', 'td:riot:calls:asia', 0, now - 24 * 3_600_000],
+  ])
+})
+
+test('shared call-budget constants match the riot limiter', () => {
+  const window = LIMITS.find((l) => l.windowMs === 120_000)
+  expect(RIOT_WINDOW_CALLS).toBe(window?.max)
+  expect(CRAWLER_CAP_CALLS).toBe(Math.floor((window?.max ?? 0) * LOW_SHARE))
+})
+
+test('recordLadderError: newest failure per platform, 25 h TTL, never rejects', async () => {
+  const sets: unknown[][] = []
+  await recordLadderError({ set: async (...a: unknown[]) => sets.push(a) } as never, 'KR', new Error('boom'), 5)
+  expect(sets).toEqual([['td:crawl:ladder-error:KR', JSON.stringify({ at: 5, message: 'boom' }), 'EX', 90_000]])
+  const broken = { set: async () => Promise.reject(new Error('down')) }
+  await expect(recordLadderError(broken as never, 'KR', 'x')).resolves.toBeUndefined()
 })

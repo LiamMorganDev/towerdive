@@ -5,7 +5,7 @@ Where each number on the site and in the app comes from, which source wins, and 
 ## Terms
 
 - **Scrapers**: op.gg, u.gg, Blitz, lolalytics, deeplol, xdx.gg. PoC only. Scraper adapters are documented in [BUILD_SOURCES.md](BUILD_SOURCES.md) and [PROFILE_SOURCES.md](PROFILE_SOURCES.md). Each one is switched off in admin Settings before any production-key application or public launch (SPEC §2).
-- **Riot crawler** (ingest live, slice 4; aggregates live, slice 5): match-v5 + timeline for the Emerald+ Ranked Solo/Duo ladder on every platform in `platformSchema` (EUW1, EUN1, NA1, KR, BR1, LA1, LA2, OC1, TR1, RU, JP1; ME1, SG2, TW2, VN2 not in the schema yet). Players are sampled, not fully covered. Its calls use the low-priority lane in `packages/riot` (they wait while on-demand calls are queued on the same host and use at most 70% of each rate window).
+- **Riot crawler** (ingest live, slice 4; aggregates live, slice 5; admin Crawler panel live, slice 7): match-v5 + timeline for the Emerald+ Ranked Solo/Duo ladder on every platform in `platformSchema` (EUW1, EUN1, NA1, KR, BR1, LA1, LA2, OC1, TR1, RU, JP1; ME1, SG2, TW2, VN2 not in the schema yet). Players are sampled, not fully covered. Its calls use the low-priority lane in `packages/riot` (they wait while on-demand calls are queued on the same host and use at most 70% of each rate window).
 - **Primary**: the source used when it has enough data. **Fallback**: used for gaps. Derived rows only, no raw match JSON or timelines stored (SPEC §6).
 - **Crawler threshold**: `CRAWLER_MIN_GAMES` = 200 crawled games. At or above it, the crawler is primary for that row (a build block, a tier row, a matchup pairing). Below it, the crawler is one more source in the existing merge.
 

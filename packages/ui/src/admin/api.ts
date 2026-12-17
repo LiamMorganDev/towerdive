@@ -1,4 +1,5 @@
 import type {
+  AdminCrawler,
   AdminOverview,
   AdminQueueName,
   AdminReleases,
@@ -14,6 +15,8 @@ import type {
   AdminUsersQuery,
   AuditPage,
   AuditQuery,
+  CrawlerAction,
+  Platform,
   SentryStatus,
   SiteSettings,
   SiteSettingsPatch,
@@ -26,6 +29,9 @@ export type AdminApi = {
   sentry: (status: SentryStatus) => Promise<AdminSentry>
   overview: () => Promise<AdminOverview>
   system: () => Promise<AdminSystem>
+  crawler: () => Promise<AdminCrawler>
+  /** pause / resume / sync (ladder now) / retry-failed; `count` = jobs retried, else 1. 409 = paused or already syncing. */
+  crawlerAction: (platform: Platform, action: CrawlerAction) => Promise<{ count: number }>
   users: (q: Partial<AdminUsersQuery>) => Promise<AdminUsers>
   user: (id: string) => Promise<AdminUserDetail | null>
   signOutUser: (id: string) => Promise<{ count: number }>

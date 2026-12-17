@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/button.tsx'
 import { CountUp } from '../components/count-up.tsx'
 import { Panel } from '../components/panel.tsx'
+import { cn } from '../lib/utils.ts'
 import { AppLink, type Navigate } from '../tiers/parts.tsx'
 import { useAdminApi } from './api.ts'
 import { COPY } from './copy.ts'
+import { crawlerHint } from './crawler-logic.ts'
 import { dayMonth, dayMonthYear, dayTime, num, plural } from './format.ts'
 import { SignupsChart, Spark } from './lazy-charts.tsx'
 import { Chip, EmptyBlock, ErrorBlock, LiveBar, PageHead, PageSkeleton, Status, type Tone } from './parts.tsx'
@@ -29,25 +31,40 @@ export function ServiceRows({ services }: { services: AdminService[] }) {
   )
 }
 
-function Figure({
+export function Figure({
   label,
   value,
   hint,
+  hintTitle,
   spark,
+  action,
+  className,
 }: {
   label: string
   value: React.ReactNode
-  hint: string
-  spark: React.ReactNode
+  hint: React.ReactNode
+  /** The hint as plain text for the hover title (when the hint is more than a string). */
+  hintTitle?: string
+  spark?: React.ReactNode
+  /** Right of the label (a ghost link). */
+  action?: React.ReactNode
+  className?: string
 }) {
   return (
-    <div className="min-w-0 rounded-fc bg-raised p-4 seam">
-      <div className="label-caps text-11 text-fg-faint">{label}</div>
+    <div className={cn('min-w-0 rounded-fc bg-raised p-4 seam', className)}>
+      {action ? (
+        <div className="flex items-center justify-between gap-2">
+          <div className="label-caps text-11 text-fg-faint">{label}</div>
+          {action}
+        </div>
+      ) : (
+        <div className="label-caps text-11 text-fg-faint">{label}</div>
+      )}
       <div className="mt-2 mb-1 font-label text-30 leading-none font-bold">{value}</div>
-      <div className="truncate text-12 text-fg-faint" title={hint}>
+      <div className="text-12 text-fg-faint" title={hintTitle ?? (typeof hint === 'string' ? hint : undefined)}>
         {hint}
       </div>
-      <div className="mt-2">{spark}</div>
+      {spark && <div className="mt-2">{spark}</div>}
     </div>
   )
 }
@@ -96,9 +113,10 @@ function Board({ o, onNavigate }: { o: AdminOverview; onNavigate: Navigate }) {
   const noSignups = o.signups.every((d) => d.count === 0)
   const peak = o.signups.reduce((b, d) => (d.count > b.count ? d : b), o.signups[0] ?? { date: '', count: 0 })
   const problem = o.health.problems[0]
+  const crawl = crawlerHint(o.crawler)
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Figure
           label="Users"
           value={<CountUp value={num(o.users.total)} ms={600} cubic />}
@@ -136,6 +154,37 @@ function Board({ o, onNavigate }: { o: AdminOverview; onNavigate: Navigate }) {
               data={o.health.series.map((d) => ({ date: d.date, n: d.min }))}
               what="services OK"
               tone={o.health.problems.length ? 'warn' : 'accent'}
+            />
+          }
+        />
+        <Figure
+          className="col-span-2 lg:col-span-1"
+          label="Crawler"
+          action={
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="-my-1.5 -mr-2 h-7 px-2 text-12 max-md:-my-3 max-md:h-11"
+            >
+              <AppLink href="/admin/crawler" onNavigate={onNavigate}>
+                Crawler →
+              </AppLink>
+            </Button>
+          }
+          value={<CountUp value={num(o.crawler.today)} ms={600} cubic />}
+          hint={
+            <>
+              matches today · <span className={crawl.warn ? 'text-warn' : undefined}>{crawl.main}</span>
+              {crawl.tail}
+            </>
+          }
+          hintTitle={`matches today · ${crawl.main}${crawl.tail}`}
+          spark={
+            <Spark
+              data={o.crawler.perDay.map((d) => ({ date: d.date, n: d.count }))}
+              what="crawled matches"
+              tone={o.crawler.needsYou > 0 ? 'warn' : 'accent'}
             />
           }
         />

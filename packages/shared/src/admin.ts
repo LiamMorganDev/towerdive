@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { authProviderSchema, linkedAccountSchema, sessionClientSchema } from './account.ts'
 import type { BuildSourceId } from './builds.ts'
+import { CRAWLER_CAP_CALLS, RIOT_WINDOW_CALLS, regionalHostSchema } from './crawl.ts'
 import { platformSchema, riotIdSchema } from './profile.ts'
 import type { ProfileSourceId } from './profile-sources.ts'
 import { adminSquadDetailBaseSchema, adminUserSquadSchema } from './squads.ts'
@@ -30,6 +31,7 @@ export type AdminSentry = z.infer<typeof adminSentrySchema>
 const count = z.number().int().min(0)
 /** UTC calendar day, "2026-12-12". */
 const daySchema = z.iso.date()
+const daySeries = z.array(z.object({ date: daySchema, count })).length(30)
 
 // ─── Site settings ───
 
@@ -124,9 +126,13 @@ export const auditActionSchema = z.enum([
   'squad.remove_member',
   'squad.delete',
   'profile.full_refresh',
+  'crawler.pause',
+  'crawler.resume',
+  'crawler.sync',
+  'crawler.retry_failed',
 ])
 export type AuditAction = z.infer<typeof auditActionSchema>
-export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue', 'squad', 'profile'])
+export const auditTargetTypeSchema = z.enum(['user', 'settings', 'queue', 'squad', 'profile', 'platform'])
 export type AuditTargetType = z.infer<typeof auditTargetTypeSchema>
 
 /** `admin_audit.details`: old → new for settings, a count for bulk actions, `undo` for an Undo re-save. */
@@ -145,7 +151,7 @@ export const auditRowSchema = z.object({
   adminName: z.string().nullable(),
   action: auditActionSchema,
   targetType: auditTargetTypeSchema,
-  /** User id, settings key, queue name, squad id or `PLATFORM/Name#TAG` for a profile. */
+  /** User id, settings key, queue name, squad id, `PLATFORM/Name#TAG` for a profile or the platform code ("EUW1") for the crawler. */
   targetId: z.string(),
   /** Name at the time (a deleted user keeps it). */
   targetLabel: z.string(),
@@ -351,9 +357,116 @@ export const adminSystemSchema = z.object({
 })
 export type AdminSystem = z.infer<typeof adminSystemSchema>
 
-// ─── Overview ───
+// ─── Crawler ───
 
-const daySeries = z.array(z.object({ date: daySchema, count })).length(30)
+export const crawlerStatusSchema = z.enum(['ok', 'needs-you', 'paused'])
+export type CrawlerStatus = z.infer<typeof crawlerStatusSchema>
+export const crawlerActionSchema = z.enum(['pause', 'resume', 'sync', 'retry-failed'])
+export type CrawlerAction = z.infer<typeof crawlerActionSchema>
+
+/** One value per sampled ladder tier, in `CRAWL_TIERS` order: Challenger, Grandmaster, Master, Diamond, Emerald. */
+const perTier = <T extends z.ZodType>(t: T) => z.tuple([t, t, t, t, t])
+const isoOrNull = z.iso.datetime().nullable()
+
+export const adminCrawlerPlatformSchema = z.object({
+  code: platformSchema,
+  /** "EU West". */
+  name: z.string(),
+  host: regionalHostSchema,
+  /** Matches the crawler stored since 00:00 UTC. */
+  today: count,
+  /** Crawled matches stored (the kept patches). */
+  kept: count,
+  /** Players on the platform's latest ladder sync, per tier. */
+  pool: perTier(count),
+  /** Pool players crawled since 00:00 UTC, per tier. */
+  crawledToday: perTier(count),
+  /** Oldest last crawl among the tier's crawled players; null = none crawled yet. */
+  oldestCrawledAt: perTier(isoOrNull),
+  lastSyncAt: isoOrNull,
+  /** Next scheduled daily ladder sync (null = Redis down, or not scheduled). */
+  nextSyncAt: isoOrNull,
+  /** When the automatic retry of a failed ladder sync runs; null = none pending (nothing failed, paused, or Redis down). Sooner than `nextSyncAt`. */
+  retryAt: isoOrNull,
+  /** Crawl player jobs of this platform; null = Redis down. */
+  queue: z.object({ waiting: count, active: count }).nullable(),
+  /** Failed jobs "Retry failed" would re-run; null = Redis down. */
+  failedJobs: count.nullable(),
+  /** Errors in the last 24 h; null = Redis down. */
+  errors24h: count.nullable(),
+  /** Newest 5 distinct messages, newest first (ids in them are masked as "…"). */
+  errors: z.array(z.object({ at: z.iso.datetime(), message: z.string(), count })).max(5),
+  paused: z.boolean(),
+  status: crawlerStatusSchema,
+  /** Why it needs you ("Ladder sync failing (Riot 503)"); null unless status is needs-you. */
+  warn: z.string().nullable(),
+})
+export type AdminCrawlerPlatform = z.infer<typeof adminCrawlerPlatformSchema>
+
+/** Calls Riot saw from us on one host: crawler (low lane) vs on-demand (profiles, live). */
+const callsSchema = z.object({ crawler: z.number().min(0), onDemand: z.number().min(0) })
+
+export const adminCrawlerHostSchema = z.object({
+  id: regionalHostSchema,
+  platforms: z.array(platformSchema),
+  /** Calls in the current 2-minute window; null = Redis down. */
+  window: callsSchema.nullable(),
+  /** 24 hourly points, oldest first, ending with the current hour: calls per 2 minutes, hour average. null = Redis down. */
+  series: z
+    .array(callsSchema.extend({ hour: z.iso.datetime() }))
+    .length(24)
+    .nullable(),
+})
+export type AdminCrawlerHost = z.infer<typeof adminCrawlerHostSchema>
+
+/** Games / pairings the crawler is primary for out of those the merged tier list has, for one tier-list region. */
+const coverageSchema = z.tuple([count, count])
+export const adminCrawlerCoverageSchema = z.object({
+  region: z.enum(['GLOBAL', 'EUW', 'EUNE', 'KR', 'NA']),
+  /** [primary, total] champion + role rows with 200+ crawled games (Emerald+). */
+  builds: coverageSchema,
+  /** [primary, total] champion vs opponent + role pairings with 200+ crawled games. */
+  matchups: coverageSchema,
+})
+
+/** `GET /admin/crawler`. */
+export const adminCrawlerSchema = z.object({
+  meta: z.object({
+    platforms: count,
+    /** Newest crawled patches kept (up to 2), newest first. */
+    patches: z.array(z.string()).max(2),
+    /** Newest patch of the tier list (what coverage counts); null = none stored. */
+    currentPatch: z.string().nullable(),
+    /** Crawler cap per window out of the window's total: 70 of 100 calls per 2 min. */
+    cap: z.object({
+      crawler: z.literal(CRAWLER_CAP_CALLS),
+      total: z.literal(RIOT_WINDOW_CALLS),
+      windowSec: z.literal(120),
+    }),
+    redisOk: z.boolean(),
+    /** Set while nothing has been synced yet (the empty state): the earliest scheduled first sync. */
+    firstSync: z.object({ at: z.iso.datetime(), platform: platformSchema }).nullable(),
+  }),
+  platforms: z.array(adminCrawlerPlatformSchema),
+  hosts: z.array(adminCrawlerHostSchema),
+  coverage: z.array(adminCrawlerCoverageSchema).length(5),
+})
+export type AdminCrawler = z.infer<typeof adminCrawlerSchema>
+
+/** The Overview tile. `needsYou` = platforms with status needs-you, `needsYouCode` the first of them. */
+export const adminCrawlerOverviewSchema = z.object({
+  today: count,
+  platforms: count,
+  ok: count,
+  needsYou: count,
+  needsYouCode: platformSchema.nullable(),
+  paused: count,
+  /** Matches crawled per UTC day, oldest first, ending today. */
+  perDay: daySeries,
+})
+export type AdminCrawlerOverview = z.infer<typeof adminCrawlerOverviewSchema>
+
+// ─── Overview ───
 
 /** `GET /admin/overview`. Day series are 30 UTC days, oldest first, ending today. */
 export const adminOverviewSchema = z.object({
@@ -382,6 +495,7 @@ export const adminOverviewSchema = z.object({
   services: z.array(adminServiceSchema),
   /** Newest 3 across both surfaces. */
   newestReleases: z.array(releaseSchema.extend({ surface: releaseSurfaceSchema })).max(3),
+  crawler: adminCrawlerOverviewSchema,
 })
 export type AdminOverview = z.infer<typeof adminOverviewSchema>
 
@@ -393,6 +507,18 @@ export const WORKER_HEARTBEAT_KEY = 'td:worker:heartbeat'
 export const HEALTH_SNAPSHOTS_KEY = 'td:health:snapshots'
 export const HEALTH_SNAPSHOT_EVERY_MS = 5 * 60_000
 export const HEALTH_SNAPSHOT_KEEP = (30 * 24 * 60 * 60_000) / HEALTH_SNAPSHOT_EVERY_MS
+/** Per-host counts of Riot calls by lane: a sorted set per host, score = bucket start (epoch ms), member `"<ms>:<crawler>:<onDemand>"`. 24 h of 5-minute buckets. */
+export const riotCallsKey = (host: string) => `td:riot:calls:${host}`
+export const RIOT_CALLS_EVERY_MS = 5 * 60_000
+export const RIOT_CALLS_KEEP_MS = 24 * 60 * 60_000
+/** JSON `{ [host]: { crawler, onDemand } }`: calls in the last 2 minutes, refreshed every few seconds with a short TTL. */
+export const RIOT_WINDOW_KEY = 'td:riot:window'
+export const RIOT_WINDOW_EVERY_MS = 5_000
+/** List of JSON `{ at, message }` per platform, newest first (the crawler's errors; entries older than 24 h are ignored). */
+export const crawlErrorsKey = (platform: string) => `td:crawl:errors:${platform}`
+export const CRAWL_ERRORS_KEEP = 500
+/** JSON `{ at, message }` of the newest failed ladder sync of a platform (25 h TTL): what "needs you" reads, immune to other jobs crowding the failed-job list. */
+export const crawlLadderErrorKey = (platform: string) => `td:crawl:ladder-error:${platform}`
 /** Hash per scraper per UTC day: `ok`, `failed` counts, `lastRunAt`, `lastOkAt` (ISO). 8-day TTL. */
 export const sourceRunsKey = (id: ScraperSourceId, day: string) => `td:source:${id}:${day}`
 export const SOURCE_RUNS_TTL_SEC = 8 * 86_400

@@ -54,6 +54,8 @@ export type IngestDeps = {
   db: Parameters<typeof markCrawled>[0]
   champion: ChampionLookup
   now: () => Date
+  /** A game skipped after Riot failed for it. */
+  onError?: (error: unknown) => void
 }
 
 /** Newest ranked-solo games of one sampled player → stored, then the player's cursor moves. Returns how many games were stored. */
@@ -88,10 +90,11 @@ export async function ingestPlayer(
           keep(new Date(m.info.gameCreation)) // skipped on purpose: don't fetch it again every visit
           continue
         }
-        if (await saveCrawledMatch(db, row)) stored++
+        if (await saveCrawledMatch(db, row, deps.now())) stored++
         keep(row.row.startedAt)
       } catch (e) {
         console.error(`crawl ${id}:`, e)
+        deps.onError?.(e)
       }
     }
   } finally {

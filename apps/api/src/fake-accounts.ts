@@ -2,18 +2,23 @@
 
 import { settingsAuditInputs } from '@towerdive/db'
 import {
+  type AdminCrawler,
   type AuditRow,
   type AuthProvider,
+  CRAWL_PLATFORM_INFO,
   EMPTY_CUSTOMISATION,
   FAVOURITES_CAP,
   type Favourite,
   favouriteKey,
   type LinkedAccount,
+  type Platform,
+  regionalHostSchema,
   SITE_SETTINGS_DEFAULTS,
   type SiteSettings,
   scraperSourceIdSchema,
   type UserSettings,
 } from '@towerdive/shared'
+import { type CrawlerProbe, PlatformPaused } from './admin/crawler.ts'
 import type { SystemProbe } from './admin/system.ts'
 import { AlreadyQueued } from './admin/system.ts'
 import type { AccountStore, AdminDeps } from './app.ts'
@@ -269,7 +274,13 @@ export function fakeAccounts() {
 export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = []) {
   const audit: AuditRow[] = []
   const queueCalls: string[] = []
-  const state = { settings: structuredClone(SITE_SETTINGS_DEFAULTS) as SiteSettings, releasesFail: false, busy: false }
+  const state = {
+    settings: structuredClone(SITE_SETTINGS_DEFAULTS) as SiteSettings,
+    releasesFail: false,
+    busy: false,
+    /** Platforms the fake crawler has paused. */
+    paused: new Set<Platform>(),
+  }
   const system: SystemProbe = {
     services: async () => [
       { id: 'api', name: 'API', status: 'ok', detail: 'Up 1 min · v0.4.0' },
@@ -310,9 +321,78 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
       return 1
     },
   }
+  const crawlerCalls: string[] = []
+  const platforms = Object.entries(CRAWL_PLATFORM_INFO) as [Platform, (typeof CRAWL_PLATFORM_INFO)[Platform]][]
+  const crawler: CrawlerProbe = {
+    stats: async (): Promise<AdminCrawler> => ({
+      meta: {
+        platforms: platforms.length,
+        patches: [],
+        currentPatch: null,
+        cap: { crawler: 70, total: 100, windowSec: 120 },
+        redisOk: true,
+        firstSync: null,
+      },
+      platforms: platforms.map(([code, info]) => ({
+        code,
+        ...info,
+        today: 0,
+        kept: 0,
+        pool: [0, 0, 0, 0, 0],
+        crawledToday: [0, 0, 0, 0, 0],
+        oldestCrawledAt: [null, null, null, null, null],
+        lastSyncAt: null,
+        nextSyncAt: null,
+        retryAt: null,
+        queue: { waiting: 0, active: 0 },
+        failedJobs: 0,
+        errors24h: 0,
+        errors: [],
+        paused: state.paused.has(code),
+        status: state.paused.has(code) ? 'paused' : 'ok',
+        warn: null,
+      })),
+      hosts: regionalHostSchema.options.map((id) => ({
+        id,
+        platforms: platforms.filter(([, i]) => i.host === id).map(([c]) => c),
+        window: { crawler: 0, onDemand: 0 },
+        series: Array.from({ length: 24 }, (_, i) => ({
+          hour: new Date(i * 3_600_000).toISOString(),
+          crawler: 0,
+          onDemand: 0,
+        })),
+      })),
+      coverage: (['GLOBAL', 'EUW', 'EUNE', 'KR', 'NA'] as const).map((region) => ({
+        region,
+        builds: [0, 0],
+        matchups: [0, 0],
+      })),
+    }),
+    overview: async () => ({
+      today: 0,
+      platforms: platforms.length,
+      ok: platforms.length - state.paused.size,
+      needsYou: 0,
+      needsYouCode: null,
+      paused: state.paused.size,
+      perDay: Array.from({ length: 30 }, (_, i) => ({
+        date: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10),
+        count: 0,
+      })),
+    }),
+    action: async (platform, action) => {
+      if (action === 'sync' && state.paused.has(platform)) throw new PlatformPaused(`${platform} is paused`)
+      if (action === 'sync' && state.busy) throw new AlreadyQueued(`${platform} is already syncing`)
+      if (action === 'pause') state.paused.add(platform)
+      if (action === 'resume') state.paused.delete(platform)
+      crawlerCalls.push(`${platform} ${action}`)
+      return action === 'retry-failed' ? 3 : 1
+    },
+  }
   const deps: AdminDeps = {
     ids,
     system,
+    crawler,
     releases: async () => {
       if (state.releasesFail) throw new Error('GitHub is down')
       return { site: [], desktop: [] }
@@ -391,7 +471,7 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
       dataCounts: async () => ({ profiles: 0, matches: 0, builds: { patch: null, count: 0 }, tierRows: 0, dbBytes: 0 }),
     },
   }
-  return { deps, audit, queueCalls, state }
+  return { deps, audit, queueCalls, crawlerCalls, state }
 }
 
 export const fakeProfile: ProviderProfile = {

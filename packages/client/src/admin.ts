@@ -1,4 +1,5 @@
 import {
+  type AdminCrawler,
   type AdminOverview,
   type AdminQueueName,
   type AdminReleases,
@@ -15,6 +16,7 @@ import {
   type AdminVisitors,
   type AuditPage,
   type AuditQuery,
+  adminCrawlerSchema,
   adminOverviewSchema,
   adminReleasesSchema,
   adminSentrySchema,
@@ -26,6 +28,8 @@ import {
   adminUsersSchema,
   adminVisitorsSchema,
   auditPageSchema,
+  type CrawlerAction,
+  type Platform,
   type SentryStatus,
   type SiteConfig,
   type SiteSettings,
@@ -104,6 +108,11 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
       call(token, 'GET', '/admin/overview', (x) => adminOverviewSchema.parse(x)),
     system: (token: string): Promise<AdminSystem> =>
       call(token, 'GET', '/admin/system', (x) => adminSystemSchema.parse(x)),
+    crawler: (token: string): Promise<AdminCrawler> =>
+      call(token, 'GET', '/admin/crawler', (x) => adminCrawlerSchema.parse(x)),
+    /** Pause / resume a platform, sync its ladder now, retry its failed jobs. `count` = jobs touched (retry) or 1. */
+    crawlerAction: (token: string, platform: Platform, action: CrawlerAction): Promise<{ count: number }> =>
+      call(token, 'POST', `/admin/crawler/${e(platform)}/${action}`, countOf),
     users: (token: string, q: Partial<AdminUsersQuery>): Promise<AdminUsers> =>
       call(token, 'GET', `/admin/users${qs(q)}`, (x) => adminUsersSchema.parse(x)),
     /** null when the user is gone. */

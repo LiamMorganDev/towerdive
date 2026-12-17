@@ -37,7 +37,7 @@ export type SystemProbe = {
 export class AlreadyQueued extends Error {}
 
 /** Rejects after `ms`: a hung Redis (retries forever) or Postgres must not hang the whole page. */
-function within<T>(f: () => Promise<T>, ms: number, what: string): Promise<T> {
+export function within<T>(f: () => Promise<T>, ms: number, what: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms)
@@ -45,7 +45,7 @@ function within<T>(f: () => Promise<T>, ms: number, what: string): Promise<T> {
   return Promise.race([f(), late]).finally(() => clearTimeout(timer))
 }
 
-const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const mb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`)
 const up = (ms: number) => {
   const m = Math.floor(ms / 60_000)

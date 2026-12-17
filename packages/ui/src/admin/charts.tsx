@@ -1,4 +1,4 @@
-import type { AdminSourceStatus, AdminSystem } from '@towerdive/shared'
+import type { AdminCrawlerHost, AdminSourceStatus, AdminSystem } from '@towerdive/shared'
 import {
   Area,
   Bar,
@@ -10,6 +10,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   XAxis,
   YAxis,
 } from 'recharts'
@@ -20,6 +21,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '../components/chart.tsx'
+import { trendRows } from './crawler-logic.ts'
 import { hm, num, weekdayDate } from './format.ts'
 
 // The admin Recharts charts. One module so React.lazy loads Recharts only when an admin page needs a chart.
@@ -224,6 +226,92 @@ export function ThroughputChart({ data }: { data: AdminSystem['throughput'] }) {
           strokeWidth={2}
           dot={{ r: 2.5, fill: 'var(--color-failed)' }}
           activeDot={{ r: 4 }}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ChartContainer>
+  )
+}
+
+/**
+ * Riot budget, last 24 h for one host: crawler (accent) under on-demand (fg-sub) calls per 2 minutes, hourly averages,
+ * a dashed line at the crawler cap (70), Y ticks 0 / 70 / 100, X ticks first hour / middle / "now".
+ */
+export function RiotTrendChart({ series }: { series: NonNullable<AdminCrawlerHost['series']> }) {
+  const { rows, ticks } = trendRows(series)
+  const config = {
+    crawler: { label: 'Crawler', color: 'var(--color-accent)' },
+    onDemand: { label: 'On-demand', color: 'var(--color-fg-sub)' },
+  } satisfies ChartConfig
+  return (
+    <ChartContainer config={config} className="aspect-auto h-24 w-full" initialDimension={{ width: 320, height: 96 }}>
+      <ComposedChart accessibilityLayer data={rows} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="tick"
+          ticks={ticks}
+          interval={0}
+          tickLine={false}
+          axisLine={false}
+          tick={(p) => (
+            <text
+              className="fill-fg-faint"
+              x={Number(p.x)}
+              y={Number(p.y) + 3}
+              fontSize={10}
+              textAnchor={p.index === 0 ? 'start' : p.index === ticks.length - 1 ? 'end' : 'middle'}
+            >
+              {String(p.payload.value)}
+            </text>
+          )}
+          padding={{ left: 0, right: 0 }}
+        />
+        <YAxis
+          ticks={[0, 70, 100]}
+          interval={0}
+          domain={[0, 100]}
+          allowDataOverflow
+          width={26}
+          tickLine={false}
+          axisLine={false}
+          tick={(p) => (
+            <text className="fill-fg-faint" x={Number(p.x)} y={Number(p.y) + 3} fontSize={10} textAnchor="end">
+              {String(p.payload.value)}
+            </text>
+          )}
+        />
+        <ReferenceLine y={70} stroke="var(--color-fg)" strokeDasharray="4 3" />
+        <ChartTooltip
+          cursor={{ stroke: 'var(--color-seam-strong)' }}
+          content={
+            <ChartTooltipContent
+              render={(d) => (
+                <>
+                  <b className="font-semibold">{String(d.at)}</b> · crawler {String(d.crawler)}, on-demand{' '}
+                  {String(d.onDemand)} calls / 2 min (hour average)
+                </>
+              )}
+            />
+          }
+        />
+        <Area
+          dataKey="crawler"
+          stackId="calls"
+          type="linear"
+          stroke="none"
+          fill="var(--color-crawler)"
+          fillOpacity={0.85}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+        <Area
+          dataKey="onDemand"
+          stackId="calls"
+          type="linear"
+          stroke="none"
+          fill="var(--color-onDemand)"
+          fillOpacity={0.5}
+          activeDot={false}
           isAnimationActive={false}
         />
       </ComposedChart>
