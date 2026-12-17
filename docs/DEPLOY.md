@@ -142,4 +142,6 @@ Accounts (server `.env`, `# ─── Auth ───`): `AUTH_JWT_SECRET` (32+ r
 
 Admin panel and analytics (server `.env`, `# ─── Admin ───` and `# ─── Umami (analytics profile) ───`): `ADMIN_USER_IDS` (comma-separated towerdive user ids allowed into `/admin`, also the only accounts that can sign in while sign-ins are Closed; empty = nobody; find yours with `select id, display_name from users`) → **api**; `UMAMI_SHARE_URL` (Umami share link the Visitors page embeds) → **api** and **worker** (the System page and the worker's health snapshots HEAD it; the worker also gets `API_URL=http://towerdive-api:3000` to check the api); `UMAMI_SCRIPT_URL` + `UMAMI_WEBSITE_ID` (tracking script) → **web** only. All optional (`${…:-}` in `docker-compose.prod.yml`), and read at container start, so a change needs `docker compose up -d`.
 
+**Scrapers** (server `.env`, Scrapers section). Set `SCRAPERS_ENABLED=false` and recreate the worker to skip all build, tier and profile scrapers. Any other value or an unset variable leaves admin source settings in control. Configure `RIOT_API_KEY` for profile refreshes and crawling. This switch prevents new scraper requests. It does not remove previously stored data.
+
 `workflow_run` workflows run from the file on the default branch (`main`), so workflow changes must reach `main` before they take effect on `release`.

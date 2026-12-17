@@ -8,6 +8,7 @@ import { Redis } from 'ioredis'
 import {
   recordCrawlError,
   recordLadderError,
+  scrapersEnabled,
   sourceControl,
   startAuditPrune,
   startHealthSnapshots,
@@ -38,6 +39,7 @@ if (!dbUrl) throw new Error('DATABASE_URL is not set')
 const connection = new Redis(url, { maxRetriesPerRequest: null })
 const db = createDb(dbUrl)
 const control = sourceControl(db, connection)
+if (!scrapersEnabled()) console.warn('SCRAPERS_ENABLED=false: every scraper is off, Riot data only')
 // Per-minute completed/failed counts for a week: the admin System page's throughput chart reads them.
 const metrics = { maxDataPoints: MetricsTime.ONE_WEEK }
 

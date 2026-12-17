@@ -168,3 +168,37 @@ test('kitBackfill: stored SR games without timeline fields come back too, even w
   ]
   expect(kitBackfill(stored, [])).toEqual(['KR_1'])
 })
+
+test('scrapers off (no sources): Riot alone saves the profile, pool derived on save, no alias', async () => {
+  const saved: ProfileWrite[] = []
+  const r = await refreshProfile(job, { ...deps([], saved), riot: fakeRiot() })
+  expect(r).toMatchObject({ riot: true, sources: ['riot'] })
+  expect(saved[0]).toMatchObject({ account: { puuid: 'riot-puuid', level: 900 }, aliases: [], derivePool: true })
+})
+
+test('scrapers off and Riot down: a retryable error, nothing saved (stored profile untouched), never PlayerNotFound', async () => {
+  const saved: ProfileWrite[] = []
+  const stored = async () => [{ id: 'KR_1', startedAt: '2026-01-01T00:00:00Z' }]
+  const run = refreshProfile(job, { ...deps([], saved), stored, riot: fakeRiot(true) })
+  await expect(run).rejects.toThrow(/every profile source failed.*riot: .*503/)
+  await expect(run).rejects.not.toBeInstanceOf(PlayerNotFound)
+  expect(saved).toEqual([])
+})
+
+test('scrapers off: Riot says the player does not exist → PlayerNotFound', async () => {
+  const riot = fakeRiot()
+  riot.accountByRiotId = async () => null
+  await expect(refreshProfile(job, { ...deps([]), riot })).rejects.toBeInstanceOf(PlayerNotFound)
+})
+
+test("Riot-only refresh of an account stored under op.gg's puuid: aliased when Riot lists a stored game, not otherwise", async () => {
+  const run = async (storedId: string) => {
+    const saved: ProfileWrite[] = []
+    const stored = async () => [{ id: storedId, startedAt: '2026-01-01T00:00:00Z', owner: 'puuid-subject' }]
+    await refreshProfile(job, { ...deps([], saved), stored, riot: fakeRiot() })
+    return saved[0]?.aliases
+  }
+  expect(await run('KR_8421752997')).toEqual(['puuid-subject'])
+  expect(await run('KR_1')).toEqual([])
+  expect(await run('opgg:x')).toEqual([])
+})

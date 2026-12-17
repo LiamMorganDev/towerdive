@@ -29,7 +29,8 @@ Code: `packages/db/src/crawl-aggregates.ts` (tiers, matchups), `apps/worker/src/
    - items by slot 1–5 with average buy minute
    - skill order: basic abilities by when each reaches rank 5, with its most common level-up sequence
 9. **Patch totals:** `patchGames` / `patchWins` include the crawler on the label patch.
-10. **Scrapers off:** every scraper off → the crawler alone, any size. Tiers: some scraper returns data → crawled rows join the pool at any size; no scraper returns anything → only rows ≥ 200 replace stored ones. Builds: any scraper on → a role only the crawler covers needs ≥ 200 games; all scrapers failing → only roles ≥ 200 save, the stored build stays otherwise.
+10. **Scrapers off.** The worker reads `SCRAPERS_ENABLED` at startup. Only `false` disables every build, tier and profile scraper, overriding admin source settings. The crawler can supply builds, tiers and matchups at any sample size. Existing low-sample display rules stay unchanged. The switch does not purge stored data.
+11. **Scrapers enabled but unavailable.** If no enabled scraper returns data, only crawler rows with ≥ 200 games can replace stored tiers or builds. If any scraper returns tier data, all crawled tier rows join the pool. A build role only the crawler covers still needs ≥ 200 games while a build scraper is enabled.
 
 ## Builds (champion page, build import, item and rune pages)
 
@@ -71,19 +72,19 @@ Win rate, games, tier, rank and rank change per champion + role + bracket + regi
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| Riot league-v4; op.gg, u.gg, Blitz, deeplol; xdx.gg | Riot league-v4 (per queue, Solo/Duo and Flex; unranked = `null`) | Scraper with the most games (`wins + losses`) among op.gg, u.gg, Blitz, deeplol, when Riot's call fails; xdx only when nobody else has an opinion | Riot always answers when it can; ties by priority; an explicit unranked beats xdx (`profiles/merge.ts`, `profiles/riot.ts`) | `riot_accounts` (`rank`, `flexRank`); `rank_history` snapshots | Live (slice 6) |
+| Riot league-v4; op.gg, u.gg, Blitz, deeplol; xdx.gg | Riot league-v4 (per queue, Solo/Duo and Flex; unranked = `null`) | Scraper with the most games (`wins + losses`) among op.gg, u.gg, Blitz, deeplol, when Riot's call fails; xdx only when nobody else has an opinion | Keep the stored rank when no source answers. Ties by priority, an explicit unranked beats xdx (`profiles/merge.ts`, `profiles/riot.ts`) | `riot_accounts` (`rank`, `flexRank`); `rank_history` snapshots | Live (slice 6) |
 
 ## Last-season rank
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| u.gg `getHistoricRanks` | u.gg (scraped) | Kept from the last refresh that had it | Riot has no endpoint for it, so it stays scraped. Open: how it is shown once scrapers are off for production | `riot_accounts` | Live (slice 6). Stays scraped |
+| u.gg `getHistoricRanks` | u.gg (scraped) | Kept from the last refresh that had it | Riot has no endpoint for past ranks. Show Last season only when the selected queue has a stored rank | `riot_accounts` | Live (slice 8) |
 
 ## Season champion pool
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| Blitz (per role), then u.gg (per role). Ranked queues: Solo/Duo, Flex, Ranked 5s | Blitz, then u.gg (scraped) | op.gg `most_champions` (Solo/Duo only, role inferred from stored matches); deeplol and xdx: none | Riot has no endpoint for it, so it stays scraped. Open: same as last-season rank once scrapers are off | `riot_accounts` (`champion_pool` jsonb) | Live (slice 6). Stays scraped |
+| Blitz, u.gg, op.gg, stored ranked matches | Blitz then u.gg per queue (Solo/Duo, Flex, Ranked 5s) | op.gg `most_champions` for Solo/Duo. If no source supplies a pool, derive it from stored games | With scrapers off, count current-season Solo/Duo and Flex games and wins per champion, role and queue. Count only the player’s stored `match_participants.source = 'riot'` rows. Skip remakes and missing roles. Coverage depends on stored history. Detailed stats are unavailable | `riot_accounts` (`champion_pool` jsonb) | Live (slice 8) |
 
 ## Match history (profile list)
 

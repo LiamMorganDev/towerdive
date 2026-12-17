@@ -87,6 +87,7 @@ services:
       # Health snapshots (admin Overview) check the api and Umami like the System page does.
       API_URL: http://towerdive-api:3000
       UMAMI_SHARE_URL: ${UMAMI_SHARE_URL:-}
+      SCRAPERS_ENABLED: ${SCRAPERS_ENABLED:-true}
     depends_on:
       towerdive-migrate: { condition: service_completed_successfully }
       towerdive-redis: { condition: service_healthy }

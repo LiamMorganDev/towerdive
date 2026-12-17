@@ -51,9 +51,13 @@ export async function recordSourceRun(
   await m.expire(key, SOURCE_RUNS_TTL_SEC).exec()
 }
 
-export function sourceControl(db: Db, redis: Redis): SourceControl {
+/** SCRAPERS_ENABLED=false switches every scraper off (Riot only); anything else, or unset, leaves them on. */
+export const scrapersEnabled = (env: NodeJS.ProcessEnv = process.env) => env.SCRAPERS_ENABLED !== 'false'
+
+export function sourceControl(db: Db, redis: Redis, scrapers = scrapersEnabled()): SourceControl {
   return {
     async enabled(sources) {
+      if (!scrapers) return []
       const { sources: on } = await getSiteSettings(db)
       return sources.filter((s) => on[s.id as keyof typeof on] !== false)
     },

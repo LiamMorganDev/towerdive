@@ -107,6 +107,9 @@ export async function riotGapFill(
     soft(riot.summonerByPuuid(p, puuid)),
     soft(riot.leagueEntriesByPuuid(p, puuid)),
   ])
+  if (summoner === null) return null // the Riot account never played League
+  // Without a level the merge would throw after every match call is spent: fail first (retryable).
+  if (summoner === undefined && !scraped.some((c) => c.level)) throw new Error('riot summoner unavailable')
   // No entry for a queue = unranked: a real answer (null), not a gap. Only a failed call (undefined) leaves it to the scrapers.
   const rankIn = (queue: RankQueue): Rank | null | undefined => {
     if (!entries) return undefined
@@ -157,5 +160,7 @@ export async function riotGapFill(
     rank: rankIn('RANKED_SOLO_5x5'),
     flexRank: rankIn('RANKED_FLEX_SR'),
     matches,
+    // Every id Riot lists for our puuid: lets the refresh recognise stored games as this account's (puuid aliasing).
+    matchRefs: ids.map((riotMatchId) => ({ riotMatchId })),
   })
 }

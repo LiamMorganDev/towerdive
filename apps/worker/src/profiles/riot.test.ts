@@ -14,6 +14,7 @@ type Fake = {
   failTimeline?: boolean
   failMatch?: (id: string) => boolean
   failIds?: boolean
+  summoner?: 'fail' | '404'
   match?: RiotMatch
 }
 
@@ -28,7 +29,10 @@ function fakeRiot(rankedIds: string[], allIds: string[] = [], o: Fake = {}) {
   }
   const riot: RiotClient = {
     accountByRiotId: async () => log('account', { puuid: 'puuid-subject', ...SUBJECT }),
-    summonerByPuuid: async () => log('summoner', { puuid: 'p', summonerLevel: 946, profileIconId: 6 }),
+    summonerByPuuid: async () => {
+      if (o.summoner === 'fail') throw new Error('503')
+      return log('summoner', o.summoner === '404' ? null : { puuid: 'p', summonerLevel: 946, profileIconId: 6 })
+    },
     leagueEntriesByPuuid: async () => {
       if (o.failLeague) throw new Error('503')
       return log('league', o.entries ?? [])
@@ -241,4 +245,22 @@ test('a failed id list keeps puuid, level and rank (no games from it)', async ()
   const c = await riotGapFill(riot, 'KR', SUBJECT, [], new Set(), 20, champion)
   expect(c).toMatchObject({ puuid: 'puuid-subject', level: 946, rank: null })
   expect(c?.matches).toEqual([])
+})
+
+test('summoner-v4 down with no scraped level: fails before any match call; a scraped level carries on; 404 = unknown player', async () => {
+  const down = fakeRiot(['KR_8421752997'], [], { summoner: 'fail' })
+  await expect(riotGapFill(down.riot, 'KR', SUBJECT, [], new Set(), 20, champion)).rejects.toThrow(
+    'riot summoner unavailable',
+  )
+  expect(down.calls.some((c) => c.startsWith('ids') || c.startsWith('match'))).toBe(false)
+  const withLevel = fakeRiot(['KR_8421752997'], [], { summoner: 'fail' })
+  expect(await riotGapFill(withLevel.riot, 'KR', SUBJECT, [opggCandidate()], new Set(), 20, champion)).not.toBeNull()
+  const none = fakeRiot(['KR_8421752997'], [], { summoner: '404' })
+  expect(await riotGapFill(none.riot, 'KR', SUBJECT, [], new Set(), 20, champion)).toBeNull()
+})
+
+test('lists every Riot match id as matchRefs', async () => {
+  const { riot } = fakeRiot(['KR_8421752997'], ['KR_8421752998'])
+  const c = await riotGapFill(riot, 'KR', SUBJECT, [], new Set(), 20, champion)
+  expect(c?.matchRefs?.map((r) => r.riotMatchId).sort()).toEqual(['KR_8421752997', 'KR_8421752998'])
 })

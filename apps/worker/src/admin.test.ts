@@ -11,6 +11,8 @@ import {
   recordLadderError,
   recordSourceRun,
   type SourceControl,
+  scrapersEnabled,
+  sourceControl,
 } from './admin.ts'
 import { refreshChampionBuilds } from './builds/refresh.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
@@ -258,4 +260,12 @@ test('recordLadderError: newest failure per platform, 25 h TTL, never rejects', 
   expect(sets).toEqual([['td:crawl:ladder-error:KR', JSON.stringify({ at: 5, message: 'boom' }), 'EX', 90_000]])
   const broken = { set: async () => Promise.reject(new Error('down')) }
   await expect(recordLadderError(broken as never, 'KR', 'x')).resolves.toBeUndefined()
+})
+
+test('SCRAPERS_ENABLED=false: every scraper skipped, no db read; unset or anything else = on', async () => {
+  const sources = [{ id: 'ugg' }, { id: 'opgg' }]
+  expect(await sourceControl({} as never, {} as never, false).enabled(sources)).toEqual([])
+  expect(scrapersEnabled({})).toBe(true)
+  expect(scrapersEnabled({ SCRAPERS_ENABLED: 'true' })).toBe(true)
+  expect(scrapersEnabled({ SCRAPERS_ENABLED: 'false' })).toBe(false)
 })
