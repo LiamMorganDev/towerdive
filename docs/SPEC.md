@@ -144,7 +144,7 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | End-game summary + share card | OK (checked 2026-12-12): LCU REST/WAMP only, no memory reads; the card holds only your own post-game stats, rank and LP (no other player's data), no longer prints the Riot notice (one place rule, §8; the app carries it); the debrief compares you only with your own games. MVP and VALOR use the per-game placement above (same **verify**) |
 | Rune/item import, auto-accept/requeue/hover | OK (import above; automations checked 2026-12-12, line above the table); list endpoints in application |
 | Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |
-| Riot match-v5 crawler (ingest live, slice 4; aggregates slice 5): Emerald+ ladders on every platform, match + timeline, derived rows only, sampled players | **Verify** before shipping: official API only, server-side, derived rows only (no raw JSON or timelines kept), aggregates shown per champion + role, no per-player rating or comparison |
+| Riot match-v5 crawler (ingest live, slice 4; aggregates live, slice 5): Emerald+ ladders on every platform, match + timeline, derived rows only, sampled players | **Verify** before shipping: official API only, server-side, derived rows only (no raw JSON or timelines kept), aggregates shown per champion + role, no per-player rating or comparison |
 
 ## 6. Data
 

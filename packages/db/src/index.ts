@@ -79,6 +79,7 @@ export {
   storedMatchStarts,
   upsertLadder,
 } from './crawl.ts'
+export { type CrawledBuildRow, crawledBuildRows, crawledTierFetch } from './crawl-aggregates.ts'
 export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
 export { type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
 export {

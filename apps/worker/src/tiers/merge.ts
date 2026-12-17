@@ -1,4 +1,5 @@
 import {
+  CRAWLER_MIN_GAMES,
   type MatchupCandidate,
   type MatchupRow,
   matchupRowSchema,
@@ -56,7 +57,8 @@ export const prevRankKey = (s: Scope & { championKey: number }) => `${scopeKey(s
 
 /**
  * Merge every source's rows for ONE patch into tier and matchup rows (games-weighted: games and wins are summed
- * across sources). Pick / ban rate come from op.gg; lane leads @15 from u.gg.
+ * across sources). Pick / ban rate come from op.gg; lane leads @15 from the crawler when it is primary for that pairing, else the source with the most games that has them.
+ * The crawler (`riot`) is the only source of a tier row / matchup pairing once it has CRAWLER_MIN_GAMES games there.
  */
 export function mergeTiers(
   patch: string,
@@ -81,28 +83,36 @@ export function mergeTiers(
     (m) => `${prevRankKey(m)}|${m.opponentKey}`,
   )
   const matchups: MatchupRow[] = []
+  // Every source's games per pairing (riot included): counters are judged on these, not on the games shown.
+  const pooledOf = new Map<MatchupRow, number>()
   for (const ms of mGroups.values()) {
     const [first] = ms
-    const games = sum(ms, (m) => m.games)
+    const riot = ms.find((m) => m.source === 'riot' && m.games >= CRAWLER_MIN_GAMES)
+    const used = riot ? [riot] : ms
+    const games = sum(used, (m) => m.games)
     if (!first || games < STORE_MATCHUP_MIN) continue
-    const lane = ms.find((m) => m.goldAt15 !== null)
-    matchups.push(
-      matchupRowSchema.parse({
-        championKey: first.championKey,
-        championId: championId(first.championKey),
-        opponentKey: first.opponentKey,
-        opponentId: championId(first.opponentKey),
-        role: first.role,
-        bracket: first.bracket,
-        region: first.region,
-        patch,
-        games,
-        wins: sum(ms, (m) => m.wins),
-        goldAt15: lane?.goldAt15 ?? null,
-        xpAt15: lane?.xpAt15 ?? null,
-        csAt15: lane?.csAt15 ?? null,
-        updatedAt,
-      }),
+    const lane =
+      riot?.goldAt15 != null ? riot : ms.filter((m) => m.goldAt15 !== null).sort((a, b) => b.games - a.games)[0]
+    const row = matchupRowSchema.parse({
+      championKey: first.championKey,
+      championId: championId(first.championKey),
+      opponentKey: first.opponentKey,
+      opponentId: championId(first.opponentKey),
+      role: first.role,
+      bracket: first.bracket,
+      region: first.region,
+      patch,
+      games,
+      wins: sum(used, (m) => m.wins),
+      goldAt15: lane?.goldAt15 ?? null,
+      xpAt15: lane?.xpAt15 ?? null,
+      csAt15: lane?.csAt15 ?? null,
+      updatedAt,
+    })
+    matchups.push(row)
+    pooledOf.set(
+      row,
+      sum(ms, (m) => m.games),
     )
   }
   const matchupsOf = Map.groupBy(matchups, (m) => prevRankKey(m))
@@ -111,19 +121,24 @@ export function mergeTiers(
   for (const scoped of Map.groupBy(onRole, scopeKey).values()) {
     const champs = [...Map.groupBy(scoped, (c) => c.championKey).values()].map((cs) => {
       const opgg = cs.find((c) => c.source === 'opgg')
+      const riot = cs.find((c) => c.source === 'riot' && c.games >= CRAWLER_MIN_GAMES)
+      const used = riot ? [riot] : cs // pick / ban rate still come from op.gg: the crawler has none
       return {
         first: cs[0] as TierCandidate,
-        games: sum(cs, (c) => c.games),
-        wins: sum(cs, (c) => c.wins),
+        // Every source's games: the champion's pick share and counter floor stay on one scale across champions.
+        pooled: sum(cs, (c) => c.games),
+        games: sum(used, (c) => c.games),
+        wins: sum(used, (c) => c.wins),
         pickRate: opgg?.pickRate ?? null,
         banRate: opgg?.banRate ?? null,
-        sources: cs.map((c) => ({ source: c.source, games: c.games })),
+        sources: used.map((c) => ({ source: c.source, games: c.games })),
       }
     })
     // Each match has one champion per side in a role, so matches in the role = games / 2.
-    const roleMatches = sum(champs, (c) => c.games) / 2
+    const roleMatches = sum(champs, (c) => c.pooled) / 2
     const scored = champs
-      .map((c) => ({ ...c, score: tierScore({ ...c, pickShare: c.games / roleMatches }) }))
+      // Win rate and its shrink use the games actually used (riot alone when primary); pick share uses the pooled ones.
+      .map((c) => ({ ...c, score: tierScore({ ...c, pickShare: c.pooled / roleMatches }) }))
       .sort((a, b) => b.score - a.score)
       .map((c, i, all) => ({ ...c, tier: tierAt(i, all.length) }))
       // Shown order: tier, then win rate.
@@ -132,7 +147,7 @@ export function mergeTiers(
       const s = c.first
       const prev = prevRanks.get(prevRankKey(s))
       const counters = (matchupsOf.get(prevRankKey(s)) ?? [])
-        .filter((m) => m.games >= Math.max(COUNTER_MIN_GAMES, COUNTER_MIN_SHARE * c.games))
+        .filter((m) => (pooledOf.get(m) ?? m.games) >= Math.max(COUNTER_MIN_GAMES, COUNTER_MIN_SHARE * c.pooled))
         .sort((a, b) => a.wins / a.games - b.wins / b.games)
         .slice(0, 3)
         .map((m) => ({ championKey: m.opponentKey, championId: m.opponentId, games: m.games, wins: m.wins }))

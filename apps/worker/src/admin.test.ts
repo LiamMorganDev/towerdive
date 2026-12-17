@@ -1,12 +1,11 @@
-import type { BuildSource } from '@towerdive/shared'
-import type { Job, Queue } from 'bullmq'
+import type { BuildCandidate, BuildSource } from '@towerdive/shared'
+import type { Job } from 'bullmq'
 import { expect, test } from 'vitest'
-import { allSources, countOk, pushHealthSnapshot, recordSourceRun, type SourceControl } from './admin.ts'
-import { buildsProcessor } from './builds/jobs.ts'
+import { countOk, pushHealthSnapshot, recordSourceRun, type SourceControl } from './admin.ts'
 import { refreshChampionBuilds } from './builds/refresh.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
 import { refreshProfile } from './profiles/refresh.ts'
-import { refreshTiers, tiersProcessor } from './tiers/jobs.ts'
+import { refreshTiers } from './tiers/jobs.ts'
 
 /** Records every chained Redis command; `exec` resolves. */
 function fakeMulti() {
@@ -83,19 +82,44 @@ test('refreshChampionBuilds reports each source ok/failed', async () => {
   expect(seen).toEqual(['ugg:true', 'opgg:false'])
 })
 
-test('builds jobs: sources switched off are dropped before a run; all off skips the job', async () => {
-  const added: unknown[] = []
-  const queue = { addBulk: async (j: unknown[]) => void added.push(...j) } as unknown as Queue
-  const none: SourceControl = { ...allSources, enabled: async () => [] }
-  const skipped = await buildsProcessor({} as never, queue, none)({ name: 'builds:all' } as Job)
-  expect(skipped).toEqual({ skipped: 'every build source is switched off' })
-  expect(added).toHaveLength(0)
-  const champ = await buildsProcessor(
-    {} as never,
-    queue,
-    none,
-  )({ name: 'builds:champion', data: { championKey: 1 } } as Job)
-  expect(champ).toMatchObject({ skipped: expect.any(String) })
+test('refreshChampionBuilds with every scraper off: crawler rows still save, nothing crawled is a quiet no-op', async () => {
+  const saved: unknown[] = []
+  const riot = async (): Promise<BuildCandidate[]> => [
+    {
+      source: 'riot',
+      championKey: 266,
+      role: 'TOP',
+      patch: '16.24',
+      games: 10,
+      wins: 5,
+      runes: [],
+      spells: [{ games: 10, wins: 5, value: [4, 14] }],
+      starterItems: [],
+      coreItems: [],
+      boots: [],
+      situationalItems: [],
+      skillOrder: [],
+      itemSlots: [],
+      items: [],
+      runeStats: [],
+      history: { all: [], emerald_plus: [] },
+      variants: [],
+    },
+  ]
+  await refreshChampionBuilds(266, async (b) => void saved.push(b), [], undefined, riot)
+  expect(saved).toHaveLength(1)
+  expect(
+    await refreshChampionBuilds(
+      266,
+      async () => {},
+      [],
+      undefined,
+      async () => [],
+    ),
+  ).toEqual({
+    roles: 0,
+    failed: [],
+  })
 })
 
 /** One stub for every processor: switches some adapters off and records what each fetch reported. */
@@ -108,12 +132,9 @@ function stubControl(off: string[] = []) {
   return { control, recorded }
 }
 
-test('tiers + profiles processors: all sources off → skipped / refused, before any network or db call', async () => {
+test('profiles processor: all sources off → refused, before any network or db call', async () => {
   const everything = ['ugg', 'opgg', 'blitz', 'lolalytics', 'deeplol', 'xdx']
   const { control } = stubControl(everything)
-  expect(await tiersProcessor({} as never, control)({ name: 'tiers:all' } as Job)).toEqual({
-    skipped: 'every tier source is switched off',
-  })
   const data = { platform: 'EUW1', riotId: { gameName: 'Alice', tagLine: 'EUW' }, renew: false }
   await expect(profilesProcessor({} as never, null, control)({ name: 'p', data } as Job)).rejects.toThrow(
     'every profile source is switched off',

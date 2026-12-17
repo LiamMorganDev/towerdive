@@ -1,5 +1,13 @@
-import { type Db, KEEP_TIER_PATCHES, replaceTierPatch, tierPatches, tierRanks, trimTierPatches } from '@towerdive/db'
-import type { MatchupRow, TierRow, TierSource } from '@towerdive/shared'
+import {
+  crawledTierFetch,
+  type Db,
+  KEEP_TIER_PATCHES,
+  replaceTierPatch,
+  tierPatches,
+  tierRanks,
+  trimTierPatches,
+} from '@towerdive/db'
+import { CRAWLER_MIN_GAMES, type MatchupRow, type TierFetch, type TierRow, type TierSource } from '@towerdive/shared'
 import type { Job } from 'bullmq'
 import { allSources, type SourceControl } from '../admin.ts'
 import { championKeys } from '../builds/refresh.ts'
@@ -20,6 +28,8 @@ export { TIERS_EVERY_MS } from '@towerdive/db'
 export type TierStore = {
   patches(): Promise<string[]>
   ranks(patch: string): Promise<PrevRanks>
+  /** The Riot crawler's aggregated rows for one patch (no network; empty before anything is crawled). */
+  crawled?(patch: string): Promise<TierFetch>
   replace(patch: string, rows: { tiers: TierRow[]; matchups: MatchupRow[] }): Promise<void>
   trim(keep: string[]): Promise<void>
 }
@@ -45,7 +55,7 @@ export async function refreshTiers(
       out[patch] = 'frozen'
       continue
     }
-    const fetched = []
+    const fetched: ({ id: string } & TierFetch)[] = []
     for (const s of sources) {
       try {
         const r = await s.fetchPatch(patch, live.championKeys)
@@ -56,6 +66,14 @@ export async function refreshTiers(
         console.error(`tiers ${s.id} ${patch}:`, e)
       }
     }
+    const riot = await store.crawled?.(patch)
+    // Scrapers on but nothing from them (all down, or the patch isn't out there yet): only rows past the crawler
+    // threshold may replace what's stored; with every scraper off the crawler stands alone.
+    const solo = sources.length > 0 && fetched.length === 0
+    const keep = <T extends { games: number }>(rows: T[]) =>
+      solo ? rows.filter((r) => r.games >= CRAWLER_MIN_GAMES) : rows
+    const crawled = riot && { tiers: keep(riot.tiers), matchups: keep(riot.matchups) }
+    if (crawled?.tiers.length || crawled?.matchups.length) fetched.push({ id: 'riot', ...crawled })
     if (!fetched.length) {
       out[patch] = 'no data'
       continue
@@ -80,9 +98,10 @@ export async function livePatches(fetchJson = getJson): Promise<string[]> {
   return [...new Set(versions.map((v) => v.split('.').slice(0, 2).join('.')))].slice(0, KEEP_TIER_PATCHES)
 }
 
-export function dbTierStore(db: Db): TierStore {
+export function dbTierStore(db: Db, keyOf: Map<string, number>): TierStore {
   return {
     patches: () => tierPatches(db),
+    crawled: (patch) => crawledTierFetch(db, [patch], keyOf),
     ranks: async (patch) => new Map((await tierRanks(db, patch)).map((r) => [prevRankKey(r), r.rank])),
     replace: (patch, rows) => replaceTierPatch(db, patch, rows),
     trim: (keep) => trimTierPatches(db, keep),
@@ -101,10 +120,11 @@ export function tiersProcessor(db: Db, control: SourceControl = allSources) {
       createLolalytics(fetchJson),
       createDeeplol(fetchJson),
     ])
-    if (sources.length === 0) return { skipped: 'every tier source is switched off' }
     const [patches, lookup, keys] = await Promise.all([livePatches(), championLookup(), championKeys()])
+    // Riot's crawled rows still count with every scraper switched off.
+    const keyOf = new Map(keys.map((k) => [lookup(k).id, k]))
     return refreshTiers(
-      dbTierStore(db),
+      dbTierStore(db, keyOf),
       sources,
       {
         patches,

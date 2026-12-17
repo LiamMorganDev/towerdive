@@ -1,4 +1,10 @@
-import { type BuildCandidate, type BuildVariant, type MergedBuild, mergedBuildSchema } from '@towerdive/shared'
+import {
+  type BuildCandidate,
+  type BuildVariant,
+  CRAWLER_MIN_GAMES,
+  type MergedBuild,
+  mergedBuildSchema,
+} from '@towerdive/shared'
 
 /** Data from an older patch than the newest source still counts, at this fraction. */
 const STALE_PATCH_WEIGHT = 0.5
@@ -76,7 +82,12 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
     // itemSlots only: buy minute weighted by each source's games (sources without one don't count)
     const minutes = new Map<string, { sum: number; games: number }>()
     // Only sources that have this block share the weight: one with no options (deeplol, u.gg boots) must not dilute the rest.
-    const withBlock = weighted.filter(({ c }) => c[block].length > 0)
+    let withBlock = weighted.filter(({ c }) => c[block].length > 0)
+    // The Riot crawler on the newest patch is the block's only source once enough of its games carry that block's data.
+    const riot = withBlock.find(
+      ({ c }) => c.source === 'riot' && c.patch === patch && (c.blockGames?.[block] ?? 0) >= CRAWLER_MIN_GAMES,
+    )
+    if (riot) withBlock = [riot]
     const totalWeight = withBlock.reduce((s, w) => s + w.weight, 0)
     for (const { c, weight } of withBlock) {
       for (const o of c[block]) {
@@ -84,7 +95,7 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
         const m = out.get(k) ?? { games: 0, wins: 0, score: 0, value: o.value }
         m.games += o.games
         m.wins += o.wins
-        m.score += (weight / totalWeight) * Math.min(1, o.games / c.games)
+        m.score += (weight / totalWeight) * Math.min(1, o.games / (c.blockGames?.[block] ?? c.games))
         out.set(k, m)
         const minute = (o.value as { minute?: number | null }).minute
         if (block === 'itemSlots' && minute != null) {
@@ -102,7 +113,7 @@ export function mergeBuilds(candidates: BuildCandidate[], now = new Date()): Mer
 
   const mergedBoots = mergeBlock('boots') as MergedBuild['boots']
   const fallbackBoots = mergedBoots.slice(0, 3).map((o) => o.value)
-  // Carry cohesive build variants from the first weighted source that provides them (Blitz today, Riot crawler later).
+  // Carry cohesive build variants from the first weighted source that provides them (Blitz today; the crawler has none).
   const variantSource = weighted.find(({ c }) => (c.variants?.length ?? 0) > 0)?.c
   const pickVariants = (kind: BuildVariant['kind']) =>
     (variantSource?.variants ?? [])

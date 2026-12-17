@@ -101,6 +101,7 @@ Plain JSON side endpoint: `https://a1.lolalytics.com/mega/?ep=build-itemset|buil
 - **Fetch budget:** u.gg ≈ 170 requests/patch (+ refresh every ~4 h); op.gg ≈ 170 × 5 roles × tiers × regions, so start with GLOBAL + `emerald_plus` only (~850 requests) and throttle (e.g. 1 req/s via BullMQ limiter).
 - **Normalise to one shape:** all reduce to `{ games, wins, ids }` per block; skill order, runes (primary/sub style + 6 perks + 3 shards), items (starter / core / situational) and spells map cleanly.
 - **Weights per block:** a source's weight counts only in blocks it has, so totals-only sources don't dilute the rest. Boots come from op.gg and lolalytics only (u.gg has none; Blitz lists boots in the core path).
+- **Riot crawler (`riot`):** not a scraper; its candidates come from its own rows and are primary per block at ≥ 200 games ([DATA_SOURCES.md](DATA_SOURCES.md#riot-crawler-rules)).
 - **Patch label:** the merged patch comes from option-bearing sources only, so deeplol (KR, can be a patch ahead) never labels a build.
 - **deeplol:** champion games only (KR, Emerald+). They add to the merged `games` total but never to an option.
 - **Roles:** a role is saved only if some source has options for it. No option source at all for a champion throws, so BullMQ retries (3×).
@@ -215,11 +216,11 @@ No tier list of its own: `xdx.gg/lol/tierlist` is a 404 page and the site nav li
 ### Merge + tier formula (`apps/worker/src/tiers/merge.ts`)
 
 Per champion × role × bracket × region × patch:
-1. **Games-weighted merge:** games and wins add up across sources; pick/ban rate come from op.gg only (null when op.gg doesn't have the row); lane @15 from u.gg only. Roles under 5% of a champion's games in a source are off-role picks and dropped.
-2. **Score** = 100 · (shrunk WR − 0.5) + 15 · pick share + 5 · ban rate. Shrunk WR = (wins + 500) / (games + 1000) (every champion gets 1000 extra games at 50%, so 400-game off-role picks can't top the list). Pick share = games / matches in the role (Σ role games / 2). Ban rate 0 without op.gg.
+1. **Games-weighted merge:** games and wins add up across sources; pick/ban rate come from op.gg only (null when op.gg doesn't have the row); lane @15 from the crawler when primary for the pairing, else the source with the most games that has it. Roles under 5% of a champion's games in a source are off-role picks and dropped. Crawler rules (≥ 200 games per row, pooled below): [DATA_SOURCES.md](DATA_SOURCES.md#riot-crawler-rules).
+2. **Score** = 100 · (shrunk WR − 0.5) + 15 · pick share + 5 · ban rate. Shrunk WR = (wins + 500) / (games + 1000) on the games used (every champion gets 1000 extra games at 50%, so 400-game off-role picks can't top the list). Pick share = pooled games / matches in the role (Σ role games / 2). Ban rate 0 without op.gg.
 3. **Tier** by percentile of score within the role: top 3% S+, then <15% S, <35% A, <65% B, <85% C, rest D.
 4. **Rank** = order by tier, then win rate (the table's default sort). **Rank change** = previous patch's rank − this rank from our own stored previous patch (null when it wasn't stored).
-5. **Counters** = the 3 worst matchups with ≥ max(20, 1% of the champion's role games).
+5. **Counters** = the 3 worst matchups with ≥ max(20, 1% of the champion's role games), judged on pooled games.
 6. Matchups are kept only for on-role tier rows, ≥ 5 games.
 
 Low-sample tags: tier row < 1000 games (dimmed + "Low"), matchup < 100 games (Best/Worst rank only matchups with 100+ unless none have), a player's own record < 10 games.

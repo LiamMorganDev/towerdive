@@ -78,3 +78,24 @@ test('a role only a totals-only source has is not saved', async () => {
   expect(saved.map((b) => b.role)).toEqual(['TOP'])
   expect(r.roles).toBe(1)
 })
+
+test('scrapers all down: a thin crawler sample does not save, one past the threshold does', async () => {
+  const riot = (games: number) => async () => [{ ...cand('riot', 'TOP'), games, wins: 0 }]
+  const down = [broken('ugg'), broken('opgg')]
+  await expect(refreshChampionBuilds(266, async () => {}, down, undefined, riot(199))).rejects.toThrow(
+    /all build sources failed/,
+  )
+  const saved: MergedBuild[] = []
+  await refreshChampionBuilds(266, async (b) => void saved.push(b), down, undefined, riot(200))
+  expect(saved).toHaveLength(1)
+})
+
+test('scraper on but returns no role-X options: a thin crawler-only role does not save, a full one does', async () => {
+  const riotRole = (games: number) => async () => [{ ...cand('riot', 'JUNGLE'), games, wins: 0 }]
+  const saved: MergedBuild[] = []
+  await refreshChampionBuilds(266, async (b) => void saved.push(b), [ok('ugg', ['TOP'])], undefined, riotRole(30))
+  expect(saved.map((b) => b.role)).toEqual(['TOP'])
+  saved.length = 0
+  await refreshChampionBuilds(266, async (b) => void saved.push(b), [ok('ugg', ['TOP'])], undefined, riotRole(200))
+  expect(saved.map((b) => b.role).sort()).toEqual(['JUNGLE', 'TOP'])
+})

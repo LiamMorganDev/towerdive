@@ -1,5 +1,5 @@
 import type { BuildCandidate } from '@towerdive/shared'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { mergeBuilds } from './merge.ts'
 
 const base = (over: Partial<BuildCandidate>): BuildCandidate => ({
@@ -149,4 +149,56 @@ test('patchGames/patchWins count only sources on the labelled patch', () => {
   ])
   expect([m.games, m.wins]).toEqual([450, 230])
   expect([m.patchGames, m.patchWins]).toEqual([150, 80])
+})
+
+describe('crawler threshold per block', () => {
+  const rune = page([8010, 8299, 8444, 8453, 9105, 9111])
+  const riot = (games: number, over: Partial<BuildCandidate> = {}) =>
+    base({
+      source: 'riot',
+      games: 5000,
+      runes: [{ games: 5000, wins: 2500, value: rune }],
+      spells: [{ games, wins: Math.floor(games / 2), value: [4, 14] }],
+      blockGames: { runes: 5000, spells: games },
+      ...over,
+    })
+  const ugg = base({
+    source: 'ugg',
+    spells: [{ games: 90, wins: 45, value: [4, 12] }],
+    runes: [{ games: 90, wins: 45, value: page([8000, 9111, 9104, 8299, 8444, 8451]) }],
+  })
+
+  test('199 games for the block: riot joins the blend', () => {
+    const m = mergeBuilds([ugg, riot(199)])
+    expect(m.spells.map((s) => s.value)).toEqual(
+      expect.arrayContaining([
+        [4, 12],
+        [4, 14],
+      ]),
+    )
+    expect(m.sources.map((s) => s.source).sort()).toEqual(['riot', 'ugg'])
+  })
+
+  test('200 games: riot is the only source of that block, others still sit in the sources list', () => {
+    const m = mergeBuilds([ugg, riot(200)])
+    expect(m.spells.map((s) => s.value)).toEqual([[4, 14]])
+    expect(m.sources.map((s) => s.source).sort()).toEqual(['riot', 'ugg'])
+  })
+
+  test('a block riot has no data for (perks null) blends even when its total games are >= 200', () => {
+    const m = mergeBuilds([ugg, riot(200, { runes: [], blockGames: { spells: 200 } })])
+    expect(m.runes).toHaveLength(1)
+    expect(m.runes[0]?.value.primaryStyle).toBe(8000) // ugg's page
+    expect(m.spells.map((s) => s.value)).toEqual([[4, 14]])
+  })
+
+  test('riot on an older patch than the label is never primary', () => {
+    const m = mergeBuilds([ugg, riot(500, { patch: '16.22' })])
+    expect(m.spells.map((s) => s.value)).toEqual(
+      expect.arrayContaining([
+        [4, 12],
+        [4, 14],
+      ]),
+    )
+  })
 })

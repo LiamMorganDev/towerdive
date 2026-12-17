@@ -56,6 +56,9 @@ export const matchCrawlSchema = z.object({
   crawled: z.boolean(),
 })
 
+/** Crawled games from which the crawler is the primary source of a build block / tier row / matchup pairing. */
+export const CRAWLER_MIN_GAMES = 200
+
 /** BullMQ queue of the Riot crawler (ladder sync, sampling tick, per-player ingest, prune). */
 export const CRAWL_QUEUE = 'crawl'
 
