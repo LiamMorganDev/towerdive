@@ -43,37 +43,37 @@ Win rate, games, tier, rank and rank change per champion + role + bracket + regi
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| op.gg, u.gg, Blitz, deeplol, xdx.gg; Riot account-v1 and summoner-v4 gap-fill | Now: scrapers, op.gg → u.gg → Blitz → deeplol → xdx (`profiles/merge.ts`). Target: Riot account-v1 + summoner-v4 | Scrapers, then Riot gap-fill for missing level / icon (`profiles/riot.ts`) | Now: Riot only fills what no scraper supplied. Target: Riot primary per field, scrapers fill gaps | `riot_accounts` | Live. Target: planned, slice 6 |
+| Riot account-v1 and summoner-v4; op.gg, u.gg, Blitz, deeplol, xdx.gg | Riot account-v1 + summoner-v4 (`profiles/riot.ts`) | Scrapers, op.gg → u.gg → Blitz → deeplol → xdx (`profiles/merge.ts`) | Riot per field; scrapers fill what Riot lacks, or all of it when Riot's call fails | `riot_accounts` | Live (slice 6) |
 
 ## Rank (Solo/Duo, Flex; Ranked 5s has no source)
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| op.gg, u.gg, Blitz, deeplol; xdx.gg; Riot league-v4 | Now: scraper with the most games (`wins + losses`) among op.gg, u.gg, Blitz, deeplol. Target: Riot league-v4 | xdx only when nobody else has an opinion; Riot only when no scraper has an opinion other than xdx | Now: ties by priority; an explicit unranked beats xdx (`profiles/merge.ts`, `profiles/riot.ts`). Target: Riot primary per queue, scrapers fill gaps | `riot_accounts` (`rank`, `flexRank`); `rank_history` snapshots | Live. Target: planned, slice 6 |
+| Riot league-v4; op.gg, u.gg, Blitz, deeplol; xdx.gg | Riot league-v4 (per queue, Solo/Duo and Flex; unranked = `null`) | Scraper with the most games (`wins + losses`) among op.gg, u.gg, Blitz, deeplol, when Riot's call fails; xdx only when nobody else has an opinion | Riot always answers when it can; ties by priority; an explicit unranked beats xdx (`profiles/merge.ts`, `profiles/riot.ts`) | `riot_accounts` (`rank`, `flexRank`); `rank_history` snapshots | Live (slice 6) |
 
 ## Last-season rank
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| u.gg `getHistoricRanks` | u.gg (scraped) | Kept from the last refresh that had it | Riot has no endpoint for it, so it stays scraped. Open: how it is shown once scrapers are off for production | `riot_accounts` | Live. Stays scraped (no slice) |
+| u.gg `getHistoricRanks` | u.gg (scraped) | Kept from the last refresh that had it | Riot has no endpoint for it, so it stays scraped. Open: how it is shown once scrapers are off for production | `riot_accounts` | Live (slice 6). Stays scraped |
 
 ## Season champion pool
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| Blitz (per role), then u.gg (per role). Ranked queues: Solo/Duo, Flex, Ranked 5s | Blitz, then u.gg (scraped) | op.gg `most_champions` (Solo/Duo only, role inferred from stored matches); deeplol and xdx: none | Riot has no endpoint for it, so it stays scraped. Open: same as last-season rank once scrapers are off | `riot_accounts` (`champion_pool` jsonb) | Live. Stays scraped (no slice) |
+| Blitz (per role), then u.gg (per role). Ranked queues: Solo/Duo, Flex, Ranked 5s | Blitz, then u.gg (scraped) | op.gg `most_champions` (Solo/Duo only, role inferred from stored matches); deeplol and xdx: none | Riot has no endpoint for it, so it stays scraped. Open: same as last-season rank once scrapers are off | `riot_accounts` (`champion_pool` jsonb) | Live (slice 6). Stays scraped |
 
 ## Match history (profile list)
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| op.gg, u.gg, Blitz, deeplol, xdx.gg refs; Riot match-v5 ids; crawler | Now: none, union of all sources (crawled games included). Target: Riot (gap-fill and crawler) for stored matches | Scrapers fill the games Riot has not got | Now: matches deduped on start time ±60 s; Riot match ids only for ids no scraper returned (`profiles/riot.ts`). Target: Riot primary for stored matches. Queues: 5v5 PvP only | `matches` | Live. Crawler rows live (slice 4). Target: planned, slice 6 |
+| Riot match-v5 ids (ranked + all, ≤ 100 each); op.gg, u.gg, Blitz, deeplol, xdx.gg refs; crawler | Riot match-v5 ids, for games not already stored or detailed by a scraper (`profiles/riot.ts`) | Scrapers: union of their lists (crawled games included), deduped on start time ±60 s; a scraper's copy stands where Riot's call fails | Riot's game detail wins over a scraper's copy of the same game; a stored Riot-detail game is not rewritten by a scraper copy. Queues: 5v5 PvP only | `matches` | Live (slice 6). Crawler rows live (slice 4) |
 
 ## Match detail (10-player scoreboard, items, spells, runes, first dragon, placement)
 
 | Sources | Primary | Fallback | Rule / threshold | DB table | Status |
 |---|---|---|---|---|---|
-| Base copy: op.gg, Riot, u.gg, deeplol (highest priority with puuids wins). Spells and keystone: op.gg, then Riot. First dragon: op.gg, Riot, u.gg | Now: highest-priority copy; towerdive computes placement. Target: Riot per field for stored matches (incl. crawled) | Scrapers fill fields Riot lacks | Now: `profiles/merge.ts`, PROFILE_SOURCES.md merge table. Crawled games (`source` riot, slice 4) carry the timeline columns: full perks and shards, skill order, item purchase order, gold / CS / XP @15, lane opponent. Profile refreshes keep them; other rows leave them null | `match_participants` | Live. Target: planned, slice 6 |
+| Base copy: Riot, op.gg, u.gg, deeplol (Riot's when it has the game; else highest priority with puuids). Spells, keystone, timeline fields: Riot, then op.gg. First dragon: Riot, op.gg, u.gg | Riot per field (`profiles/merge.ts`); towerdive computes placement | Scrapers fill fields Riot lacks (names, icon, and the rest where Riot has none) | Riot's game detail (`source` riot, incl. crawled games, slice 4) carries the timeline columns: full perks and shards, skill order, item purchase order, gold / CS / XP @15, lane opponent. Profile refreshes keep them; scraper copies don't overwrite a stored Riot-detail game. Other rows leave them null | `match_participants` | Live (slice 6) |
 
 ## LP history (Ranked tab)
 

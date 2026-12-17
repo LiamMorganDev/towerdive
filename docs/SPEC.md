@@ -22,7 +22,7 @@
 
 | Phase | Build data source | Profile data source | Deploy | Riot key |
 |---|---|---|---|---|
-| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated; Riot crawler (ingest live, slice 4) supplements them, primary at ≥ 200 games per champion + role + patch ([DATA_SOURCES.md](DATA_SOURCES.md)) | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
+| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated; Riot crawler (ingest live, slice 4) supplements them, primary at ≥ 200 games per champion + role + patch ([DATA_SOURCES.md](DATA_SOURCES.md)) | Riot API first for profile account, level, icon, rank and matches (slice 6); scrapers (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters) fill its gaps, merged into one towerdive profile (gap rule decided 2026-12-09) | Private / unlisted only | Personal API key |
 | **Public launch** | Own match-v5 crawler only (Emerald+ ladders → matches → aggregates); scrapers switched off | Riot API only | Public | Production key |
 
 Per-field source priority and status: [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -169,7 +169,7 @@ Source of each number and which source is primary: [DATA_SOURCES.md](DATA_SOURCE
 - Riot policy check on mini-HUD timers (§5).
 - **Per-matchup build adjustments** (vs page "Build adjustments", Soon): needs per-opponent item/rune data no PoC source gives.
 - **Live game** (§3.1): *built* against a hand-built spectator fixture; check against a real game once the Riot key is in (spectator has no PoC scrape source). Its Settings row (auto-open) lands with the Settings page.
-- Riot **personal** API key: *obtained* (2026-12-14), in the server `.env`; the live game and profile gap-fill can now be checked against real games. Production key at public launch.
+- Riot **personal** API key: *obtained* (2026-12-14), in the server `.env`; the live game and profile Riot calls can now be checked against real games. Production key at public launch.
 - **Auto-match theme to current champion**: *built* (§3.1 Themes); live check in a real champ select pending. The champion → region map is a 2026-12-12 Universe snapshot: regenerate it when champions release.
 - **Champ select companion** (§3.2): *built*; Hover click and the auto-import variant switch not verified against a live client (fakes: `?lcu=cs-plan|cs-ban|cs-pick|cs-locked|cs-final|cs-aram`, `&data=loading|nobuild|down|none`). The CC/Engage map is a 2026-12-14 hand-curated snapshot (test fails on a new champion): extend it when champions release.
 - **LCU automations** (§3.2, §7 #5): *built*; real-client check pending (built from community docs + hand-built fixtures). Unverified: the ready-check accept/decline, play-again / matchmaking-search and champ-select action PATCH payloads and responses; whether the post-game lobby exists before Play again (`/lol-lobby/v2/lobby` may 404 until then, so the toast is offered and `lcu_requeue` re-checks leader / custom after it); whether `/lol-gameflow/v1/session` always carries `gameData.isCustomGame` (missing → requeue refused); the `owned-champions-minimal` shape (`id`, `ownership.owned`, `ownership.rental.rented`).

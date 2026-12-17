@@ -21,14 +21,20 @@ export const PROFILE_SOURCES: ProfileSource[] = [opgg, ugg, blitz, deeplol, xdx]
 
 const RIOT_MATCH_ID = /^[A-Z0-9]+_\d+$/
 
-/** Stored Riot-id games without spells/runes that no scraper just returned with them, newest first. */
+/**
+ * Stored Riot-id games without spells/runes (unless a scraper just returned them with) or without timeline fields, newest first.
+ * shortcut: an SR game whose timeline never yields a skill order keeps coming back (bounded by BACKFILL); drop it if that starves others.
+ */
 export function kitBackfill(stored: StoredMatchRef[], scraped: ProfileCandidate[]): string[] {
   const covered = scraped.flatMap((c) =>
     c.matches.filter((m) => m.participants.some((p) => p.keystone !== undefined)).map((m) => Date.parse(m.startedAt)),
   )
   return stored
-    .filter((s) => s.kit === false && RIOT_MATCH_ID.test(s.id))
-    .filter((s) => !covered.some((t) => Math.abs(t - Date.parse(s.startedAt)) <= 60_000))
+    .filter((s) => RIOT_MATCH_ID.test(s.id))
+    .filter(
+      (s) =>
+        s.tl === false || (s.kit === false && !covered.some((t) => Math.abs(t - Date.parse(s.startedAt)) <= 60_000)),
+    )
     .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
     .map((s) => s.id)
 }
@@ -49,7 +55,7 @@ export type RefreshDeps = {
 }
 
 /**
- * Scrape every source, let Riot fill what they lack, merge, save.
+ * Scrape every source and ask Riot (primary), merge, save.
  * One source failing still saves the rest; all failing throws so BullMQ retries.
  * `history` (set by the api): recent lists each source's newest page; deep and full page back `HISTORY_GAMES`; full
  * also renews and re-fetches games already stored (the save overwrites them).
@@ -74,6 +80,7 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
   })
   const candidates = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
 
+  const champion = await deps.champions()
   let riotFound = false
   if (deps.riot) {
     try {
@@ -84,6 +91,7 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
         candidates,
         knownMatchIds,
         depth,
+        champion,
         kitBackfill(stored, candidates),
       )
       if (c) {
@@ -103,7 +111,7 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
     platform,
     candidates: candidates as ProfileCandidate[],
     stored,
-    champion: await deps.champions(),
+    champion,
     now: deps.now?.() ?? new Date(),
   })
   await deps.save(write)

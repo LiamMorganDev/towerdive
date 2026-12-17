@@ -10,7 +10,7 @@ import { guessRoles } from './roles.ts'
 export type LiveDeps = {
   riot: RiotClient
   champions: () => Promise<ChampionLookup>
-  /** Stored puuid for a Riot ID (op.gg's key, not ours): the key stored records use. */
+  /** Stored account puuid for a Riot ID (Riot's, or op.gg's until a Riot refresh switched it): the key stored records use. */
   findPuuid: (platform: Platform, riotId: RiotId) => Promise<string | null>
   records: (players: { puuid: string; championId: string }[]) => Promise<Map<string, LiveRecord | null>>
   roleGames: (keys: number[]) => Promise<Map<number, Partial<Record<Role, number>>>>
@@ -52,7 +52,7 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
   if (!full) return { ...status, game: null }
 
   const seen = g.participants.filter((x) => !isHidden(x)) as (RiotLiveParticipant & { puuid: string })[]
-  // Stored match rows use the scraped puuid: map each player's to it by Riot ID so their records are found.
+  // Stored match rows use the account's puuid: map each player's puuid to it by Riot ID so their records are found.
   const stored = await Promise.all(
     seen.map((x) => deps.findPuuid(platform, parseRiotId(x.riotId) as RiotId).catch(() => null)),
   )

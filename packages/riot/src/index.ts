@@ -1,4 +1,4 @@
-// Typed Riot API client: region routing + per-host rate limiting (docs/ARCHITECTURE.md, docs/PROFILE_SOURCES.md#riot-api-gap-fill).
+// Typed Riot API client: region routing + per-host rate limiting (docs/ARCHITECTURE.md, docs/PROFILE_SOURCES.md#riot-api-gap-fill-packagesriot).
 // All calls run server-side through BullMQ; the desktop never holds a Riot key.
 
 export type Platform =

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { accountRankSchema, profileCustomisationSchema } from './account.ts'
 import { championKeySchema, patchSchema } from './builds.ts'
+import { participantTimelineSchema } from './crawl.ts'
 import {
   championSeasonStatsSchema,
   type Platform,
@@ -14,6 +15,7 @@ import {
   roleSchema,
   teamSchema,
 } from './profile.ts'
+import { type ProfileSourceId, profileSourceIdSchema } from './source-id.ts'
 
 /** Summoner spells + runes as a source saw them; undefined = the source doesn't expose them. */
 const kitShape = {
@@ -22,9 +24,7 @@ const kitShape = {
   subStyle: z.number().int().min(0).optional(),
 }
 
-/** Where profile data came from (SPEC §2): five PoC scrapers, plus the Riot API filling their gaps. */
-export const profileSourceIdSchema = z.enum(['opgg', 'ugg', 'blitz', 'deeplol', 'xdx', 'riot'])
-export type ProfileSourceId = z.infer<typeof profileSourceIdSchema>
+export { type ProfileSourceId, profileSourceIdSchema }
 
 const count = z.number().int().min(0)
 
@@ -52,6 +52,8 @@ export const participantCandidateSchema = z.object({
   /** Six item slots then the trinket; 0 = empty. */
   items: z.array(count).length(7),
   ...kitShape,
+  /** Riot copies only: perks, shards, timeline stats and lane opponent, stored as the row's crawler columns (`source` 'riot'). */
+  detail: participantTimelineSchema.optional(),
 })
 export type ParticipantCandidate = z.infer<typeof participantCandidateSchema>
 

@@ -1,7 +1,8 @@
 import type { ProfileWrite } from '@towerdive/db'
+import type { RiotClient } from '@towerdive/riot'
 import type { ProfileRefreshJob, ProfileSource } from '@towerdive/shared'
 import { expect, test } from 'vitest'
-import { champion, opggCandidate, uggCandidate } from './fixtures.ts'
+import { champion, opggCandidate, riotMatchFixture, uggCandidate } from './fixtures.ts'
 import { kitBackfill, PlayerNotFound, refreshProfile } from './refresh.ts'
 
 const job: ProfileRefreshJob = {
@@ -102,4 +103,68 @@ test('kitBackfill: stored Riot-id games without spells/runes, newest first, minu
     { id: 'KR_8421752997', startedAt: '2026-10-16T16:36:23.474Z', kit: false },
   ]
   expect(kitBackfill(stored, [scraped])).toEqual(['KR_2', 'KR_1'])
+})
+
+/** Riot fake: knows the player (puuid "riot-puuid") and one game; its low-priority lane must never be touched by a profile. */
+function fakeRiot(down = false): RiotClient {
+  const unused = async (): Promise<never> => {
+    throw new Error('not used')
+  }
+  const riot: RiotClient = {
+    accountByRiotId: async () => {
+      if (down) throw new Error('503')
+      return { puuid: 'riot-puuid', ...job.riotId }
+    },
+    summonerByPuuid: async () => ({ puuid: 'riot-puuid', summonerLevel: 900, profileIconId: 9 }),
+    leagueEntriesByPuuid: async () => [],
+    matchIdsByPuuid: async () => ['KR_8421752997'],
+    match: async () => riotMatchFixture,
+    timeline: async () => {
+      throw new Error('404')
+    },
+    activeGame: unused,
+    mastery: unused,
+    apexLadder: unused,
+    tierEntries: unused,
+    get lowPriority(): RiotClient {
+      throw new Error('profiles must use the normal-priority lane')
+    },
+  }
+  return riot
+}
+
+test("Riot is primary: normal-priority client, its puuid / level / unranked win, op.gg's puuid is the alias, a lost timeline keeps the game", async () => {
+  const saved: ProfileWrite[] = []
+  const r = await refreshProfile(job, {
+    ...deps([src('opgg', async () => opggCandidate())], saved),
+    riot: fakeRiot(),
+  })
+  expect(r.riot).toBe(true)
+  const w = saved[0]
+  expect(w?.account).toMatchObject({ puuid: 'riot-puuid', level: 900, profileIconId: 9, rank: null })
+  expect(w?.aliases).toEqual(['puuid-subject'])
+  expect(w?.matches.find((m) => m.row.id === 'KR_8421752997')?.participants[0]).toMatchObject({
+    source: 'riot',
+    skillOrder: null,
+  })
+})
+
+test("Riot down: the scrapers answer under op.gg's puuid, nothing aliased", async () => {
+  const saved: ProfileWrite[] = []
+  const r = await refreshProfile(job, {
+    ...deps([src('opgg', async () => opggCandidate())], saved),
+    riot: fakeRiot(true),
+  })
+  expect(r.failed[0]).toMatch(/^riot: .*503/)
+  expect(saved[0]?.account).toMatchObject({ puuid: 'puuid-subject', level: 946, rank: { tier: 'DIAMOND' } })
+  expect(saved[0]?.aliases).toEqual([])
+})
+
+test('kitBackfill: stored SR games without timeline fields come back too, even with runes', () => {
+  const stored = [
+    { id: 'KR_1', startedAt: '2026-10-01T00:00:00.000Z', kit: true, tl: false },
+    { id: 'KR_2', startedAt: '2026-10-02T00:00:00.000Z', kit: true, tl: true },
+    { id: 'opgg:x', startedAt: '2026-10-04T00:00:00.000Z', kit: true, tl: false },
+  ]
+  expect(kitBackfill(stored, [])).toEqual(['KR_1'])
 })

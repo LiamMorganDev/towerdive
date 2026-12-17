@@ -62,7 +62,7 @@ Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
 
 ## Scraper PoC rules (SPEC §2)
 
-1. Scrapers live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the Riot crawler / API is added as more adapters. Profiles: scrape first, Riot API fills gaps (PoC only; Riot primary where it has data is planned, see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).
+1. Scrapers live only behind the `BuildSource` / `ProfileSource` adapter interfaces (one adapter per site), so the Riot crawler / API is added as more adapters. Profiles: Riot API first (primary per field), scrapers fill its gaps (PoC only; see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).
 2. They run only on a private/unlisted deploy (`noindex`, no public links).
-3. For now the Riot crawler / API supplements them (crawler primary at ≥ 200 games); they must be switched off **before** any public launch or production-key application; scraped data never appears in the key application.
+3. For now the Riot crawler supplements the builds / tier scrapers (crawler primary at ≥ 200 games), and the Riot API is primary for profiles; they must be switched off **before** any public launch or production-key application; scraped data never appears in the key application.
 4. All six sites in the PoC from the start: u.gg, op.gg, Blitz, lolalytics, deeplol, xdx.gg.
