@@ -1,6 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { KitArtSource, localThemeBackend, parseThemeId, ThemeProvider } from '@towerdive/ui'
+import { KitArtSource, localThemeBackend, parseThemeId, resetToDefaultsOnce, ThemeProvider } from '@towerdive/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
@@ -19,6 +19,9 @@ const label = isTauri() ? getCurrentWindow().label : null
 const isTray = label === 'tray' || (!isTauri() && new URLSearchParams(window.location.search).has('tray'))
 // Outside Tauri, `?overlay=up|ult|lvl3|off` previews the badge (overlay.tsx).
 const isOverlay = label === 'overlay' || (!isTauri() && new URLSearchParams(window.location.search).has('overlay'))
+
+// Before any setting is read: first launch (install or the update that bumps DEFAULTS_VERSION) writes the defaults.
+resetToDefaultsOnce()
 
 // Clear any leftover downloading/checking snapshot from before a restart (e.g. right after an update installs).
 if (isTauri() && !isTray && !isOverlay) {

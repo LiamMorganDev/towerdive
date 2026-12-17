@@ -38,7 +38,7 @@ export function DesktopWindowProvider({ children }: { children: ReactNode }) {
   const [winState, setWinState] = useState(initialWinParam)
   const [nav, setNav] = useState(() => initialHistoryNav(router.history.location.state.__TSR_index ?? 0))
   const [loc, setLoc] = useState(() => ({ path: router.history.location.pathname, href: router.history.location.href }))
-  const [addressBar, setAddressBarState] = useState(() => localStorage.getItem(LOCAL_KEYS.addressBar) !== '0')
+  const [addressBar, setAddressBarState] = useState(() => localStorage.getItem(LOCAL_KEYS.addressBar) === '1')
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 

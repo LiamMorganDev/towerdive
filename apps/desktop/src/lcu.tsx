@@ -38,7 +38,7 @@ const readFlashKey = (): FlashKey => {
   return v === 'D' || v === 'F' ? v : 'current'
 }
 
-/** LCU automations: local-only settings (never synced). Quiet in game is on unless an explicit '0'. */
+/** Off-by-default local settings (never synced). Quiet in game is on unless an explicit '0'. */
 const flag = (k: string) => localStorage.getItem(k) === '1'
 
 /**
@@ -123,7 +123,7 @@ export function useLcu(): DesktopNav {
   const [autoRequeue, setAutoRequeueState] = useState(() => flag(LOCAL_KEYS.autoRequeue))
   const [autoHover, setAutoHoverState] = useState(() => flag(LOCAL_KEYS.autoHover))
   const [quiet, setQuietState] = useState(() => localStorage.getItem(LOCAL_KEYS.quietInGame) !== '0')
-  const [skillOverlay, setSkillOverlayState] = useState(() => localStorage.getItem(LOCAL_KEYS.skillOverlay) !== '0')
+  const [skillOverlay, setSkillOverlayState] = useState(() => flag(LOCAL_KEYS.skillOverlay))
   const [hoverLists, setHoverListsState] = useState(() => parseHoverLists(localStorage.getItem(LOCAL_KEYS.hoverLists)))
   const updater = useDesktopUpdater(lcu.state === 'connected' && lcu.phase === 'InProgress')
   const [champions, setChampions] = useState<HoverChampion[] | null>(null)

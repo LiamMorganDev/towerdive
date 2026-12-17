@@ -187,7 +187,7 @@ export {
   type SettingsSection,
   useSettingsSections,
 } from './settings/settings-page.tsx'
-export { LOCAL_KEYS, pushSetting, SETTINGS_EVENT } from './settings/sync.ts'
+export { LOCAL_KEYS, pushSetting, resetToDefaultsOnce, SETTINGS_EVENT } from './settings/sync.ts'
 export { ThemePicker } from './settings/theme-picker.tsx'
 export { squadHeroLine } from './squads/hero-line.ts'
 export { LineupFilter } from './squads/lineup-filter.tsx'

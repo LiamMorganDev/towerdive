@@ -57,6 +57,7 @@ Start Docker with `pwsh -File ~/.claude/scripts/docker-up.ps1`.
 - **`.env` / `.env.example` structurally identical.** New vars go under a `# ─── Section ───` header with a comment; same order in both files.
 - **Riot policy gate (SPEC §5).** Check every feature against Riot's policies before it ships; disallowed features are cut or reshaped. Never read game memory. Show the "isn't endorsed by Riot Games" disclaimer on site and app.
 - **Riot calls are server-side only**, through BullMQ; the desktop never holds a Riot key.
+- **New setting → ask the user its default** (AskUserQuestion) before building it; record it in `SETTINGS_DEFAULTS` (`packages/ui/src/settings/sync.ts`). Changing existing users' values needs a `DEFAULTS_VERSION` bump, only when the user asks.
 - **Storage: derived rows only.** Don't persist raw match JSON / timelines.
 
 ## Scraper PoC rules (SPEC §2)
