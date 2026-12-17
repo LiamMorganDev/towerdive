@@ -92,7 +92,7 @@ export const CRAWL_FAILED_KEEP_SEC = 24 * 60 * 60
 
 /** Calls per 2-minute window Riot allows per host (personal key), and the share of it the crawler may use. */
 export const RIOT_WINDOW_CALLS = 100
-export const CRAWLER_CAP_CALLS = 70
+export const CRAWLER_CAP_CALLS = 85
 
 /** Per-platform crawler switch (`crawl_platforms`); a platform with no row is running. */
 export const crawlPlatformSchema = z.object({
@@ -121,4 +121,4 @@ export const crawlPlayerJobSchema = z.object({
 })
 
 /** Players sampled per regional host per 3-min tick (worker); the admin panel caps "Retry failed" player jobs to it. */
-export const PLAYERS_PER_REGION = 3
+export const PLAYERS_PER_REGION = 5

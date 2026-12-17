@@ -66,7 +66,10 @@ function runePage(t: BlitzTag) {
     Object.entries(
       t.runes
         .filter((r) => r.treeId !== key.treeId && r.index >= 3)
-        .reduce<Record<number, number>>((acc, r) => ({ ...acc, [r.treeId]: (acc[r.treeId] ?? 0) + r.games }), {}),
+        .reduce<Record<number, number>>((acc, r) => {
+          acc[r.treeId] = (acc[r.treeId] ?? 0) + r.games
+          return acc
+        }, {}),
     ).map(([tree, games]) => ({ tree: Number(tree), games })),
   ).tree
   const sub1 = row(subTree, 3)

@@ -187,7 +187,7 @@ describe.skipIf(!(dbUrl && redisUrl))('createCrawler', () => {
     const { queue } = fakeQueue()
     const crawler = createCrawler({ db, redis, queue: queue as never, now: () => new Date(NOW) })
     const stats = adminCrawlerSchema.parse(await crawler.stats())
-    expect(stats.meta).toMatchObject({ platforms: 11, redisOk: true, cap: { crawler: 70, total: 100 } })
+    expect(stats.meta).toMatchObject({ platforms: 11, redisOk: true, cap: { crawler: 85, total: 100 } })
     const la1 = stats.platforms.find((p) => p.code === 'LA1')
     expect(la1).toMatchObject({
       queue: { waiting: 2, active: 1 }, // the tick job is not a player job

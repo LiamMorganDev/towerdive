@@ -16,7 +16,7 @@ it('reports a recovered postgres.js failure without leaking SQL or credentials',
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('missing port')
-  vi.stubEnv('SENTRY_DSN', 'http://abc@127.0.0.1:' + address.port + '/1')
+  vi.stubEnv('SENTRY_DSN', `http://abc@127.0.0.1:${address.port}/1`)
   const sql = postgres('postgres://private:private@127.0.0.1:1/private', { connect_timeout: 1 })
   try {
     startSentry('worker')

@@ -54,7 +54,7 @@ export async function verifySession(token: string, secret: Uint8Array): Promise<
 
 /** A same-site path to return to after sign-in ("/profile/euw/A-B?x=1"); anything else → "/". */
 export function safeReturn(v: string | undefined): string {
-  if (!v || !v.startsWith('/') || v.startsWith('//') || v.startsWith('/\\') || /[\r\n]/.test(v)) return '/'
+  if (!v?.startsWith('/') || v.startsWith('//') || v.startsWith('/\\') || /[\r\n]/.test(v)) return '/'
   return v.length > 500 ? '/' : v
 }
 

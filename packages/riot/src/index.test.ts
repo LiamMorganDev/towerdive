@@ -175,21 +175,21 @@ test('low-priority calls wait while default-priority calls are queued on the sam
   expect(order).toEqual(['euw1:other', 'kr:high1', 'kr:high2', 'kr:low'])
 })
 
-test('low-priority calls stop at 70% of each window so on-demand calls keep headroom', async () => {
+test('low-priority calls stop at 85% of each window so on-demand calls keep headroom', async () => {
   const slept: number[] = []
   const riot = createRiotClient({
     apiKey: 'k',
     sleep: async (ms) => {
       slept.push(ms)
-      throw new Error('stop') // the 15th low call would have to wait: end the loop
+      throw new Error('stop') // the 18th low call would have to wait: end the loop
     },
     fetch: (async () => json(200, [])) as unknown as typeof fetch,
   })
-  for (let i = 0; i < 14; i++) await riot.lowPriority.leagueEntriesByPuuid('kr', `l${i}`)
+  for (let i = 0; i < 17; i++) await riot.lowPriority.leagueEntriesByPuuid('kr', `l${i}`)
   expect(slept).toEqual([])
-  await expect(riot.lowPriority.leagueEntriesByPuuid('kr', 'l14')).rejects.toThrow('stop')
+  await expect(riot.lowPriority.leagueEntriesByPuuid('kr', 'l17')).rejects.toThrow('stop')
   expect(slept).toHaveLength(1)
-  // A default-priority call still fits in the same window (14 of 20 used).
+  // A default-priority call still fits in the same window (17 of 20 used).
   await riot.leagueEntriesByPuuid('kr', 'on-demand')
   expect(slept).toHaveLength(1)
 })

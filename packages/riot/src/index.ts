@@ -227,7 +227,7 @@ export const LIMITS = [
 ]
 
 /** Low-priority calls (crawler) only go out while each window is under this share used, so on-demand calls always find room. */
-export const LOW_SHARE = 0.7
+export const LOW_SHARE = 0.85
 
 export function createRiotClient(options: RiotClientOptions): RiotClient & RiotCallStats {
   const doFetch = options.fetch ?? fetch

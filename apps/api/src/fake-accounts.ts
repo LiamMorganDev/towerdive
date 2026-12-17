@@ -329,7 +329,7 @@ export function fakeAdmin(acc: ReturnType<typeof fakeAccounts>, ids: string[] = 
         platforms: platforms.length,
         patches: [],
         currentPatch: null,
-        cap: { crawler: 70, total: 100, windowSec: 120 },
+        cap: { crawler: 85, total: 100, windowSec: 120 },
         redisOk: true,
         firstSync: null,
       },

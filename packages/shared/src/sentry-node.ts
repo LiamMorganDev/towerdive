@@ -16,7 +16,7 @@ export function startSentry(service: 'api' | 'worker' | 'web-server' | 'migratio
   if (service === 'web-server') return
   // postgres.js publishes failures even when a caller recovers. Never attach the query context.
   for (const name of ['query', 'connect', 'transaction']) {
-    tracingChannel('postgres:' + name).error.subscribe((context) => {
+    tracingChannel(`postgres:${name}`).error.subscribe((context) => {
       if (context && typeof context === 'object' && 'error' in context && context.error instanceof Error)
         Sentry.captureException(context.error, { tags: { service: 'database' } })
     })

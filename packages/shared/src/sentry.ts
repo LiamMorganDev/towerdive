@@ -33,7 +33,7 @@ export function sentryOptions(service: string, dsn: string, environment: string,
         exception: {
           values: values.map(({ type, stacktrace }) => ({
             type: type && /^[\w.]{1,64}$/.test(type) ? type : 'Error',
-            value: code ? layer + ' · ' + code : layer + ' failure',
+            value: code ? `${layer} · ${code}` : `${layer} failure`,
             stacktrace: {
               frames:
                 stacktrace?.frames?.map((frame) => ({

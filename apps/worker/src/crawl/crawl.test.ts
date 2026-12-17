@@ -187,7 +187,7 @@ describe.skipIf(!url)('crawler (database)', () => {
     expect(rows.every((r) => new Date(r.ladder_seen_at).getTime() === NOW.getTime())).toBe(true)
   })
 
-  test('tick: a region gets 3 players, platforms take turns; players missing from the latest sync and busy regions are skipped', async () => {
+  test('tick: a region gets 5 players, platforms take turns (tier-list platforms twice); players missing from the latest sync and busy regions are skipped', async () => {
     // Fell off the ladder: an older snapshot.
     await db.$client`insert into crawl_players (platform, puuid, tier, division, ladder_seen_at) values ('EUW1', 't4-gone', 'EMERALD', 'II', ${'2026-12-01T00:00:00Z'})`
     // A second platform on the same regional host (europe).
@@ -200,11 +200,14 @@ describe.skipIf(!url)('crawler (database)', () => {
     })
     await crawlProcessor(db, riot, queue([]), { now: () => NOW })(job('crawl:tick'))
     const mine = added.filter((x) => x.data.puuid.startsWith('t4-'))
-    expect(mine).toHaveLength(3) // PLAYERS_PER_REGION, not one per tier
+    expect(mine).toHaveLength(5) // PLAYERS_PER_REGION, not one per tier
     expect(mine.every((x) => x.name === 'crawl:player')).toBe(true)
     expect(mine.map((x) => x.data.puuid)).not.toContain('t4-gone')
     // The platforms alternate instead of one taking every slot.
     expect(new Set(mine.map((x) => x.data.platform))).toEqual(new Set(['EUW1', 'TR1']))
+    // EUW1 has its own tier-list region, TR1 only counts in GLOBAL: 2 turns to 1.
+    const euw = mine.filter((x) => x.data.platform === 'EUW1').length
+    expect(euw).toBeGreaterThan(mine.length - euw)
     // Backlog in europe: nothing new for it while the last batch waits.
     added.length = 0
     const out = await crawlProcessor(db, riot, queue([{ name: 'crawl:player', data: { platform: 'EUW1' } }]), {
