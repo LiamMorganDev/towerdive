@@ -151,6 +151,20 @@ test('toCrawledMatch: a game shorter than 15 min has no @15 stats; remakes and o
   expect(toCrawledMatch('EUW1', remake, baseTimeline, champion, 'EMERALD')).toBeNull()
 })
 
+test('toCrawledMatch: more than 18 skill level-ups (Viego possessions, Aphelios) keeps the game with no skill order', () => {
+  const tl: RiotTimeline = structuredClone(baseTimeline)
+  const ups = Array.from({ length: 23 }, (_, i) => ({
+    type: 'SKILL_LEVEL_UP',
+    participantId: 1,
+    skillSlot: (i % 4) + 1,
+    levelUpType: 'NORMAL',
+    timestamp: 1000 * (i + 1),
+  }))
+  tl.info.frames[1]?.events.push(...(ups as RiotTimeline['info']['frames'][number]['events']))
+  const top = toCrawledMatch('EUW1', baseMatch, tl, champion, 'EMERALD')?.participants[0]
+  expect(top).toMatchObject({ skillOrder: null, goldAt15: 15000 })
+})
+
 describe.skipIf(!url)('crawler (database)', () => {
   const db = createDb(url ?? '')
   const platform: Platform = 'EUW1'

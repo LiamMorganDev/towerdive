@@ -42,7 +42,8 @@ function timelineOf(
   // The last frame is the game's end: it only counts as 15:00 if the game really lasted that long.
   const at = f15 && f15.timestamp >= 15 * tl.info.frameInterval ? f15.participantFrames[String(pid)] : undefined
   return {
-    skillOrder: skills.length ? skills : null,
+    // Viego (possessed champions' level-ups) and Aphelios log more than 18: no real skill order to keep.
+    skillOrder: skills.length && skills.length <= 18 ? skills : null,
     itemPurchases: purchasesOf(mine),
     goldAt15: at?.totalGold ?? null,
     csAt15: at ? at.minionsKilled + at.jungleMinionsKilled : null,
