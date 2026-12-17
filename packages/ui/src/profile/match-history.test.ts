@@ -2,7 +2,7 @@ import { type MatchSummary, mockMatchDetail, mockProfile, type Queue } from '@to
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
-import { MatchDetailView, Scoreboard, sortTeamParticipants } from './match-detail.tsx'
+import { bests, MatchDetailView, Scoreboard, sortTeamParticipants } from './match-detail.tsx'
 import {
   championFilterOptions,
   filterMatchesByChampion,
@@ -185,6 +185,17 @@ describe('sortTeamParticipants', () => {
     const aramBlue = sortTeamParticipants(aramDetail.participants, 'BLUE', false)
     const placements = aramBlue.map((p) => p.placement)
     expect(placements).toEqual([...placements].sort((a, b) => a - b))
+  })
+})
+
+describe('bests', () => {
+  test('KDA by (K+A)/D ratio, not kills; CS, damage and gold by max', () => {
+    const [p] = mockMatchDetail(match('b1'), profile.riotId).participants
+    const ps = [
+      { ...p!, kills: 15, deaths: 10, assists: 4, cs: 300, damage: 50_000, gold: 12_000 },
+      { ...p!, kills: 2, deaths: 1, assists: 20, cs: 50, damage: 10_000, gold: 14_000 },
+    ]
+    expect(bests(ps)).toEqual([22, 300, 50_000, 14_000])
   })
 })
 
