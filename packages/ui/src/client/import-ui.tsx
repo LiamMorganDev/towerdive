@@ -88,7 +88,15 @@ function bannerUp(ctx: DesktopImport, inChampSelect: boolean) {
 export function useRunesImport(
   b: MergedBuild | undefined,
   data: ChampionStatic,
-): { row: ReactNode; canAutoSwitch: boolean; importVariant: (variantId: string) => void } | null {
+): {
+  row: ReactNode
+  /** What auto-import will do next (the row's left line), for a compact status chip's tooltip. */
+  help: ReactNode
+  autoImport: boolean
+  openSettings: () => void
+  canAutoSwitch: boolean
+  importVariant: (variantId: string) => void
+} | null {
   const ctx = use(DesktopImportContext)
   const desktop = useDesktopNav()
   const helpId = useId()
@@ -137,6 +145,9 @@ export function useRunesImport(
   )
   return {
     row,
+    help,
+    autoImport: nav.autoImport,
+    openSettings: ctx.openSettings,
     canAutoSwitch,
     importVariant: (variantId: string) => {
       if (canAutoSwitch) ctx.importVariant(b, data, variantId)

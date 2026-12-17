@@ -44,6 +44,8 @@ pub struct ChampSelect {
     pub enemies: Vec<SlotEnemy>,
     /// Champions banned so far, both teams (completed ban actions + `bans.myTeamBans/theirTeamBans`); no 0.
     pub bans: Vec<i64>,
+    /// The subset of `bans` your team made (ally ban actions + `bans.myTeamBans`); the rest are theirs.
+    pub ally_bans: Vec<i64>,
     /// The local player's last pick / ban action (what `lcu_hover` targets).
     pub pick_action: Option<MyAction>,
     pub ban_action: Option<MyAction>,
@@ -393,18 +395,30 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
         })
     };
 
-    let mut bans: Vec<i64> = Vec::new();
-    let banned = actions
-        .iter()
-        .filter(|a| a["type"] == "ban" && a["completed"] == true)
-        .map(|a| &a["championId"])
-        .chain(
-            ["/bans/myTeamBans", "/bans/theirTeamBans"]
-                .iter()
-                .filter_map(|p| s.pointer(p).and_then(Value::as_array))
-                .flatten(),
-        );
-    for c in banned.filter_map(id) {
+    // Completed ban actions of one side, then that side's `bans.*TeamBans` list.
+    let side_bans = |ally: bool, list: &str| {
+        actions
+            .iter()
+            .filter(move |a| {
+                a["type"] == "ban" && a["completed"] == true && (a["isAllyAction"] == true) == ally
+            })
+            .map(|a| &a["championId"])
+            .chain(
+                s.pointer(list)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten(),
+            )
+            .filter_map(id)
+    };
+    let mut ally_bans: Vec<i64> = Vec::new();
+    for c in side_bans(true, "/bans/myTeamBans") {
+        if !ally_bans.contains(&c) {
+            ally_bans.push(c);
+        }
+    }
+    let mut bans = ally_bans.clone();
+    for c in side_bans(false, "/bans/theirTeamBans") {
         if !bans.contains(&c) {
             bans.push(c);
         }
@@ -471,6 +485,7 @@ pub fn champ_select(s: &Value) -> Option<ChampSelect> {
             })
             .collect(),
         bans,
+        ally_bans,
         pick_action: my_pick.and_then(my_action),
         ban_action: mine("ban").and_then(my_action),
     })
@@ -909,9 +924,11 @@ mod tests {
             json!([157, 238, 0, 55]),
         ))
         .unwrap();
-        assert_eq!(cs.bans, vec![157, 238, 103, 55]);
+        assert_eq!(cs.bans, vec![157, 238, 55, 103]);
+        assert_eq!(cs.ally_bans, vec![157, 238, 55]);
         let out = serde_json::to_value(&cs).unwrap();
-        assert_eq!(out["bans"], json!([157, 238, 103, 55]));
+        assert_eq!(out["bans"], json!([157, 238, 55, 103]));
+        assert_eq!(out["allyBans"], json!([157, 238, 55]));
         assert_eq!(
             out["banAction"],
             json!({ "id": 2, "championId": 238, "isInProgress": false, "completed": true })

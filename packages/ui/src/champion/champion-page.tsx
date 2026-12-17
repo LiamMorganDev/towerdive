@@ -363,6 +363,7 @@ export function RunesBody({
   pageIdx,
   onPage,
   stats = true,
+  compact = false,
 }: {
   b: MergedBuild
   d: ChampionStatic
@@ -371,6 +372,8 @@ export function RunesBody({
   onPage: (idx: number) => void
   /** Per-rune win rate / picks under each icon (off in the champ select companion, client-style). */
   stats?: boolean
+  /** Champ select companion: the page summary as plain text (no card inside its card), 12px floor. */
+  compact?: boolean
 }) {
   const pages = b.runes.slice(0, 3)
   const activeIdx = pageIdx < pages.length ? pageIdx : 0
@@ -490,33 +493,56 @@ export function RunesBody({
         </nav>
       )}
 
-      {/* Split summary bar */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-fc bg-raised-2 px-3 py-2 seam">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {art.rune(keystoneId, 28)}
-          <div className="min-w-0 leading-tight">
-            <div className="truncate text-13 font-semibold">
-              {primaryName} + {subName}
-            </div>
-            <div className="text-11 text-fg-faint">
+      {compact ? (
+        <div className="mb-3 grid gap-1.5">
+          <span className="label-caps text-12 text-fg-faint">
+            Runes · {primaryName} + {subName}
+          </span>
+          <div className="flex flex-wrap items-end gap-x-4.5 gap-y-1">
+            <span className="grid gap-0.5">
+              <span className="label-caps text-12 text-fg-faint">Win rate</span>
+              <b className="font-label text-20 leading-none font-bold tabular-nums">
+                <Wr wins={active.wins} games={active.games} />
+              </b>
+            </span>
+            <span className="grid gap-0.5">
+              <span className="label-caps text-12 text-fg-faint">Games</span>
+              <b className="font-label text-20 leading-none font-bold tabular-nums">{formatPicks(active.games)}</b>
+            </span>
+            <span className="text-12 text-fg-faint">
               {activeIdx === 0 ? 'Most played page' : `Alt page ${activeIdx + 1}`}
               {pickShare != null ? ` · ${pickShare}% pick` : ''}
-            </div>
+            </span>
           </div>
         </div>
-        <dl className="flex shrink-0 items-center gap-4">
-          <div className="text-right">
-            <dt className="label-caps text-10 text-fg-faint">Win rate</dt>
-            <dd className="font-label text-20 leading-tight font-bold">
-              <Wr wins={active.wins} games={active.games} />
-            </dd>
+      ) : (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-fc bg-raised-2 px-3 py-2 seam">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {art.rune(keystoneId, 28)}
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-13 font-semibold">
+                {primaryName} + {subName}
+              </div>
+              <div className="text-11 text-fg-faint">
+                {activeIdx === 0 ? 'Most played page' : `Alt page ${activeIdx + 1}`}
+                {pickShare != null ? ` · ${pickShare}% pick` : ''}
+              </div>
+            </div>
           </div>
-          <div className="text-right">
-            <dt className="label-caps text-10 text-fg-faint">Games</dt>
-            <dd className="font-label text-20 leading-tight font-bold">{formatPicks(active.games)}</dd>
-          </div>
-        </dl>
-      </div>
+          <dl className="flex shrink-0 items-center gap-4">
+            <div className="text-right">
+              <dt className="label-caps text-10 text-fg-faint">Win rate</dt>
+              <dd className="font-label text-20 leading-tight font-bold">
+                <Wr wins={active.wins} games={active.games} />
+              </dd>
+            </div>
+            <div className="text-right">
+              <dt className="label-caps text-10 text-fg-faint">Games</dt>
+              <dd className="font-label text-20 leading-tight font-bold">{formatPicks(active.games)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
 
       {showWr && (
         <p className="mb-2.5 text-11 text-fg-faint">

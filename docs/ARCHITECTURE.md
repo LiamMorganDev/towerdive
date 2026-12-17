@@ -220,6 +220,7 @@ type ChampSelect = {
   allies: { cellId: number; championId: number | null; pickIntentChampionId: number | null; assignedPosition: string | null }[];
   enemies: { cellId: number; championId: number | null }[];
   bans: number[];                   // banned so far, both teams (completed ban actions + session bans), deduped, no 0
+  allyBans: number[];               // the subset of bans your team made (isAllyAction + myTeamBans); listed first in bans
   pickAction: MyAction | null;      // your last pick action (what lcu_hover targets)
   banAction: MyAction | null;       // your last ban action
 };

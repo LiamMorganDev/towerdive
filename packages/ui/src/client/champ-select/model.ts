@@ -42,3 +42,38 @@ export function compAxes(team: CompChampion[]): number[] {
   const cap = (v: number) => Math.min(1, v)
   return [attack / dmg, magic / dmg, cap(front / 2.5), cap(cc / 15), cap(engage / 15)]
 }
+
+/** Gold @15 lead band: ≥ +250 ahead, ≤ −250 behind, else even. */
+export type LaneBand = 'ahead' | 'even' | 'behind'
+const BAND = {
+  ahead: { verdict: 'You win early', tip: 'You win this lane early. Press the lead.' },
+  even: { verdict: 'Even early', tip: 'Even early. Play your game.' },
+  behind: { verdict: 'They win early', tip: 'They win it early. Farm safe, play for later.' },
+} as const
+
+/**
+ * The hero's lane read: a verdict from the global gold @15 lead, and the tip line under it. Your record joins the tip
+ * only if you've played the matchup. No gold @15 → no band, the record-based line instead. Pure.
+ */
+export function laneVerdict(
+  opp: string,
+  goldAt15: number | null | undefined,
+  r: { games: number; wins: number } | null | undefined,
+): { band: LaneBand | null; verdict: string | null; tip: string } {
+  const lane = `${opp}'s your lane.`
+  const rec = r?.games ? `${r.wins}–${r.games - r.wins}` : null
+  if (goldAt15 == null) {
+    const tip = !r?.games
+      ? `${lane} No games into this one yet, so it's all fresh.`
+      : r.wins * 2 < r.games
+        ? `${lane} You're ${rec} in this one, so play for the 6.`
+        : `${lane} You're ${rec} in this one. Play your game.`
+    return { band: null, verdict: null, tip }
+  }
+  const band: LaneBand = goldAt15 >= 250 ? 'ahead' : goldAt15 <= -250 ? 'behind' : 'even'
+  return {
+    band,
+    verdict: BAND[band].verdict,
+    tip: `${lane} ${BAND[band].tip}${rec ? ` You're ${rec} here.` : ''}`,
+  }
+}

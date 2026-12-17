@@ -68,6 +68,8 @@ export const lcuChampSelectDetailSchema = z.object({
   enemies: z.array(z.object({ cellId: z.number(), championId: z.number().nullable() })),
   /** Champions banned so far, both teams; no 0. */
   bans: z.array(z.number()),
+  /** The subset of `bans` your team made; the rest are theirs. */
+  allyBans: z.array(z.number()),
   pickAction: lcuMyActionSchema.nullable(),
   banAction: lcuMyActionSchema.nullable(),
 })

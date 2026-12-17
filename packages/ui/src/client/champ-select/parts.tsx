@@ -21,10 +21,11 @@ export function Rec({
   loading: boolean
   failed?: boolean
 }) {
-  if (loading) return <Skeleton className="inline-block h-2.5 w-12 align-middle" />
+  // Sized like the figure it stands in for (17px, ~3 digits), so nothing moves when it lands.
+  if (loading) return <Skeleton className="inline-block h-[1em] w-[2.4em] align-middle text-17" />
   if (failed)
     return (
-      <span className="text-12 text-fg-faint" title="Couldn't load your games">
+      <span className={cn(NUM, 'text-fg-faint')} title="Couldn't load your games">
         –
       </span>
     )
@@ -75,8 +76,8 @@ export function Slot({
     return (
       <span
         aria-hidden="true"
-        className="grid shrink-0 place-items-center rounded-[4px] border border-dashed border-seam-strong font-label text-fg-faint"
-        style={{ width: size, height: size }}
+        className="grid shrink-0 place-items-center rounded-sm border border-dashed border-fg-faint font-label text-fg-faint"
+        style={{ width: size, height: size, fontSize: size / 2 }}
       >
         ?
       </span>
@@ -116,8 +117,8 @@ export function TeamPanel({
         className={cn(
           'flex min-h-10 items-center gap-2 px-3.5 seam-b',
           ally
-            ? 'bg-[color-mix(in_oklab,var(--color-win)_14%,var(--color-raised-2))]'
-            : 'bg-[color-mix(in_oklab,var(--color-loss)_14%,var(--color-raised-2))]',
+            ? 'bg-[color-mix(in_oklab,var(--color-win)_14%,var(--color-raised-2))] shadow-[inset_3px_0_0_color-mix(in_oklab,var(--color-win)_40%,transparent)]'
+            : 'bg-[color-mix(in_oklab,var(--color-loss)_14%,var(--color-raised-2))] shadow-[inset_3px_0_0_color-mix(in_oklab,var(--color-loss)_40%,transparent)]',
         )}
       >
         <h2 className="label-caps text-13 text-fg">
@@ -126,77 +127,65 @@ export function TeamPanel({
         </h2>
         {aside && <span className="ml-auto text-12 text-fg-faint">{aside}</span>}
       </div>
-      <div
-        className={cn(
-          'px-3.5 py-1.5',
-          ally
-            ? 'shadow-[inset_3px_0_0_color-mix(in_oklab,var(--color-win)_40%,transparent)]'
-            : 'shadow-[inset_3px_0_0_color-mix(in_oklab,var(--color-loss)_40%,transparent)]',
-        )}
-      >
-        {children}
-      </div>
+      <div>{children}</div>
     </section>
   )
 }
 
-/** Decision 10: a role select per enemy, pre-set to the guess; your role makes it "Your lane". */
-export function RoleSelect({ name, role, onRole }: { name: string; role: Role; onRole: (r: Role) => void }) {
+/**
+ * An enemy's role as dotted-underline text (decision 15): a native select dressed as text, so a click or the keyboard
+ * opens the same role list. Pre-set to the guess; once you pick, "Reset to guess" hands it back to the guess.
+ */
+export function RoleSelect({
+  name,
+  role,
+  guessed,
+  onRole,
+}: {
+  name: string
+  role: Role
+  guessed: boolean
+  onRole: (r: Role | null) => void
+}) {
   return (
     <select
-      aria-label={`${name}'s role`}
+      aria-label={`${name}'s role${guessed ? ' (our guess)' : ''}`}
       value={role}
-      onChange={(e) => onRole(e.target.value as Role)}
-      className="h-6 cursor-pointer rounded-[4px] bg-ground px-1 text-12 text-fg seam hover:border-seam-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      onChange={(e) => onRole((e.target.value || null) as Role | null)}
+      className="-mx-0.5 h-6 cursor-pointer appearance-none rounded-sm bg-transparent px-0.5 text-12 text-fg-sub underline decoration-dotted underline-offset-[3px] transition-colors duration-150 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent [&>option]:bg-raised [&>option]:text-fg"
     >
       {ROLES.map((r) => (
         <option key={r} value={r}>
           {roleLabel[r]}
         </option>
       ))}
+      {!guessed && <option value="">Reset to guess</option>}
     </select>
   )
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
-const level = (v: number) => (v >= 0.6 ? 'High' : v >= 0.35 ? 'Mid' : 'Low')
 
-/** Five-step signal meter for one comp axis (0–1). */
-function Meter({ v, tone }: { v: number | null; tone: 'ally' | 'enemy' }) {
-  const on = v == null ? 0 : Math.round(v * 5)
+/** Five-step signal meter for one comp axis (0–1): your team in win blue, theirs in loss pink. */
+function Meter({ v, tone }: { v: number; tone: 'ally' | 'enemy' }) {
+  const on = Math.round(v * 5)
   return (
-    <span aria-hidden="true" className="flex gap-0.5">
+    <span aria-hidden="true" className="flex gap-[3px]">
       {[0, 1, 2, 3, 4].map((i) => (
         <i
           key={i}
-          className={cn('size-2.5 rounded-[2px] bg-raised', i < on && (tone === 'ally' ? 'bg-accent' : 'bg-loss'))}
+          className={cn('h-[7px] w-2.5 rounded-[2px] bg-seam', i < on && (tone === 'ally' ? 'bg-win' : 'bg-loss'))}
         />
       ))}
     </span>
   )
 }
 
-type CompTeam = { id: string; name: string }[]
-
-/** Team comp scoreboard (approved mock J): each team's icons, then AD · AP · Frontline · CC · Engage meters. No win prediction. */
-export function CompBand({
-  ally,
-  enemy,
-  you,
-  them,
-}: {
-  ally: CompTeam
-  enemy: CompTeam
-  you: number[]
-  them: number[] | null
-}) {
-  const team = (cs: CompTeam) => (
-    <span className="flex gap-0.5">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <Slot key={cs[i]?.id ?? `empty-${i}`} champ={cs[i]} size={24} />
-      ))}
-    </span>
-  )
+/**
+ * Team comp band (decision 11): AD · AP · Frontline · CC · Engage, a ◆ meter for you and a ● meter for them under
+ * each (shape + colour, same tints as the team panels). No levels, no icons, never a win prediction.
+ */
+export function CompBand({ you, them }: { you: number[]; them: number[] | null }) {
   const label = [
     `Your team: ${COMP_AXES.map((a, i) => `${a} ${pct(you[i] ?? 0)}`).join(', ')}.`,
     them
@@ -206,29 +195,25 @@ export function CompBand({
   return (
     <section
       aria-label={`Team comp. ${label}`}
-      className="grid grid-cols-[170px_repeat(5,minmax(0,1fr))] overflow-hidden rounded-fc bg-raised-2 seam max-[999px]:grid-cols-3"
+      className="grid grid-cols-5 overflow-hidden rounded-fc bg-raised seam max-sm:grid-cols-3"
     >
-      <div className="grid content-center gap-1.5 px-3.5 py-2.5 max-[999px]:col-span-3 max-[999px]:seam-b">
-        <span className="label-caps text-11 text-fg-faint">Team comp</span>
-        {team(ally)}
-        {team(enemy)}
-      </div>
       {COMP_AXES.map((a, i) => {
         const y = you[i] ?? 0
         const e = them ? (them[i] ?? 0) : null
         return (
-          <div key={a} aria-hidden="true" className="grid content-center gap-1.5 px-3.5 py-2.5 min-[1000px]:seam-l">
-            <span className="label-caps text-11 text-fg-faint">{a}</span>
-            <span className="flex h-6 items-center gap-1.5 text-12" title={`Your team ${pct(y)}`}>
+          <div
+            key={a}
+            aria-hidden="true"
+            className="grid content-start gap-1.5 px-3.5 py-2.5 sm:not-first:seam-l max-sm:not-nth-[3n+1]:seam-l max-sm:nth-[n+4]:seam-t"
+          >
+            <span className="label-caps text-12 text-fg-faint">{a}</span>
+            <span className="flex items-center gap-1.5" title={`Your team ${pct(y)}`}>
+              <span className="w-3 text-12 text-fg-faint">◆</span>
               <Meter v={y} tone="ally" />
-              {level(y)}
             </span>
-            <span
-              className="flex h-6 items-center gap-1.5 text-12 text-fg-faint"
-              title={e == null ? 'No enemy picks yet' : `Enemy ${pct(e)}`}
-            >
-              <Meter v={e} tone="enemy" />
-              {e == null ? '–' : level(e)}
+            <span className="flex items-center gap-1.5" title={e == null ? 'No enemy picks yet' : `Enemy ${pct(e)}`}>
+              <span className="w-3 text-12 text-fg-faint">●</span>
+              {e == null ? <span className="text-12 text-fg-faint">–</span> : <Meter v={e} tone="enemy" />}
             </span>
           </div>
         )
