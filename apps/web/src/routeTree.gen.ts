@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ChampSelectRouteImport } from './routes/champ-select'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ItemsRouteImport } from './routes/items'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -47,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChampSelectRoute = ChampSelectRouteImport.update({
+  id: '/champ-select',
+  path: '/champ-select',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DownloadRoute = DownloadRouteImport.update({
@@ -189,6 +195,7 @@ const ChampionsChampionVsOpponentRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/champ-select': typeof ChampSelectRoute
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
   '/privacy': typeof PrivacyRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/champ-select': typeof ChampSelectRoute
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
   '/privacy': typeof PrivacyRoute
@@ -251,6 +259,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/champ-select': typeof ChampSelectRoute
   '/download': typeof DownloadRoute
   '/items': typeof ItemsRoute
   '/privacy': typeof PrivacyRoute
@@ -284,6 +293,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/champ-select'
     | '/download'
     | '/items'
     | '/privacy'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/champ-select'
     | '/download'
     | '/items'
     | '/privacy'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/champ-select'
     | '/download'
     | '/items'
     | '/privacy'
@@ -377,6 +389,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  ChampSelectRoute: typeof ChampSelectRoute
   DownloadRoute: typeof DownloadRoute
   ItemsRoute: typeof ItemsRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -409,6 +422,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/champ-select': {
+      id: '/champ-select'
+      path: '/champ-select'
+      fullPath: '/champ-select'
+      preLoaderRoute: typeof ChampSelectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/download': {
@@ -636,6 +656,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  ChampSelectRoute: ChampSelectRoute,
   DownloadRoute: DownloadRoute,
   ItemsRoute: ItemsRoute,
   PrivacyRoute: PrivacyRoute,

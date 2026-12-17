@@ -5,8 +5,6 @@ import {
   type LiveResponse,
   liveJobId,
   liveStatusSchema,
-  type Platform,
-  type RiotId,
 } from '@towerdive/shared'
 import { Queue } from 'bullmq'
 import type { Redis } from 'ioredis'
@@ -21,7 +19,7 @@ export function createLiveQueue(connection: Redis, now = () => Date.now()): Live
   const queue = new Queue(LIVE_QUEUE, { connection })
   const drop = (job: { remove(): Promise<unknown> }) => job.remove().catch(() => undefined)
   return {
-    async check(platform: Platform, riotId: RiotId, full: boolean): Promise<LiveResponse> {
+    async check(platform, riotId, full, idleCacheMs = LIVE_IDLE_CACHE_MS): Promise<LiveResponse> {
       for (const f of full ? [true] : [false, true]) {
         const job = await queue.getJob(liveJobId(platform, riotId, f))
         if (!job) continue
@@ -31,7 +29,7 @@ export function createLiveQueue(connection: Redis, now = () => Date.now()): Live
         if (state === 'completed') {
           const live = liveStatusSchema.safeParse(job.returnvalue)
           // "Not in a game" goes stale sooner: the live page re-checks every LIVE_IDLE_CACHE_MS.
-          if (live.success && age < (live.data.inGame ? LIVE_CACHE_MS : LIVE_IDLE_CACHE_MS))
+          if (live.success && age < (live.data.inGame ? LIVE_CACHE_MS : idleCacheMs))
             return { state: 'ready', live: live.data }
           if (f === full) await drop(job)
         } else if (state === 'failed') {

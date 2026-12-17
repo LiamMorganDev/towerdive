@@ -427,7 +427,7 @@ test('CORS: desktop webview origins are allowed, preflight included; others get 
 test('GET /live: delegates to the live checker (status by default, full with ?full=1); bad Riot ID → 400', async () => {
   const { app, calls } = setup()
   const res = await app.request('/live/euw/Some%20One-EUW')
-  expect(liveResponseSchema.parse(await res.json())).toEqual({ state: 'queued', live: null })
+  expect(liveResponseSchema.parse(await res.json())).toEqual({ state: 'queued', live: null, client: null })
   await app.request('/live/euw/Some%20One-EUW?full=1')
   expect(calls.filter((c) => String(c).startsWith('live'))).toEqual([
     'live EUW1 Some One#EUW false',

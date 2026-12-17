@@ -1,5 +1,6 @@
 import {
   LIVE_IDLE_CACHE_MS,
+  type LiveClientPhase,
   type LiveGame,
   type LiveParticipant,
   liveMapLabel,
@@ -24,7 +25,10 @@ export type LiveState =
   | { status: 'loading' }
   /** `recheckAt`: client ms when LiveView asks again (from when the answer arrived: `checkedAt` is server time). */
   | { status: 'none'; checkedAt: string; recheckAt: number }
-  | { status: 'game'; game: LiveGame }
+  /** `fadeIn`: arrived from champ select / loading in, so it fades over the waiting view (approved mock 2026-12-17, 3A). */
+  | { status: 'game'; game: LiveGame; fadeIn?: boolean | undefined }
+  /** Riot doesn't list a game yet, but the player's desktop says champ select or loading in. */
+  | { status: 'clientPhase'; phase: LiveClientPhase }
   | { status: 'error' }
   | { status: 'not_found' }
 
@@ -66,7 +70,15 @@ export function LivePage(props: LivePageProps) {
             body="Check the spelling and region."
           />
         )}
-        {state.status === 'game' && <Game {...props} game={state.game} />}
+        {state.status === 'clientPhase' && <ClientPhase riotId={riotId} phase={state.phase} />}
+        {state.status === 'game' &&
+          (state.fadeIn ? (
+            <div className="animate-[fc-fade-in_320ms_ease-out] motion-reduce:animate-none">
+              <Game {...props} game={state.game} />
+            </div>
+          ) : (
+            <Game {...props} game={state.game} />
+          ))}
       </main>
     </div>
   )
@@ -79,6 +91,30 @@ function Message({ title, body, onCheck }: { title: string; body: string; onChec
       <h1 className="mb-1.5 font-label text-24 font-bold">{title}</h1>
       <p className="mx-auto mb-4 max-w-[46ch] text-fg-sub">{body}</p>
       {onCheck && <Button onClick={onCheck}>Try again</Button>}
+    </div>
+  )
+}
+
+/**
+ * Champ select or loading in, from the player's own desktop (approved mock 2026-12-17, 2B): phase and timer only, no
+ * champions (SPEC §5). LiveView keeps asking; the game replaces this when Riot lists it.
+ */
+function ClientPhase({ riotId, phase }: { riotId: RiotId; phase: LiveClientPhase }) {
+  const time = useGameClock(phase.state === 'champSelect' ? phase.since : null)
+  const who = `${riotId.gameName}#${riotId.tagLine}`
+  const cs = phase.state === 'champSelect'
+  return (
+    <div role="status" className="px-4 py-12 text-center">
+      <h1 className="mb-1.5 inline-flex items-center gap-2.5 font-label text-24 font-bold">
+        <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />
+        {cs ? 'In champ select.' : 'Game loading.'}
+      </h1>
+      <p className="mx-auto mb-4 max-w-[46ch] text-fg-sub">
+        {cs
+          ? `${who} is picking. This page switches to the live game when it loads.`
+          : `${who} is loading in. Riot lists the game in a moment; this page switches over by itself.`}
+      </p>
+      {cs && time && <p className="-mt-2 text-12 text-fg-faint">{time} in champ select</p>}
     </div>
   )
 }

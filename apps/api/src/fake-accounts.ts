@@ -135,6 +135,13 @@ export function fakeAccounts() {
       )
     },
     linkShareStatus: async (userId, puuid) => links.get(userId)?.find((l) => l.puuid === puuid)?.shareStatus ?? null,
+    statusPuuid: async (platform, riotId) => {
+      const k = `${riotId.gameName}#${riotId.tagLine}`.toLowerCase()
+      const l = [...links.values()]
+        .flat()
+        .find((x) => x.platform === platform && `${x.riotId.gameName}#${x.riotId.tagLine}`.toLowerCase() === k)
+      return l?.shareStatus ? l.puuid : null
+    },
     linkRiotAccount: async (userId, input) => {
       const k = `${input.platform}:${input.riotId.gameName}#${input.riotId.tagLine}`.toLowerCase()
       favs.set(

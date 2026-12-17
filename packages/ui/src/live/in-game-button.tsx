@@ -12,6 +12,8 @@ export type LoadLiveStatus = (p: { platform: Platform; riotId: RiotId }) => Prom
 
 const POLL_MS = 2000
 const MAX_POLLS = 15
+/** In champ select or loading in (the player's desktop says so): ask again this often until the game shows up. */
+export const CLIENT_PHASE_POLL_MS = 10_000
 
 type CachedLive = { inGame: boolean; until: number }
 const liveCache = new Map<string, CachedLive>()
@@ -96,7 +98,10 @@ export function useAmIInGame(): boolean {
   return desktop ? isLcuInGame(desktop.nav.lcu) : webInGame
 }
 
-/** Checks once on profile view (the api caches it 60 s); polls only while the worker is still checking. */
+/**
+ * Checks once on profile view (the api caches it 60 s); polls while the worker is still checking, and every 10 s while
+ * the player is in champ select or loading in, so the button turns to "In game" by itself.
+ */
 export function useLiveStatus(platform: Platform, riotId: RiotId, load: LoadLiveStatus | undefined) {
   const [res, setRes] = useState<LiveResponse | null>(null)
   const { gameName, tagLine } = riotId
@@ -110,6 +115,10 @@ export function useLiveStatus(platform: Platform, riotId: RiotId, load: LoadLive
         if (stop) return
         setRes(r)
         if (r?.state === 'queued' && ++polls < MAX_POLLS) t = setTimeout(run, POLL_MS)
+        else if (r?.client && !r.live?.inGame) {
+          polls = 0
+          t = setTimeout(run, CLIENT_PHASE_POLL_MS)
+        }
       })
     run()
     return () => {
@@ -141,9 +150,26 @@ export function InGameButton({
   const res = useLiveStatus(platform, riotId, load)
   const live = res?.state === 'ready' && res.live?.inGame ? res.live : null
   const time = useGameClock(live?.startedAt)
+  // Not listed by Riot yet, but the player's desktop says champ select / loading in (approved mock 2026-12-17, 1B).
+  const phase = !live ? (res?.client ?? null) : null
+  const csTime = useGameClock(phase?.state === 'champSelect' ? phase.since : null)
   const inGame = !!live
   useEffect(() => onInGame?.(inGame), [inGame, onInGame])
   const href = liveHref(platform, riotId)
+  if (phase) {
+    const label = phase.state === 'champSelect' ? `Champ select${csTime ? ` · ${csTime}` : ''}` : 'Game loading'
+    return (
+      <Button asChild variant="outline" size="sm">
+        <AppLink href={href} onNavigate={onNavigate} aria-label={`${label}: open the live game page`}>
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 animate-pulse rounded-full bg-live motion-reduce:animate-none"
+          />
+          {label}
+        </AppLink>
+      </Button>
+    )
+  }
   if (!live)
     return (
       <Button asChild variant="outline" size="sm">

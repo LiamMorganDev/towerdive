@@ -865,6 +865,20 @@ export async function linkShareStatus(db: Db, userId: string, puuid: string): Pr
   return l ? l.share : null
 }
 
+/**
+ * The puuid to read public presence for on a profile (`GET /live`): the linked account with this platform + Riot ID,
+ * only when its Status is on; null = not a towerdive user, or Status off.
+ */
+export async function statusPuuid(db: Db, platform: Platform, riotId: RiotId): Promise<string | null> {
+  const [l] = await db
+    .select({ puuid: userRiotLinks.puuid, share: userRiotLinks.shareStatus })
+    .from(userRiotLinks)
+    .where(and(eq(userRiotLinks.platform, platform), eq(linkRiotIdKey, riotIdKey(riotId))))
+    .orderBy(desc(userRiotLinks.lastSeenAt))
+    .limit(1)
+  return l?.share ? l.puuid : null
+}
+
 /** The Look / List as alt / Status switches on one of the user's links. False = not theirs. */
 export async function setLinkVisibility(db: Db, userId: string, puuid: string, v: LinkVisibility): Promise<boolean> {
   const r = await db

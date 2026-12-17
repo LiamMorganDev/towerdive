@@ -33,7 +33,7 @@ import {
   updateSuffix,
   useDesktopNav,
 } from '../client/lcu-status.tsx'
-import { LiveGameBanner } from '../client/live-banner.tsx'
+import { ChampSelectStatusBanner, LiveGameBanner } from '../client/live-banner.tsx'
 import { menuCard, UpdateCard } from '../client/updater-ui.tsx'
 import { AddressBar, HistoryArrows, useDesktopWindow, WindowControls } from '../client/window-chrome.tsx'
 import { Wordmark } from '../components/brand.tsx'
@@ -152,9 +152,12 @@ export function TopNav({
   current,
   onNavigate,
   adminChip,
+  champSelectPage,
 }: {
   /** Shows the "Admin" chip before the account menu (the /admin screens). */
   adminChip?: boolean | undefined
+  /** The champ select page itself: no "Back to champ select" banner. */
+  champSelectPage?: boolean | undefined
   /** The section this page belongs to. */
   current?: Section | undefined
   /** Routes section links in-app; without it they are plain links. */
@@ -314,6 +317,7 @@ export function TopNav({
         </div>
         {/* Navbar → address bar → banners. Ground until scrolled, then the header's frost shows through it. */}
         <AddressBar className={cn('seam-t', !scrolled && 'bg-ground')} />
+        <ChampSelectStatusBanner hidden={champSelectPage} onNavigate={onNavigate} />
         <ChampSelectBanner />
         <LiveGameBanner current={current} onNavigate={onNavigate} />
       </header>

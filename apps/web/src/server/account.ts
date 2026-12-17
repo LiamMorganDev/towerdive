@@ -94,6 +94,11 @@ export const setFavouriteOrder = createServerFn({ method: 'POST' })
   .validator((d: unknown) => favouriteOrderSchema.parse(d))
   .handler(({ data }) => withToken((t) => accounts().setFavouriteOrder(t, data)))
 
+/** Your champ select as your desktop app synced it (owner-only); null = not in champ select. */
+export const getMyChampSelect = createServerFn({ method: 'GET' }).handler(() =>
+  withToken((t) => accounts().getMyChampSelect(t)),
+)
+
 /** Presence of the menu's favourites (the web never sends presence; only the desktop app does). */
 export const getFavouritePresence = createServerFn({ method: 'GET' }).handler(() =>
   withToken((t) => accounts().getFavouritePresence(t)),

@@ -18,7 +18,7 @@ import {
   useAccount,
 } from '@towerdive/ui'
 import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PresenceBeat } from './presence.tsx'
+import { ChampSelectSync, PresenceBeat } from './presence.tsx'
 import { router } from './routes.tsx'
 
 // Desktop sign-in (SPEC §3.2): system browser → api OAuth → towerdive://auth?code= → exchange → Credential Manager.
@@ -292,6 +292,7 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
         put={(p) => authed((t) => accounts.putPresence(t, p))}
         remove={() => authed((t) => accounts.deletePresence(t))}
       />
+      <ChampSelectSync put={(cs) => authed((t) => accounts.putChampSelect(t, cs))} />
       {children}
     </AccountProvider>
   )
