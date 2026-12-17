@@ -66,6 +66,19 @@ export {
   runeStats,
   upsertMergedBuild,
 } from './builds.ts'
+export {
+  type CrawledMatch,
+  hasCrawlPlayers,
+  type LadderPlayer,
+  markCrawled,
+  pruneCrawled,
+  type SampledPlayer,
+  sameGameIds,
+  sampleCrawlPlayers,
+  saveCrawledMatch,
+  storedMatchStarts,
+  upsertLadder,
+} from './crawl.ts'
 export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
 export { type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
 export {

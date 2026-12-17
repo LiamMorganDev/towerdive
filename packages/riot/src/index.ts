@@ -126,7 +126,11 @@ export type RiotParticipant = {
   summoner1Id?: number
   summoner2Id?: number
   /** styles[0] = primary tree (selections[0] = keystone), styles[1] = secondary tree. */
-  perks?: { styles: { style: number; selections: { perk: number }[] }[] }
+  perks?: {
+    /** The rune page's three stat-shard rows. */
+    statPerks?: { offense: number; flex: number; defense: number }
+    styles: { style: number; selections: { perk: number }[] }[]
+  }
 }
 export type RiotMatch = {
   metadata: { matchId: string }
@@ -178,7 +182,8 @@ export interface RiotClient {
   matchIdsByPuuid(
     platform: Platform,
     puuid: string,
-    query?: { type?: 'ranked' | 'normal'; count?: number },
+    /** `queue` = queueId filter (420 = ranked solo); `startTime` = epoch seconds, only games started after it. */
+    query?: { type?: 'ranked' | 'normal'; count?: number; queue?: number; startTime?: number },
   ): Promise<string[]>
   match(platform: Platform, matchId: string): Promise<RiotMatch>
   timeline(platform: Platform, matchId: string): Promise<RiotTimeline>
@@ -206,6 +211,9 @@ const LIMITS = [
   { max: 100, windowMs: 120_000 },
 ]
 
+/** Low-priority calls (crawler) only go out while each window is under this share used, so on-demand calls always find room. */
+export const LOW_SHARE = 0.7
+
 export function createRiotClient(options: RiotClientOptions): RiotClient {
   const doFetch = options.fetch ?? fetch
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
@@ -214,7 +222,7 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
   const lowParked = new Map<string, (() => void)[]>()
 
   // Sliding windows; waits until every window for this host has room. Single process (one worker), so in-memory is enough.
-  // Low-priority calls park while any default-priority call is waiting on the same host.
+  // Low-priority calls park while any default-priority call is waiting on the same host, and never use more than LOW_SHARE of a window.
   async function throttle(host: string, low: boolean) {
     if (!low) highWaiting.set(host, (highWaiting.get(host) ?? 0) + 1)
     try {
@@ -227,7 +235,8 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
         const stamps = (sent.get(host) ?? []).filter((t) => now - t < 120_000)
         const wait = Math.max(
           0,
-          ...LIMITS.map(({ max, windowMs }) => {
+          ...LIMITS.map(({ max: full, windowMs }) => {
+            const max = low ? Math.floor(full * LOW_SHARE) : full
             const inWindow = stamps.filter((t) => now - t < windowMs)
             return inWindow.length < max ? 0 : (inWindow[inWindow.length - max] ?? now) + windowMs - now
           }),
@@ -274,11 +283,11 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
         get(regionalRoute[platform], `/riot/account/v1/accounts/by-riot-id/${enc(gameName)}/${enc(tagLine)}`, true),
       summonerByPuuid: (platform, puuid) => must(get(platform, `/lol/summoner/v4/summoners/by-puuid/${enc(puuid)}`)),
       leagueEntriesByPuuid: (platform, puuid) => must(get(platform, `/lol/league/v4/entries/by-puuid/${enc(puuid)}`)),
-      matchIdsByPuuid: (platform, puuid, { type, count = 20 } = {}) =>
+      matchIdsByPuuid: (platform, puuid, { type, count = 20, queue, startTime } = {}) =>
         must(
           get(
             regionalRoute[platform],
-            `/lol/match/v5/matches/by-puuid/${enc(puuid)}/ids?count=${count}${type ? `&type=${type}` : ''}`,
+            `/lol/match/v5/matches/by-puuid/${enc(puuid)}/ids?count=${count}${type ? `&type=${type}` : ''}${queue ? `&queue=${queue}` : ''}${startTime ? `&startTime=${startTime}` : ''}`,
           ),
         ),
       match: (platform, matchId) => must(get(regionalRoute[platform], `/lol/match/v5/matches/${enc(matchId)}`)),

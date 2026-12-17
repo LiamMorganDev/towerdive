@@ -16,7 +16,8 @@ import {
   summaryLine,
 } from '@towerdive/shared'
 import { and, desc, eq, gte, inArray, like, lt, ne, notInArray, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
+import { sameGameIds } from './crawl.ts'
 import { duoPartners } from './duos.ts'
 import { type EncounterRow, encounters } from './encounters.ts'
 import type { Db } from './index.ts'
@@ -204,6 +205,55 @@ async function reconcileLpReports(tx: Tx, a: ProfileWrite['account'], season: nu
   }
 }
 
+/** `excluded.<column>` of a participant column, for `ON CONFLICT DO UPDATE`. */
+const incoming = (c: { name: string }) => sql.raw(`excluded."${c.name}"`)
+const mp = matchParticipants
+/** The stored value of the same player (match + champion + team, not slot: sources order slots differently) before this statement. */
+const stored = (c: { name: string }, extra = '') =>
+  sql.raw(
+    `(select o."${c.name}" from match_participants o where o.match_id = excluded.match_id and o.champion_id = excluded.champion_id and o.team = excluded.team${extra} limit 1)`,
+  )
+/**
+ * Participant upsert: profile fields are overwritten; the crawler's timeline fields (written by the Riot crawler, never by a
+ * profile refresh) survive when the refresh brings none. A crawled game keeps its Riot puuids (lane_opponent_puuid is one)
+ * except a stored profile's own, which the profile page looks the game up by.
+ */
+const keep = (c: AnyPgColumn) => sql`coalesce(${incoming(c)}, ${stored(c)})`
+const participantUpsert = {
+  puuid: sql`case when exists (select 1 from riot_accounts a where a.puuid = excluded.puuid) then excluded.puuid else coalesce(${stored(mp.puuid, " and o.source = 'riot'")}, excluded.puuid) end`,
+  gameName: incoming(mp.gameName),
+  tagLine: incoming(mp.tagLine),
+  profileIconId: incoming(mp.profileIconId),
+  championId: incoming(mp.championId),
+  championName: incoming(mp.championName),
+  team: incoming(mp.team),
+  role: incoming(mp.role),
+  win: incoming(mp.win),
+  kills: incoming(mp.kills),
+  deaths: incoming(mp.deaths),
+  assists: incoming(mp.assists),
+  cs: incoming(mp.cs),
+  damage: incoming(mp.damage),
+  gold: incoming(mp.gold),
+  visionScore: incoming(mp.visionScore),
+  items: incoming(mp.items),
+  spells: incoming(mp.spells),
+  keystone: incoming(mp.keystone),
+  subStyle: incoming(mp.subStyle),
+  placement: incoming(mp.placement),
+  primaryStyle: keep(mp.primaryStyle),
+  perks: keep(mp.perks),
+  shards: keep(mp.shards),
+  skillOrder: keep(mp.skillOrder),
+  itemPurchases: keep(mp.itemPurchases),
+  goldAt15: keep(mp.goldAt15),
+  csAt15: keep(mp.csAt15),
+  xpAt15: keep(mp.xpAt15),
+  laneOpponentPuuid: keep(mp.laneOpponentPuuid),
+  laneOpponentChampionId: keep(mp.laneOpponentChampionId),
+  source: keep(mp.source),
+}
+
 export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
   await db.transaction(async (tx) => {
     const a = w.account
@@ -218,11 +268,28 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
         ),
       )
     await tx.insert(riotAccounts).values(a).onConflictDoUpdate({ target: riotAccounts.puuid, set: a })
-    for (const m of w.matches) {
+    for (const written of w.matches) {
+      // An op.gg-only game the crawler already stored under its Riot id lands on that row (no duplicate); its crawler fields survive.
+      const same = written.row.id.startsWith('opgg:')
+        ? (await sameGameIds(tx, { ...written.row, players: written.participants }, 'riot'))[0]
+        : undefined
+      const m = same
+        ? {
+            ...written,
+            row: { ...written.row, id: same },
+            replaces: [...written.replaces.filter((x) => x !== same), written.row.id],
+          }
+        : written
       if (m.replaces.length) await tx.delete(matches).where(inArray(matches.id, m.replaces))
       await tx.insert(matches).values(m.row).onConflictDoUpdate({ target: matches.id, set: m.row })
-      await tx.delete(matchParticipants).where(eq(matchParticipants.matchId, m.row.id))
-      await tx.insert(matchParticipants).values(m.participants.map((p) => ({ ...p, matchId: m.row.id })))
+      await tx
+        .insert(matchParticipants)
+        .values(m.participants.map((p) => ({ ...p, matchId: m.row.id })))
+        .onConflictDoUpdate({ target: [matchParticipants.matchId, matchParticipants.slot], set: participantUpsert })
+      // A refresh always lists all 10; drop slots a shorter list no longer has.
+      await tx
+        .delete(matchParticipants)
+        .where(and(eq(matchParticipants.matchId, m.row.id), gte(matchParticipants.slot, m.participants.length)))
     }
     const [{ season } = { season: null }] = await tx
       .select({ season: sql<number | null>`max(${matches.season})` })

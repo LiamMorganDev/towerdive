@@ -1,10 +1,19 @@
-import { createDb } from '@towerdive/db'
+import { createDb, hasCrawlPlayers } from '@towerdive/db'
 import { createRiotClient } from '@towerdive/riot'
 import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
 import { MetricsTime, Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
 import { sourceControl, startAuditPrune, startHealthSnapshots, startHeartbeat } from './admin.ts'
 import { BUILDS_EVERY_MS, BUILDS_QUEUE, buildsProcessor } from './builds/jobs.ts'
+import {
+  CRAWL_PLATFORMS,
+  CRAWL_QUEUE,
+  crawlProcessor,
+  LADDER_EVERY_MS,
+  LADDER_STAGGER_MS,
+  PRUNE_EVERY_MS,
+  TICK_EVERY_MS,
+} from './crawl/jobs.ts'
 import { processJob, QUEUE } from './jobs.ts'
 import { liveProcessor, refreshGamePlayers } from './live/jobs.ts'
 import { profilesProcessor } from './profiles/jobs.ts'
@@ -50,7 +59,19 @@ const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot, refreshGamePla
   concurrency: 2,
   metrics,
 })
-for (const w of [worker, buildsWorker, profilesWorker, tiersWorker, liveWorker]) {
+// Riot crawler (needs the key): ladder sync, sampling and ingest all run on the key's low-priority lane.
+const crawlQueue = new Queue(CRAWL_QUEUE, { connection })
+const crawlWorker = riot
+  ? new Worker(CRAWL_QUEUE, crawlProcessor(db, riot, crawlQueue), { connection, concurrency: 6, metrics })
+  : null
+for (const w of [
+  worker,
+  buildsWorker,
+  profilesWorker,
+  tiersWorker,
+  liveWorker,
+  ...(crawlWorker ? [crawlWorker] : []),
+]) {
   w.on('completed', (job) => console.log(`job ${job.id} (${job.name}) done`, job.returnvalue))
   w.on('failed', (job, err) => console.error(`job ${job?.id} (${job?.name}) failed:`, err))
 }
@@ -64,8 +85,25 @@ await buildsQueue.upsertJobScheduler(
 )
 // Tier list + matchups: first run immediately, then daily.
 await tiersQueue.upsertJobScheduler('tiers-all', { every: TIERS_EVERY_MS, immediately: true }, { name: 'tiers:all' })
+if (riot) {
+  // Ladders: daily, and at once only for a platform with no snapshot yet (a restart must not re-sync every ladder).
+  // Sampling ticks every few minutes; prune daily.
+  // Staggered by LADDER_STAGGER_MS each; only the first two platforms may start at once (a brand-new DB), the rest wait their slot.
+  for (const [i, platform] of CRAWL_PLATFORMS.entries())
+    await crawlQueue.upsertJobScheduler(
+      `crawl-ladder-${platform}`,
+      {
+        every: LADDER_EVERY_MS,
+        offset: i * LADDER_STAGGER_MS,
+        immediately: i < 2 && !(await hasCrawlPlayers(db, platform)),
+      },
+      { name: 'crawl:ladder', data: { platform } },
+    )
+  await crawlQueue.upsertJobScheduler('crawl-tick', { every: TICK_EVERY_MS }, { name: 'crawl:tick' })
+  await crawlQueue.upsertJobScheduler('crawl-prune', { every: PRUNE_EVERY_MS }, { name: 'crawl:prune' })
+}
 console.log(
-  `worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}", "${TIERS_QUEUE}", "${LIVE_QUEUE}"`,
+  `worker listening on queues "${QUEUE}", "${BUILDS_QUEUE}", "${PROFILES_QUEUE}", "${TIERS_QUEUE}", "${LIVE_QUEUE}", "${CRAWL_QUEUE}"`,
 )
 
 const stopHeartbeat = startHeartbeat(connection)
@@ -88,6 +126,7 @@ const shutdown = async () => {
     profilesWorker.close(),
     tiersWorker.close(),
     liveWorker.close(),
+    crawlWorker?.close(),
   ])
   connection.disconnect()
   await db.$client.end()

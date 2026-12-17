@@ -55,3 +55,17 @@ export const matchCrawlSchema = z.object({
   /** true = ingested by the crawler (prunable once outside the kept patches unless a profile references it). */
   crawled: z.boolean(),
 })
+
+/** BullMQ queue of the Riot crawler (ladder sync, sampling tick, per-player ingest, prune). */
+export const CRAWL_QUEUE = 'crawl'
+
+/** `crawl:ladder` job data: sync one platform's Emerald+ ladder into `crawl_players`. */
+export const crawlLadderJobSchema = z.object({ platform: platformSchema })
+/** `crawl:player` job data: ingest one sampled player's new ranked games. */
+export const crawlPlayerJobSchema = z.object({
+  platform: platformSchema,
+  puuid: z.string().min(1),
+  tier: tierSchema,
+  /** The player's `matchCursor` when sampled. */
+  matchCursor: z.iso.datetime().nullable(),
+})

@@ -76,10 +76,12 @@ test('matchIdsByPuuid omits type query param when undefined so Riot returns all 
   })
   await riot.matchIdsByPuuid('euw1', 'p', { type: 'ranked', count: 20 })
   await riot.matchIdsByPuuid('euw1', 'p', { count: 20 })
+  await riot.matchIdsByPuuid('euw1', 'p', { count: 20, queue: 420, startTime: 1700000000 })
   await riot.matchIdsByPuuid('euw1', 'p')
   expect(urls).toEqual([
     'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20&type=ranked',
     'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20',
+    'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20&queue=420&startTime=1700000000',
     'https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=20',
   ])
 })
@@ -171,4 +173,23 @@ test('low-priority calls wait while default-priority calls are queued on the sam
     Date.now = realNow
   }
   expect(order).toEqual(['euw1:other', 'kr:high1', 'kr:high2', 'kr:low'])
+})
+
+test('low-priority calls stop at 70% of each window so on-demand calls keep headroom', async () => {
+  const slept: number[] = []
+  const riot = createRiotClient({
+    apiKey: 'k',
+    sleep: async (ms) => {
+      slept.push(ms)
+      throw new Error('stop') // the 15th low call would have to wait: end the loop
+    },
+    fetch: (async () => json(200, [])) as unknown as typeof fetch,
+  })
+  for (let i = 0; i < 14; i++) await riot.lowPriority.leagueEntriesByPuuid('kr', `l${i}`)
+  expect(slept).toEqual([])
+  await expect(riot.lowPriority.leagueEntriesByPuuid('kr', 'l14')).rejects.toThrow('stop')
+  expect(slept).toHaveLength(1)
+  // A default-priority call still fits in the same window (14 of 20 used).
+  await riot.leagueEntriesByPuuid('kr', 'on-demand')
+  expect(slept).toHaveLength(1)
 })

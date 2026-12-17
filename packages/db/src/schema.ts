@@ -115,7 +115,12 @@ export const matches = pgTable(
     /** Ingested by the Riot crawler (pruned outside the kept patches unless a profile references it). */
     crawled: boolean('crawled').notNull().default(false),
   },
-  (t) => [index('matches_season').on(t.season), index('matches_crawled_patch').on(t.patch).where(sql`${t.crawled}`)],
+  (t) => [
+    index('matches_season').on(t.season),
+    index('matches_crawled_patch').on(t.patch).where(sql`${t.crawled}`),
+    // Serves the same-game lookup (platform + start time ±60 s) when an `opgg:` and a Riot-id copy are reconciled.
+    index('matches_platform_started').on(t.platform, t.startedAt),
+  ],
 )
 
 /** One player in one match (`matchParticipantSchema` + puuid/win). */

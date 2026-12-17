@@ -1,0 +1,138 @@
+{
+  "apex": {
+    "CHALLENGER": {
+      "tier": "CHALLENGER",
+      "queue": "RANKED_SOLO_5x5",
+      "entries": [
+        {
+          "puuid": "t4-CH-1",
+          "rank": "I",
+          "leaguePoints": 900,
+          "wins": 1,
+          "losses": 1
+        },
+        {
+          "puuid": "t4-CH-2",
+          "rank": "I",
+          "leaguePoints": 800,
+          "wins": 1,
+          "losses": 1
+        }
+      ]
+    },
+    "GRANDMASTER": {
+      "tier": "GRANDMASTER",
+      "queue": "RANKED_SOLO_5x5",
+      "entries": [
+        {
+          "puuid": "t4-GR-1",
+          "rank": "I",
+          "leaguePoints": 900,
+          "wins": 1,
+          "losses": 1
+        },
+        {
+          "puuid": "t4-GR-2",
+          "rank": "I",
+          "leaguePoints": 800,
+          "wins": 1,
+          "losses": 1
+        }
+      ]
+    },
+    "MASTER": {
+      "tier": "MASTER",
+      "queue": "RANKED_SOLO_5x5",
+      "entries": [
+        {
+          "puuid": "t4-MA-1",
+          "rank": "I",
+          "leaguePoints": 900,
+          "wins": 1,
+          "losses": 1
+        },
+        {
+          "puuid": "t4-MA-2",
+          "rank": "I",
+          "leaguePoints": 800,
+          "wins": 1,
+          "losses": 1
+        }
+      ]
+    }
+  },
+  "entries": {
+    "DIAMOND": {
+      "I": [
+        [
+          {
+            "puuid": "t4-d1a",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "DIAMOND",
+            "rank": "I",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          },
+          {
+            "puuid": "t4-d1b",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "DIAMOND",
+            "rank": "I",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          }
+        ],
+        [
+          {
+            "puuid": "t4-d1c",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "DIAMOND",
+            "rank": "I",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          }
+        ]
+      ],
+      "II": [
+        [
+          {
+            "puuid": "t4-d2a",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "DIAMOND",
+            "rank": "II",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          }
+        ]
+      ]
+    },
+    "EMERALD": {
+      "IV": [
+        [
+          {
+            "puuid": "t4-e4a",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "EMERALD",
+            "rank": "IV",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          },
+          {
+            "puuid": "t4-d1a",
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "EMERALD",
+            "rank": "IV",
+            "leaguePoints": 50,
+            "wins": 1,
+            "losses": 1
+          }
+        ]
+      ]
+    }
+  }
+}

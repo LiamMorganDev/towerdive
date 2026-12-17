@@ -22,7 +22,7 @@
 
 | Phase | Build data source | Profile data source | Deploy | Riot key |
 |---|---|---|---|---|
-| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated; Riot crawler (planned) supplements them, primary at ≥ 200 games per champion + role + patch ([DATA_SOURCES.md](DATA_SOURCES.md)) | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
+| **PoC** | Scraped from competitors (u.gg, op.gg, Blitz, lolalytics, deeplol) via `BuildSource` adapters, amalgamated; Riot crawler (ingest live, slice 4) supplements them, primary at ≥ 200 games per champion + role + patch ([DATA_SOURCES.md](DATA_SOURCES.md)) | Scraped first (op.gg, u.gg, Blitz, deeplol, xdx.gg profiles + match history via `ProfileSource` adapters), merged into one towerdive profile; Riot API fills gaps (decided 2026-12-09) | Private / unlisted only | Personal API key |
 | **Public launch** | Own match-v5 crawler only (Emerald+ ladders → matches → aggregates); scrapers switched off | Riot API only | Public | Production key |
 
 Per-field source priority and status: [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -144,14 +144,14 @@ Every feature is checked against [Riot General Policies](https://developer.riotg
 | End-game summary + share card | OK (checked 2026-12-12): LCU REST/WAMP only, no memory reads; the card holds only your own post-game stats, rank and LP (no other player's data), no longer prints the Riot notice (one place rule, §8; the app carries it); the debrief compares you only with your own games. The MVP chip is the per-game placement above (same **verify**) |
 | Rune/item import, auto-accept/requeue/hover | OK (import above; automations checked 2026-12-12, line above the table); list endpoints in application |
 | Product name "towerdive" | Generic slang, no Riot IP. Renamed from "facecheck" (taken by Convex Apps' Overwolf LoL app). towerdive.gg free, towerdive.com parked (2009) |
-| Riot match-v5 crawler (client + schema built; crawling planned, slices 4–5): Emerald+ ladders in EUW1 / KR / NA1, match + timeline, derived rows only, sampled players | **Verify** before shipping: official API only, server-side, derived rows only (no raw JSON or timelines kept), aggregates shown per champion + role, no per-player rating or comparison |
+| Riot match-v5 crawler (ingest live, slice 4; aggregates slice 5): Emerald+ ladders on every platform, match + timeline, derived rows only, sampled players | **Verify** before shipping: official API only, server-side, derived rows only (no raw JSON or timelines kept), aggregates shown per champion + role, no per-player rating or comparison |
 
 ## 6. Data
 
 Source of each number and which source is primary: [DATA_SOURCES.md](DATA_SOURCES.md).
 
-- **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5, spectator-v5, champion-mastery-v4. Timeline (match-v5 `timeline`) is in `packages/riot` but not fetched yet (crawler slice 4). Data Dragon / CommunityDragon for static assets.
-- **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need and discards the raw payload. Timeline-derived values (gold / CS / XP @15, skill order, item buy order, lane opponent; CS/gold @10 for Insights) are planned, not built. Adding a new metric later means re-fetching affected matches.
+- **Riot API** (server only): account-v1, summoner-v4, league-v4, match-v5, spectator-v5, champion-mastery-v4. Timeline (match-v5 `timeline`) is fetched by the crawler only (slice 4). Data Dragon / CommunityDragon for static assets.
+- **Storage policy: derived rows only.** Full match JSON / timelines are not kept. At ingest, the worker derives every value Insights/Encounters/builds need and discards the raw payload. Crawled rows store the timeline-derived values (gold / CS / XP @15, skill order, item buy order, lane opponent); CS/gold @10 for Insights is planned, not built. Adding a new metric later means re-fetching affected matches.
 - **Refresh:** on profile view (rate-limited per profile), pushed by the desktop app after each game, and for every visible player in a live game once that game is checked (desktop checks it when your game starts; the live page re-checks once so the fresh records show).
 - Rate limiting: `packages/riot` keeps sliding windows per routing host (20 / 1 s and 100 / 2 min); the scraper queues pace themselves ([ARCHITECTURE.md](ARCHITECTURE.md#data-flow)). Riot calls run in BullMQ jobs.
 
