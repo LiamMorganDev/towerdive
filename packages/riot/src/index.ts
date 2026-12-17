@@ -168,6 +168,17 @@ export type RiotLiveGame = {
 }
 export type RiotMastery = { championLevel: number; championPoints: number }
 
+/** Calls sent to one host: the crawler's (low lane) and everyone else's (on-demand: profiles, live). */
+export type LaneCalls = { crawler: number; onDemand: number }
+
+/** Per-lane call counts of a client (both its lanes share them); the worker publishes them for the admin Crawler panel. */
+export interface RiotCallStats {
+  /** Calls sent per host in the last 2 minutes (the rate window). */
+  windowCalls(): Record<string, LaneCalls>
+  /** Calls sent per host since the last drain; resets the counts. */
+  drainCalls(): Record<string, LaneCalls>
+}
+
 export interface RiotClientOptions {
   apiKey: string
   fetch?: typeof fetch
@@ -206,7 +217,7 @@ export interface RiotClient {
 }
 
 /** Personal-key limits, enforced by Riot per routing value (= host here: euw1, europe …): 20 / 1 s and 100 / 2 min. */
-const LIMITS = [
+export const LIMITS = [
   { max: 20, windowMs: 1_000 },
   { max: 100, windowMs: 120_000 },
 ]
@@ -214,12 +225,35 @@ const LIMITS = [
 /** Low-priority calls (crawler) only go out while each window is under this share used, so on-demand calls always find room. */
 export const LOW_SHARE = 0.7
 
-export function createRiotClient(options: RiotClientOptions): RiotClient {
+export function createRiotClient(options: RiotClientOptions): RiotClient & RiotCallStats {
   const doFetch = options.fetch ?? fetch
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const sent = new Map<string, number[]>()
   const highWaiting = new Map<string, number>()
   const lowParked = new Map<string, (() => void)[]>()
+  // Per-lane counts for the admin Crawler panel: the last 2 minutes (window) and everything since the last drain.
+  const recent = new Map<string, { t: number; low: boolean }[]>()
+  const totals = new Map<string, LaneCalls>()
+  const count = (host: string, low: boolean, now: number) => {
+    recent.set(host, [...(recent.get(host) ?? []).filter((c) => now - c.t < 120_000), { t: now, low }])
+    const c = totals.get(host) ?? { crawler: 0, onDemand: 0 }
+    c[low ? 'crawler' : 'onDemand']++
+    totals.set(host, c)
+  }
+  const windowCalls = () => {
+    const now = Date.now()
+    const out: Record<string, LaneCalls> = {}
+    for (const [host, calls] of recent) {
+      const live = calls.filter((c) => now - c.t < 120_000)
+      out[host] = { crawler: live.filter((c) => c.low).length, onDemand: live.filter((c) => !c.low).length }
+    }
+    return out
+  }
+  const drainCalls = () => {
+    const out = Object.fromEntries(totals)
+    totals.clear()
+    return out
+  }
 
   // Sliding windows; waits until every window for this host has room. Single process (one worker), so in-memory is enough.
   // Low-priority calls park while any default-priority call is waiting on the same host, and never use more than LOW_SHARE of a window.
@@ -243,6 +277,7 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
         )
         if (wait === 0) {
           sent.set(host, [...stamps, now])
+          count(host, low, now)
           return
         }
         await sleep(wait)
@@ -308,5 +343,5 @@ export function createRiotClient(options: RiotClientOptions): RiotClient {
   }
   const lowPriority = build(true) as RiotClient
   lowPriority.lowPriority = lowPriority
-  return { ...build(false), lowPriority }
+  return { ...build(false), lowPriority, windowCalls, drainCalls }
 }

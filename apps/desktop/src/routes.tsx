@@ -106,6 +106,7 @@ import {
   SettingsView as AdminSettingsView,
   AdminShell,
   AuditView,
+  CrawlerView,
   OverviewView,
   ReleasesView,
   SentryView,
@@ -1301,6 +1302,20 @@ const adminSquadRoute = createRoute({
 })
 
 const adminSystemRoute = createRoute({ getParentRoute: () => adminRoute, path: '/system', component: SystemView })
+const adminCrawlerRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/crawler',
+  validateSearch: (s: Record<string, unknown>): { host?: string | undefined } => ({
+    host: typeof s.host === 'string' && s.host ? s.host.slice(0, 20) : undefined,
+  }),
+  component: function AdminCrawler() {
+    const { host } = adminCrawlerRoute.useSearch()
+    const navigate = useNavigate()
+    return (
+      <CrawlerView host={host} onHost={(h) => navigate({ to: '/admin/crawler', search: { host: h }, replace: true })} />
+    )
+  },
+})
 const adminSettingsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/settings',
@@ -1330,6 +1345,7 @@ const routeTree = rootRoute.addChildren([
     adminSquadsRoute,
     adminSquadRoute,
     adminSystemRoute,
+    adminCrawlerRoute,
     adminSentryRoute,
     adminSettingsRoute,
     adminReleasesRoute,

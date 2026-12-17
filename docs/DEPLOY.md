@@ -39,7 +39,7 @@ Home VM `vm-docker` (`192.168.0.121`, Debian 12, Docker 28, shared with other ap
 ```
 
 - Containers (compose project `towerdive`): `towerdive-api` (host `:3020`), `towerdive-web` (host `:3021`), `towerdive-worker`, `towerdive-db` (Postgres 17), `towerdive-redis` (Redis 7, `noeviction`, AOF, password), one-shot `towerdive-migrate`, `towerdive-umami` (+ its db, `analytics` profile). Postgres and Redis publish no host port.
-- Drizzle migrations run before the new api goes live: `towerdive-migrate` (api image, `node packages/db/src/migrate.ts`) must exit 0 before `towerdive-api` / `towerdive-worker` start, so a failed migration fails the deploy.
+- Drizzle migrations run before the new api goes live: `towerdive-migrate` (api image, `node packages/db/src/migrate.ts`) must exit 0 before `towerdive-api` / `towerdive-worker` start, so a failed migration fails the deploy. Migration `0025` (crawler admin) is not `CONCURRENTLY`: its `matches_crawled_at` index build blocks writes to `matches` while it runs, and its `crawled_at` backfill is one `UPDATE` over every crawled row, so expect a short pause on a large `matches` table.
 - PoC: deploy is private/unlisted (no public links, `noindex`) while scraper adapters are active.
 
 ### Edge (Cloudflare → nginx-proxy-manager)

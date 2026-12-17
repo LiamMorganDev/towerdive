@@ -176,6 +176,13 @@
       "when": 1797455940872,
       "tag": "0024_matches_platform_started",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797514470048,
+      "tag": "0025_crawler_admin",
+      "breakpoints": true
     }
   ]
 }

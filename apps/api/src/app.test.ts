@@ -1,6 +1,7 @@
 import type { YouRow } from '@towerdive/db'
 import {
   type Account,
+  adminCrawlerSchema,
   adminOverviewSchema,
   healthSchema,
   type LpReport,
@@ -508,6 +509,8 @@ test('/admin/*: 404 for a signed-in non-admin, 401 signed out, 200 for an admin;
     ['GET', '/admin/releases'],
     ['GET', '/admin/audit'],
     ['POST', '/admin/queues/builds/run'],
+    ['GET', '/admin/crawler'],
+    ['POST', '/admin/crawler/EUW1/pause'],
     ['POST', '/admin/profiles/euw/Some%20One-EUW/full-refresh'],
   ] as const) {
     expect((await app.request(path, { method: m, headers: pleb.h })).status, `${m} ${path}`).toBe(404)
@@ -630,6 +633,35 @@ test('queues: run only for builds/tiers; retry/clear audited with counts', async
   await post('/admin/queues/profiles/clear-failed')
   expect(admin.queueCalls).toEqual(['tiers run', 'live retry-failed', 'profiles clear-failed'])
   expect(admin.audit.map((a) => a.action)).toEqual(['queue.clear_failed', 'queue.retry_failed', 'queue.run'])
+})
+
+test('crawler: GET answers the contract; platform actions are audited (retry with its count), refusals are not', async () => {
+  const { app, admin, user } = adminSetup()
+  const root = await user('root')
+  const post = (path: string) => app.request(path, { method: 'POST', headers: root.h })
+  adminCrawlerSchema.parse(await (await app.request('/admin/crawler', { headers: root.h })).json())
+  expect((await post('/admin/crawler/NOPE/pause')).status).toBe(404)
+  expect((await post('/admin/crawler/EUW1/explode')).status).toBe(404)
+  expect(admin.crawlerCalls).toEqual([])
+
+  expect(await (await post('/admin/crawler/euw1/pause')).json()).toEqual({ count: 1 }) // the code is case-insensitive
+  expect((await post('/admin/crawler/EUW1/sync')).status).toBe(409) // paused
+  expect(await (await post('/admin/crawler/EUW1/resume')).json()).toEqual({ count: 1 })
+  expect(await (await post('/admin/crawler/EUW1/sync')).json()).toEqual({ count: 1 })
+  admin.state.busy = true
+  expect((await post('/admin/crawler/KR/sync')).status).toBe(409) // already syncing
+  admin.state.busy = false
+  expect(await (await post('/admin/crawler/KR/retry-failed')).json()).toEqual({ count: 3 })
+
+  expect(admin.crawlerCalls).toEqual(['EUW1 pause', 'EUW1 resume', 'EUW1 sync', 'KR retry-failed'])
+  expect(admin.audit.map((a) => [a.action, a.targetType, a.targetId, a.details.count])).toEqual([
+    ['crawler.retry_failed', 'platform', 'KR', 3],
+    ['crawler.sync', 'platform', 'EUW1', undefined],
+    ['crawler.resume', 'platform', 'EUW1', undefined],
+    ['crawler.pause', 'platform', 'EUW1', undefined],
+  ])
+  const ov = adminOverviewSchema.parse(await (await app.request('/admin/overview', { headers: root.h })).json())
+  expect(ov.crawler).toMatchObject({ platforms: 11, paused: 0 })
 })
 
 test('/admin/users and /admin/audit reject bad queries', async () => {

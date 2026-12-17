@@ -6,6 +6,7 @@ const SignupsChartL = lazy(() => import('./charts.tsx').then((m) => ({ default: 
 const SparkL = lazy(() => import('./charts.tsx').then((m) => ({ default: m.Spark })))
 const SourceBarsL = lazy(() => import('./charts.tsx').then((m) => ({ default: m.SourceBars })))
 const ThroughputChartL = lazy(() => import('./charts.tsx').then((m) => ({ default: m.ThroughputChart })))
+const RiotTrendChartL = lazy(() => import('./charts.tsx').then((m) => ({ default: m.RiotTrendChart })))
 
 const wrap = (h: string) => <Skeleton className={`w-full rounded-fc ${h}`} />
 
@@ -27,5 +28,10 @@ export const SourceBars = (p: ComponentProps<typeof SourceBarsL>) => (
 export const ThroughputChart = (p: ComponentProps<typeof ThroughputChartL>) => (
   <Suspense fallback={wrap('h-[220px]')}>
     <ThroughputChartL {...p} />
+  </Suspense>
+)
+export const RiotTrendChart = (p: ComponentProps<typeof RiotTrendChartL>) => (
+  <Suspense fallback={wrap('h-24')}>
+    <RiotTrendChartL {...p} />
   </Suspense>
 )

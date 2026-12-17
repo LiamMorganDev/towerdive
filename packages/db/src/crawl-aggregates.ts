@@ -1,5 +1,6 @@
 // Riot crawler aggregates (docs/DATA_SOURCES.md): crawled match rows → `riot` tier / matchup / build candidates.
 import {
+  CRAWLER_MIN_GAMES,
   type MatchupCandidate,
   type Platform,
   platformSchema,
@@ -9,9 +10,11 @@ import {
   type TierCandidate,
   type TierFetch,
   type TierRegion,
+  tierRegionSchema,
 } from '@towerdive/shared'
-import { sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
+import { matchupStats, tierStats } from './schema.ts'
 
 type Tier = RankSnapshot['tier']
 
@@ -162,4 +165,52 @@ export async function crawledBuildRows(db: Db, championId: string, patches: stri
     skillOrder: r.skill_order,
     itemPurchases: r.item_purchases,
   }))
+}
+
+export type CrawlerCoverage = Record<TierRegion, { builds: [number, number]; matchups: [number, number] }>
+
+/**
+ * Admin Crawler panel: per tier-list region (Emerald+, `patch`), how many champion + role rows (builds + tier list) and champion
+ * vs opponent + role pairings the crawler is primary for (≥ CRAWLER_MIN_GAMES crawled games), out of the rows the merged tier
+ * list / matchups have. Every crawled game is Emerald+, so no bracket join. Heavy (scans the patch's crawled games): cache it.
+ */
+export async function crawlerCoverage(db: Db, patch: string): Promise<CrawlerCoverage> {
+  const games = (extra: SQL, groupBy: SQL) =>
+    sql`select region, (count(*) filter (where g >= ${CRAWLER_MIN_GAMES}))::int as n from (
+      select r.region, count(*) as g from matches m
+        join match_participants p on p.match_id = m.id ${extra}
+        join (values ${regionTable}) r(platform, region) on r.platform = m.platform
+      where ${crawledGames([patch])} and p.role is not null
+      group by r.region, ${groupBy}) x group by region`
+  const [builds, matchups, tierTotals, matchupTotals] = await Promise.all([
+    db.execute<{ region: TierRegion; n: number }>(games(sql``, sql`p.champion_id, p.role`)),
+    db.execute<{ region: TierRegion; n: number }>(
+      games(
+        sql`join match_participants o on o.match_id = m.id and o.team <> p.team and o.role = p.role`,
+        sql`p.champion_id, o.champion_id, p.role`,
+      ),
+    ),
+    db
+      .select({ region: tierStats.region, n: sql<number>`count(*)::int` })
+      .from(tierStats)
+      .where(and(eq(tierStats.bracket, 'EMERALD_PLUS'), eq(tierStats.patch, patch)))
+      .groupBy(tierStats.region),
+    db
+      .select({ region: matchupStats.region, n: sql<number>`count(*)::int` })
+      .from(matchupStats)
+      .where(and(eq(matchupStats.bracket, 'EMERALD_PLUS'), eq(matchupStats.patch, patch)))
+      .groupBy(matchupStats.region),
+  ])
+  const by = (rows: Iterable<{ region: TierRegion; n: number }>) => new Map([...rows].map((r) => [r.region, r.n]))
+  const [b, m, bt, mt] = [by(builds), by(matchups), by(tierTotals), by(matchupTotals)]
+  return Object.fromEntries(
+    tierRegionSchema.options.map((r) => [
+      r,
+      // A merged row exists for every crawled one (a scraper's rows or the crawler's own), so the primary count never exceeds the total.
+      {
+        builds: [b.get(r) ?? 0, Math.max(bt.get(r) ?? 0, b.get(r) ?? 0)],
+        matchups: [m.get(r) ?? 0, Math.max(mt.get(r) ?? 0, m.get(r) ?? 0)],
+      },
+    ]),
+  ) as CrawlerCoverage
 }

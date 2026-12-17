@@ -73,9 +73,10 @@ import {
   useSession,
   youRows,
 } from '@towerdive/db'
-import { LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
+import { CRAWL_QUEUE, LIVE_QUEUE, PROFILES_QUEUE } from '@towerdive/shared'
 import { Queue } from 'bullmq'
 import { Redis } from 'ioredis'
+import { createCrawler } from './admin/crawler.ts'
 import { createReleases } from './admin/github-releases.ts'
 import { sentryReader } from './admin/sentry.ts'
 import { createSystem } from './admin/system.ts'
@@ -203,6 +204,7 @@ const app = createApp({
       version: appVersion,
       startedAt,
     }),
+    crawler: createCrawler({ db, redis, queue: new Queue(CRAWL_QUEUE, { connection: redis }) }),
     sentry: sentryReader(env('SENTRY_AUTH_TOKEN')),
     releases: createReleases(),
     umamiShareUrl: env('UMAMI_SHARE_URL'),

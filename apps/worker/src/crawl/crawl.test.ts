@@ -1,6 +1,12 @@
 import { createDb, matches, matchParticipants, riotAccounts } from '@towerdive/db'
-import type { RiotClient, RiotMatch, RiotTimeline } from '@towerdive/riot'
-import type { Platform } from '@towerdive/shared'
+import {
+  type RiotClient,
+  type RiotMatch,
+  type Platform as RiotPlatform,
+  type RiotTimeline,
+  regionalRoute,
+} from '@towerdive/riot'
+import { CRAWL_PLATFORM_INFO, type Platform, platformSchema } from '@towerdive/shared'
 import type { Job } from 'bullmq'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { champion } from '../profiles/fixtures.ts'
@@ -223,6 +229,166 @@ describe.skipIf(!url)('crawler (database)', () => {
         job('crawl:tick'),
       )
     expect(seen).toEqual(new Set(['EUW1', 'EUN1', 'TR1', 'RU']))
+  })
+
+  test('a paused platform is not sampled and its ladder sync is skipped; resuming brings it back', async () => {
+    const { riot, calls } = fakeRiot({})
+    const pickedPlatforms = async () => {
+      const seen = new Set<string>()
+      const queue = {
+        add: (async (_n: string, data: { platform: string; puuid: string }) => {
+          if (data.puuid.startsWith('t4-')) seen.add(data.platform)
+        }) as never,
+        getJobs: async () => [],
+      }
+      for (let k = 0; k < 4; k++)
+        await crawlProcessor(db, riot, queue, { now: () => new Date(NOW.getTime() + k * TICK_EVERY_MS) })(
+          job('crawl:tick'),
+        )
+      return seen
+    }
+    await db.$client`insert into crawl_platforms (platform, paused, updated_at) values ('TR1', true, now())`
+    try {
+      expect(await pickedPlatforms()).toEqual(new Set(['EUW1', 'EUN1', 'RU']))
+      const process = crawlProcessor(
+        db,
+        riot,
+        { add: async () => ({}) as never, getJobs: async () => [] },
+        { now: () => NOW },
+      )
+      expect(await process(job('crawl:ladder', { platform: 'TR1' }))).toEqual({ players: 0, paused: true })
+      expect(calls).toEqual([]) // no Riot call at all
+      await db.$client`update crawl_platforms set paused = false where platform = 'TR1'`
+      expect(await pickedPlatforms()).toEqual(new Set(['EUW1', 'EUN1', 'TR1', 'RU']))
+    } finally {
+      await db.$client`delete from crawl_platforms where platform = 'TR1'`
+    }
+  })
+
+  describe('ladder retry', () => {
+    const MIN = 60_000
+    /** A queue that remembers added jobs; `delayed` jobs can be removed. */
+    function retryQueue(pending: { data: object; removed?: boolean }[] = []) {
+      const added: { name: string; data: { attempt: number }; opts: { delay: number } }[] = []
+      const delayed = pending.map((p) => ({
+        name: 'crawl:ladder',
+        data: p.data,
+        remove: async () => {
+          p.removed = true
+        },
+      }))
+      return {
+        added,
+        queue: {
+          add: (async (name: string, data: never, opts: never) => void added.push({ name, data, opts })) as never,
+          getJobs: (async (types: string[]) => (types[0] === 'delayed' ? delayed : [])) as never,
+        },
+      }
+    }
+    const failing = (): RiotClient => {
+      const low = { ...fakeRiot({}).riot.lowPriority, apexLadder: () => Promise.reject(new Error('Riot → 503')) }
+      return { ...low, lowPriority: low } as RiotClient
+    }
+    const run = (queue: never, riot: RiotClient, data: object) =>
+      crawlProcessor(db, riot, queue, { now: () => NOW })(job('crawl:ladder', data))
+
+    test('a failed sync schedules a retry with doubling backoff (15, 30, 60 min … capped), then stops', async () => {
+      for (const [attempt, delay] of [
+        [0, 15],
+        [1, 30],
+        [2, 60],
+        [3, 120],
+        [4, 240],
+        [5, 360],
+      ] as const) {
+        const { queue, added } = retryQueue()
+        await expect(run(queue as never, failing(), { platform: 'KR', attempt })).rejects.toThrow('Riot → 503')
+        expect(added).toEqual([
+          {
+            name: 'crawl:ladder',
+            data: { platform: 'KR', attempt: attempt + 1 },
+            opts: expect.objectContaining({
+              delay: delay * MIN,
+              deduplication: { id: 'ladder-retry-KR', ttl: delay * MIN },
+            }),
+          },
+        ])
+      }
+      const spent = retryQueue()
+      await expect(run(spent.queue as never, failing(), { platform: 'KR', attempt: 6 })).rejects.toThrow()
+      expect(spent.added).toEqual([]) // the 6th retry failed: the next daily run is next
+    })
+
+    test('no duplicate retry while one is pending', async () => {
+      const { queue, added } = retryQueue([{ data: { platform: 'KR', attempt: 1 } }])
+      await expect(run(queue as never, failing(), { platform: 'KR', attempt: 0 })).rejects.toThrow()
+      expect(added).toEqual([])
+      // Another platform's pending retry doesn't count.
+      const other = retryQueue([{ data: { platform: 'EUW1', attempt: 1 } }])
+      await expect(run(other.queue as never, failing(), { platform: 'KR', attempt: 0 })).rejects.toThrow()
+      expect(other.added).toHaveLength(1)
+    })
+
+    test('a paused platform is neither synced nor retried', async () => {
+      await db.$client`insert into crawl_platforms (platform, paused, updated_at) values ('KR', true, now())`
+      try {
+        const { queue, added } = retryQueue()
+        expect(await run(queue as never, failing(), { platform: 'KR', attempt: 2 })).toEqual({
+          players: 0,
+          paused: true,
+        })
+        expect(added).toEqual([])
+      } finally {
+        await db.$client`delete from crawl_platforms where platform = 'KR'`
+      }
+    })
+
+    test("a successful sync clears the platform's pending retries (and only its own)", async () => {
+      const mine = { data: { platform: 'LA1', attempt: 2 }, removed: false }
+      const theirs = { data: { platform: 'EUW1', attempt: 1 }, removed: false }
+      const daily = { data: { platform: 'LA1' }, removed: false } // the scheduler's delayed job: no attempt
+      const { queue } = retryQueue([mine, theirs, daily])
+      const { riot } = fakeRiot({})
+      try {
+        expect(await run(queue as never, riot, { platform: 'LA1', attempt: 2 })).toEqual({ players: 11 }) // the ladder fixture
+        expect([mine.removed, theirs.removed, daily.removed]).toEqual([true, false, false])
+      } finally {
+        // The sync stored the fixture ladder under LA1: other tests look players up by puuid alone.
+        await db.$client`delete from crawl_players where platform = 'LA1' and puuid like 't4-%'`
+      }
+    })
+    test('a Redis blip while clearing retries after a good sync does not fail the sync', async () => {
+      const { queue } = retryQueue()
+      const broken = { ...queue, getJobs: (async () => Promise.reject(new Error('redis down'))) as never }
+      const { riot } = fakeRiot({})
+      try {
+        expect(await run(broken as never, riot, { platform: 'LA1' })).toEqual({ players: 11 })
+      } finally {
+        await db.$client`delete from crawl_players where platform = 'LA1' and puuid like 't4-%'`
+      }
+    })
+  })
+
+  test('a game Riot failed for is reported to onError with its platform; the player still finishes', async () => {
+    const { riot } = fakeRiot({ ids: () => ['EUW1_t4err'] }) // no game registered: match() throws
+    const errors: [string, unknown][] = []
+    const process = crawlProcessor(
+      db,
+      riot,
+      { add: async () => ({}) as never, getJobs: async () => [] },
+      { now: () => NOW, champion: async () => champion, onError: (p, e) => void errors.push([p, e]) },
+    )
+    expect(
+      await process(job('crawl:player', { platform, puuid: 't4-err1', tier: 'EMERALD', matchCursor: null })),
+    ).toEqual({
+      stored: 0,
+    })
+    expect(errors.map(([p]) => p)).toEqual(['EUW1'])
+  })
+
+  test('the platform table the api shows matches Riot routing', () => {
+    for (const p of platformSchema.options)
+      expect(CRAWL_PLATFORM_INFO[p].host).toBe(regionalRoute[p.toLowerCase() as RiotPlatform])
   })
 
   test('player ingest: stores new games, skips stored ids, reconciles opgg rows, moves the cursor', async () => {

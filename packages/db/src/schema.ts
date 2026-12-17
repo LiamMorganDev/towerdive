@@ -114,10 +114,14 @@ export const matches = pgTable(
     tierBracket: text('tier_bracket').$type<RankSnapshot['tier']>(),
     /** Ingested by the Riot crawler (pruned outside the kept patches unless a profile references it). */
     crawled: boolean('crawled').notNull().default(false),
+    /** `matchCrawlSchema`: when the crawler stored the row; null when not crawled. */
+    crawledAt: timestamp('crawled_at', { withTimezone: true }),
   },
   (t) => [
     index('matches_season').on(t.season),
     index('matches_crawled_patch').on(t.patch).where(sql`${t.crawled}`),
+    // Admin crawler panel: matches crawled today (per platform) and per day.
+    index('matches_crawled_at').on(t.platform, t.crawledAt).where(sql`${t.crawled}`),
     // Serves the same-game lookup (platform + start time ±60 s) when an `opgg:` and a Riot-id copy are reconciled.
     index('matches_platform_started').on(t.platform, t.startedAt),
   ],
@@ -203,6 +207,13 @@ export const crawlPlayers = pgTable(
     index('crawl_players_sample').on(t.platform, t.tier, t.lastCrawledAt.asc().nullsFirst()),
   ],
 )
+
+/** Admin switch per crawled platform (`crawlPlatformSchema`); no row = running. Read by sampling and the ladder sync. */
+export const crawlPlatforms = pgTable('crawl_platforms', {
+  platform: text('platform').$type<Platform>().primaryKey(),
+  paused: boolean('paused').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+})
 
 /**
  * Rank snapshots per queue (Solo/Duo, Flex) for the season card. A row is written only when the rank or record changes, so peak and

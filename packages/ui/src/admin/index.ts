@@ -1,5 +1,6 @@
 export { type AdminApi, AdminApiProvider } from './api.ts'
 export { AuditView } from './audit.tsx'
+export { CrawlerView } from './crawler.tsx'
 export { OverviewView } from './overview.tsx'
 export { type AdminVersions, ErrorBlock as AdminErrorBlock } from './parts.tsx'
 export { ReleasesView } from './releases.tsx'
