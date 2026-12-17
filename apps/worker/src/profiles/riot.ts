@@ -12,6 +12,8 @@ import {
   type RiotId,
   type Role,
 } from '@towerdive/shared'
+import { participantExtras } from '../crawl/timeline.ts'
+import { bySlot, type ChampionLookup, withRoles } from './merge.ts'
 import { queueRank } from './rank.ts'
 
 const ROLE: Record<string, Role> = {
@@ -23,6 +25,8 @@ const ROLE: Record<string, Role> = {
 }
 /** Old games re-fetched per refresh for their spells/runes (bounded so a long history doesn't spend the rate limit at once). */
 export const BACKFILL = 10
+/** Timelines fetched per refresh (newest Summoner's Rift games first): each costs a call, so older games fill in via backfill. */
+export const TIMELINES = 20
 const team = (id: number) => (id === 100 ? 'BLUE' : 'RED')
 const kit = (perks: RiotMatch['info']['participants'][number]['perks']) => {
   const keystone = perks?.styles[0]?.selections[0]?.perk
@@ -69,9 +73,17 @@ export function parseRiotMatch(m: RiotMatch): MatchCandidate | null {
   }
 }
 
+/** Account-level Riot calls are best-effort: a failure falls back to the scrapers' value instead of losing the matches. */
+const soft = <T>(call: Promise<T>): Promise<T | undefined> =>
+  call.catch((e) => {
+    console.warn('riot gap fill:', String(e))
+    return undefined
+  })
+
 /**
- * Fills the scrapers' gaps from the Riot API: puuid, level/icon, rank (only if no scraper had them), and matches
- * Riot lists that no scraper returned and we haven't stored. Null when Riot doesn't know the Riot ID either.
+ * Riot is primary (profiles are on-demand: pass the normal-priority client): our own puuid, level/icon and Solo/Flex rank
+ * always, plus every match Riot lists that no scraper returned and we haven't stored, each with its timeline (skill order,
+ * purchases, @15, lane opponent; SR games only, the newest TIMELINES; a failed timeline keeps the match without them). Null when Riot doesn't know the Riot ID.
  * shortcut: op.gg-only games carry no Riot id, so Riot re-fetches them once; they're stored under the Riot id after.
  */
 export async function riotGapFill(
@@ -81,6 +93,7 @@ export async function riotGapFill(
   scraped: ProfileCandidate[],
   knownMatchIds: ReadonlySet<string>,
   depth: number,
+  champion: ChampionLookup,
   /** Stored Riot match ids without spells/runes, newest first: up to BACKFILL are re-fetched per refresh. */
   backfill: readonly string[] = [],
 ): Promise<ProfileCandidate | null> {
@@ -90,19 +103,16 @@ export async function riotGapFill(
   if (!acct) return null
   const puuid = acct.puuid
   const id = { gameName: acct.gameName, tagLine: acct.tagLine }
-  const needSummoner = !scraped.some((c) => c.level) || !scraped.some((c) => c.profileIconId !== null)
-  const summoner = needSummoner ? await riot.summonerByPuuid(p, puuid) : null
-
-  // Per queue, only when no scraper has an opinion; xdx's can be a split old, so it doesn't stop Riot's fresh fetch.
-  const needRank = scraped.every((c) => c.source === 'xdx' || c.rank === undefined)
-  const needFlex = scraped.every((c) => c.source === 'xdx' || c.flexRank === undefined)
-  const entries = needRank || needFlex ? await riot.leagueEntriesByPuuid(p, puuid) : []
-  const rankIn = (queue: RankQueue): Rank | null => {
+  const [summoner, entries] = await Promise.all([
+    soft(riot.summonerByPuuid(p, puuid)),
+    soft(riot.leagueEntriesByPuuid(p, puuid)),
+  ])
+  // No entry for a queue = unranked: a real answer (null), not a gap. Only a failed call (undefined) leaves it to the scrapers.
+  const rankIn = (queue: RankQueue): Rank | null | undefined => {
+    if (!entries) return undefined
     const e = entries.find((x) => x.queueType === queue)
     return e ? queueRank(queue, e.tier, e.rank, e.leaguePoints, e.wins, e.losses) : null
   }
-  const rank = needRank ? rankIn('RANKED_SOLO_5x5') : undefined
-  const flexRank = needFlex ? rankIn('RANKED_FLEX_SR') : undefined
 
   // deeplol's detail has no puuids and no vision score: Riot still fetches (and so upgrades) those games.
   const have = new Set([
@@ -111,9 +121,9 @@ export async function riotGapFill(
   ])
   // Riot lists at most 100 ids per call.
   const count = Math.min(depth, 100)
-  const [rankedIds, allIds] = await Promise.all([
-    riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count }),
-    riot.matchIdsByPuuid(p, puuid, { count }),
+  const [rankedIds = [], allIds = []] = await Promise.all([
+    soft(riot.matchIdsByPuuid(p, puuid, { type: 'ranked', count })),
+    soft(riot.matchIdsByPuuid(p, puuid, { count })),
   ])
   const num = (x: string) => Number(x.split('_')[1])
   // Both the newest overall and the newest ranked games, so ARAM-heavy history never starves SR analytics.
@@ -121,9 +131,22 @@ export async function riotGapFill(
   const fresh = ids.filter((x) => !have.has(x))
   const old = backfill.filter((x) => !fresh.includes(x)).slice(0, BACKFILL)
   const matches: MatchCandidate[] = []
-  for (const mid of [...fresh, ...old]) {
-    const m = parseRiotMatch(await riot.match(p, mid))
-    if (m) matches.push(m)
+  let timelines = 0
+  // Backfill first: its timeline-only games would otherwise wait behind a deep history's cap.
+  for (const mid of [...old, ...fresh]) {
+    // One game failing (404, 5xx) skips only that game.
+    const raw = await riot.match(p, mid).catch((e) => {
+      console.warn(`riot gap fill ${mid}:`, String(e))
+      return null
+    })
+    const m = raw && parseRiotMatch(raw)
+    if (!raw || !m) continue
+    const sr = isSummonersRiftQueue(queueById[m.queueId as keyof typeof queueById])
+    const tl = sr && timelines++ < TIMELINES ? await riot.timeline(p, mid).catch(() => null) : null
+    const ps = sr ? withRoles(m.participants) : m.participants.map((x) => ({ ...x, role: null }))
+    // Slot order, like the crawler, so the lane opponent is the same pick.
+    const extras = participantExtras(raw, tl, [...ps].sort(bySlot), champion)
+    matches.push({ ...m, participants: ps.map((x) => ({ ...x, detail: extras(x) })) })
   }
   return profileCandidateSchema.parse({
     source: 'riot',
@@ -131,8 +154,8 @@ export async function riotGapFill(
     riotId: id,
     level: summoner?.summonerLevel ?? null,
     profileIconId: summoner?.profileIconId ?? null,
-    rank,
-    flexRank,
+    rank: rankIn('RANKED_SOLO_5x5'),
+    flexRank: rankIn('RANKED_FLEX_SR'),
     matches,
   })
 }

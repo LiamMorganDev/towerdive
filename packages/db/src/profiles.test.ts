@@ -1,6 +1,7 @@
 import { profileSchema, type Queue, type Role } from '@towerdive/shared'
 import { eq, inArray, like } from 'drizzle-orm'
 import { afterAll, describe, expect, test } from 'vitest'
+import { pruneCrawled, saveCrawledMatch } from './crawl.ts'
 import type { EncounterRow } from './encounters.ts'
 import { createDb } from './index.ts'
 import {
@@ -13,7 +14,7 @@ import {
   storedMatches,
   toProfile,
 } from './profiles.ts'
-import { matches, type matchParticipants, rankHistory, riotAccounts } from './schema.ts'
+import { matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
 
 // Needs a migrated Postgres: DATABASE_URL=... pnpm --filter @towerdive/db test
 const url = process.env.DATABASE_URL
@@ -202,8 +203,10 @@ describe.skipIf(!url)('profiles store', () => {
   const db = createDb(url ?? '')
   afterAll(async () => {
     await db.delete(matches).where(like(matches.id, 'TEST%'))
-    await db.delete(riotAccounts).where(inArray(riotAccounts.puuid, ['test-puuid-me']))
-    await db.delete(rankHistory).where(inArray(rankHistory.puuid, ['test-puuid-me']))
+    await db
+      .delete(riotAccounts)
+      .where(inArray(riotAccounts.puuid, ['test-puuid-me', 'test-puuid-riot', 'test-puuid-old']))
+    await db.delete(rankHistory).where(inArray(rankHistory.puuid, ['test-puuid-me', 'test-puuid-riot']))
     await db.$client.end()
   })
 
@@ -326,5 +329,114 @@ describe.skipIf(!url)('profiles store', () => {
     expect(p?.encounters.games).toBe(3)
     const d = await getMatchDetail(db, 'OC1', ID, 'TEST_ARAM')
     expect(d?.participants.every((x) => x.role === null)).toBe(true)
+  })
+
+  test('puuid switch op.gg → Riot: games, rank snapshots and prune protection follow the account; riot flag read back', async () => {
+    await db.delete(matches).where(like(matches.id, 'TEST%'))
+    await db.delete(rankHistory).where(inArray(rankHistory.puuid, ['test-puuid-me', 'test-puuid-riot']))
+    const ranked = (puuid: string, at: string): ProfileWrite => {
+      const w = write([match('TEST_P1', '2026-12-09T10:00:00Z'), match('TEST_P2', '2026-12-09T11:00:00Z')])
+      // The merge puts the account's puuid on the owner's rows.
+      for (const m of w.matches) for (const x of m.participants) if (x.slot === 2) x.puuid = puuid
+      return {
+        ...w,
+        account: {
+          ...w.account,
+          puuid,
+          rank: { queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp: 40, wins: 5, losses: 5 },
+          refreshedAt: new Date(at),
+        },
+      }
+    }
+    await saveProfile(db, ranked('test-puuid-me', '2026-12-09T12:00:00Z'))
+    expect((await getProfile(db, 'OC1', ID))?.puuid).toBe('test-puuid-me')
+    expect((await storedMatches(db, 'OC1', ID)).every((x) => !x.riot)).toBe(true)
+    // A snapshot the Riot puuid already has at the very same instant: the move must not hit the primary key.
+    await db.insert(rankHistory).values({
+      puuid: 'test-puuid-riot',
+      queue: 'RANKED_SOLO_5x5',
+      season: 16,
+      takenAt: new Date('2026-12-09T12:00:00Z'),
+      tier: 'GOLD',
+      division: 'II',
+      lp: 40,
+      wins: 5,
+      losses: 5,
+    })
+    // A crawled game (older patches around it) the owner played under OUR key's puuid; unrelated stale crawled game next to it.
+    const crawledGame = (id: string, patch: string, owner: string | null) => {
+      const m = match(id, '2026-12-09T09:00:00Z')
+      return {
+        tier: 'EMERALD' as const,
+        row: { ...m.row, patch, crawled: undefined },
+        participants: m.participants.map((x) => ({
+          ...x,
+          puuid: x.slot === 2 ? owner : null,
+          source: 'riot' as const,
+        })),
+      }
+    }
+    for (const g of [
+      crawledGame('TEST_C10', '16.10', null),
+      crawledGame('TEST_C11', '16.11', null),
+      crawledGame('TEST_Cmine', '16.9', 'test-puuid-riot'),
+      crawledGame('TEST_Cother', '16.9', 'someone-else'),
+    ])
+      await saveCrawledMatch(db, g)
+
+    const sw = ranked('test-puuid-riot', '2026-12-09T13:00:00Z')
+    await saveProfile(db, { ...sw, aliases: ['test-puuid-me'] })
+
+    expect((await getProfile(db, 'OC1', ID))?.puuid).toBe('test-puuid-riot')
+    expect(await db.select().from(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-me'))).toHaveLength(0)
+    expect(await db.select().from(rankHistory).where(eq(rankHistory.puuid, 'test-puuid-me'))).toHaveLength(0)
+    expect(await db.select().from(rankHistory).where(eq(rankHistory.puuid, 'test-puuid-riot'))).toHaveLength(1)
+    const stored = await storedMatches(db, 'OC1', ID)
+    expect(stored.map((x) => x.id).sort()).toEqual(['TEST_Cmine', 'TEST_P1', 'TEST_P2'].sort())
+    expect(stored.find((x) => x.id === 'TEST_Cmine')?.riot).toBe(true)
+    expect(stored.find((x) => x.id === 'TEST_P1')?.riot).toBe(false)
+    // SR games without a skill order are timeline-backfill candidates.
+    expect(stored.map((x) => x.tl)).toEqual(stored.map(() => false))
+    const p = await getProfile(db, 'OC1', ID, new Date('2026-12-09T14:00:00Z'))
+    expect(p?.puuid).toBe('test-puuid-riot')
+    expect(p?.matches.map((m) => m.id).sort()).toEqual(['TEST_Cmine', 'TEST_P1', 'TEST_P2'])
+    expect(p?.season?.snapshots).toBe(1)
+
+    // The crawled game the profile owner played survives retention; the unrelated stale one goes.
+    await pruneCrawled(db, like(matches.id, 'TEST\\_C%'))
+    const left = (await db.select({ id: matches.id }).from(matches).where(like(matches.id, 'TEST\\_C%'))).map(
+      (r) => r.id,
+    )
+    expect(left.sort()).toEqual(['TEST_C10', 'TEST_C11', 'TEST_Cmine'])
+  })
+
+  test('alias guard: a puuid stored under another Riot ID (a renamed or taken name) keeps its rows and account', async () => {
+    await db.delete(matches).where(like(matches.id, 'TEST%'))
+    // A, renamed to "Renamed", still stored under op.gg's puuid.
+    const renamed = write([match('TEST_R1', '2026-12-09T10:00:00Z')])
+    for (const x of renamed.matches[0]?.participants ?? []) if (x.slot === 2) x.puuid = 'test-puuid-old'
+    await saveProfile(db, {
+      ...renamed,
+      account: {
+        ...renamed.account,
+        puuid: 'test-puuid-old',
+        gameName: 'Renamed',
+        tagLine: 'TST',
+        riotIdKey: 'renamed#tst',
+      },
+    })
+    // B now holds "Test Player"; a stale op.gg mapping hands us A's puuid as B's alias.
+    await saveProfile(db, {
+      ...write([]),
+      account: { ...write([]).account, puuid: 'test-puuid-riot' },
+      aliases: ['test-puuid-old'],
+    })
+    const rows = await db.select().from(matchParticipants).where(eq(matchParticipants.puuid, 'test-puuid-old'))
+    expect(rows).toHaveLength(1)
+    expect(await db.select().from(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-old'))).toHaveLength(1)
+    expect(
+      await db.select().from(matchParticipants).where(eq(matchParticipants.puuid, 'test-puuid-riot')),
+    ).toHaveLength(0)
+    await db.delete(riotAccounts).where(eq(riotAccounts.puuid, 'test-puuid-old'))
   })
 })

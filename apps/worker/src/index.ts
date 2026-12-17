@@ -43,11 +43,11 @@ const buildsWorker = new Worker(BUILDS_QUEUE, buildsProcessor(db, buildsQueue, c
 const tiersQueue = new Queue(TIERS_QUEUE, { connection })
 // One long job per day; it paces its own requests (~1/s) across u.gg and op.gg.
 const tiersWorker = new Worker(TIERS_QUEUE, tiersProcessor(db, control), { connection, concurrency: 1, metrics })
-// Riot only fills scraper gaps (SPEC §2 PoC); without a key profiles are scrapers-only.
+// Riot is primary for profiles where it has data (docs/DATA_SOURCES.md); without a key profiles are scrapers-only.
 const riotKey = process.env.RIOT_API_KEY
 const riot = riotKey ? createRiotClient({ apiKey: riotKey }) : null
 if (!riot) console.warn('RIOT_API_KEY not set: profiles use scrapers only')
-// One profile at a time, at most one every 2 s: each refresh is ~3 op.gg + 2 u.gg requests (+ Riot gap-fill).
+// One profile at a time, at most one every 2 s: each refresh is ~3 op.gg + 2 u.gg requests (+ Riot: ids, matches, timelines).
 const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot, control), {
   connection,
   metrics,

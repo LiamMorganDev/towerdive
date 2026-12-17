@@ -8,7 +8,7 @@ import {
   uggCandidate,
   xdxCandidate,
 } from './fixtures.ts'
-import { mergeProfile, placements } from './merge.ts'
+import { bySlot, mergeProfile, placements } from './merge.ts'
 
 const now = new Date('2026-12-09T12:00:00Z')
 
@@ -265,4 +265,162 @@ test('spells/runes come from any copy of the game when the base has none; null w
   expect(me).toMatchObject({ spells: [12, 4], keystone: 8230, subStyle: 8400 })
   const alone = mergeProfile({ platform: 'KR', candidates: [bare], stored: [], champion, now })
   expect(alone.matches[0]?.participants[0]).toMatchObject({ spells: null, keystone: null, subStyle: null })
+})
+
+// ─── Riot-primary (docs/DATA_SOURCES.md): Riot's copy wins, scrapers fill gaps ───
+
+const detail = (n: number) => ({
+  primaryStyle: 8100,
+  perks: [8112, 8139, 8138, 8135, 8304, 8345],
+  shards: [5008, 5008, 5011],
+  skillOrder: ['Q' as const, 'W' as const],
+  itemPurchases: [{ itemId: 1055, atSec: n }],
+  goldAt15: 1000 + n,
+  csAt15: 100,
+  xpAt15: 5000,
+  laneOpponentPuuid: null,
+  laneOpponentChampionId: null,
+  source: 'riot' as const,
+})
+/** Riot's copy of op.gg's newest game: own puuids, +1 kill each, no icons / spells, the Riot id op.gg lacks. */
+const riotCopy = (over: Partial<ReturnType<typeof opggCandidate>> = {}): ReturnType<typeof opggCandidate> => {
+  const op = opggCandidate()
+  const [m] = op.matches
+  if (!m) throw new Error('fixture')
+  return {
+    ...op,
+    source: 'riot',
+    puuid: 'riot-puuid',
+    level: 900,
+    profileIconId: 9,
+    rank: undefined,
+    flexRank: undefined,
+    lastSeasonRank: undefined,
+    lastSeasonFlexRank: undefined,
+    championPool: undefined,
+    matches: [
+      {
+        ...m,
+        riotMatchId: 'KR_8421752997',
+        participants: m.participants.map((p, i) => {
+          const { spells: _, keystone: __, subStyle: ___, ...rest } = p
+          return {
+            ...rest,
+            puuid: p.puuid === 'puuid-subject' ? 'riot-puuid' : `riot-${i}`,
+            profileIconId: null,
+            kills: p.kills + 1,
+            detail: detail(i),
+          }
+        }),
+      },
+    ],
+    ...over,
+  }
+}
+const SOLO = { queue: 'RANKED_SOLO_5x5' as const, division: 'II' as const, lp: 10, wins: 1, losses: 1 }
+
+test('a Riot copy is the base: its fields win, scrapers fill only what it lacks (icon, spells, runes)', () => {
+  const op = opggCandidate()
+  const w = merge([op, riotCopy()])
+  const m = w.matches.find((x) => x.row.id === 'KR_8421752997')
+  const me = m?.participants.find((p) => p.puuid === 'riot-puuid')
+  const opMe = op.matches[0]?.participants.find((p) => p.puuid === 'puuid-subject')
+  expect(me).toMatchObject({
+    kills: (opMe?.kills ?? 0) + 1,
+    source: 'riot',
+    skillOrder: ['Q', 'W'],
+    primaryStyle: 8100,
+    goldAt15: expect.any(Number),
+    // The gaps in Riot's copy, filled from op.gg's.
+    spells: opMe?.spells,
+    keystone: opMe?.keystone,
+    profileIconId: opMe?.profileIconId,
+  })
+  // Others carry Riot's puuids, not op.gg's.
+  expect(m?.participants.filter((p) => p.puuid?.startsWith('riot-')).length).toBe(10)
+  // Same slots the crawler would write: BLUE first, top → support.
+  const slots = (m?.participants ?? []).map((p) => ({ team: p.team, role: p.role ?? null }))
+  expect(slots).toEqual([...slots].sort(bySlot))
+  expect(m?.participants.map((p) => p.slot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  // Games Riot has no copy of stay scraper rows (no Riot columns).
+  expect(w.matches.find((x) => x.row.id !== 'KR_8421752997')?.participants[0]?.source).toBeUndefined()
+})
+
+test('a game stored with Riot detail is not overwritten by a scraper copy; a Riot copy of it is written', () => {
+  const op = opggCandidate()
+  const start = op.matches[0]?.startedAt as string
+  const stored = [{ id: 'KR_8421752997', startedAt: start, riot: true }]
+  const scraped = merge([op, uggCandidate()], stored)
+  expect(scraped.matches.map((x) => x.row.id)).toEqual(['KR_8421721409', 'KR_8421541861'])
+  // A scraper-detail stored game (riot false/absent) is still refreshed by the scrapers.
+  expect(merge([op], [{ id: 'KR_8421752997', startedAt: start }]).matches).toHaveLength(3)
+  expect(merge([op, riotCopy()], stored).matches.map((x) => x.row.id)).toContain('KR_8421752997')
+})
+
+test('rank, level, icon: Riot first; unranked from Riot is null (a real answer); no Riot answer falls back to scrapers', () => {
+  const op = opggCandidate()
+  // Riot has fewer games than op.gg's snapshot but still wins.
+  const gold = merge([op, riotCopy({ rank: { ...SOLO, tier: 'GOLD' } })])
+  expect(gold.account).toMatchObject({ level: 900, profileIconId: 9, rank: { tier: 'GOLD' } })
+  // Unranked in Riot's league-v4 = null; op.gg's stale rank must not come back.
+  expect(merge([op, riotCopy({ rank: null })]).account.rank).toBeNull()
+  // Riot's call failed (undefined) / summoner failed (null level): scrapers.
+  const fallback = merge([op, riotCopy({ level: null, profileIconId: null })]).account
+  expect(fallback).toMatchObject({ level: 946, profileIconId: 6, rank: { tier: 'DIAMOND' } })
+  expect(merge([op]).account.rank?.tier).toBe('DIAMOND')
+  // Flex answers on its own.
+  expect(
+    merge([op, riotCopy({ flexRank: { ...SOLO, queue: 'RANKED_FLEX_SR', tier: 'SILVER' } })]).account.flexRank,
+  ).toMatchObject({
+    tier: 'SILVER',
+  })
+})
+
+test('last-season rank and the season pool stay scraped when Riot is primary', () => {
+  const w = merge([uggCandidate(), opggCandidate(), riotCopy({ rank: null })])
+  expect(w.account.lastSeasonRank).toEqual({ tier: 'MASTER', division: null, lp: 285 })
+  expect(w.account.championPool.find((c) => c.championId === 'C777')).toMatchObject({
+    role: 'MIDDLE',
+    stats: { kills: 300 },
+  })
+  expect(w.account.sources[0]).toBe('riot')
+})
+
+test("puuid: Riot's becomes the account's and op.gg's is its alias; the owner's rows carry it", () => {
+  const w = merge([opggCandidate(), riotCopy()])
+  expect(w.account.puuid).toBe('riot-puuid')
+  expect(w.aliases).toEqual(['puuid-subject'])
+  const owners = w.matches.flatMap((m) => m.participants.filter((p) => p.puuid === 'riot-puuid'))
+  expect(owners).toHaveLength(3) // the Riot copy's game + op.gg's two others, all under the one puuid
+})
+
+test("puuid: Riot down → the scraper's puuid and no aliases (the next Riot refresh moves the rows)", () => {
+  const w = merge([opggCandidate()])
+  expect(w.account.puuid).toBe('puuid-subject')
+  expect(w.aliases).toEqual([])
+  // Riot up with the same puuid as op.gg's: nothing to move.
+  expect(merge([opggCandidate(), riotCopy({ puuid: 'puuid-subject' })]).aliases).toEqual([])
+})
+
+test("op.gg's copy of a game played under an earlier Riot ID still finds the owner (by its puuid), not skipped", () => {
+  const op = opggCandidate()
+  for (const m of op.matches)
+    for (const p of m.participants)
+      if (p.puuid === 'puuid-subject') Object.assign(p, { gameName: 'Old Name', tagLine: 'OLD' })
+  // Riot's copy covers none of op.gg's games.
+  const w = merge([op, riotCopy({ matches: [] })])
+  expect(w.account.puuid).toBe('riot-puuid')
+  expect(w.matches).toHaveLength(3)
+  expect(
+    w.matches.every((m) => m.participants.some((p) => p.puuid === 'riot-puuid' && p.gameName === 'Old Name')),
+  ).toBe(true)
+})
+
+test('stored Riot games skipped for a scraper copy still feed the pool roles (op.gg pool keeps its roles)', () => {
+  const op = opggCandidate()
+  const stored = op.matches.map((m) => ({ id: `KR_${m.sourceMatchId}`, startedAt: m.startedAt, riot: true }))
+  const w = merge([op], stored)
+  expect(w.matches).toHaveLength(0)
+  expect(w.account.championPool.length).toBeGreaterThan(0)
+  expect(w.account.championPool).toEqual(merge([op]).account.championPool)
 })

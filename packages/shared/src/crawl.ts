@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { skillSchema } from './builds.ts'
 import { platformSchema, rankSchema, tierSchema } from './profile.ts'
-import { profileSourceIdSchema } from './profile-sources.ts'
+import { profileSourceIdSchema } from './source-id.ts'
 
 // Riot crawler columns. Keep in lockstep with `matches` / `match_participants` / `crawl_players` in packages/db/src/schema.ts.
 

@@ -25,7 +25,7 @@ import type { Db } from './index.ts'
 import { insights } from './insights.ts'
 import { type LeverGame, winLevers } from './levers.ts'
 import { LP_REPORT_PENDING_MS, type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
-import { lpReports, matches, matchParticipants, rankHistory, riotAccounts } from './schema.ts'
+import { favourites, lpReports, matches, matchParticipants, rankHistory, riotAccounts, squadMembers } from './schema.ts'
 import { type SnapshotRow, seasonCard } from './season.ts'
 
 type AccountRow = typeof riotAccounts.$inferSelect
@@ -41,6 +41,8 @@ export type ProfileWrite = {
     replaces: string[]
     participants: Omit<typeof matchParticipants.$inferInsert, 'matchId'>[]
   }[]
+  /** Other puuids this refresh's sources gave for the same Riot ID (op.gg's vs Riot's): rows stored under them move to `account.puuid`. */
+  aliases?: string[]
 }
 
 /** Seasons of matches kept (current + previous; decided 2026-12-09). Older ones go on every save. */
@@ -99,20 +101,35 @@ async function findAccount(db: Db, platform: Platform, riotId: RiotId) {
   return row
 }
 
-/** Stored matches for an account (by Riot ID), so a refresh can skip re-fetching them and dedupe by start time. `kit` = runes/spells stored (else Riot backfills it). */
+/** Stored matches for an account (by Riot ID), so a refresh can skip re-fetching them and dedupe by start time. `kit` = runes/spells stored, `tl` = timeline fields stored or not applicable (else Riot backfills them); `riot` = the owner's row came from Riot. */
 export async function storedMatches(
   db: Db,
   platform: Platform,
   riotId: RiotId,
-): Promise<{ id: string; startedAt: string; kit: boolean }[]> {
+): Promise<{ id: string; startedAt: string; kit: boolean; tl: boolean; riot: boolean }[]> {
   const account = await findAccount(db, platform, riotId)
   if (!account) return []
   const rows = await db
-    .select({ id: matches.id, startedAt: matches.startedAt, keystone: matchParticipants.keystone })
+    .select({
+      id: matches.id,
+      startedAt: matches.startedAt,
+      keystone: matchParticipants.keystone,
+      skillOrder: matchParticipants.skillOrder,
+      source: matchParticipants.source,
+      queue: matches.queue,
+      remake: matches.remake,
+    })
     .from(matchParticipants)
     .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
     .where(eq(matchParticipants.puuid, account.puuid))
-  return rows.map((r) => ({ id: r.id, startedAt: r.startedAt.toISOString(), kit: r.keystone !== null }))
+  return rows.map((r) => ({
+    id: r.id,
+    startedAt: r.startedAt.toISOString(),
+    kit: r.keystone !== null,
+    // Only a played Summoner's Rift game can have a skill order.
+    tl: r.skillOrder !== null || r.remake || !isSummonersRiftQueue(r.queue),
+    riot: r.source === 'riot',
+  }))
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -268,6 +285,38 @@ export async function saveProfile(db: Db, w: ProfileWrite): Promise<void> {
           ne(riotAccounts.puuid, a.puuid),
         ),
       )
+    // Same player under another puuid (op.gg's vs Riot's, either way): their rows follow the account. Keyed by the profile's
+    // puuid: participants, rank snapshots, squad members, favourites. Not by LCU / crawler puuids: user_riot_links* (desktop), crawl_players.
+    const wanted = (w.aliases ?? []).filter((x) => x !== a.puuid)
+    // A stored account with another Riot ID is a different player (a renamed or taken name): leave its rows alone.
+    const foreign = wanted.length
+      ? await tx
+          .select({ puuid: riotAccounts.puuid })
+          .from(riotAccounts)
+          .where(
+            and(
+              inArray(riotAccounts.puuid, wanted),
+              or(ne(riotAccounts.platform, a.platform), ne(riotAccounts.riotIdKey, a.riotIdKey)),
+            ),
+          )
+      : []
+    const aliases = wanted.filter((x) => !foreign.some((f) => f.puuid === x))
+    if (aliases.length) {
+      await tx.delete(riotAccounts).where(inArray(riotAccounts.puuid, aliases))
+      await tx.update(matchParticipants).set({ puuid: a.puuid }).where(inArray(matchParticipants.puuid, aliases))
+      // rank_history's key is (puuid, queue, takenAt): a snapshot the new puuid already has at that instant wins.
+      await tx
+        .delete(rankHistory)
+        .where(
+          and(
+            inArray(rankHistory.puuid, aliases),
+            sql`exists (select 1 from rank_history r where r.puuid = ${a.puuid} and r.queue = rank_history.queue and r.taken_at = rank_history.taken_at)`,
+          ),
+        )
+      await tx.update(rankHistory).set({ puuid: a.puuid }).where(inArray(rankHistory.puuid, aliases))
+      await tx.update(squadMembers).set({ puuid: a.puuid }).where(inArray(squadMembers.puuid, aliases))
+      await tx.update(favourites).set({ puuid: a.puuid }).where(inArray(favourites.puuid, aliases))
+    }
     await tx.insert(riotAccounts).values(a).onConflictDoUpdate({ target: riotAccounts.puuid, set: a })
     for (const written of w.matches) {
       // An op.gg-only game the crawler already stored under its Riot id lands on that row (no duplicate); its crawler fields survive.
