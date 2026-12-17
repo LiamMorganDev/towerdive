@@ -1,11 +1,11 @@
 import * as Sentry from '@sentry/browser'
-import { sentryOptions } from '@towerdive/shared/sentry'
+import { browserSentryOptions } from '@towerdive/shared/sentry'
 
 if (typeof document !== 'undefined') {
   const dsn = document.querySelector<HTMLMetaElement>('meta[name=sentry-dsn]')?.content
   if (dsn)
     Sentry.init({
-      ...sentryOptions(
+      ...browserSentryOptions(
         'web',
         dsn,
         import.meta.env.MODE,
