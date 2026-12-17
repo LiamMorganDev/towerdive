@@ -191,7 +191,11 @@ function LanePairs({
     const rows = team === mine ? left : right
     const total = (f: (p: MatchParticipant) => number) => rows.reduce((s, p) => s + f(p), 0)
     return (
-      <th scope="colgroup" colSpan={5} className={cn('py-2', mirror ? 'pr-3 text-right' : 'pl-3 text-left')}>
+      <th
+        scope="colgroup"
+        colSpan={2 + STATS.length}
+        className={cn('py-2', mirror ? 'pr-3 text-right' : 'pl-3 text-left')}
+      >
         <ResultMark result={detail.winningTeam === team ? 'WIN' : 'LOSS'} withLabel />
         <span className="ml-2 inline-block whitespace-nowrap label-caps text-11 text-fg-faint">
           {team === 'BLUE' ? 'Blue' : 'Red'} side{label && team === mine ? ` · ${label}` : ''}
@@ -202,7 +206,7 @@ function LanePairs({
       </th>
     )
   }
-  const stats = ['KDA', 'CS', 'Dmg']
+  const best = bests(detail.participants)
   return (
     <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam @max-[60rem]:hidden">
       <colgroup>
@@ -211,7 +215,9 @@ function LanePairs({
         <col className="w-[4.5rem]" />
         <col className="w-11" />
         <col className="w-14" />
+        <col className="w-14" />
         <col className="w-12" />
+        <col className="w-14" />
         <col className="w-14" />
         <col className="w-11" />
         <col className="w-[4.5rem]" />
@@ -230,17 +236,17 @@ function LanePairs({
         </tr>
         <tr>
           <td colSpan={2} />
-          {stats.map((s) => (
-            <th key={s} scope="col" className={cn(pairTh, 'pr-3 text-right')}>
-              {s}
+          {STATS.map((s) => (
+            <th key={s.label} scope="col" className={cn(pairTh, 'pr-3 text-right')}>
+              {s.label}
             </th>
           ))}
           <th scope="col" className={cn(pairTh, 'text-center')}>
             {sr ? 'Lane' : ''}
           </th>
-          {stats.toReversed().map((s) => (
-            <th key={s} scope="col" className={cn(pairTh, 'pl-3 text-left')}>
-              {s}
+          {STATS.toReversed().map((s) => (
+            <th key={s.label} scope="col" className={cn(pairTh, 'pl-3 text-left')}>
+              {s.label}
             </th>
           ))}
           <td colSpan={2} />
@@ -263,19 +269,19 @@ function LanePairs({
                   <td className={cn(cell, 'pr-2', tint(a))}>
                     <Who p={a} lane={false} items onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
                   </td>
-                  <td className={cn(cell, 'pr-3 text-right whitespace-nowrap', tint(a))}>{kda(a)}</td>
-                  <td className={cn(cell, 'pr-3 text-right text-fg-sub', tint(a))}>{a.cs}</td>
-                  <td className={cn(cell, 'pr-3 text-right text-fg-sub', tint(a))}>{k(a.damage)}</td>
+                  {STATS.map((s, i) => (
+                    <StatCell key={s.label} p={a} i={i} best={best} className={cn(cell, 'pr-3 text-right', tint(a))} />
+                  ))}
                 </>
               ) : (
-                <td colSpan={5} />
+                <td colSpan={2 + STATS.length} />
               )}
               <td className="text-center label-caps text-11 text-fg-faint">{role ? shortRole[role] : ''}</td>
               {b ? (
                 <>
-                  <td className={cn(cell, 'pl-3 text-fg-sub', tint(b))}>{k(b.damage)}</td>
-                  <td className={cn(cell, 'pl-3 text-fg-sub', tint(b))}>{b.cs}</td>
-                  <td className={cn(cell, 'pl-3 whitespace-nowrap', tint(b))}>{kda(b)}</td>
+                  {STATS.map((s, i) => (
+                    <StatCell key={s.label} p={b} i={i} best={best} className={cn(cell, 'pl-3', tint(b))} />
+                  )).toReversed()}
                   <td className={cn(cell, 'pl-2', tint(b))}>
                     <Who p={b} lane={false} items mirror onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
                   </td>
@@ -284,7 +290,7 @@ function LanePairs({
                   </td>
                 </>
               ) : (
-                <td colSpan={5} />
+                <td colSpan={2 + STATS.length} />
               )}
             </tr>
           )
@@ -295,6 +301,36 @@ function LanePairs({
 }
 
 const kda = (p: MatchParticipant) => `${p.kills}/${p.deaths}/${p.assists}`
+
+/** Scoreboard stat columns; `rank` is what "best in the game" compares (KDA by (K+A)/D ratio). */
+const STATS: { label: string; show: (p: MatchParticipant) => string; rank: (p: MatchParticipant) => number }[] = [
+  { label: 'KDA', show: kda, rank: (p) => (p.kills + p.assists) / Math.max(1, p.deaths) },
+  { label: 'CS', show: (p) => String(p.cs), rank: (p) => p.cs },
+  { label: 'Dmg', show: (p) => k(p.damage), rank: (p) => p.damage },
+  { label: 'Gold', show: (p) => k(p.gold), rank: (p) => p.gold },
+]
+
+/** Top value of each STATS column across all players (ties all get the accent). */
+export const bests = (players: MatchParticipant[]) => STATS.map((s) => Math.max(...players.map(s.rank)))
+
+function StatCell({ p, i, best, className }: { p: MatchParticipant; i: number; best: number[]; className: string }) {
+  const s = STATS[i] as (typeof STATS)[number]
+  const top = s.rank(p) === best[i]
+  return (
+    <td
+      title={top ? 'Best in the game' : undefined}
+      className={cn(
+        className,
+        'whitespace-nowrap',
+        top ? 'font-semibold text-accent' : i > 0 && 'text-fg-sub',
+        i === 3 && 'max-sm:hidden',
+      )}
+    >
+      {s.show(p)}
+      {top && <span className="sr-only"> (best in the game)</span>}
+    </td>
+  )
+}
 const playerKey = (p: MatchParticipant) => `${p.team}-${p.gameName}#${p.tagLine}-${p.championId}-${p.placement}`
 
 /** Champion icon + name (a profile link for others), optionally items underneath; mirror puts the icon on the right. */
@@ -458,6 +494,7 @@ function Team({
   const rows = sortTeamParticipants(players, team, sr)
   const total = (f: (p: MatchParticipant) => number) => rows.reduce((s, p) => s + f(p), 0)
   const side = team === 'BLUE' ? 'Blue' : 'Red'
+  const best = bests(players)
   return (
     <table className="w-full table-fixed border-collapse overflow-hidden rounded-fc bg-raised text-13 seam">
       {/* Phone: tighter stat columns leave the name room beside the spells/runes cluster. */}
@@ -467,6 +504,7 @@ function Team({
         <col className="w-[4.5rem] max-sm:w-[3.75rem]" />
         <col className="w-12 max-sm:w-9" />
         <col className="w-14 max-sm:w-12" />
+        <col className="w-14 max-sm:w-0 max-sm:[visibility:collapse]" />
         <col className="w-[10.5rem] max-sm:w-0 max-sm:[visibility:collapse]" />
       </colgroup>
       <caption className="sr-only">
@@ -492,6 +530,9 @@ function Team({
           <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint max-sm:pr-2">
             Dmg
           </th>
+          <th scope="col" className="py-2 pr-3 text-right label-caps text-11 font-semibold text-fg-faint max-sm:hidden">
+            Gold
+          </th>
           <th scope="col" className="py-2 pr-3 text-left label-caps text-11 font-semibold text-fg-faint max-sm:hidden">
             Items
           </th>
@@ -508,9 +549,9 @@ function Team({
               <td className="py-1.5 pr-2">
                 <Who p={p} lane={lane} onOpenProfile={onOpenProfile} onNavigate={onNavigate} />
               </td>
-              <td className="py-1.5 pr-3 max-sm:pr-2 text-right whitespace-nowrap">{kda(p)}</td>
-              <td className="py-1.5 pr-3 max-sm:pr-2 text-right text-fg-sub">{p.cs}</td>
-              <td className="py-1.5 pr-3 max-sm:pr-2 text-right text-fg-sub">{k(p.damage)}</td>
+              {STATS.map((s, i) => (
+                <StatCell key={s.label} p={p} i={i} best={best} className="py-1.5 pr-3 max-sm:pr-2 text-right" />
+              ))}
               <td className="py-1.5 pr-3 max-sm:hidden">
                 {/* 50 item links would bury the table in tab stops; the item pages are a click away. */}
                 <Items items={p.items} size={18} onNavigate={onNavigate} tabIndex={-1} />
