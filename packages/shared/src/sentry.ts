@@ -50,3 +50,31 @@ export function sentryOptions(service: string, dsn: string, environment: string,
     },
   }
 }
+
+const NETWORK = /failed to fetch|networkerror|load failed|fetch failed/i
+const DOWN = /(?:^|\D)50[234](?:\D|$)|econnrefused|connection refused/i
+
+/** Offline = no connection, a fetch that never reached a server, or the api answering 502/503/504. Else a real error. */
+export function classifyError(
+  error: unknown,
+  // No DOM lib here: Node's `navigator` has no `onLine`, so the server always counts as online.
+  online = (globalThis.navigator as { onLine?: boolean } | undefined)?.onLine !== false,
+): 'offline' | 'error' {
+  if (!online) return 'offline'
+  if (error == null) return 'error'
+  const status = (error as { status?: unknown }).status
+  if (status === 502 || status === 503 || status === 504) return 'offline'
+  // By message, not `instanceof TypeError`: web SSR hands the client a plain Error with the same message.
+  const msg = error instanceof Error ? error.message : ''
+  return NETWORK.test(msg) || DOWN.test(msg) ? 'offline' : 'error'
+}
+
+/** Web + desktop: an offline/api-down error is no bug (the error screen already retries), so it isn't sent. */
+export function browserSentryOptions(service: string, dsn: string, environment: string, release?: string) {
+  const options = sentryOptions(service, dsn, environment, release)
+  return {
+    ...options,
+    beforeSend: (event: ErrorEvent, hint?: { originalException?: unknown }): ErrorEvent | null =>
+      classifyError(hint?.originalException) === 'offline' ? null : options.beforeSend(event, hint),
+  }
+}
