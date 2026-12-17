@@ -1,6 +1,6 @@
 // PoC scraper (SPEC §2): private deploy only, replaced by the Riot crawler before public launch.
 // Endpoint and shape: docs/BUILD_SOURCES.md#opgg.
-import { type BuildCandidate, type BuildSource, buildCandidateSchema, type Role } from '@towerdive/shared'
+import { type BuildCandidate, type BuildSource, buildCandidateSchema } from '@towerdive/shared'
 
 const POSITIONS = { TOP: 'TOP', JUNGLE: 'JUNGLE', MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' } as const
 type Position = keyof typeof POSITIONS

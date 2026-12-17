@@ -158,7 +158,7 @@ export function createAdminClient({ apiUrl }: { apiUrl: string }) {
     patchSettings: (token: string, patch: SiteSettingsPatch, opts?: { undo?: boolean }): Promise<SiteSettings> =>
       call(token, 'PATCH', `/admin/settings${opts?.undo ? '?undo=1' : ''}`, (x) => siteSettingsSchema.parse(x), patch),
     sentry: (token: string, status: SentryStatus): Promise<AdminSentry> =>
-      call(token, 'GET', '/admin/sentry?status=' + status, (x) => adminSentrySchema.parse(x)),
+      call(token, 'GET', `/admin/sentry?status=${status}`, (x) => adminSentrySchema.parse(x)),
     /** Umami share URL for the Visitors embed (null = not set up). */
     visitors: (token: string): Promise<AdminVisitors> =>
       call(token, 'GET', '/admin/visitors', (x) => adminVisitorsSchema.parse(x)),

@@ -17,17 +17,17 @@ export function sentryReader(token: string | undefined) {
     if (!token) return null
     const query = new URLSearchParams({
       project,
-      query: 'is:' + status,
+      query: `is:${status}`,
       sort: 'date',
       limit: '100',
       groupStatsPeriod: '',
     })
-    const response = await fetch('https://de.sentry.io/api/0/organizations/towerdive/issues/?' + query, {
-      headers: { Authorization: 'Bearer ' + token },
+    const response = await fetch(`https://de.sentry.io/api/0/organizations/towerdive/issues/?${query}`, {
+      headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(8000),
       redirect: 'error',
     })
-    if (!response.ok) throw new Error('Sentry issues HTTP ' + response.status)
+    if (!response.ok) throw new Error(`Sentry issues HTTP ${response.status}`)
     const rows = (await response.json()) as {
       id: string
       title: string
@@ -47,9 +47,9 @@ export function sentryReader(token: string | undefined) {
         count: Number(count),
         lastSeen,
         service,
-        url: url + encodeURIComponent(id) + '/',
+        url: `${url + encodeURIComponent(id)}/`,
       }
     })
-    return adminSentrySchema.parse({ url: url + '?project=' + project, issues })
+    return adminSentrySchema.parse({ url: `${url}?project=${project}`, issues })
   }
 }

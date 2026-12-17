@@ -1,6 +1,13 @@
 // Riot crawler jobs (docs/DATA_SOURCES.md): daily ladder sync, a sampling tick, per-player ingest, daily prune.
 // Every Riot call goes through `riot.lowPriority`, so on-demand work (profiles, live) is always served first.
-import { type Db, pausedPlatforms, pruneCrawled, type SampledPlayer, sampleCrawlPlayers } from '@towerdive/db'
+import {
+  type Db,
+  pausedPlatforms,
+  pruneCrawled,
+  regionsOf,
+  type SampledPlayer,
+  sampleCrawlPlayers,
+} from '@towerdive/db'
 import { type RiotClient, type Platform as RiotPlatform, regionalRoute } from '@towerdive/riot'
 import {
   CRAWL_FAILED_KEEP_SEC,
@@ -33,11 +40,12 @@ const regionOf = (p: Platform) => regionalRoute[p.toLowerCase() as RiotPlatform]
 const REGIONS = [...new Set(CRAWL_PLATFORMS.map(regionOf))]
 /**
  * Sampling budget. Match + timeline calls go to the regional host (europe / americas / asia / sea), shared by every platform in
- * it; the low lane may use 70% of 100 calls / 2 min there (riot LOW_SHARE) = 70. A player costs ≤ 1 + 2 × MATCHES_PER_PLAYER = 21
- * calls, so PLAYERS_PER_REGION = 3 players per 3 min tick is ≤ 63 calls / 3 min ≈ 42 / 2 min: under the cap even with the ids calls
- * bunched up. A tick adds nothing for a region whose last batch is still waiting. Within a region the platforms take turns
- * (the one crawled longest ago first), and within a platform the tiers (stalest first).
- * shortcut: fixed knobs, equal share per platform whatever its ladder size; tune from the admin panel's budget numbers (slice 7).
+ * it; the low lane may use 85% of 100 calls / 2 min there (riot LOW_SHARE) = 85. A player costs ≤ 1 + 2 × MATCHES_PER_PLAYER = 21
+ * calls, so PLAYERS_PER_REGION = 5 players per 3 min tick is ≤ 105 calls / 3 min = 70 / 2 min: under the cap on average; a batch
+ * bunched into one window just waits in the limiter, and a tick adds nothing for a region whose last batch is still waiting.
+ * Within a region the platforms take turns (rotating the start each tick), a tier-list platform (EUW1, EUN1, NA1, KR: own
+ * tier-list region) twice as often as a GLOBAL-only one; within a platform the tiers (stalest first).
+ * shortcut: fixed knobs, 2:1 weight whatever the ladder size; tune from the admin panel's budget numbers (slice 7).
  */
 export const TICK_EVERY_MS = 3 * 60 * 1000
 export { PLAYERS_PER_REGION }
@@ -59,11 +67,15 @@ async function pickForRegion(
 ): Promise<SampledPlayer[]> {
   const lanes = (
     await Promise.all(
-      CRAWL_PLATFORMS.filter((p) => regionOf(p) === region && !paused.has(p)).map(async (p) =>
-        (await sampleCrawlPlayers(db, p, SAMPLE_TIERS, 1)).sort((a, b) => staleness(a) - staleness(b)),
-      ),
+      CRAWL_PLATFORMS.filter((p) => regionOf(p) === region && !paused.has(p)).map(async (p) => {
+        const lane = (await sampleCrawlPlayers(db, p, SAMPLE_TIERS, 1)).sort((a, b) => staleness(a) - staleness(b))
+        // The same array twice = two turns per round for a platform with its own tier-list region.
+        return regionsOf(p).length > 1 ? [lane, lane] : [lane]
+      }),
     )
-  ).filter((l) => l.length)
+  )
+    .flat()
+    .filter((l) => l.length)
   const out: SampledPlayer[] = []
   for (let i = 0; out.length < n && lanes.some((l) => l.length); i++) {
     const next = lanes[(tick + i) % lanes.length]?.shift()

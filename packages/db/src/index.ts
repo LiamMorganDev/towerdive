@@ -97,6 +97,7 @@ export {
   crawledBuildAggregates,
   crawledTierFetch,
   crawlerCoverage,
+  regionsOf,
 } from './crawl-aggregates.ts'
 export { championRoleGames, type LiveRecord, liveRecords } from './live.ts'
 export { type LpGameRow, type LpReportRow, lpHistory, reconcile } from './lp-history.ts'
