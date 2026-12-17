@@ -162,4 +162,129 @@ describe('refreshTiers', () => {
     await refreshTiers(s, [broken, src('opgg', ['16.24'])], live)
     expect(replaced).toEqual(['16.24'])
   })
+
+  test('crawler rows are one more input, and enough alone with every scraper off', async () => {
+    const { s, replaced } = store(['16.23'])
+    const crawled = async (patch: string) => ({
+      tiers: [tier({ source: 'riot', championKey: 1, games: 300, wins: 150, patch })],
+      matchups: [],
+    })
+    const r = await refreshTiers({ ...s, crawled }, [], live)
+    expect(replaced).toEqual(['16.24'])
+    expect(r['16.24']).toMatchObject({ sources: ['riot'] })
+  })
+})
+
+describe('crawler threshold (riot)', () => {
+  const riotRow = (games: number) => tier({ source: 'riot', championKey: 1, games, wins: Math.round(games * 0.6) })
+  const sites = [
+    tier({ source: 'ugg', championKey: 1, games: 1000, wins: 500 }),
+    tier({ source: 'opgg', championKey: 1, games: 500, wins: 250, pickRate: 0.08, banRate: 0.1 }),
+  ]
+
+  test('tier row: 199 games pools with the sites, 200 is riot alone (pick / ban stay op.gg)', () => {
+    const pooled = mergeTiers('16.24', { tiers: [...sites, riotRow(199)], matchups: [] }, ids).tiers[0]
+    expect(pooled).toMatchObject({ games: 1699, wins: 500 + 250 + 119 })
+    expect(pooled?.sources.map((s) => s.source)).toEqual(['ugg', 'opgg', 'riot'])
+    const primary = mergeTiers('16.24', { tiers: [...sites, riotRow(200)], matchups: [] }, ids).tiers[0]
+    expect(primary).toMatchObject({ games: 200, wins: 120, pickRate: 0.08, banRate: 0.1 })
+    expect(primary?.sources).toEqual([{ source: 'riot', games: 200 }])
+  })
+
+  test('matchups: the threshold is per pairing; lane diffs from riot only when it is primary there, else the biggest source', () => {
+    const lane = { goldAt15: 120, xpAt15: 80, csAt15: 3 }
+    const m = (opponentKey: number, source: MatchupCandidate['source'], games: number, over = {}) =>
+      mu({ source, opponentKey, games, wins: Math.round(games / 2), ...over })
+    const { matchups } = mergeTiers(
+      '16.24',
+      {
+        tiers: [tier({ championKey: 1, games: 5000, wins: 2500 })],
+        matchups: [
+          m(2, 'ugg', 1000, { goldAt15: -50, xpAt15: -10, csAt15: -1 }),
+          m(2, 'riot', 200, lane), // 200: riot primary
+          m(3, 'ugg', 1000, { goldAt15: -50, xpAt15: -10, csAt15: -1 }),
+          m(3, 'riot', 199, lane), // 199: pooled
+          m(4, 'ugg', 100, { goldAt15: -50, xpAt15: -10, csAt15: -1 }),
+        ],
+      },
+      ids,
+    )
+    const by = (o: number) => matchups.find((x) => x.opponentKey === o)
+    expect(by(2)).toMatchObject({ games: 200, wins: 100, ...lane })
+    expect(by(3)).toMatchObject({ games: 1199, wins: 500 + 100, goldAt15: -50 }) // riot not primary: u.gg has more games
+    expect(by(4)).toMatchObject({ games: 100, goldAt15: -50 }) // no crawler: u.gg's
+  })
+
+  test('riot-primary champion keeps the pick share of its pooled games; win rate shrinks on the games used', () => {
+    const { tiers } = mergeTiers(
+      '16.24',
+      {
+        tiers: [
+          tier({ source: 'ugg', championKey: 1, games: 80000, wins: 40000 }),
+          tier({ source: 'riot', championKey: 1, games: 300, wins: 180 }),
+          tier({ source: 'ugg', championKey: 2, games: 80000, wins: 40000 }),
+        ],
+        matchups: [],
+      },
+      ids,
+    )
+    const roleMatches = (80300 + 80000) / 2
+    expect(tiers.find((t) => t.championKey === 1)).toMatchObject({ games: 300, wins: 180 })
+    expect(tiers.find((t) => t.championKey === 1)?.score).toBeCloseTo(
+      tierScore({ wins: 180, games: 300, pickShare: 80300 / roleMatches, banRate: null }),
+    )
+  })
+
+  test('counters: the floor is judged on every source’s games, the shown numbers are the ones used', () => {
+    const m = (opponentKey: number, source: MatchupCandidate['source'], games: number, wins: number) =>
+      mu({ source, opponentKey, games, wins })
+    const { tiers } = mergeTiers(
+      '16.24',
+      {
+        tiers: [
+          tier({ source: 'ugg', championKey: 1, games: 80000, wins: 40000 }),
+          tier({ source: 'riot', championKey: 1, games: 300, wins: 180 }),
+        ],
+        matchups: [
+          m(2, 'ugg', 900, 450),
+          m(2, 'riot', 250, 100), // pooled 1150 >= 1% of 80300 → counter, shown as riot's 250
+          m(3, 'ugg', 500, 250),
+          m(3, 'riot', 210, 90), // pooled 710 < 803 → not a counter
+        ],
+      },
+      ids,
+    )
+    expect(tiers[0]?.counters).toEqual([{ championKey: 2, championId: 'C2', games: 250, wins: 100 }])
+  })
+})
+
+describe('refreshTiers crawler gate', () => {
+  const store = () => {
+    const rows: { tiers: unknown[]; matchups: unknown[] }[] = []
+    const s: TierStore = {
+      patches: async () => ['16.23'],
+      ranks: async () => new Map(),
+      replace: async (_p, r) => void rows.push(r),
+      trim: async () => {},
+      crawled: async (patch) => ({
+        tiers: [tier({ source: 'riot', championKey: 1, games: 199, wins: 100, patch })],
+        matchups: [],
+      }),
+    }
+    return { s, rows }
+  }
+  const live = { patches: ['16.24', '16.23'], championKeys: [1], championId: ids }
+  const down = [{ id: 'ugg' as const, fetchPatch: async () => Promise.reject(new Error('403')) }]
+
+  test('scrapers on but all down: a sample under the threshold does not replace stored rows', async () => {
+    const { s, rows } = store()
+    expect((await refreshTiers(s, down, live))['16.24']).toBe('no data')
+    expect(rows).toEqual([])
+  })
+
+  test('with every scraper off the crawler saves alone, whatever its size', async () => {
+    const { s, rows } = store()
+    await refreshTiers(s, [], live)
+    expect(rows).toHaveLength(1)
+  })
 })

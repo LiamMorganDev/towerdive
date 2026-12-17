@@ -52,7 +52,7 @@ export type TierListPageProps = {
   onNavigate?: Navigate | undefined
 }
 
-const SOURCE: Record<string, string> = { ugg: 'u.gg', opgg: 'op.gg' }
+const SOURCE: Record<string, string> = { ugg: 'u.gg', opgg: 'op.gg', riot: 'Riot' }
 const TIER_ORDER = ['S+', 'S', 'A', 'B', 'C', 'D']
 const SORTS: { value: TierListSort; label: string }[] = [
   { value: 'tier', label: 'Tier' },

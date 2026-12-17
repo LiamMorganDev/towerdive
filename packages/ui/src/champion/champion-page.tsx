@@ -59,6 +59,7 @@ const SOURCE_NAME: Record<MergedBuild['sources'][number]['source'], string> = {
   blitz: 'Blitz',
   lolalytics: 'lolalytics',
   deeplol: 'deeplol',
+  riot: 'Riot',
 }
 const CDN = 'https://ddragon.leagueoflegends.com/cdn'
 

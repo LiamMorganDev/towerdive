@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { styleVariantNames } from './build-names.ts'
 import { type Role, roleSchema } from './profile.ts'
 
-/** Sites a PoC scraper reads (SPEC §2). The Riot crawler joins this list at public launch. */
-export const buildSourceIdSchema = z.enum(['ugg', 'opgg', 'blitz', 'lolalytics', 'deeplol'])
+/** Sites a PoC scraper reads (SPEC §2), plus `riot`: the crawler's aggregated match rows (no switch in Settings). */
+export const buildSourceIdSchema = z.enum(['ugg', 'opgg', 'blitz', 'lolalytics', 'deeplol', 'riot'])
 export type BuildSourceId = z.infer<typeof buildSourceIdSchema>
 
 /** Riot numeric champion key (Data Dragon `champion.json` → `key`), e.g. 266 = Aatrox. */
@@ -126,6 +126,8 @@ export const buildCandidateSchema = z.object({
   history: historySchema.default(emptyHistory),
   /** Cohesive named builds (e.g. Blitz standard archetypes + OTP builds). */
   variants: z.array(buildVariantSchema).default([]),
+  /** Games that carry each block's data (riot only): the crawler is the sole source of a block at CRAWLER_MIN_GAMES. */
+  blockGames: z.record(z.string(), count).optional(),
 })
 export type BuildCandidate = z.infer<typeof buildCandidateSchema>
 

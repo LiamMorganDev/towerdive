@@ -1,7 +1,10 @@
-import { type Db, upsertMergedBuild } from '@towerdive/db'
+import { crawledBuildRows, type Db, upsertMergedBuild } from '@towerdive/db'
 import type { Job, Queue } from 'bullmq'
 import { allSources, type SourceControl } from '../admin.ts'
+import { championLookup } from '../profiles/champions.ts'
+import { livePatches } from '../tiers/jobs.ts'
 import { BUILD_SOURCES, championKeys, refreshChampionBuilds } from './refresh.ts'
+import { itemKinds, riotBuildCandidates } from './riot.ts'
 
 /** Own queue so its rate limit only throttles scraping (SPEC §2 PoC sources). */
 export const BUILDS_QUEUE = 'builds'
@@ -12,7 +15,6 @@ export function buildsProcessor(db: Db, queue: Queue, control: SourceControl = a
   return async (job: Job) => {
     // Settings → Data sources: read at the start of every job, so a switch bites on the next one.
     const sources = await control.enabled(BUILD_SOURCES)
-    if (sources.length === 0) return { skipped: 'every build source is switched off' }
     if (job.name === 'builds:all') {
       const keys = await championKeys()
       await queue.addBulk(
@@ -31,11 +33,23 @@ export function buildsProcessor(db: Db, queue: Queue, control: SourceControl = a
       return { queued: keys.length }
     }
     if (job.name === 'builds:champion') {
+      // The crawler's rows are ours: they feed the merge even with every scraper switched off.
+      // An error here (Data Dragon, DB) must not lose the scrapers' data: the champion just gets no crawler candidate.
+      const riot = async (key: number) => {
+        try {
+          const [lookup, kinds, patches] = await Promise.all([championLookup(), itemKinds(), livePatches()])
+          return riotBuildCandidates(await crawledBuildRows(db, lookup(key).id, patches), key, kinds)
+        } catch (e) {
+          console.error(`builds riot ${key}:`, e)
+          return []
+        }
+      }
       return refreshChampionBuilds(
         job.data.championKey,
         (b) => upsertMergedBuild(db, b),
         sources,
         (id, ok) => void control.record(id, ok),
+        riot,
       )
     }
     throw new Error(`unknown builds job ${job.name}`)
