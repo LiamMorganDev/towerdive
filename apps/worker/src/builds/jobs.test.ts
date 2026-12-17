@@ -42,4 +42,4 @@ test('every scraper switched off: no scraper is fetched, the crawler path still 
   expect(spies.every((s) => s.mock.calls.length === 0)).toBe(true)
   expect(urls.every((u) => u.includes('ddragon'))).toBe(true)
   expect(saved).toHaveLength(1)
-})
+}, 30_000) // the dynamic imports of jobs.ts + every scraper take > 5s under the full parallel `pnpm check`
