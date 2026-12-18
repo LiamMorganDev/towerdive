@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live game progressive loading options</title>
+<meta name="claude:search" content="Final mock of a League of Legends live game scouting page that shows the game first and fills in ranks and mastery player by player a few seconds later. A simulator replays the timing, polling, partial arrival and a rate-limit failure with auto-retry. Dark stats-site look, desktop lane pairs and phone team panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+--ground:#100f1c;--raised:#1d1b2e;--raised-2:#171528;--seam:#332f4d;--seam-strong:#4a4568;
+--fg:#d6dbf5;--fg-sub:#aab0d0;--fg-faint:#9599b8;--accent:#cba6f7;--accent-ink:#100f1c;
+--win:#89b4fa;--loss:#f38ba8;--live:#3fd17a;
+--hl:#5aa9ff;--ease:cubic-bezier(.16,1,.3,1);
+--label:"Barlow Condensed",Barlow,ui-sans-serif,sans-serif;--body:Barlow,ui-sans-serif,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ground);color:var(--fg);font:14px/1.45 var(--body);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:inherit;text-decoration:none}
+
+/* ── prototype shell (exempt from the app's look) ── */
+#shell{position:fixed;inset:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 348px}
+#main{display:flex;flex-direction:column;min-height:0}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;border-bottom:1px solid var(--seam);background:#0b0a14}
+#strip{flex:1 1 320px;font-size:13px;color:var(--fg-sub);min-height:20px}
+#strip b{color:var(--hl);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--seam-strong);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:0 10px;height:30px;font:600 11px/1 var(--label);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-sub)}
+.seg button[aria-pressed=true]{background:var(--seam);color:var(--fg)}
+#frame{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;position:relative}
+#stage{position:relative;min-height:100%}
+#stage.phone{width:390px;margin:0 auto;border-inline:1px solid var(--seam);min-height:100%}
+#hl{position:absolute;inset:0;pointer-events:none;z-index:30}
+.hlb{position:absolute;border:2px dashed var(--hl);border-radius:6px;animation:hlin .18s ease-out}
+.hlb span.sm{left:auto;top:auto;right:1px;bottom:1px;font-size:10px;line-height:14px;border-radius:3px;padding:0 4px}
+.hlb span{position:absolute;left:-2px;top:-19px;background:var(--hl);color:#06101f;font:600 11px/17px var(--body);padding:0 6px;border-radius:4px 4px 4px 0;white-space:nowrap}
+@keyframes hlin{from{opacity:0}}
+
+#panel{border-left:1px solid var(--seam);background:#0b0a14;display:flex;flex-direction:column;min-height:0}
+#sheetHead{display:none}
+#pbody{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:14px 14px 24px}
+#pbody h2{font:700 13px/1.2 var(--label);letter-spacing:.1em;text-transform:uppercase;margin:18px 0 6px;color:var(--fg)}
+#pbody h2:first-child{margin-top:0}
+.hint{font-size:12px;color:var(--fg-faint);margin:0 0 8px}
+.sim{display:flex;flex-direction:column;gap:8px;background:var(--raised-2);border:1px solid var(--seam);border-radius:8px;padding:10px}
+.sim .r{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sim .k{font-size:12px;color:var(--fg-sub)}
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--seam-strong);background:var(--ground);font:600 12px/1 var(--label);letter-spacing:.08em;text-transform:uppercase}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-sub)}
+.sw input{width:16px;height:16px;accent-color:var(--accent)}
+.dec{margin-top:16px;border-top:1px solid var(--seam);padding-top:14px}
+.dec h3{margin:0 0 2px;font:700 15px/1.2 var(--label);letter-spacing:.02em}
+.opt{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 8px;padding:9px 10px;margin-top:6px;border:1px solid var(--seam);border-radius:8px;cursor:pointer}
+.opt input{position:absolute;top:10px;left:10px;opacity:0;width:1px;height:1px;margin:0}
+.opt .l{grid-row:span 2;width:22px;height:22px;border-radius:6px;border:1px solid var(--seam-strong);display:grid;place-items:center;font:700 12px/1 var(--label)}
+.opt .n{font-weight:600;font-size:13px}
+.opt .t{font-size:12px;color:var(--fg-faint)}
+.opt .rec{font:600 10px/1 var(--label);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-left:6px;vertical-align:1px}
+.opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.opt:has(input:checked) .l{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.why{font-size:12px;color:var(--fg-sub);margin:6px 0 0}
+#copyBox{position:sticky;bottom:-24px;margin:18px -14px -24px;padding:12px 14px;background:#0b0a14;border-top:1px solid var(--seam);display:flex;gap:8px;align-items:center}
+#copyMsg{font-size:12px;color:var(--fg-faint)}
+#copyTa{position:absolute;left:-9999px;top:0}
+
+@media (max-width:760px){
+  #shell{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  #panel{border-left:0;border-top:1px solid var(--seam);max-height:56dvh}
+  #panel:not(.open) #pbody{display:none}
+  #sheetHead{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 14px;border:0;background:none;width:100%;font:700 13px/1 var(--label);letter-spacing:.1em;text-transform:uppercase}
+  #stage.phone{width:auto;border:0}
+  #viewSeg{display:none}
+}
+
+/* ── app look (towerdive tokens, mirrors live-page.tsx) ── */
+.cap{font-family:var(--label);font-weight:600;text-transform:uppercase;letter-spacing:.1em}
+.nav{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;gap:20px;padding:0 40px;background:color-mix(in srgb,var(--ground) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--seam)}
+.phone .nav{padding:0 16px;gap:12px}
+.wm{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--label)}
+.wm i{width:14px;height:19px;background:var(--accent);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%)}
+.wm em{font-style:normal;color:var(--accent)}
+.nl{display:flex;gap:18px;font-size:13px;color:var(--fg-faint)}
+.nl .on{color:var(--fg)}
+.srch{margin-inline:auto;width:min(360px,40%);height:36px;border-radius:8px;background:var(--raised);border:1px solid var(--seam);color:var(--fg-faint);display:flex;align-items:center;padding:0 12px;font-size:13px}
+.phone .srch{width:44px;height:44px;margin-left:auto;margin-right:0;justify-content:center;padding:0}
+.av{width:30px;height:30px;border-radius:50%;background:var(--seam);box-shadow:0 0 0 2px var(--ground),0 0 0 3.5px var(--accent)}
+.pm{max-width:1440px;margin:0 auto;padding:24px 40px 40px}
+.phone .pm{padding:16px 16px 32px}
+.card{background:var(--raised);border:1px solid var(--seam);border-radius:8px}
+.subj{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px;margin-bottom:16px}
+.subj h1{margin:0;font:700 30px/1 var(--label);overflow-wrap:anywhere}
+.phone .subj h1{font-size:24px}
+.subj h1 span{font-weight:600;color:var(--fg-sub)}
+.subj p{margin:4px 0 0;color:var(--fg-sub)}
+.subj p a{font-weight:600;color:var(--fg)}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-left:auto}
+.phone .meta{margin-left:0}
+.clock{font:700 20px/1 var(--label)}
+.ob{height:36px;padding:0 16px;border-radius:8px;background:var(--ground);border:1px solid var(--seam-strong);font:600 13px/1 var(--label);letter-spacing:.1em;text-transform:uppercase}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-faint);min-height:20px}
+.phone .st{order:9}
+.st .rt{background:none;border:0;padding:0 2px;color:var(--fg);font-weight:600;text-decoration:underline;text-underline-offset:2px;min-height:24px}
+.ph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:6px 16px;background:var(--raised-2);border-bottom:1px solid var(--seam);position:relative}
+.side{display:flex;align-items:center;gap:8px;font-size:13px}
+.sq{width:10px;height:10px;border-radius:2px;background:var(--win)}.sq.r{background:var(--loss)}
+.bans{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.bans li{position:relative;filter:grayscale(1);opacity:.75}
+.bans li::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 46%,var(--loss) 47% 53%,transparent 54%)}
+.tile{display:grid;place-items:center;background:var(--raised-2);border:1px solid var(--seam-strong);border-radius:4px;font:700 11px/1 var(--label);color:var(--fg-sub);letter-spacing:.02em}
+.ch{width:32px;height:32px}.ch64{width:64px;height:64px;font-size:20px}.b24{width:24px;height:24px;font-size:9px}
+.sp{width:16px;height:16px;font-size:7px;border-radius:3px}.ru{width:16px;height:16px;font-size:7px;border-radius:50%}
+.kit{display:flex;align-items:center;gap:4px;flex:none}.kit .c2{display:flex;flex-direction:column;gap:2px}
+.pair{display:grid;grid-template-columns:1fr 56px 1fr;align-items:center}
+.pair+.pair{border-top:1px solid var(--seam)}
+.half{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:78px;padding:10px 16px}
+.half.mir{text-align:right}
+.me{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.role{text-align:center;font-size:11px;color:var(--fg-faint)}
+.nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.nm span{font-weight:400;color:var(--fg-faint)}
+.ln{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln.s{font-size:12px;color:var(--fg-faint)}
+.sub{color:var(--fg-sub)}.fnt{color:var(--fg-faint)}
+.rec{display:inline-flex;align-items:center;white-space:nowrap}
+.bar{display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--seam);overflow:hidden;margin:0 6px}
+.bar i{display:block;height:100%;background:var(--win)}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 16px}
+.prow+.prow{border-top:1px solid var(--seam)}
+.prow .rc{text-align:right}
+.hid .nm{color:var(--fg-sub)}
+.teams{display:flex;flex-direction:column;gap:16px}
+.panel{overflow:hidden;position:relative}
+
+/* Skeleton: the app's own (seam fill, 1.6s opacity pulse) */
+.sk{display:inline-block;vertical-align:middle;height:10px;border-radius:3px;background:var(--seam);animation:skel 1.6s ease-in-out infinite}
+.sk.blk{display:block}
+@keyframes skel{50%{opacity:.55}}
+.spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--seam-strong);border-top-color:var(--fg-sub);animation:spin .8s linear infinite;vertical-align:-2px;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hide{visibility:hidden}
+.sk.still{animation:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.spin{margin-right:6px}
+.arr{animation:fadein 320ms ease-out both}
+@keyframes fadein{from{opacity:.25}}
+.arr.cas{animation:fadein0 320ms var(--ease) both}
+@keyframes fadein0{from{opacity:0}}
+.sliver{position:absolute;left:0;right:0;top:0;height:2px;overflow:hidden;z-index:2}
+.sliver i{position:absolute;top:0;height:100%;width:30%;background:var(--accent);animation:sweep 1.2s var(--ease) infinite}
+@keyframes sweep{from{left:-30%}to{left:100%}}
+.note{font-size:12px;color:var(--fg-faint);margin:12px 0 0}
+@media (prefers-reduced-motion:reduce){
+  .sk,.arr,.hlb{animation:none}
+  .spin{display:none}
+  .sliver i{animation:none;left:0;width:100%;opacity:.6}
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="main">
+    <div id="bar">
+      <div id="strip" aria-live="polite">Press <b>Replay</b> to watch phase 1, then ranks land player by player.</div>
+      <div class="seg" id="viewSeg" role="group" aria-label="Preview width">
+        <button type="button" data-view="desk" aria-pressed="true">Desktop</button>
+        <button type="button" data-view="phone" aria-pressed="false">Phone 390</button>
+      </div>
+    </div>
+    <div id="frame"><div id="stage"><div id="app"></div><div id="hl"></div></div></div>
+  </div>
+  <aside id="panel" aria-label="Options">
+    <button type="button" id="sheetHead" aria-expanded="false">Options and simulator <span aria-hidden="true">▴</span></button>
+    <div id="pbody">
+      <h2>Simulator</h2>
+      <p class="hint">Final mock. Phase 1 = spectator + DB (game, kit, records, roles). Phase 2 = Riot rank + mastery calls, saved per player as they return; the page picks them up on each poll.</p>
+      <div class="sim">
+        <div class="r"><button type="button" class="btn pri" id="replay">Replay</button>
+          <label class="sw"><input type="checkbox" id="failT"> Phase 2 fails after 5 players</label></div>
+        <div class="r"><span class="k"></span><label class="sw"><input type="checkbox" id="retryT"> Auto-retry succeeds</label></div>
+        <div class="r"><span class="k">Page polls every</span>
+          <span class="seg" data-g="poll"><button type="button" data-v="1000" aria-pressed="false">1 s</button><button type="button" data-v="2000" aria-pressed="true">2 s</button></span></div>
+        <div class="r"><span class="k">Phase 1 after</span>
+          <span class="seg" data-g="t1"><button type="button" data-v="300" aria-pressed="true">0.3 s</button><button type="button" data-v="1000" aria-pressed="false">1 s</button></span></div>
+        <div class="r"><span class="k">Phase 2 after</span>
+          <span class="seg" data-g="t2"><button type="button" data-v="2000" aria-pressed="false">2 s</button><button type="button" data-v="4000" aria-pressed="true">4 s</button><button type="button" data-v="8000" aria-pressed="false">8 s</button></span></div>
+        <div class="r"><span class="k">Jump to</span>
+          <span class="seg" data-g="jump"><button type="button" data-v="skeleton" aria-pressed="false">Load</button><button type="button" data-v="p1" aria-pressed="false">Ph 1</button><button type="button" data-v="partial" aria-pressed="false">Part</button><button type="button" data-v="p2" aria-pressed="true">Done</button><button type="button" data-v="fail" aria-pressed="false">Failed</button></span></div>
+      </div>
+      <div id="decs"></div>
+      <div id="copyBox"><button type="button" class="btn pri" id="copy">Copy decisions</button><span id="copyMsg"></span></div>
+      <textarea id="copyTa" aria-hidden="true" tabindex="-1"></textarea>
+    </div>
+  </aside>
+</div>
+
+<script>
+{
+/* ── sample game: the repo's demo fixture (Nightlane#EUW, packages/ui/src/live/demo.ts) ── */
+const P = [
+  {t:'B',role:'TOP',c:'Ornn',sp:['Fl','TP'],ks:'Grasp',st:'Insp',id:['Pebble Wall','EUW'],rank:['Emerald','III',12,61,55],rec:[34,20]},
+  {t:'B',role:'JUNGLE',c:'Viego',sp:['Sm','Fl'],ks:'Conq',st:'Dom',id:['kiwi gank','0001'],rank:['Emerald','I',77,140,121],rec:[61,35]},
+  {t:'B',role:'MIDDLE',c:'Ahri',sp:['Fl','Ig'],ks:'Elec',st:'Sorc',id:['Nightlane','EUW'],rank:['Diamond','IV',30,88,79],rec:[42,25],me:1},
+  {t:'B',role:'BOTTOM',c:'Jinx',sp:['Fl','He'],ks:'LT',st:'Insp',id:['Sunset Ferry','EUW'],rank:['Emerald','II',5,40,38],mast:[5,41000]},
+  {t:'B',role:'UTILITY',c:'Braum',sp:['Fl','Ex'],ks:'After',st:'Insp',id:['Shield Dad','EUW'],rank:null,rec:[4,3]},
+  {t:'R',role:'TOP',c:'Darius',sp:['Fl','Gh'],ks:'Conq',st:'Res',id:['Axe Uncle','EUW'],rank:['Platinum','I',88,77,70],rec:[12,5]},
+  {t:'R',role:'JUNGLE',c:'Lee Sin',sp:['Sm','Fl'],ks:'Conq',st:'Dom',id:['Monk Mode','EUW'],rank:['Emerald','IV',0,30,33],rec:[8,6]},
+  {t:'R',role:'MIDDLE',c:'Syndra',sp:['Fl','TP'],ks:'Comet',st:'Insp',id:['Orb Gremlin','GG'],rank:['Diamond','III',51,102,90],rec:[29,17]},
+  {t:'R',role:'BOTTOM',c:"Kai'Sa",sp:['Fl','He'],ks:'PTA',st:'Dom',id:['Void Vacuum','EUW'],rank:['Emerald','II',66,90,84],rec:[50,26]},
+  {t:'R',role:'UTILITY',c:'Thresh',sp:['Fl','Ex'],ks:'After',st:'Res',hidden:1},
+]
+const BANS = {B:['Zed','Yasuo','Master Yi','Teemo','Blitzcrank'], R:['Briar','Smolder','Yone','Morgana','Nautilus']}
+const SHORT = {TOP:'Top',JUNGLE:'Jng',MIDDLE:'Mid',BOTTOM:'Bot',UTILITY:'Sup'}
+const ROLE = {TOP:'Top',JUNGLE:'Jungle',MIDDLE:'Mid',BOTTOM:'Bottom',UTILITY:'Support'}
+
+/* ── decisions ── */
+const D = [
+  {id:'d1', n:1, title:'Placeholder while rank / mastery load', state:'p1', why:'Recommended A: the page already loads with this Skeleton, and "—" already means "no data" here (hidden player, no mastery), so B would lie for a few seconds.', o:[
+    {k:'A', name:'Skeleton bar', t:'The app\'s own Skeleton (seam fill, slow pulse) in the rank slot. Reads as "coming". Rows keep their height.', rec:1},
+    {k:'B', name:'Muted "—"', t:'Calmest, but looks identical to the final "no data" state.'},
+    {k:'C', name:'Slot blank until loaded', t:'Space kept, nothing drawn. Looks finished-but-empty, with no hint more is coming.'},
+  ]},
+  {id:'d2', n:2, title:'How phase 2 arrives', state:'arrive', why:'Recommended B: phase 2 comes back as one poll result today, so one fade is honest and reuses the page\'s 320 ms fade. A needs the worker to publish partial results.', o:[
+    {k:'A', name:'Per player as it lands', t:'Each rank fades in when its call returns. Feels fastest; needs the worker to write partial job progress (backend change).'},
+    {k:'B', name:'All at once, one fade', t:'Every slot fades in together when phase 2 completes (320 ms ease-out, as the game does over champ select).', rec:1},
+    {k:'C', name:'All at once, row cascade', t:'Same moment, 40 ms per row top to bottom. A touch more polish, one more animation to keep.'},
+  ]},
+  {id:'d3', n:3, title:'Loading signal', state:'p1', why:'Recommended A: says in words what\'s still loading, and the same slot carries the failure note, so status has one owner.', o:[
+    {k:'A', name:'Inline "Loading ranks…" by Refresh', t:'12px faint line with a small spinner in the subject card\'s meta row. Gone when done.', rec:1},
+    {k:'B', name:'Spinner in each rank slot', t:'Ten spinners next to the placeholders. Busy, doubles up with skeletons.'},
+    {k:'C', name:'None', t:'Placeholders alone. Fine at 2 s, ambiguous at 8 s.'},
+    {k:'D', name:'Thin bar on the teams panel', t:'The 2px mauve route-loading sliver along the teams panel top. Familiar, but doesn\'t say what\'s loading.'},
+  ]},
+  {id:'d4', n:4, title:'Phase 2 fails (Riot rate limit)', state:'fail', why:'Recommended B: plain and recoverable, in the status slot from decision 3 (no new element). Records from our DB still show.', o:[
+    {k:'A', name:'Silent "—"', t:'Rank slots show "—". No noise, but no way to tell failed from missing, and no retry.'},
+    {k:'B', name:'"Ranks unavailable · Retry"', t:'Rank slots "—" plus a 12px note with Retry where the loading line was.', rec:1},
+    {k:'C', name:'Auto-retry once, then note', t:'"Retrying ranks…" for one more go (shortened here), then B. Hides one-off blips; adds a wait.'},
+  ]},
+]
+const pick = {d1:'A', d2:'A', d3:'B', d4:'C'}
+const FINAL = {
+  d1:'Static skeleton bar(s) in the rank slot (2 lines desktop, 1 on phone) and in the mastery slot of players with no stored record. Rows never change height.',
+  d2:'Each player\'s rank + mastery fade in (320 ms ease-out) on the poll that brings them; several in one poll stagger 40 ms in reading order.',
+  d3:'A 12px spinner leads each pending slot. It owns the motion, so the skeleton bar beside it stays still (no pulse): ten spinners plus ten pulses read as noise.',
+  d4:'One phase-level retry with spinners still turning; then failed slots show "—" and the meta row shows "Ranks unavailable · Retry". Players already in keep their rank.',
+}
+const opt = (d,k) => D.find(x=>x.id===d).o.find(o=>o.k===k)
+
+/* ── sim state ── */
+const S = {phase:'p2', landed:new Set(), failed:new Set(), fresh:new Map(), view:'desk', t1:300, t2:4000, poll:2000, fail:false, retryOk:false, label:'Done'}
+let timers = []
+const clear = () => { timers.forEach(clearTimeout); timers = [] }
+const later = (ms, f) => timers.push(setTimeout(f, ms))
+const allIdx = P.map((_,i)=>i).filter(i=>!P[i].hidden)
+
+const LABEL = {skeleton:'Waiting for the spectator', p1:'Phase 1 · ranks loading', retrying:'Phase 2 retrying', p2:'Done', fail:'Phase 2 failed'}
+function setPhase(ph, label){ S.phase = ph; S.label = label || LABEL[ph]; syncJump(); render() }
+
+function finishAll(){ S.fresh = new Map(); allIdx.forEach(i=>S.landed.add(i)); setPhase('p2') }
+/* reading order: desktop lane pairs (blue then red per lane), phone blue panel then red panel */
+const rowKey = i => S.view === 'phone' ? i : (i % 5) * 2 + (P[i].t === 'R' ? 1 : 0)
+function land(batch){ batch.sort((a,b)=>rowKey(a)-rowKey(b)); batch.forEach(i=>S.landed.add(i)); S.fresh = new Map(batch.map((i,j)=>[i,j])) }
+function failRest(){ allIdx.filter(i=>!S.landed.has(i)).forEach(i=>S.failed.add(i)); setPhase('fail') }
+function phase2(dur, fails){
+  // The worker saves each player's rank (+ mastery) as its calls return; the page sees them on its next poll.
+  const order = [2,0,5,7,1,9,3,6,8,4].filter(i=>!P[i].hidden)
+  const ok = fails ? order.slice(0,5) : order
+  const at = new Map(ok.map((i,n)=>[i, dur*(n+1)/ok.length]))
+  const n = Math.max(1, Math.ceil(dur / S.poll))
+  for (let k = 1; k <= n; k++) later(k*S.poll, () => {
+    land(ok.filter(i => at.get(i) <= k*S.poll && !S.landed.has(i)))
+    if (k < n) return render()
+    if (fails) endFail(); else setPhase('p2')
+  })
+}
+function endFail(){
+  if (S.phase !== 'retrying') { setPhase('retrying'); later(Math.max(S.poll, 1800), () => {
+    if (S.retryOk) { land(allIdx.filter(i=>!S.landed.has(i))); setPhase('p2') } else failRest() }) }
+  else failRest()
+}
+function start(fromP1, opts={}){
+  clear(); S.landed = new Set(); S.failed = new Set(); S.fresh = new Set()
+  const t1 = fromP1 ? 0 : S.t1, t2 = opts.t2 ?? S.t2, fails = opts.fails ?? S.fail
+  if (!fromP1) setPhase('skeleton')
+  later(t1, () => { setPhase('p1', opts.label); phase2(t2, fails) })
+}
+
+/* ── render helpers ── */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const ini = s => esc(s.replace(/[^A-Za-z ]/g,'').split(' ').map(w=>w[0]).join('').slice(0,2) || s.slice(0,2))
+const tile = (txt, cls, title) => `<span class="tile ${cls}" title="${esc(title||txt)}" role="img" aria-label="${esc(title||txt)}">${ini(txt)}</span>`
+const kit = p => `<span class="kit">${tile(p.c,'ch')}<span class="c2">${tile(p.sp[0],'sp',p.sp[0])}${tile(p.sp[1],'sp',p.sp[1])}</span><span class="c2">${tile(p.ks,'ru',p.ks)}${tile(p.st,'ru',p.st)}</span></span>`
+const name = p => p.hidden
+  ? `<span class="nm">Hidden player</span><span class="ln s">${esc(p.c)} · the game hides this player</span>`
+  : `<a class="nm" href="#">${esc(p.id[0])}<span>#${esc(p.id[1])}</span></a>`
+const rankLine = r => r ? `${r[0]} ${r[1]} · ${r[2]} LP` : 'Unranked'
+
+/* status of player i's phase-2 data: pending | loaded | failed */
+function st(i){
+  if (S.phase === 'skeleton') return 'pending'
+  if (S.landed.has(i)) return 'loaded'
+  if (S.failed.has(i)) return 'failed'
+  return S.phase === 'p2' ? 'loaded' : 'pending'
+}
+function arrCls(i){
+  if (!S.fresh.has(i)) return ''
+  return ' arr" style="animation-delay:' + (S.fresh.get(i)*40) + 'ms'
+}
+const rowPos = i => P[i].t === 'B' ? i % 5 : (S.view === 'phone' ? 5 + i % 5 : i % 5)
+const spin = () => pick.d3 === 'B' ? '<span class="spin" aria-hidden="true"></span>' : ''
+
+/* placeholder for a pending two-line slot (rank: line + small line) */
+function pend(w1, w2, align){
+  const sp = spin()
+  if (pick.d1 === 'A') return `<span class="ln">${sp}<i class="sk still" style="width:${w1}px"></i></span>${w2?`<span class="ln s"><i class="sk still" style="width:${w2}px;height:8px"></i></span>`:''}`
+  if (pick.d1 === 'B') return `<span class="ln fnt">${sp}—</span>${w2?'<span class="ln s">&nbsp;</span>':''}`
+  return `<span class="ln">${sp}<span class="hide">Emerald III · 12 LP</span></span>${w2?'<span class="ln s">&nbsp;</span>':''}`
+}
+function rankCell(p, i, phone){
+  if (p.hidden) return ''
+  const s = st(i)
+  let inner
+  if (s === 'pending') inner = phone ? pend(96, 0) : pend(110, 64)
+  else if (s === 'failed') inner = `<span class="ln fnt" title="Riot didn't answer">—</span>`
+  else {
+    const r = p.rank, g = r ? r[3]+r[4] : 0
+    inner = phone
+      ? `<span class="ln s${r?'':' sub'}">${rankLine(r)}</span>`
+      : `<span class="ln${r?'':' sub'}">${rankLine(r)}</span>${r&&g?`<span class="ln s">${Math.round(r[3]*100/g)}% · ${g}g</span>`:''}`
+  }
+  if (phone && s !== 'loaded') inner = inner.replace(/class="ln"/g,'class="ln s"')
+  return `<span data-area="${tags(s)}" class="rk${s==='loaded'?arrCls(i):''}">${inner}</span>`
+}
+/* which decisions a phase-2 slot renders right now */
+const tags = s => ['d2', s==='pending'&&'d1', s==='pending'&&pick.d3==='B'&&'d3', s==='failed'&&'d4'].filter(Boolean).join(' ')
+function recordCell(p, i){
+  if (p.hidden) return '<span class="fnt">—</span>'
+  if (p.rec) {
+    const pc = Math.round(p.rec[1]*100/p.rec[0])
+    return `<span class="rec" title="${p.rec[0]} ranked games on ${esc(p.c)} this season"><b>${pc}%</b><span class="bar" aria-hidden="true"><i style="width:${pc}%"></i></span><span class="ln s" style="display:inline">${p.rec[1]}–${p.rec[0]-p.rec[1]}</span></span>`
+  }
+  const s = st(i)  // no stored record: mastery is phase 2
+  let inner
+  if (s === 'pending') inner = pend(52, 40)
+  else if (s === 'failed' || !p.mast) inner = '<span class="ln fnt">—</span>'
+  else inner = `<span class="ln sub">M${p.mast[0]} · ${Math.round(p.mast[1]/1000)}k</span><span class="ln s">mastery</span>`
+  return `<span data-area="${tags(s)}" class="rk${s==='loaded'?arrCls(i):''}">${inner}</span>`
+}
+function bans(t){ return `<ul class="bans" aria-label="Bans">${BANS[t].map(b=>`<li>${tile(b,'b24','Banned: '+b)}</li>`).join('')}</ul>` }
+const side = (t, mirror) => { const sq = `<span class="sq${t==='R'?' r':''}"></span>`, lab = t==='R' ? 'Red side' : 'Blue side'
+  return `<span class="side cap">${mirror ? lab + ' ' + sq : sq + ' ' + lab}</span>` }
+
+function status(){
+  const ph = S.phase
+  const sr = {skeleton:'Looking for the game…', p1:'Game loaded. Loading ranks…', retrying:'Still loading ranks, trying again…', p2:'Ranks loaded.', fail:'Ranks unavailable.'}[ph]
+  const note = ph === 'fail'
+  // visible note only on failure; the slot keeps its box so the meta row never moves. Polite live region for screen readers.
+  return `<span class="sr" role="status">${sr}</span><span class="st${note?'':' hide'}" data-area="d4"${note?'':' aria-hidden="true"'}>Ranks unavailable · <button type="button" class="rt" data-retry${note?'':' tabindex="-1"'}>Retry</button></span>`
+}
+const sliver = () => (pick.d3 === 'D' && (S.phase === 'p1' || S.phase === 'retrying')) ? '<span class="sliver" data-area="d3" aria-hidden="true"><i></i></span>' : ''
+
+function subject(){
+  const me = P[2], i = 2, s = st(i)
+  let rk
+  if (s === 'loaded') rk = `<span class="${arrCls(i)}">${me.rank[0]} ${me.rank[1]} ${me.rank[2]} LP</span>`
+  else if (s === 'failed') rk = '<span class="fnt">—</span>'
+  else rk = pick.d1 === 'A' ? '<i class="sk still" style="width:104px"></i>' : pick.d1 === 'B' ? '<span class="fnt">—</span>' : '<span class="hide">Diamond IV 30 LP</span>'
+  rk = `<span data-area="${tags(s)}" class="rk">${s==='pending'?spin():''}${rk}</span>`
+  return `<section class="card subj" aria-label="Game">
+    ${tile(me.c,'ch64')}
+    <div><h1>Nightlane<span>#EUW</span></h1>
+    <p><a href="#">Ahri</a> · Mid · ${rk} · 42 games on Ahri this season (60%)</p></div>
+    <div class="meta">${status()}<span class="cap" style="font-size:13px">Ranked Solo/Duo</span><span class="sub">Summoner's Rift · EUW</span>
+    <span><span class="clock">14:32</span> <span class="ln s" style="display:inline">in game</span></span>
+    <button type="button" class="ob" data-refresh>Refresh</button></div></section>`
+}
+function nav(){
+  const ph = S.view === 'phone'
+  return `<header class="nav"><span class="wm"><i></i>${ph?'':'<span>tower<em>dive</em></span>'}</span>
+  ${ph?'':'<span class="nl"><span>Champions ▾</span><span>Builds ▾</span><span>Squads ▾</span><span class="on">Live game</span></span>'}
+  <span class="srch">${ph?'⌕':'Find players, champions, items…'}</span><span class="av"></span></header>`
+}
+function desk(){
+  const B = P.filter(p=>p.t==='B'), R = P.filter(p=>p.t==='R')
+  return `${subject()}<section class="card panel" aria-label="Teams" aria-busy="${S.phase==='p1'||S.phase==='retrying'}">${sliver()}
+    <div class="ph"><span class="side" style="gap:10px">${side('B')}${bans('B')}</span><span class="side" style="gap:10px">${bans('R')}${side('R',1)}</span></div>
+    ${B.map((b,n)=>{ const r = R[n], bi = P.indexOf(b), ri = P.indexOf(r)
+      return `<div class="pair">
+        <div class="half${b.me?' me':''}">${kit(b)}<span>${name(b)}${rankCell(b,bi)}</span>${recordCell(b,bi)}</div>
+        <span class="role cap">${SHORT[b.role]}</span>
+        <div class="half mir${r.me?' me':''}">${recordCell(r,ri)}<span>${name(r)}${rankCell(r,ri)}</span>${kit(r)}</div></div>` }).join('')}
+  </section>`
+}
+function phone(){
+  return `${subject()}<div class="teams">${['B','R'].map(t=>`<section class="card panel" aria-label="${t==='B'?'Blue':'Red'} side" aria-busy="${S.phase==='p1'||S.phase==='retrying'}">${sliver()}
+    <div class="ph">${side(t)}${bans(t)}</div>
+    ${P.map((p,i)=>p.t!==t?'':`<div class="prow${p.me?' me':''}${p.hidden?' hid':''}">${kit(p)}<span>${name(p)}${rankCell(p,i,1)}</span><span class="rc">${recordCell(p,i)}</span></div>`).join('')}
+  </section>`).join('')}</div>`
+}
+function skeleton(){
+  const row = () => `<div class="prow"><span class="kit"><i class="sk" style="width:32px;height:32px;border-radius:4px"></i></span><span><i class="sk blk" style="width:112px;height:14px"></i><i class="sk blk" style="width:80px;margin-top:6px"></i></span><i class="sk" style="width:64px;height:14px"></i></div>`
+  const head = `<section class="card subj"><i class="sk" style="width:64px;height:64px;border-radius:4px"></i><div><i class="sk blk" style="width:200px;height:26px"></i><i class="sk blk" style="width:260px;height:14px;margin-top:8px"></i></div></section>`
+  if (S.view === 'phone') return head + `<div class="teams">${['B','R'].map(t=>`<section class="card panel"><div class="ph">${side(t)}</div>${row().repeat(5)}</section>`).join('')}</div>`
+  return head + `<section class="card panel"><div class="ph">${side('B')}${side('R',1)}</div>${`<div class="pair"><div class="half">${'<i class="sk" style="width:72px;height:32px"></i><i class="sk" style="width:130px;height:14px"></i><i class="sk" style="width:90px;height:14px"></i>'}</div><span class="role"><i class="sk" style="width:28px"></i></span><div class="half">${'<i class="sk" style="width:90px;height:14px"></i><i class="sk" style="width:130px;height:14px;justify-self:end"></i><i class="sk" style="width:72px;height:32px"></i>'}</div></div>`.repeat(5)}</section>`
+}
+
+/* ── render + highlight ── */
+const app = document.getElementById('app'), hl = document.getElementById('hl'), frame = document.getElementById('frame'), stage = document.getElementById('stage')
+let active = null   // decision id whose areas are outlined
+function render(){
+  stage.className = S.view === 'phone' ? 'phone' : ''
+  const body = S.phase === 'skeleton' ? skeleton() : (S.view === 'phone' ? phone() : desk())
+  app.innerHTML = nav() + `<main class="pm" aria-busy="${S.phase==='skeleton'}">${body}
+    <p class="note">Mock: champion, spell and rune art are Data Dragon images in the app; initials here.</p></main>`
+  S.fresh = new Set()
+  drawHL(false); strip()
+}
+function areas(){
+  if (!active) return []
+  return [...app.querySelectorAll(`[data-area~="${active}"]`)].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.classList.contains('hide') })
+}
+function drawHL(reveal, instant){
+  hl.innerHTML = ''
+  const els = areas(); if (!els.length) return
+  const d = D.find(x=>x.id===active), sr = stage.getBoundingClientRect()
+  els.forEach((e,n) => {
+    const r = e.getBoundingClientRect(), b = document.createElement('div')
+    b.className = 'hlb'
+    Object.assign(b.style, {left:(r.left-sr.left-4)+'px', top:(r.top-sr.top-4)+'px', width:(r.width+8)+'px', height:(r.height+8)+'px'})
+    b.innerHTML = `<span${n?' class="sm"':''}>${n===0 ? `${d.n}. ${esc(d.title.split(' (')[0])}: ${pick[active]}` : d.n + pick[active]}</span>`
+    hl.appendChild(b)
+  })
+  if (reveal) revealFirst(els, instant)
+}
+function revealFirst(els, instant){
+  const first = els.find(e => !e.closest('.nav')); if (!first) return
+  const fr = frame.getBoundingClientRect(), r = first.getBoundingClientRect()
+  const topClear = 56 + 28, gap = 12
+  let dy = 0
+  if (r.top < fr.top + topClear) dy = r.top - (fr.top + topClear)
+  else if (r.bottom > fr.bottom - gap) dy = Math.min(r.bottom - (fr.bottom - gap), r.top - (fr.top + topClear))
+  if (!dy) return
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  frame.scrollBy({top:dy, behavior: instant || reduce ? 'auto' : 'smooth'})
+}
+function strip(){
+  const el = document.getElementById('strip')
+  if (!active) { el.innerHTML = `Showing <b>${esc(S.label)}</b>. Press Replay to watch it load.`; return }
+  const d = D.find(x=>x.id===active), o = opt(active, pick[active])
+  const vis = areas().length ? `showing ${esc(S.label)}` : `not visible in this state (${esc(S.label)})`
+  el.innerHTML = `<b>${d.n}. ${esc(d.title)}</b> → ${o.k} ${esc(o.name)} · ${vis}`
+}
+
+/* ── picks ── */
+function onPick(id, k){
+  pick[id] = k; active = id
+  const d = D.find(x=>x.id===id); clear()
+  S.landed = new Set(); S.failed = new Set()
+  if (d.state === 'p1') { setPhase('p1') }
+  else if (d.state === 'fail') {
+    if (k === 'C') { start(true, {t2:900, fails:true, label:'Phase 2 failing (replay)'}) }
+    else failRest()
+  } else { // arrival: replay p1 → p2 quickly so the motion shows
+    start(true, {t2:1800, fails:false, label:'Phase 2 arriving (replay)'})
+  }
+  requestAnimationFrame(() => drawHL(true, true))
+}
+document.getElementById('decs').innerHTML = '<h2 style="margin-top:20px">Decisions (approved)</h2>' + D.map(d => { const o = opt(d.id, pick[d.id])
+  return `<section class="dec"><h3>${d.n}. ${esc(d.title)}</h3><p class="why"><b>${o.k} ${esc(o.name)}.</b> ${esc(FINAL[d.id])}</p></section>` }).join('')
+  + `<section class="dec"><h3>Also agreed</h3><p class="why">Refresh re-runs both phases. The subject card's rank uses the same placeholder as the rows.</p></section>`
+/* ── simulator controls ── */
+function syncJump(){
+  const map = {skeleton:'skeleton', p1: S.landed.size ? 'partial' : 'p1', retrying:'p1', p2:'p2', fail:'fail'}
+  document.querySelectorAll('[data-g=jump] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === map[S.phase])))
+}
+document.querySelectorAll('.seg[data-g]').forEach(g => g.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  const k = g.dataset.g, v = b.dataset.v
+  if (k !== 'jump') { g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); S[k] = +v; return }
+  clear(); S.landed = new Set(); S.failed = new Set()
+  if (v === 'p2') finishAll(); else if (v === 'fail') { S.landed = new Set([2,0,5,7,1]); S.fresh = new Map(); failRest() }
+  else if (v === 'partial') { S.landed = new Set([2,0,5,7,1]); S.fresh = new Map(); setPhase('p1', 'Phase 2 · 5 of 9 in') } else setPhase(v)
+}))
+document.getElementById('replay').addEventListener('click', () => { start(false) })
+document.getElementById('failT').addEventListener('change', e => { S.fail = e.target.checked })
+document.getElementById('retryT').addEventListener('change', e => { S.retryOk = e.target.checked })
+document.getElementById('viewSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  document.querySelectorAll('#viewSeg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+  S.view = b.dataset.view; render(); drawHL(true, true)
+})
+app.addEventListener('click', e => {
+  if (e.target.closest('a')) e.preventDefault()
+  if (e.target.closest('[data-retry]')) { start(true, {fails:false, label:'Retrying (succeeds)'}) }
+  if (e.target.closest('[data-refresh]')) { start(true) }
+})
+const sheet = document.getElementById('sheetHead')
+sheet.addEventListener('click', () => { const p = document.getElementById('panel'); const o = p.classList.toggle('open'); sheet.setAttribute('aria-expanded', String(o)); sheet.lastElementChild.textContent = o ? '▾' : '▴'; requestAnimationFrame(() => drawHL(false)) })
+
+/* ── copy picks ── */
+document.getElementById('copy').addEventListener('click', async () => {
+  const txt = 'Live game progressive loading (final):\n' + D.map(d => `${d.n}. ${d.title} → ${pick[d.id]} ${opt(d.id, pick[d.id]).name}`).join('\n') + '\nRefresh → both phases\nSubject card rank → same placeholder as rows'
+  const msg = document.getElementById('copyMsg')
+  try { await navigator.clipboard.writeText(txt); msg.textContent = 'Copied.' }
+  catch { const ta = document.getElementById('copyTa'); ta.value = txt; ta.style.left = '0'; ta.select(); try { document.execCommand('copy'); msg.textContent = 'Copied.' } catch { msg.textContent = 'Press Ctrl+C to copy.' } ta.style.left = '-9999px' }
+})
+
+/* phone-width window: the preview is the phone layout */
+const mq = matchMedia('(max-width:760px)')
+const applyMq = () => { if (mq.matches) S.view = 'phone'; render() }
+mq.addEventListener('change', applyMq)
+new ResizeObserver(() => drawHL(false)).observe(stage)
+document.fonts?.ready.then(() => drawHL(false))
+applyMq()
+}
+</script>
+</body>
+</html>
