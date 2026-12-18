@@ -300,16 +300,26 @@ export function createRiotClient(options: RiotClientOptions): RiotClient & RiotC
 
   async function request<T>(host: string, path: string, low: boolean, allow404: boolean): Promise<T | null> {
     const url = `https://${host}.api.riotgames.com${path}`
+    let dropped = false
     for (let attempt = 0; ; attempt++) {
       await throttle(host, low)
-      const res = await doFetch(url, { headers: { 'X-Riot-Token': options.apiKey } })
-      if (res.status === 429 && attempt < 3) {
-        await sleep(Number(res.headers.get('retry-after') ?? 1) * 1000)
-        continue
+      try {
+        const res = await doFetch(url, { headers: { 'X-Riot-Token': options.apiKey } })
+        if (res.status === 429 && attempt < 3) {
+          await sleep(Number(res.headers.get('retry-after') ?? 1) * 1000)
+          continue
+        }
+        if (res.status === 404 && allow404) return null
+        if (!res.ok) throw new Error(`Riot ${path} → ${res.status}`)
+        return (await res.json()) as T
+      } catch (e) {
+        // fetch throws TypeError when the connection drops ("fetch failed", or "terminated" mid-body on an HTTP/2 reset): retry once.
+        if (e instanceof TypeError && !dropped) {
+          dropped = true
+          continue
+        }
+        throw e
       }
-      if (res.status === 404 && allow404) return null
-      if (!res.ok) throw new Error(`Riot ${path} → ${res.status}`)
-      return (await res.json()) as T
     }
   }
   const must = async <T>(p: Promise<T | null>) => (await p) as T

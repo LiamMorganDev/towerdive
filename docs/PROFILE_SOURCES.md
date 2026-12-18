@@ -110,7 +110,7 @@ No adapter. Only the homepage answers a plain GET; every data URL (`/live/…`, 
 
 **Stored puuid and aliases** (`merge.ts`, `saveProfile`): account puuid = Riot's whenever Riot answers, else op.gg's. When op.gg's differs from Riot's it is an alias: `saveProfile` moves rows stored under it (`match_participants`, `rank_history`, `squad_members`, `favourites`) to the account puuid and drops the alias's `riot_accounts` row. Skipped when the alias's stored account has another platform or Riot ID (a different player). Not moved: desktop LCU links (`user_riot_links*`), `crawl_players`. Riot down → op.gg's puuid until the next Riot refresh moves rows back. Without an op.gg response, a stored account under a different puuid can still move if Riot lists one of its stored Riot match IDs; an op.gg-only ID or a game outside the requested history window cannot establish the link. Crawled matches stay prune-protected because the owner's participant rows carry the account's puuid.
 
-Limits (personal key): 20 req/s and 100 req/2 min per platform/region; `429` carries `Retry-After`. The client waits on both buckets per routing host.
+Limits (personal key): 20 req/s and 100 req/2 min per platform/region; `429` carries `Retry-After`. The client waits on both buckets per routing host, and retries a request once when the connection drops (an HTTP/2 reset).
 
 ## Merge (field by field)
 
