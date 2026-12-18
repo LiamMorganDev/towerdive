@@ -15,7 +15,16 @@ import { ResultMark } from '../components/result-mark.tsx'
 import { ChampionIcon } from '../components/riot-art.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 import { type KitArt, SpellsRunes, useKitArt } from '../components/spells-runes.tsx'
-import { ago, duration, games, QUEUE_FILTER_ORDER, queueFilterLabel, queueLabel, roleLabel } from '../lib/format.ts'
+import {
+  ago,
+  duration,
+  games,
+  pct,
+  QUEUE_FILTER_ORDER,
+  queueFilterLabel,
+  queueLabel,
+  roleLabel,
+} from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { AppLink, champHref, type Navigate, Segmented } from '../tiers/parts.tsx'
 import { Items, MatchDetailView, type OpenProfile } from './match-detail.tsx'
@@ -87,6 +96,12 @@ export function recordSummary(
     else if (m.result === 'LOSS') losses++
   }
   return { total: matches.length, wins, losses }
+}
+
+/** Win rate over the newest `n` decided (non-remake) games of a newest-first list; null with none decided. */
+export function recentWinRate(matches: MatchSummary[], n = 20): { games: number; wins: number } | null {
+  const decided = matches.filter((m) => m.result !== 'REMAKE').slice(0, n)
+  return decided.length ? { games: decided.length, wins: decided.filter((m) => m.result === 'WIN').length } : null
 }
 
 /** Champion meta line: desktop shows role (or "—" on role-less modes); phone folds queue in since Result collapses. */
@@ -207,6 +222,7 @@ export function MatchHistory({
   const shown = filtered.slice(0, limit)
   const showFilter = options.length > 0
   const summary = recordSummary(filtered, record, activeFilter, activeChampion)
+  const recent = recentWinRate(filtered)
   const art = useKitArt()
 
   const handleFilterChange = (next: QueueFilter) => {
@@ -238,6 +254,17 @@ export function MatchHistory({
       <span aria-hidden="true">·</span>
       <span className="font-semibold text-win">{summary.wins}W</span>
       <span className="font-semibold text-loss">{summary.losses}L</span>
+      {recent && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span title={`Win rate over the last ${games(recent.games)} (remakes left out)`}>
+            Last {recent.games}:{' '}
+            <span className={cn('font-semibold', recent.wins * 2 >= recent.games ? 'text-win' : 'text-loss')}>
+              {pct(recent.wins, recent.games)}
+            </span>
+          </span>
+        </>
+      )}
     </span>
   )
 

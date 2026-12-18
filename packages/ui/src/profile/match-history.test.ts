@@ -9,6 +9,7 @@ import {
   filterMatchesByQueue,
   MatchHistory,
   queueFilterOptions,
+  recentWinRate,
   recordSummary,
   rowMetaText,
 } from './match-history.tsx'
@@ -142,6 +143,19 @@ describe('recordSummary', () => {
     expect(recordSummary(list, record)).toEqual({ total: 164, wins: 86, losses: 76 })
     expect(recordSummary(list, record, 'NORMAL')).toEqual({ total: 14, wins: 6, losses: 8 })
     expect(recordSummary(list, record, 'ALL', 'Ahri')).toEqual({ total: 160, wins: 85, losses: 73 })
+  })
+})
+
+describe('recentWinRate', () => {
+  test('reads the newest 20 decided games, skipping remakes; null with none decided', () => {
+    const list = [
+      match('r', { result: 'REMAKE' }),
+      ...Array.from({ length: 15 }, (_, i) => match(`w${i}`, { result: 'WIN' })),
+      ...Array.from({ length: 10 }, (_, i) => match(`l${i}`, { result: 'LOSS' })),
+    ]
+    expect(recentWinRate(list)).toEqual({ games: 20, wins: 15 })
+    expect(recentWinRate(list.slice(0, 4))).toEqual({ games: 3, wins: 3 })
+    expect(recentWinRate([match('r', { result: 'REMAKE' })])).toBeNull()
   })
 })
 
