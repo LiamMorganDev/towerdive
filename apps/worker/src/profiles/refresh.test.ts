@@ -149,6 +149,43 @@ test("Riot is primary: normal-priority client, its puuid / level / unranked win,
   })
 })
 
+test('light (live-triggered): normal lane, no backfill, no timelines', async () => {
+  const calls: string[] = []
+  const normal = Object.defineProperties(fakeRiot(), {
+    match: {
+      value: async (_p: string, id: string) => {
+        calls.push(`match ${id}`)
+        return riotMatchFixture
+      },
+    },
+    timeline: {
+      value: async () => {
+        calls.push('timeline')
+        return null
+      },
+    },
+  })
+  const low = fakeRiot()
+  Object.defineProperty(low, 'accountByRiotId', {
+    value: async () => {
+      throw new Error('a light refresh must use the normal lane')
+    },
+  })
+  Object.defineProperty(normal, 'lowPriority', { get: () => low })
+  const saved: ProfileWrite[] = []
+  const r = await refreshProfile(
+    { ...job, light: true },
+    {
+      ...deps([], saved),
+      riot: normal,
+      // A stored game without timeline fields: a normal refresh would re-fetch it (backfill).
+      stored: async () => [{ id: 'KR_1', startedAt: '2026-10-01T00:00:00.000Z', kit: true, tl: false }],
+    },
+  )
+  expect(r.riot).toBe(true)
+  expect(calls).toEqual(['match KR_8421752997'])
+})
+
 test("Riot down: the scrapers answer under op.gg's puuid, nothing aliased", async () => {
   const saved: ProfileWrite[] = []
   const r = await refreshProfile(job, {

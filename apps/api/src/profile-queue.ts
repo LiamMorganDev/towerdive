@@ -1,7 +1,21 @@
-import { type Platform, PROFILES_QUEUE, profileJobId, type RefreshState, type RiotId } from '@towerdive/shared'
+import {
+  type Platform,
+  PROFILES_QUEUE,
+  profileJobId,
+  type RefreshHistory,
+  type RefreshState,
+  type RiotId,
+} from '@towerdive/shared'
 import { Queue } from 'bullmq'
 import type { Redis } from 'ioredis'
 import type { ProfileRefresher } from './app.ts'
+
+/**
+ * Does a new request take the place of the player's existing job? Finished ones always; a full refresh, or any user
+ * refresh over a light (live-triggered) one, replaces a job that hasn't started; a running one finishes first.
+ */
+export const replacesJob = (state: string, history: RefreshHistory, oldLight: boolean) =>
+  state === 'completed' || state === 'failed' || ((history === 'full' || oldLight) && state !== 'active')
 
 /** Enqueue / inspect profile refresh jobs. One job id per player dedupes repeat requests. */
 export function createProfileQueue(connection: Redis): ProfileRefresher {
@@ -18,10 +32,7 @@ export function createProfileQueue(connection: Redis): ProfileRefresher {
       const jobId = profileJobId(platform, riotId)
       const old = await queue.getJob(jobId)
       if (old) {
-        const state = await old.getState()
-        // A full refresh takes the place of a routine one that hasn't started; a running one finishes first.
-        const replace = state === 'completed' || state === 'failed' || (history === 'full' && state !== 'active')
-        if (!replace) return
+        if (!replacesJob(await old.getState(), history, old.data?.light === true)) return
         await old.remove()
       }
       await queue.add(

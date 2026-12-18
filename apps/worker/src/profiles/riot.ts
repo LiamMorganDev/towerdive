@@ -96,6 +96,8 @@ export async function riotGapFill(
   champion: ChampionLookup,
   /** Stored Riot match ids without spells/runes, newest first: up to BACKFILL are re-fetched per refresh. */
   backfill: readonly string[] = [],
+  /** Timelines to fetch this refresh: 0 for a light (live-triggered) one; skipped games come back via backfill. */
+  maxTimelines = TIMELINES,
 ): Promise<ProfileCandidate | null> {
   const p = platform.toLowerCase() as RiotPlatform
   // Always our own key's puuid: Riot encrypts puuids per key, so a scraped one (op.gg's too) gets a 400 from Riot.
@@ -145,7 +147,7 @@ export async function riotGapFill(
     const m = raw && parseRiotMatch(raw)
     if (!raw || !m) continue
     const sr = isSummonersRiftQueue(queueById[m.queueId as keyof typeof queueById])
-    const tl = sr && timelines++ < TIMELINES ? await riot.timeline(p, mid).catch(() => null) : null
+    const tl = sr && timelines++ < maxTimelines ? await riot.timeline(p, mid).catch(() => null) : null
     const ps = sr ? withRoles(m.participants) : m.participants.map((x) => ({ ...x, role: null }))
     // Slot order, like the crawler, so the lane opponent is the same pick.
     const extras = participantExtras(raw, tl, [...ps].sort(bySlot), champion)

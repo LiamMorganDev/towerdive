@@ -12,6 +12,13 @@ export type LiveDeps = {
   champions: () => Promise<ChampionLookup>
   /** Stored account puuid for a Riot ID (Riot's, or op.gg's until a Riot refresh switched it): the key stored records use. */
   findPuuid: (platform: Platform, riotId: RiotId) => Promise<string | null>
+  /** Our key's puuid per platform + Riot ID, kept between polls (LIVE_PUUID_TTL_SEC). */
+  puuids?:
+    | {
+        get(platform: Platform, riotId: RiotId): Promise<string | null>
+        set(platform: Platform, riotId: RiotId, puuid: string): Promise<unknown>
+      }
+    | undefined
   records: (players: { puuid: string; championId: string }[]) => Promise<Map<string, LiveRecord | null>>
   roleGames: (keys: number[]) => Promise<Map<number, Partial<Record<Role, number>>>>
   now?: () => Date
@@ -32,9 +39,16 @@ export async function checkLive(job: LiveJob, deps: LiveDeps): Promise<LiveStatu
   const p = platform.toLowerCase() as RiotPlatform
   const checkedAt = (deps.now?.() ?? new Date()).toISOString()
   // Our own key's puuid: Riot encrypts puuids per key, so the stored (scraped) one gets a 400 from spectator.
-  const puuid = (await deps.riot.accountByRiotId(p, riotId.gameName, riotId.tagLine))?.puuid
-  if (!puuid) throw new PlayerNotFound(`not found: ${riotId.gameName}#${riotId.tagLine}`)
-  const g = await deps.riot.activeGame(p, puuid)
+  // Cached between polls so they skip account-v1; a cached puuid spectator rejects (key changed…) gets a fresh lookup.
+  const cached = await deps.puuids?.get(platform, riotId).catch(() => null)
+  let puuid = cached
+  let g = cached ? await deps.riot.activeGame(p, cached).catch(() => undefined) : undefined
+  if (g === undefined) {
+    puuid = (await deps.riot.accountByRiotId(p, riotId.gameName, riotId.tagLine))?.puuid
+    if (!puuid) throw new PlayerNotFound(`not found: ${riotId.gameName}#${riotId.tagLine}`)
+    if (puuid !== cached) await deps.puuids?.set(platform, riotId, puuid).catch(() => undefined)
+    g = await deps.riot.activeGame(p, puuid)
+  }
   if (!g) return { inGame: false, checkedAt }
 
   const champ = await deps.champions()
