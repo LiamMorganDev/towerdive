@@ -14,6 +14,7 @@ import {
   webLink,
 } from '@towerdive/ui'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { logIpc } from './instrument.ts'
 import { router } from './routes.tsx'
 
 /** The website the address bar links to (repo-root `.env`; release CI bakes in the public site). */
@@ -118,7 +119,7 @@ export function DesktopWindowProvider({ children }: { children: ReactNode }) {
 
   const openInBrowser = useCallback(() => {
     if (!link) return
-    if (isTauri()) void invoke('auth_open_browser', { url: link }).catch(console.error)
+    if (isTauri()) void invoke('auth_open_browser', { url: link }).catch(logIpc('auth_open_browser'))
     else window.open(link, '_blank', 'noopener')
   }, [link])
 
@@ -164,7 +165,7 @@ export function DesktopWindowProvider({ children }: { children: ReactNode }) {
   }, [goBack, goForward, addressBar, reload, copyLink, goHome])
 
   const minimize = useCallback(() => {
-    if (isTauri()) void getCurrentWindow().minimize().catch(console.error)
+    if (isTauri()) void getCurrentWindow().minimize().catch(logIpc('window_minimize'))
   }, [])
 
   const toggleMaximize = useCallback(() => {
@@ -174,7 +175,7 @@ export function DesktopWindowProvider({ children }: { children: ReactNode }) {
         .toggleMaximize()
         .then(() => w.isMaximized())
         .then((maximized) => setWinState((s) => ({ ...s, maximized })))
-        .catch(console.error)
+        .catch(logIpc('window_maximize'))
     } else {
       setWinState((s) => ({ ...s, maximized: !s.maximized }))
     }
@@ -182,7 +183,7 @@ export function DesktopWindowProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     // Triggers CloseRequested, which src-tauri/src/tray.rs intercepts to hide to the system tray.
-    if (isTauri()) void getCurrentWindow().close().catch(console.error)
+    if (isTauri()) void getCurrentWindow().close().catch(logIpc('window_close'))
   }, [])
 
   const value = useMemo<DesktopWindow>(

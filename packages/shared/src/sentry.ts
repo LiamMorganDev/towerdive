@@ -20,6 +20,9 @@ export function sentryOptions(service: string, dsn: string, environment: string,
           ? original.code
           : undefined
       const layer = event.tags?.service === 'database' ? 'database' : service
+      // Console-capture keeps console.error args in extra.arguments; only a fixed `ipc:<command>` label is safe to send.
+      const first = (event.extra?.arguments as unknown[] | undefined)?.[0]
+      const ipc = typeof first === 'string' ? /^ipc:([a-z_]{1,40})$/.exec(first)?.[1] : undefined
       const values = event.exception?.values ?? [{ type: 'Error', stacktrace: undefined }]
       return {
         type: undefined,
@@ -29,11 +32,12 @@ export function sentryOptions(service: string, dsn: string, environment: string,
         platform: event.platform ?? 'javascript',
         environment,
         ...(release && { release }),
-        tags: { service: layer, runtime: service, ...(code && { code }) },
+        tags: { service: layer, runtime: service, ...(code && { code }), ...(ipc && { ipc }) },
+        ...(ipc && { fingerprint: ['ipc', ipc] }),
         exception: {
           values: values.map(({ type, stacktrace }) => ({
             type: type && /^[\w.]{1,64}$/.test(type) ? type : 'Error',
-            value: code ? `${layer} · ${code}` : `${layer} failure`,
+            value: code ? `${layer} · ${code}` : ipc ? `${layer} · ipc ${ipc}` : `${layer} failure`,
             stacktrace: {
               frames:
                 stacktrace?.frames?.map((frame) => ({

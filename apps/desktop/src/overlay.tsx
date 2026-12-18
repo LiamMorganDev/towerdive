@@ -12,6 +12,7 @@ import {
   skillBadge,
 } from '@towerdive/ui'
 import { use, useEffect, useState } from 'react'
+import { logIpc } from './instrument.ts'
 
 /** `live://active-player` from `src-tauri/src/live.rs`; null = no game answering yet, or spectating. */
 type LivePlayer = { level: number; abilities: Abilities; champion: string | null }
@@ -47,12 +48,12 @@ export function useSkillOverlay(api: Client, champSelect: GameOrder | null) {
   const [player, setPlayer] = useState<LivePlayer | null>(null)
   useEffect(() => {
     if (!isTauri()) return
-    invoke('live_poll', { on }).catch(console.error)
+    invoke('live_poll', { on }).catch(logIpc('live_poll'))
     if (!on) return setPlayer(null)
     const off = listen<LivePlayer | null>('live://active-player', (e) => setPlayer(e.payload))
     return () => {
       off.then((f) => f())
-      invoke('live_poll', { on: false }).catch(console.error)
+      invoke('live_poll', { on: false }).catch(logIpc('live_poll'))
     }
   }, [on])
 
@@ -81,7 +82,7 @@ export function useSkillOverlay(api: Client, champSelect: GameOrder | null) {
   const key = JSON.stringify(badge)
   // biome-ignore lint/correctness/useExhaustiveDependencies: badge is keyed by its JSON
   useEffect(() => {
-    if (isTauri()) invoke('skill_overlay', { badge }).catch(console.error)
+    if (isTauri()) invoke('skill_overlay', { badge }).catch(logIpc('skill_overlay'))
   }, [key])
 }
 

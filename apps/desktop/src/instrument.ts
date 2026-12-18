@@ -17,3 +17,6 @@ if (typeof document !== 'undefined') {
 export function reportError(error: unknown) {
   if (typeof document !== 'undefined' && Sentry.isInitialized()) Sentry.captureException(error)
 }
+
+/** Logs a failed Tauri command; console-capture sends only the `ipc:<command>` label (sentry.ts drops the error text). */
+export const logIpc = (command: string) => (error: unknown) => console.error(`ipc:${command}`, error)

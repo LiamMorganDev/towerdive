@@ -3,13 +3,14 @@ import { fetchSiteConfig } from '@towerdive/client'
 import type { SiteConfig } from '@towerdive/shared'
 import { SiteConfigProvider } from '@towerdive/ui'
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react'
+import { logIpc } from './instrument.ts'
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 const POLL_MS = 60_000
 
 /** Banner links open in the system browser (the webview would block or navigate itself). */
 export const openExternal = (url: string) => {
-  if (isTauri()) void invoke('auth_open_browser', { url }).catch(console.error)
+  if (isTauri()) void invoke('auth_open_browser', { url }).catch(logIpc('auth_open_browser'))
   else window.open(url, '_blank', 'noreferrer')
 }
 
