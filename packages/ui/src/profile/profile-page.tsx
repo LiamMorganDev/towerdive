@@ -243,6 +243,7 @@ export function ProfilePage({
                       key={targetMatch}
                       targetMatch={targetMatch}
                       matches={state.profile.matches}
+                      record={state.profile.historyRecord}
                       asOf={state.profile.asOf}
                       loadDetail={loadDetail}
                       onOpenProfile={onSearch}

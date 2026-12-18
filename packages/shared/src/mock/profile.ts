@@ -832,6 +832,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       encounters: { games: 0, total: 0, players: [] },
       duos: [],
       matches: [],
+      historyRecord: [],
     }
   }
   if (variant === 'thin') {
@@ -900,6 +901,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
       encounters: { games: matches.length, total: 0, players: [] },
       duos: [],
       matches,
+      historyRecord: [],
     }
   }
   const matches = buildMatches(80, 412, true)
@@ -929,6 +931,7 @@ export function mockProfile(variant: MockProfileVariant = 'ready'): Profile {
     encounters: buildEncounters(matches.length),
     duos: DUOS,
     matches,
+    historyRecord: [],
   }
 }
 

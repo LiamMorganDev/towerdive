@@ -1,6 +1,7 @@
 import {
   type ChampionPoolEntry,
   HISTORY_GAMES,
+  type HistoryRecord,
   type InsightsQueueSlice,
   isSummonersRiftQueue,
   type LpHistory,
@@ -512,7 +513,20 @@ export async function getProfile(
     .innerJoin(other, and(eq(other.matchId, matchParticipants.matchId), ne(other.slot, matchParticipants.slot)))
     .leftJoin(riotAccounts, eq(riotAccounts.puuid, other.puuid))
     .where(eq(matchParticipants.puuid, account.puuid))
-  return toProfile(account, mine, everyone, now, history, met, srMine, lp)
+  // Match history header: every stored game, not just the HISTORY rows the list shows.
+  const record = await db
+    .select({
+      queue: matches.queue,
+      championId: matchParticipants.championId,
+      games: sql<number>`count(*)::int`,
+      wins: sql<number>`count(*) filter (where not ${matches.remake} and ${matchParticipants.win})::int`,
+      losses: sql<number>`count(*) filter (where not ${matches.remake} and not ${matchParticipants.win})::int`,
+    })
+    .from(matchParticipants)
+    .innerJoin(matches, eq(matches.id, matchParticipants.matchId))
+    .where(eq(matchParticipants.puuid, account.puuid))
+    .groupBy(matches.queue, matchParticipants.championId)
+  return toProfile(account, mine, everyone, now, history, met, srMine, lp, record)
 }
 
 /** Builds the API profile from stored rows. Pure, so the derived fields are unit-tested without a database. */
@@ -528,6 +542,7 @@ export function toProfile(
     games: { solo: [], flex: [] },
     verified: new Map(),
   },
+  historyRecord: HistoryRecord[] = [],
 ): Profile {
   const byMatch = Map.groupBy(everyone, (p) => p.matchId)
   const srRows = (srMine ?? mine).filter((r) => isSummonersRiftQueue(r.m.queue))
@@ -627,6 +642,7 @@ export function toProfile(
     encounters: encounters(account.puuid, met),
     duos: duoPartners(account.puuid, met),
     matches: summaries,
+    historyRecord,
     refreshedAt: account.refreshedAt.toISOString(),
     asOf: now.toISOString(),
     synthetic: false,

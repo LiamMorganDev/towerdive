@@ -1,4 +1,10 @@
-import { type MatchDetail, type MatchSummary, type QueueFilter, queueFilterOf } from '@towerdive/shared'
+import {
+  type HistoryRecord,
+  type MatchDetail,
+  type MatchSummary,
+  type QueueFilter,
+  queueFilterOf,
+} from '@towerdive/shared'
 import { Check, ChevronDown } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -53,8 +59,27 @@ export function filterMatchesByChampion(matches: MatchSummary[], championId: str
   return championId ? matches.filter((m) => m.championId === championId) : matches
 }
 
-/** Total games (incl. remakes) and decided W/L counts for the filtered list. */
-export function recordSummary(matches: MatchSummary[]): { total: number; wins: number; losses: number } {
+/**
+ * Total games (incl. remakes) and decided W/L under the queue + champion filter: from every stored game (`record`) when
+ * the server sends it, else from the listed (newest 100) matches.
+ */
+export function recordSummary(
+  matches: MatchSummary[],
+  record: readonly HistoryRecord[] = [],
+  filter: QueueFilter = 'ALL',
+  championId: string | null = null,
+): { total: number; wins: number; losses: number } {
+  if (record.length > 0) {
+    const out = { total: 0, wins: 0, losses: 0 }
+    for (const r of record) {
+      if (filter !== 'ALL' && queueFilterOf(r.queue) !== filter) continue
+      if (championId && r.championId !== championId) continue
+      out.total += r.games
+      out.wins += r.wins
+      out.losses += r.losses
+    }
+    return out
+  }
   let wins = 0
   let losses = 0
   for (const m of matches) {
@@ -139,6 +164,7 @@ export function MatchHistorySkeleton() {
 
 export function MatchHistory({
   matches,
+  record,
   targetMatch,
   asOf,
   loadDetail,
@@ -146,6 +172,8 @@ export function MatchHistory({
   onNavigate,
 }: {
   matches: MatchSummary[]
+  /** Every stored game's record (header figures); the list stays the newest 100. */
+  record?: readonly HistoryRecord[] | undefined
   targetMatch?: string | undefined
   asOf: string
   loadDetail?: LoadMatchDetail | undefined
@@ -178,7 +206,7 @@ export function MatchHistory({
     activeFilter === 'ALL' && targetMatch ? Math.max(count, filtered.findIndex((m) => m.id === targetMatch) + 1) : count
   const shown = filtered.slice(0, limit)
   const showFilter = options.length > 0
-  const summary = recordSummary(filtered)
+  const summary = recordSummary(filtered, record, activeFilter, activeChampion)
   const art = useKitArt()
 
   const handleFilterChange = (next: QueueFilter) => {

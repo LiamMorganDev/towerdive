@@ -131,6 +131,18 @@ describe('recordSummary', () => {
     ]
     expect(recordSummary(list)).toEqual({ total: 4, wins: 2, losses: 1 })
   })
+
+  test('sums every stored game under the queue + champion filter when the server sends a record', () => {
+    const record = [
+      { queue: 'RANKED_SOLO', championId: 'Ahri', games: 150, wins: 80, losses: 68 },
+      { queue: 'NORMAL_DRAFT', championId: 'Ahri', games: 10, wins: 5, losses: 5 },
+      { queue: 'QUICKPLAY', championId: 'Zed', games: 4, wins: 1, losses: 3 },
+    ] as const
+    const list = [match('1', { result: 'WIN' })]
+    expect(recordSummary(list, record)).toEqual({ total: 164, wins: 86, losses: 76 })
+    expect(recordSummary(list, record, 'NORMAL')).toEqual({ total: 14, wins: 6, losses: 8 })
+    expect(recordSummary(list, record, 'ALL', 'Ahri')).toEqual({ total: 160, wins: 85, losses: 73 })
+  })
 })
 
 describe('rowMetaText', () => {
