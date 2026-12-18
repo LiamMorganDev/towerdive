@@ -5,7 +5,8 @@ League of Legends stats platform: Windows desktop app + website + one self-hoste
 ## Docs are the source of truth
 
 - [docs/SPEC.md](docs/SPEC.md) (product), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (stack, layout, data), [docs/DEPLOY.md](docs/DEPLOY.md) (branches, CI, server, desktop releases), [docs/BUILD_SOURCES.md](docs/BUILD_SOURCES.md) + [docs/PROFILE_SOURCES.md](docs/PROFILE_SOURCES.md) (PoC scraper endpoints, payload shapes, profile merge rules), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) (where each data domain comes from, primary source, status).
-- Read them before changing anything. A change to documented behaviour updates the doc in the same commit.
+- UI: [DESIGN.md](DESIGN.md) (tokens + global rules), [docs/DESIGN_SCREENS.md](docs/DESIGN_SCREENS.md) (per-screen rules; read only the screen you touch).
+- Before a change, read the sections that cover it (grep the headings; don't read whole files). A change to documented behaviour updates the doc in the same commit.
 - Stack decisions are made; don't swap libraries without the user agreeing first.
 
 ## Stack

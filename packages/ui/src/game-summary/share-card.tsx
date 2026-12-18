@@ -24,7 +24,7 @@ export const CARD_H = 900
 export type CardArt = { id: string; name: string; skin: number; skinName: string }
 
 /**
- * The 1080×900 share card (DESIGN.md "End-game summary"): splash on top in the skin you played, the result stamped over
+ * The 1080×900 share card (docs/DESIGN_SCREENS.md "End-game summary"): splash on top in the skin you played, the result stamped over
  * it, then your Riot ID and rank, a hero KDA with five stats, and items. Coloured by the champion's region theme.
  * The player supplies the team award or overall placement; null when match data isn't available.
  * Rendered at full size and scaled to its container; `cardRef` is the unscaled node the PNG export paints.
