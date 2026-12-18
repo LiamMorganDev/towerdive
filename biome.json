@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/*.md", "!**/routeTree.gen.ts", "!**/drizzle/meta", "!**/src-tauri/gen"]
+    "includes": ["**", "!**/*.md", "!**/routeTree.gen.ts", "!**/drizzle/meta", "!**/src-tauri/gen", "!docs/mocks"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
