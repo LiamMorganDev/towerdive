@@ -39,12 +39,12 @@ Home VM `vm-docker` (`192.168.0.121`, Debian 12, Docker 28, shared with other ap
 ```
 
 - Containers (compose project `towerdive`): `towerdive-api` (host `:3020`), `towerdive-web` (host `:3021`), `towerdive-worker`, `towerdive-db` (Postgres 17), `towerdive-redis` (Redis 7, `noeviction`, AOF, password), one-shot `towerdive-migrate`, `towerdive-umami` (+ its db, `analytics` profile). Postgres and Redis publish no host port.
-- Drizzle migrations run before the new api goes live: `towerdive-migrate` (api image, `node packages/db/src/migrate.ts`) must exit 0 before `towerdive-api` / `towerdive-worker` start, so a failed migration fails the deploy. Migration `0025` (crawler admin) is not `CONCURRENTLY`: its `matches_crawled_at` index build blocks writes to `matches` while it runs, and its `crawled_at` backfill is one `UPDATE` over every crawled row, so expect a short pause on a large `matches` table.
-- PoC: deploy is private/unlisted (no public links, `noindex`) while scraper adapters are active.
+- Drizzle migrations run before the new api goes live: `towerdive-migrate` (api image, `node packages/db/src/migrate.ts`) must exit 0 before `towerdive-api` / `towerdive-worker` start, so a failed migration fails the deploy. Migration `0025` is not `CONCURRENTLY` (index build + one `UPDATE` backfill over every crawled row): expect a short write pause on a large `matches` table.
+- PoC: private/unlisted deploy (no public links, `noindex`) while scrapers are active.
 
 ### Edge (Cloudflare → nginx-proxy-manager)
 
-One hostname, `towerdive.mayzr.online` (Cloudflare proxied; its free cert covers one level of `*.mayzr.online`, so no `api.towerdive.*`). nginx-proxy-manager (on another host) has one proxy host for it:
+One hostname, `towerdive.mayzr.online` (Cloudflare proxied; the free cert covers one level of `*.mayzr.online`, so no `api.towerdive.*`). nginx-proxy-manager (on another host) has one proxy host for it:
 
 - **Details:** forward `http` → `192.168.0.121` : `3021` (web), Websockets on, Block common exploits on.
 - **SSL:** the `*.mayzr.online` cert the other sites use, Force SSL.
@@ -63,12 +63,12 @@ So `PUBLIC_API_URL=https://towerdive.mayzr.online/api`, `WEB_URL=https://towerdi
 
 ### Sentry
 
-The EU [Towerdive project](https://towerdive.sentry.io/issues/?project=4512613613699152) collects errors only. Empty DSNs disable capture.
+The EU [Towerdive project](https://towerdive.sentry.io/issues/?project=4512613613699152) collects errors only; empty DSNs disable capture.
 
-1. Set `SENTRY_DSN` in `/opt/towerdive/deploy/.env` to the public DSN under Project Settings → Client Keys. Compose passes it and the release SHA to the API, migration job, worker and web server. The web root publishes only the public DSN and SHA to the browser.
+1. Set `SENTRY_DSN` in `/opt/towerdive/deploy/.env` to the public DSN under Project Settings → Client Keys. Compose passes it and the release SHA to the API, migration job, worker and web server; the browser gets only the public DSN and SHA.
 2. Set `SENTRY_AUTH_TOKEN` there from the Towerdive Admin internal integration with Issue & Event read permission only. Only the API receives this token. Never put it in Vite, GitHub variables or frontend code.
 3. Set the GitHub Actions repository variable `SENTRY_DSN` to the same public DSN. The desktop release workflow passes it as `VITE_SENTRY_DSN` to Vite and Cargo. For local builds use the root `.env` for Vite and export the variable for Cargo. Desktop changes take effect on rebuild.
-4. After release, verify Admin → Sentry on both clients. Refresh, filter by status or service, and open an issue to inspect its stack in Sentry. Check usage there. Source maps and native symbols are not uploaded automatically.
+4. After release, verify Admin → Sentry on both clients (refresh, filter, open an issue). Source maps and native symbols are not uploaded automatically.
 
 ### Umami (analytics)
 

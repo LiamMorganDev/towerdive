@@ -63,7 +63,7 @@ still image.
   `stats/stat-table.tsx`, `tiers/tier-list-page.tsx`, `profile/encounters.tsx`, `admin/users.tsx`.
 - Watch out for virtualised or paged lists: only animate rows that stay mounted. Also skip it on tables that are
   more than ~200 rows long (say so in a `shortcut:` comment if you cap it).
-- Done: re-sorting or filtering slides rows in all five tables. DESIGN.md mentions FLIP on each table it applies to.
+- Done: re-sorting or filtering slides rows in all five tables. DESIGN.md and docs/DESIGN_SCREENS.md mention FLIP on each table it applies to.
 
 ### 3. `CountUp` tweens from the previous value (idea from ola/shifty)
 
