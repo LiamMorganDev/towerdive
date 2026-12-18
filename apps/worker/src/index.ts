@@ -65,13 +65,18 @@ const profilesWorker = new Worker(PROFILES_QUEUE, profilesProcessor(db, riot, co
   limiter: { max: 1, duration: 2000 },
 })
 // Live game checks: spectator (+ ranks/mastery for the page). The shared Riot client paces the calls.
-// A found game also refreshes every player's profile once, so the live page's records are current.
+// A found game also refreshes every player's profile once (light, ahead of the queue), so the live page's records are current.
+// Redis also caches our key's puuid per Riot ID between polls (LIVE_PUUID_TTL_SEC).
 const profilesQueue = new Queue(PROFILES_QUEUE, { connection })
-const liveWorker = new Worker(LIVE_QUEUE, liveProcessor(db, riot, refreshGamePlayers(profilesQueue, connection)), {
-  connection,
-  concurrency: 2,
-  metrics,
-})
+const liveWorker = new Worker(
+  LIVE_QUEUE,
+  liveProcessor(db, riot, refreshGamePlayers(profilesQueue, connection), connection),
+  {
+    connection,
+    concurrency: 2,
+    metrics,
+  },
+)
 // Riot crawler (needs the key): ladder sync, sampling and ingest all run on the key's low-priority lane.
 const crawlQueue = new Queue(CRAWL_QUEUE, { connection })
 const crawlWorker = riot

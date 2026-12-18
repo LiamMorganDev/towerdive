@@ -151,6 +151,8 @@ export const profileRefreshJobSchema = z.object({
    * (first view, Update button); full = deep + every game's detail fetched again, stored or not (admin).
    */
   history: z.enum(['recent', 'deep', 'full']).default('recent'),
+  /** true from a found live game: no backfill and no timelines (a later refresh fills them), queued ahead of other refreshes. */
+  light: z.boolean().optional(),
 })
 export type ProfileRefreshJob = z.infer<typeof profileRefreshJobSchema>
 export type RefreshHistory = ProfileRefreshJob['history']

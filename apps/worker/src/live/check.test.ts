@@ -82,6 +82,46 @@ test('status check: one spectator call, no game details', async () => {
   expect(calls).toEqual([])
 })
 
+/** In-memory stand-in for the Redis puuid cache; counts account-v1 and spectator calls. */
+function cached(over: Partial<RiotClient> = {}) {
+  const store = new Map<string, string>()
+  const calls: string[] = []
+  const d = deps({
+    accountByRiotId: async () => {
+      calls.push('account')
+      return { puuid: 'puuid-me', gameName: 'Player Me', tagLine: 'ANON' }
+    },
+    ...over,
+  })
+  d.puuids = {
+    get: async (pl, id) => store.get(`${pl} ${id.gameName}#${id.tagLine}`) ?? null,
+    set: async (pl, id, puuid) => store.set(`${pl} ${id.gameName}#${id.tagLine}`, puuid),
+  }
+  return { d, store, calls }
+}
+
+test('puuid cache: a second check for the same Riot ID makes no account-v1 call', async () => {
+  const { d, calls } = cached()
+  await checkLive({ ...job, full: false }, d)
+  const s = await checkLive({ ...job, full: false }, d)
+  expect(s).toMatchObject({ inGame: true, championKey: 103 })
+  expect(calls).toEqual(['account'])
+})
+
+test('puuid cache: a cached puuid spectator rejects falls back to a fresh lookup and re-caches it', async () => {
+  const { d, store, calls } = cached({
+    activeGame: async (_p: string, puuid: string) => {
+      if (puuid !== 'puuid-me') throw new Error('Riot 400: Exception decrypting')
+      return game as RiotLiveGame
+    },
+  })
+  store.set('EUW1 Player Me#ANON', 'other-key-puuid')
+  const s = await checkLive({ ...job, full: false }, d)
+  expect(s).toMatchObject({ inGame: true, championKey: 103 })
+  expect(calls).toEqual(['account'])
+  expect(store.get('EUW1 Player Me#ANON')).toBe('puuid-me')
+})
+
 test('full check: roles, ranks, records, mastery only where no record, hidden player, bans', async () => {
   const calls: string[] = []
   const s = await checkLive(job, deps({}, calls))

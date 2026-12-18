@@ -13,7 +13,7 @@ import { blitz } from './blitz.ts'
 import { deeplol } from './deeplol.ts'
 import { type ChampionLookup, mergeProfile, type StoredMatchRef } from './merge.ts'
 import { opgg } from './opgg.ts'
-import { riotGapFill } from './riot.ts'
+import { riotGapFill, TIMELINES } from './riot.ts'
 import { ugg } from './ugg.ts'
 import { xdx } from './xdx.ts'
 
@@ -58,7 +58,7 @@ export type RefreshDeps = {
  * Scrape every source and ask Riot (primary), merge, save.
  * One source failing still saves the rest; all failing throws so BullMQ retries.
  * `history` (set by the api): recent lists each source's newest page; deep and full page back `HISTORY_GAMES`; full
- * also renews and re-fetches games already stored (the save overwrites them).
+ * also renews and re-fetches games already stored (the save overwrites them). `light` (live game): see the job schema.
  */
 export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) {
   const { platform, riotId, history } = job
@@ -82,17 +82,20 @@ export async function refreshProfile(job: ProfileRefreshJob, deps: RefreshDeps) 
 
   const champion = await deps.champions()
   let riotFound = false
-  if (deps.riot) {
+  // Light (live-triggered) stays on the normal lane: the live page's win rates are top priority; skipping backfill/timelines keeps it cheap.
+  const riot = deps.riot
+  if (riot) {
     try {
       const c = await riotGapFill(
-        deps.riot,
+        riot,
         platform,
         riotId,
         candidates,
         knownMatchIds,
         depth,
         champion,
-        kitBackfill(stored, candidates),
+        job.light ? [] : kitBackfill(stored, candidates),
+        job.light ? 0 : TIMELINES,
       )
       if (c) {
         candidates.push(c)
