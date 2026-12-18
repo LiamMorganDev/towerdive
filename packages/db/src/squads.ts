@@ -43,6 +43,17 @@ import {
 import { type SquadMatchRow, squadStats } from './squad-stats.ts'
 
 const DEFAULT_FILTERS: SquadFilters = { with: [], exact: false, q: 'ALL', season: 'all' }
+/** The owner's default preset (queue / season / lineup size), so hub, nav and profile rows match the squad page. */
+const presetFilters = (s: Squad): SquadFilters => {
+  // Same as the page's squadDefaults: capped at the squad size; 2 (or unset) = 2+.
+  const min = s.defaultMin ? Math.min(s.defaultMin, s.members.length) : undefined
+  return {
+    ...DEFAULT_FILTERS,
+    q: s.defaultQueue ?? 'ALL',
+    season: s.defaultSeason ?? 'all',
+    ...(min && min > SQUAD_MEMBERS_MIN && { min }),
+  }
+}
 const iso = (d: Date | string) => new Date(d).toISOString()
 const likeArg = (q: string) => `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
 
@@ -277,7 +288,7 @@ export async function getSquadMatches(
 
 async function toSummary(db: Db, squad: Squad): Promise<SquadSummary> {
   const rows = await getSquadMatches(db, squad.platform, squad.members)
-  const stats = squadStats(squad.members, rows, DEFAULT_FILTERS)
+  const stats = squadStats(squad.members, rows, presetFilters(squad))
   return {
     id: squad.id,
     slug: squad.slug,
@@ -633,7 +644,7 @@ export async function listProfileSquads(db: Db, platform: Platform, riotId: Riot
   return Promise.all(
     hydrated.map(async ({ squad }) => {
       const mRows = await getSquadMatches(db, squad.platform, squad.members)
-      const stats = squadStats(squad.members, mRows, DEFAULT_FILTERS)
+      const stats = squadStats(squad.members, mRows, presetFilters(squad))
       return {
         id: squad.id,
         slug: squad.slug,

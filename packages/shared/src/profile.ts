@@ -659,6 +659,17 @@ export const accountRefSchema = z.object({
 })
 export type AccountRef = z.infer<typeof accountRefSchema>
 
+/** Every stored game's record for one queue + champion (match history header; the list itself is the newest 100). */
+export const historyRecordSchema = z.object({
+  queue: queueSchema,
+  championId: championIdSchema,
+  /** Incl. remakes. */
+  games: z.number().int().min(0),
+  wins: z.number().int().min(0),
+  losses: z.number().int().min(0),
+})
+export type HistoryRecord = z.infer<typeof historyRecordSchema>
+
 export const profileSchema = z.object({
   puuid: z.string(),
   riotId: riotIdSchema,
@@ -688,6 +699,8 @@ export const profileSchema = z.object({
   /** Duo partners, games together desc then win rate desc; older servers don't send it. */
   duos: z.array(duoPartnerSchema).default([]),
   matches: z.array(matchSummarySchema),
+  /** All stored games grouped by queue + champion; older servers don't send it (the header then counts `matches`). */
+  historyRecord: z.array(historyRecordSchema).default([]),
   /** When towerdive last refreshed this player from Riot. */
   refreshedAt: z.iso.datetime(),
   /** Server time the response was built; relative times are measured from it. */
