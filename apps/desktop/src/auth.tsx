@@ -18,6 +18,7 @@ import {
   useAccount,
 } from '@towerdive/ui'
 import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { logIpc } from './instrument.ts'
 import { ChampSelectSync, PresenceBeat } from './presence.tsx'
 import { router } from './routes.tsx'
 
@@ -117,7 +118,7 @@ export function DesktopAccountProvider({ children }: { children: ReactNode }) {
 
   const openBrowser = useCallback((provider: AuthProvider) => {
     const url = signInUrl(API, provider, 'desktop')
-    if (isTauri()) void invoke('auth_open_browser', { url }).catch(console.error)
+    if (isTauri()) void invoke('auth_open_browser', { url }).catch(logIpc('auth_open_browser'))
     else window.open(url, '_blank')
   }, [])
 

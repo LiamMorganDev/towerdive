@@ -20,6 +20,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { fetchOwned, isFakeCompanion, isFakeHover, useAutomations, useChampSelect } from './automate.tsx'
 import { lastGameLabel, publishGame, useGameSummary } from './game-summary.ts'
+import { logIpc } from './instrument.ts'
 import { router } from './routes.tsx'
 import { useDesktopUpdater } from './updater.ts'
 
@@ -228,7 +229,7 @@ export function useLcu(): DesktopNav {
       evented = true
       apply(parse(e.payload))
     })
-    invoke('lcu_status').then((s) => evented || apply(parse(s)), console.error)
+    invoke('lcu_status').then((s) => evented || apply(parse(s)), logIpc('lcu_status'))
     return () => {
       unlisten.then((f) => f())
     }
@@ -298,7 +299,7 @@ export function useLcu(): DesktopNav {
     setMenuOpen,
     updater,
     reconnect: () => {
-      if (isTauri()) invoke('lcu_reconnect').catch(console.error)
+      if (isTauri()) invoke('lcu_reconnect').catch(logIpc('lcu_reconnect'))
     },
   }
 }

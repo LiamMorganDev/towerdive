@@ -21,6 +21,7 @@ import {
 } from '@towerdive/ui'
 import { useEffect, useRef, useState } from 'react'
 import { useGameSummary } from './game-summary.ts'
+import { logIpc } from './instrument.ts'
 
 const FAKE_HOVER = ['hover-pick', 'hover-banned', 'hover-ban'] as const
 export const isFakeHover = (k: string | null) => FAKE_HOVER.includes(k as (typeof FAKE_HOVER)[number])
@@ -360,7 +361,7 @@ export function useChampSelect(nav: DesktopNav): ChampSelectLive | null {
       evented = true
       parse(e.payload)
     })
-    invoke('lcu_champ_select').then((d) => evented || parse(d), console.error)
+    invoke('lcu_champ_select').then((d) => evented || parse(d), logIpc('lcu_champ_select'))
     return () => {
       off.then((f) => f())
     }

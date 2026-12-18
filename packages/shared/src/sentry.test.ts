@@ -38,3 +38,17 @@ it('browser clients drop offline / api-down errors and keep real ones', () => {
     tags: { service: 'desktop' },
   })
 })
+
+it('names the failed Tauri command from an ipc:<command> console label, never the error text', () => {
+  const { beforeSend } = sentryOptions('desktop', 'https://abc@example.org/1', 'production')
+  const labelled = beforeSend({ type: undefined, extra: { arguments: ['ipc:live_poll', 'private'] } })
+  expect(JSON.stringify(labelled)).not.toContain('private')
+  expect(labelled).toMatchObject({
+    tags: { ipc: 'live_poll' },
+    fingerprint: ['ipc', 'live_poll'],
+    exception: { values: [{ value: 'desktop · ipc live_poll' }] },
+  })
+  const unlabelled = beforeSend({ type: undefined, extra: { arguments: ['private'] } })
+  expect(unlabelled.tags).not.toHaveProperty('ipc')
+  expect(unlabelled.exception?.values?.[0]?.value).toBe('desktop failure')
+})
