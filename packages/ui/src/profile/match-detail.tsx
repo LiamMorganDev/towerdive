@@ -302,9 +302,9 @@ function LanePairs({
 
 const kda = (p: MatchParticipant) => `${p.kills}/${p.deaths}/${p.assists}`
 
-/** Scoreboard stat columns; `rank` is what "best in the game" compares (KDA by (K+A)/D ratio). */
+/** Scoreboard stat columns; `rank` is what "best in the game" compares (KDA by K + A/2 − D score). */
 const STATS: { label: string; show: (p: MatchParticipant) => string; rank: (p: MatchParticipant) => number }[] = [
-  { label: 'KDA', show: kda, rank: (p) => (p.kills + p.assists) / Math.max(1, p.deaths) },
+  { label: 'KDA', show: kda, rank: (p) => p.kills + p.assists / 2 - p.deaths },
   { label: 'CS', show: (p) => String(p.cs), rank: (p) => p.cs },
   { label: 'Dmg', show: (p) => k(p.damage), rank: (p) => p.damage },
   { label: 'Gold', show: (p) => k(p.gold), rank: (p) => p.gold },
@@ -350,7 +350,7 @@ function Who({
   onNavigate?: Navigate | undefined
 }) {
   const art = useKitArt()
-  return (
+  const who = (
     <span className={cn('flex min-w-0 items-center gap-2', mirror && 'flex-row-reverse')}>
       <span className="flex shrink-0 items-center gap-1">
         <ChampionIcon
@@ -402,9 +402,16 @@ function Who({
             </span>
           )}
         </span>
-        {/* 50 item links would bury the table in tab stops; the item pages are a click away. */}
-        {items && <Items items={p.items} size={16} onNavigate={onNavigate} tabIndex={-1} />}
       </span>
+    </span>
+  )
+  if (!items) return who
+  // Items get the cell's full width under icon + name: beside the name they overflow into the stat columns.
+  return (
+    <span className={cn('flex min-w-0 flex-col gap-1', mirror && 'items-end')}>
+      {who}
+      {/* 50 item links would bury the table in tab stops; the item pages are a click away. */}
+      <Items items={p.items} size={16} onNavigate={onNavigate} tabIndex={-1} />
     </span>
   )
 }

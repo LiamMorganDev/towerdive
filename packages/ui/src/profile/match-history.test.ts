@@ -215,13 +215,15 @@ describe('sortTeamParticipants', () => {
 })
 
 describe('bests', () => {
-  test('KDA by (K+A)/D ratio, not kills; CS, damage and gold by max', () => {
+  test('KDA by K + A/2 − D score, not ratio; CS, damage and gold by max', () => {
     const [p] = mockMatchDetail(match('b1'), profile.riotId).participants
     const ps = [
-      { ...p!, kills: 15, deaths: 10, assists: 4, cs: 300, damage: 50_000, gold: 12_000 },
+      // ratio 12, score 20
+      { ...p!, kills: 20, deaths: 2, assists: 4, cs: 300, damage: 50_000, gold: 12_000 },
+      // ratio 22 (old winner), score 11
       { ...p!, kills: 2, deaths: 1, assists: 20, cs: 50, damage: 10_000, gold: 14_000 },
     ]
-    expect(bests(ps)).toEqual([22, 300, 50_000, 14_000])
+    expect(bests(ps)).toEqual([20, 300, 50_000, 14_000])
   })
 })
 
