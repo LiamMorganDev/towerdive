@@ -34,6 +34,22 @@ test('waits out a 429 using Retry-After, then succeeds', async () => {
   expect(slept).toEqual([2000])
 })
 
+test('retries once when the connection drops, then gives up', async () => {
+  let n = 0
+  const drop = (ok: number) =>
+    createRiotClient({
+      apiKey: 'k',
+      fetch: (async () => {
+        if (n++ < ok) throw new TypeError('terminated')
+        return json(200, ['KR_1'])
+      }) as unknown as typeof fetch,
+    })
+  expect(await drop(1).matchIdsByPuuid('kr', 'p')).toEqual(['KR_1'])
+  n = 0
+  await expect(drop(2).matchIdsByPuuid('kr', 'p')).rejects.toThrow('terminated')
+  expect(n).toBe(2)
+})
+
 test('throttles to 20 calls per second per host', async () => {
   const slept: number[] = []
   const riot = createRiotClient({
